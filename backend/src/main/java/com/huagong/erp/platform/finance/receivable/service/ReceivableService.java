@@ -52,10 +52,16 @@ public class ReceivableService {
                                 }
                             }))
                     .stream().map(SalContract::getId).toList();
-            if (contractIds.isEmpty()) {
-                return new PageResult<>(List.of(), 0, query.getCurrent(), query.getSize());
-            }
-            wrapper.in(SalPaymentPlan::getContractId, contractIds);
+            wrapper.and(w -> {
+                w.like(SalPaymentPlan::getSourceNo, keyword);
+                if (!contractIds.isEmpty()) {
+                    w.or().in(SalPaymentPlan::getContractId, contractIds);
+                }
+                if (!customerIds.isEmpty()) {
+                    w.or(x -> x.eq(SalPaymentPlan::getSourceType, "OPENING")
+                            .in(SalPaymentPlan::getCustomerId, customerIds));
+                }
+            });
         }
 
         LocalDate today = LocalDate.now();
@@ -96,7 +102,9 @@ public class ReceivableService {
                 ? Map.of()
                 : contractMapper.selectBatchIds(contractIds).stream()
                         .collect(Collectors.toMap(SalContract::getId, contract -> contract));
-        Set<Long> customerIds = contracts.values().stream().map(SalContract::getCustomerId)
+        Set<Long> customerIds = java.util.stream.Stream.concat(
+                        contracts.values().stream().map(SalContract::getCustomerId),
+                        records.stream().map(SalPaymentPlan::getCustomerId))
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, CrmCustomer> customers = customerIds.isEmpty()
                 ? Map.of()
@@ -105,8 +113,9 @@ public class ReceivableService {
 
         LocalDate today = LocalDate.now();
         return records.stream().map(plan -> {
-            SalContract contract = contracts.get(plan.getContractId());
-            CrmCustomer customer = contract == null ? null : customers.get(contract.getCustomerId());
+            SalContract contract = plan.getContractId() == null ? null : contracts.get(plan.getContractId());
+            Long customerId = contract == null ? plan.getCustomerId() : contract.getCustomerId();
+            CrmCustomer customer = customerId == null ? null : customers.get(customerId);
             BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
             BigDecimal received = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
             String status;
@@ -119,9 +128,11 @@ public class ReceivableService {
             } else {
                 status = PaymentPlanService.PENDING;
             }
+            String contractCode = contract != null ? contract.getCode()
+                    : (plan.getSourceNo() == null ? "期初应收" : plan.getSourceNo());
+            String contractTitle = contract != null ? contract.getTitle() : "期初应收";
             return new ReceivableView(plan.getId(), plan.getContractId(),
-                    contract == null ? null : contract.getCode(),
-                    contract == null ? null : contract.getTitle(),
+                    contractCode, contractTitle,
                     customer == null ? null : customer.getName(),
                     plan.getSeq(), plan.getPlanDate(), amount, received, amount.subtract(received),
                     status, plan.getRemark());

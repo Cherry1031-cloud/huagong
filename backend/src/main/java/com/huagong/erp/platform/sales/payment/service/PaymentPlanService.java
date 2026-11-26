@@ -56,6 +56,8 @@ public class PaymentPlanService {
 
         SalPaymentPlan plan = new SalPaymentPlan();
         plan.setContractId(contractId);
+        plan.setSourceType("CONTRACT");
+        plan.setCustomerId(contract.getCustomerId());
         plan.setSeq(seq);
         plan.setPlanDate(request.planDate());
         plan.setRatio(request.ratio() == null ? ZERO : request.ratio());
@@ -134,6 +136,8 @@ public class PaymentPlanService {
 
             SalPaymentPlan plan = new SalPaymentPlan();
             plan.setContractId(contract.getId());
+            plan.setSourceType("CONTRACT");
+            plan.setCustomerId(contract.getCustomerId());
             plan.setSeq(i + 1);
             plan.setPlanDate(base.plusDays(DAY_OFFSETS[i]));
             plan.setRatio(new BigDecimal(RATIOS[i]));

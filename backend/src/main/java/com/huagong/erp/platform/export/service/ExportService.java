@@ -307,15 +307,19 @@ public class ExportService {
         LocalDate today = LocalDate.now();
         List<List<Object>> rows = new ArrayList<>();
         for (SalPaymentPlan plan : plans) {
-            SalContract contract = contracts.get(plan.getContractId());
-            CrmCustomer customer = contract == null ? null : customers.get(contract.getCustomerId());
+            SalContract contract = plan.getContractId() == null ? null : contracts.get(plan.getContractId());
+            Long customerId = contract == null ? plan.getCustomerId() : contract.getCustomerId();
+            CrmCustomer customer = customerId == null ? null : customers.get(customerId);
             BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
             BigDecimal received = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
             String effective = receivableStatus(plan, amount, received, today);
             if (StringUtils.hasText(status) && !status.equals(effective)) {
                 continue;
             }
-            rows.add(row(contract == null ? null : contract.getCode(), contract == null ? null : contract.getTitle(),
+            String contractCode = contract != null ? contract.getCode()
+                    : (plan.getSourceNo() == null ? "期初应收" : plan.getSourceNo());
+            String contractTitle = contract != null ? contract.getTitle() : "期初应收";
+            rows.add(row(contractCode, contractTitle,
                     customer == null ? null : customer.getName(), plan.getSeq(), date(plan.getPlanDate()),
                     money(amount), money(received), money(amount.subtract(received)),
                     receivableStatusLabel(effective)));

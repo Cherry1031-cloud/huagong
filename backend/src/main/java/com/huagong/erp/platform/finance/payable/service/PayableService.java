@@ -52,6 +52,7 @@ public class PayableService {
         }
         FinPayable payable = new FinPayable();
         payable.setPurchaseOrderId(order.getId());
+        payable.setSourceType("PURCHASE");
         payable.setOrderCode(order.getCode());
         payable.setSupplierId(order.getSupplierId());
         payable.setTotalAmount(order.getTotalAmount() == null ? ZERO : order.getTotalAmount());

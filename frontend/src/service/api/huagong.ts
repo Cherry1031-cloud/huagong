@@ -1544,7 +1544,13 @@ export interface ImportResult {
   errors: ImportRowError[];
 }
 
-export type ImportType = 'customers' | 'suppliers' | 'products' | 'opening-stocks';
+export type ImportType =
+  | 'customers'
+  | 'suppliers'
+  | 'products'
+  | 'opening-stocks'
+  | 'opening-receivables'
+  | 'opening-payables';
 
 export function importTemplateUrl(type: ImportType) {
   return `${import.meta.env.VITE_SERVICE_BASE_URL}/import/templates/${type}`;

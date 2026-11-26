@@ -6,6 +6,8 @@ import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.dataimport.dto.CustomerImportRow;
 import com.huagong.erp.platform.dataimport.dto.ImportResult;
+import com.huagong.erp.platform.dataimport.dto.OpeningPayableImportRow;
+import com.huagong.erp.platform.dataimport.dto.OpeningReceivableImportRow;
 import com.huagong.erp.platform.dataimport.dto.OpeningStockImportRow;
 import com.huagong.erp.platform.dataimport.dto.ProductImportRow;
 import com.huagong.erp.platform.dataimport.dto.SupplierImportRow;
@@ -57,6 +59,18 @@ public class ImportController {
         writeTemplate(response, OpeningStockImportRow.class, "期初库存导入模板.xlsx");
     }
 
+    @GetMapping("/templates/opening-receivables")
+    @RequiresPermission("fin:receivable:receive")
+    public void openingReceivableTemplate(HttpServletResponse response) throws IOException {
+        writeTemplate(response, OpeningReceivableImportRow.class, "期初应收导入模板.xlsx");
+    }
+
+    @GetMapping("/templates/opening-payables")
+    @RequiresPermission("fin:payable:pay")
+    public void openingPayableTemplate(HttpServletResponse response) throws IOException {
+        writeTemplate(response, OpeningPayableImportRow.class, "期初应付导入模板.xlsx");
+    }
+
     @PostMapping("/customers")
     @AuditLog(module = "import", action = "customers")
     @RequiresPermission("crm:customer:create")
@@ -83,6 +97,20 @@ public class ImportController {
     @RequiresPermission("inv:stockin:create")
     public Result<ImportResult> importOpeningStocks(@RequestParam("file") MultipartFile file) {
         return Result.success(importService.importOpeningStock(file));
+    }
+
+    @PostMapping("/opening-receivables")
+    @AuditLog(module = "import", action = "opening_receivables")
+    @RequiresPermission("fin:receivable:receive")
+    public Result<ImportResult> importOpeningReceivables(@RequestParam("file") MultipartFile file) {
+        return Result.success(importService.importOpeningReceivables(file));
+    }
+
+    @PostMapping("/opening-payables")
+    @AuditLog(module = "import", action = "opening_payables")
+    @RequiresPermission("fin:payable:pay")
+    public Result<ImportResult> importOpeningPayables(@RequestParam("file") MultipartFile file) {
+        return Result.success(importService.importOpeningPayables(file));
     }
 
     private void writeTemplate(HttpServletResponse response, Class<?> head, String filename) throws IOException {

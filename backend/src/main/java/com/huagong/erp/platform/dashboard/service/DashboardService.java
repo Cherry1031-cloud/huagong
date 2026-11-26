@@ -58,7 +58,10 @@ public class DashboardService {
     public DashboardSummary summary() {
         var customerWrapper = Wrappers.<CrmCustomer>lambdaQuery();
         dataScopeService.apply(customerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
-        long customerCount = customerMapper.selectCount(customerWrapper);
+        List<CrmCustomer> visibleCustomers = customerMapper.selectList(customerWrapper);
+        long customerCount = visibleCustomers.size();
+        Set<Long> visibleCustomerIds = visibleCustomers.stream().map(CrmCustomer::getId)
+                .collect(Collectors.toSet());
 
         LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         var newCustomerWrapper = Wrappers.<CrmCustomer>lambdaQuery()
@@ -78,9 +81,20 @@ public class DashboardService {
         Set<Long> contractIds = contracts.stream().map(SalContract::getId).collect(Collectors.toSet());
         BigDecimal receivable = BigDecimal.ZERO;
         BigDecimal overdue = BigDecimal.ZERO;
-        if (!contractIds.isEmpty()) {
+        if (!contractIds.isEmpty() || !visibleCustomerIds.isEmpty()) {
             List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
-                    .in(SalPaymentPlan::getContractId, contractIds));
+                    .and(w -> {
+                        if (!contractIds.isEmpty()) {
+                            w.in(SalPaymentPlan::getContractId, contractIds);
+                            if (!visibleCustomerIds.isEmpty()) {
+                                w.or(x -> x.eq(SalPaymentPlan::getSourceType, "OPENING")
+                                        .in(SalPaymentPlan::getCustomerId, visibleCustomerIds));
+                            }
+                        } else if (!visibleCustomerIds.isEmpty()) {
+                            w.eq(SalPaymentPlan::getSourceType, "OPENING")
+                                    .in(SalPaymentPlan::getCustomerId, visibleCustomerIds);
+                        }
+                    }));
             LocalDate today = LocalDate.now();
             for (SalPaymentPlan plan : plans) {
                 BigDecimal amount = plan.getAmount() == null ? BigDecimal.ZERO : plan.getAmount();
@@ -165,9 +179,24 @@ public class DashboardService {
         BigDecimal overdue30 = BigDecimal.ZERO;
         BigDecimal overdue60 = BigDecimal.ZERO;
         BigDecimal overdue90 = BigDecimal.ZERO;
-        if (!contractIds.isEmpty()) {
+        var insightCustomerWrapper = Wrappers.<CrmCustomer>lambdaQuery();
+        dataScopeService.apply(insightCustomerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
+        Set<Long> visibleCustomerIds = customerMapper.selectList(insightCustomerWrapper).stream()
+                .map(CrmCustomer::getId).collect(Collectors.toSet());
+        if (!contractIds.isEmpty() || !visibleCustomerIds.isEmpty()) {
             List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
-                    .in(SalPaymentPlan::getContractId, contractIds));
+                    .and(w -> {
+                        if (!contractIds.isEmpty()) {
+                            w.in(SalPaymentPlan::getContractId, contractIds);
+                            if (!visibleCustomerIds.isEmpty()) {
+                                w.or(x -> x.eq(SalPaymentPlan::getSourceType, "OPENING")
+                                        .in(SalPaymentPlan::getCustomerId, visibleCustomerIds));
+                            }
+                        } else if (!visibleCustomerIds.isEmpty()) {
+                            w.eq(SalPaymentPlan::getSourceType, "OPENING")
+                                    .in(SalPaymentPlan::getCustomerId, visibleCustomerIds);
+                        }
+                    }));
             LocalDate today = LocalDate.now();
             for (SalPaymentPlan plan : plans) {
                 BigDecimal amount = plan.getAmount() == null ? BigDecimal.ZERO : plan.getAmount();

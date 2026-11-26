@@ -5,6 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { fetchReceivablePage, receivableExportUrl, receiveReceivable } from '@/service/api';
 import type { ReceivableView } from '@/service/api';
+import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
   name: 'FinanceReceivable'
@@ -167,6 +168,7 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <NButton @click="exportData">导出</NButton>
+        <ExcelImport type="opening-receivables" title="期初应收" @success="load" />
       </div>
 
       <NDataTable

@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
 import { fetchPayablePage, fetchPayablePayments, fetchSupplierPage, payableExportUrl, payPayable } from '@/service/api';
 import type { PayableView, PaymentRecordView, Supplier } from '@/service/api';
+import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
   name: 'FinancePayable'
@@ -247,6 +248,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <NButton @click="exportData">导出</NButton>
+        <ExcelImport type="opening-payables" title="期初应付" @success="load" />
       </div>
 
       <NDataTable

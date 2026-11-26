@@ -3,10 +3,14 @@ package com.huagong.erp.platform.dataimport.service;
 import com.alibaba.excel.EasyExcel;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.dataimport.dto.CustomerImportRow;
 import com.huagong.erp.platform.dataimport.dto.ImportError;
 import com.huagong.erp.platform.dataimport.dto.ImportResult;
+import com.huagong.erp.platform.dataimport.dto.OpeningPayableImportRow;
+import com.huagong.erp.platform.dataimport.dto.OpeningReceivableImportRow;
 import com.huagong.erp.platform.dataimport.dto.OpeningStockImportRow;
 import com.huagong.erp.platform.dataimport.dto.ProductImportRow;
 import com.huagong.erp.platform.dataimport.dto.SupplierImportRow;
@@ -18,9 +22,15 @@ import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
 import com.huagong.erp.platform.inventory.stock.service.StockInService;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
+import com.huagong.erp.platform.finance.payable.entity.FinPayable;
+import com.huagong.erp.platform.finance.payable.mapper.FinPayableMapper;
 import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.purchase.supplier.dto.SupplierRequest;
+import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
+import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import com.huagong.erp.platform.purchase.supplier.service.SupplierService;
+import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
+import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +62,10 @@ public class DataImportService {
     private final StockInService stockInService;
     private final InvWarehouseMapper warehouseMapper;
     private final InvProductMapper productMapper;
+    private final CrmCustomerMapper customerMapper;
+    private final PurSupplierMapper supplierLookupMapper;
+    private final SalPaymentPlanMapper paymentPlanMapper;
+    private final FinPayableMapper payableMapper;
 
     @Transactional
     public ImportResult importCustomers(MultipartFile file) {
@@ -295,6 +309,200 @@ public class DataImportService {
                 && trimToNull(row.getProductCode()) == null && trimToNull(row.getProductName()) == null
                 && trimToNull(row.getQuantity()) == null && trimToNull(row.getBatchNo()) == null
                 && trimToNull(row.getProductionDate()) == null && trimToNull(row.getExpiryDate()) == null;
+    }
+
+    @Transactional
+    public ImportResult importOpeningReceivables(MultipartFile file) {
+        List<OpeningReceivableImportRow> rows = read(file, OpeningReceivableImportRow.class);
+        List<ImportError> errors = new ArrayList<>();
+        List<SalPaymentPlan> plans = new ArrayList<>();
+        List<CrmCustomer> customers = customerMapper.selectList(null);
+        Map<String, CrmCustomer> byCode = customers.stream()
+                .filter(item -> item.getCode() != null)
+                .collect(Collectors.toMap(CrmCustomer::getCode, item -> item, (a, b) -> a));
+        Map<String, List<CrmCustomer>> byName = customers.stream()
+                .filter(item -> item.getName() != null)
+                .collect(Collectors.groupingBy(CrmCustomer::getName));
+
+        int total = 0;
+        int rowNo = 1;
+        for (OpeningReceivableImportRow row : rows) {
+            rowNo++;
+            if (isBlankOpeningReceivable(row)) {
+                continue;
+            }
+            total++;
+            int before = errors.size();
+            CrmCustomer customer = resolveCustomer(row.getCustomerCode(), row.getCustomerName(),
+                    byCode, byName, rowNo, errors);
+            BigDecimal amount = decimal(row.getAmount(), "应收金额", rowNo, errors);
+            BigDecimal received = decimal(row.getReceivedAmount(), "已收金额", rowNo, errors);
+            if (amount == null) {
+                errors.add(new ImportError(rowNo, "应收金额不能为空"));
+            } else if (amount.signum() <= 0) {
+                errors.add(new ImportError(rowNo, "应收金额必须大于 0"));
+            }
+            if (received != null && amount != null && received.compareTo(amount) > 0) {
+                errors.add(new ImportError(rowNo, "已收金额不能大于应收金额"));
+            }
+            LocalDate dueDate = date(row.getDueDate(), "到期日期", rowNo, errors);
+            String sourceNo = optional(row.getSourceNo(), "原合同编号", 50, rowNo, errors);
+            String remark = optional(row.getRemark(), "备注", 500, rowNo, errors);
+            if (errors.size() == before && customer != null && amount != null) {
+                BigDecimal settled = received == null ? BigDecimal.ZERO : received;
+                SalPaymentPlan plan = new SalPaymentPlan();
+                plan.setContractId(null);
+                plan.setSourceType("OPENING");
+                plan.setCustomerId(customer.getId());
+                plan.setSourceNo(sourceNo);
+                plan.setSeq(1);
+                plan.setPlanDate(dueDate == null ? LocalDate.now() : dueDate);
+                plan.setRatio(BigDecimal.ZERO);
+                plan.setAmount(amount);
+                plan.setReceivedAmount(settled);
+                plan.setStatus(settled.compareTo(amount) >= 0 ? "PAID"
+                        : settled.signum() > 0 ? "PARTIAL" : "PENDING");
+                plan.setRemark(remark == null ? "期初应收导入" : "期初应收导入：" + remark);
+                plans.add(plan);
+            }
+        }
+        if (!errors.isEmpty()) {
+            return new ImportResult(total, 0, errors);
+        }
+        plans.forEach(paymentPlanMapper::insert);
+        return new ImportResult(total, plans.size(), List.of());
+    }
+
+    @Transactional
+    public ImportResult importOpeningPayables(MultipartFile file) {
+        List<OpeningPayableImportRow> rows = read(file, OpeningPayableImportRow.class);
+        List<ImportError> errors = new ArrayList<>();
+        List<FinPayable> payables = new ArrayList<>();
+        List<PurSupplier> suppliers = supplierLookupMapper.selectList(null);
+        Map<String, PurSupplier> byCode = suppliers.stream()
+                .filter(item -> item.getCode() != null)
+                .collect(Collectors.toMap(PurSupplier::getCode, item -> item, (a, b) -> a));
+        Map<String, List<PurSupplier>> byName = suppliers.stream()
+                .filter(item -> item.getName() != null)
+                .collect(Collectors.groupingBy(PurSupplier::getName));
+
+        int total = 0;
+        int rowNo = 1;
+        String batch = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+                .format(java.time.LocalDateTime.now());
+        for (OpeningPayableImportRow row : rows) {
+            rowNo++;
+            if (isBlankOpeningPayable(row)) {
+                continue;
+            }
+            total++;
+            int before = errors.size();
+            PurSupplier supplier = resolveSupplier(row.getSupplierCode(), row.getSupplierName(),
+                    byCode, byName, rowNo, errors);
+            BigDecimal amount = decimal(row.getAmount(), "应付金额", rowNo, errors);
+            BigDecimal paid = decimal(row.getPaidAmount(), "已付金额", rowNo, errors);
+            if (amount == null) {
+                errors.add(new ImportError(rowNo, "应付金额不能为空"));
+            } else if (amount.signum() <= 0) {
+                errors.add(new ImportError(rowNo, "应付金额必须大于 0"));
+            }
+            if (paid != null && amount != null && paid.compareTo(amount) > 0) {
+                errors.add(new ImportError(rowNo, "已付金额不能大于应付金额"));
+            }
+            LocalDate dueDate = date(row.getDueDate(), "到期日期", rowNo, errors);
+            String sourceNo = optional(row.getSourceNo(), "原采购单号", 50, rowNo, errors);
+            String remark = optional(row.getRemark(), "备注", 500, rowNo, errors);
+            if (errors.size() == before && supplier != null && amount != null) {
+                BigDecimal settled = paid == null ? BigDecimal.ZERO : paid;
+                FinPayable payable = new FinPayable();
+                payable.setPurchaseOrderId(null);
+                payable.setSourceType("OPENING");
+                payable.setOrderCode(sourceNo == null ? "QC-" + batch + "-" + rowNo : sourceNo);
+                payable.setSupplierId(supplier.getId());
+                payable.setTotalAmount(amount);
+                payable.setPaidAmount(settled);
+                payable.setDueDate(dueDate == null ? LocalDate.now().plusDays(30) : dueDate);
+                payable.setStatus(settled.compareTo(amount) >= 0 ? "PAID"
+                        : settled.signum() > 0 ? "PARTIAL" : "UNPAID");
+                payable.setRemark(remark == null ? "期初应付导入" : "期初应付导入：" + remark);
+                payables.add(payable);
+            }
+        }
+        if (!errors.isEmpty()) {
+            return new ImportResult(total, 0, errors);
+        }
+        payables.forEach(payableMapper::insert);
+        return new ImportResult(total, payables.size(), List.of());
+    }
+
+    private CrmCustomer resolveCustomer(String code, String name, Map<String, CrmCustomer> byCode,
+                                        Map<String, List<CrmCustomer>> byName, int rowNo,
+                                        List<ImportError> errors) {
+        String resolvedCode = trimToNull(code);
+        String resolvedName = trimToNull(name);
+        if (resolvedCode != null) {
+            CrmCustomer customer = byCode.get(resolvedCode);
+            if (customer == null) {
+                errors.add(new ImportError(rowNo, "客户编码不存在：" + resolvedCode));
+            }
+            return customer;
+        }
+        if (resolvedName == null) {
+            errors.add(new ImportError(rowNo, "客户编码或客户名称至少填写一个"));
+            return null;
+        }
+        List<CrmCustomer> matches = byName.get(resolvedName);
+        if (matches == null || matches.isEmpty()) {
+            errors.add(new ImportError(rowNo, "客户名称不存在：" + resolvedName));
+            return null;
+        }
+        if (matches.size() > 1) {
+            errors.add(new ImportError(rowNo, "客户名称不唯一，请填写客户编码"));
+            return null;
+        }
+        return matches.get(0);
+    }
+
+    private PurSupplier resolveSupplier(String code, String name, Map<String, PurSupplier> byCode,
+                                        Map<String, List<PurSupplier>> byName, int rowNo,
+                                        List<ImportError> errors) {
+        String resolvedCode = trimToNull(code);
+        String resolvedName = trimToNull(name);
+        if (resolvedCode != null) {
+            PurSupplier supplier = byCode.get(resolvedCode);
+            if (supplier == null) {
+                errors.add(new ImportError(rowNo, "供应商编码不存在：" + resolvedCode));
+            }
+            return supplier;
+        }
+        if (resolvedName == null) {
+            errors.add(new ImportError(rowNo, "供应商编码或供应商名称至少填写一个"));
+            return null;
+        }
+        List<PurSupplier> matches = byName.get(resolvedName);
+        if (matches == null || matches.isEmpty()) {
+            errors.add(new ImportError(rowNo, "供应商名称不存在：" + resolvedName));
+            return null;
+        }
+        if (matches.size() > 1) {
+            errors.add(new ImportError(rowNo, "供应商名称不唯一，请填写供应商编码"));
+            return null;
+        }
+        return matches.get(0);
+    }
+
+    private boolean isBlankOpeningReceivable(OpeningReceivableImportRow row) {
+        return trimToNull(row.getCustomerCode()) == null && trimToNull(row.getCustomerName()) == null
+                && trimToNull(row.getSourceNo()) == null && trimToNull(row.getAmount()) == null
+                && trimToNull(row.getReceivedAmount()) == null && trimToNull(row.getDueDate()) == null
+                && trimToNull(row.getRemark()) == null;
+    }
+
+    private boolean isBlankOpeningPayable(OpeningPayableImportRow row) {
+        return trimToNull(row.getSupplierCode()) == null && trimToNull(row.getSupplierName()) == null
+                && trimToNull(row.getSourceNo()) == null && trimToNull(row.getAmount()) == null
+                && trimToNull(row.getPaidAmount()) == null && trimToNull(row.getDueDate()) == null
+                && trimToNull(row.getRemark()) == null;
     }
 
     private <T> List<T> read(MultipartFile file, Class<T> head) {

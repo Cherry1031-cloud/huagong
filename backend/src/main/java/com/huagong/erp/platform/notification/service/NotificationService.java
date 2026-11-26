@@ -133,7 +133,9 @@ public class NotificationService {
                 ? Map.of()
                 : contractMapper.selectBatchIds(contractIds).stream()
                         .collect(Collectors.toMap(SalContract::getId, contract -> contract));
-        Set<Long> customerIds = contracts.values().stream().map(SalContract::getCustomerId)
+        Set<Long> customerIds = java.util.stream.Stream.concat(
+                        contracts.values().stream().map(SalContract::getCustomerId),
+                        plans.stream().map(SalPaymentPlan::getCustomerId))
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, CrmCustomer> customers = customerIds.isEmpty()
                 ? Map.of()
@@ -146,11 +148,13 @@ public class NotificationService {
             if (remaining.signum() <= 0) {
                 continue;
             }
-            SalContract contract = contracts.get(plan.getContractId());
-            CrmCustomer customer = contract == null ? null : customers.get(contract.getCustomerId());
+            SalContract contract = plan.getContractId() == null ? null : contracts.get(plan.getContractId());
+            Long customerId = contract == null ? plan.getCustomerId() : contract.getCustomerId();
+            CrmCustomer customer = customerId == null ? null : customers.get(customerId);
             long days = ChronoUnit.DAYS.between(plan.getPlanDate(), today);
-            String title = "应收逾期：" + (contract == null ? "合同" : contract.getCode())
-                    + " 第 " + plan.getSeq() + " 期";
+            String reference = contract != null ? contract.getCode()
+                    : (plan.getSourceNo() == null ? "期初应收" : plan.getSourceNo());
+            String title = "应收逾期：" + reference + " 第 " + plan.getSeq() + " 期";
             String content = "客户 " + (customer == null ? "-" : customer.getName())
                     + " 应于 " + plan.getPlanDate() + " 收款 " + money(remaining)
                     + " 元，已逾期 " + days + " 天";
