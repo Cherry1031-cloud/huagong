@@ -18,7 +18,21 @@ public class HrPayroll extends BaseEntity {
 
     private BigDecimal baseSalary;
 
+    private BigDecimal standardDays;
+
+    private BigDecimal attendanceDays;
+
+    private BigDecimal attendanceDeduction;
+
     private BigDecimal commissionAmount;
+
+    private BigDecimal socialInsurance;
+
+    private BigDecimal housingFund;
+
+    private BigDecimal incomeTax;
+
+    private BigDecimal grossAmount;
 
     private BigDecimal bonusAmount;
 

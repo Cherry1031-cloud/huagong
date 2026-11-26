@@ -135,7 +135,8 @@ class PerformanceTest {
         assertThat(payroll).isNotNull();
         assertThat(payroll.path("baseSalary").decimalValue()).isEqualByComparingTo("5000");
         assertThat(payroll.path("commissionAmount").decimalValue()).isEqualByComparingTo("12");
-        assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("5012");
+        assertThat(payroll.path("incomeTax").decimalValue()).isEqualByComparingTo("0.36");
+        assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("5011.64");
         String payrollId = payroll.path("id").asText();
 
         mvc.perform(put("/api/v1/performance/payrolls/" + payrollId)
@@ -148,11 +149,12 @@ class PerformanceTest {
                 .andExpect(jsonPath("$.code").value("0000"));
 
         JsonNode updated = payroll(payrollId, period);
-        assertThat(updated.path("netAmount").decimalValue()).isEqualByComparingTo("5062");
+        assertThat(updated.path("incomeTax").decimalValue()).isEqualByComparingTo("3.36");
+        assertThat(updated.path("netAmount").decimalValue()).isEqualByComparingTo("5058.64");
 
         JsonNode detail = getJson("/api/v1/performance/payrolls/" + payrollId).path("data");
         assertThat(detail.path("period").asText()).isEqualTo(period);
-        assertThat(detail.path("netAmount").decimalValue()).isEqualByComparingTo("5062");
+        assertThat(detail.path("netAmount").decimalValue()).isEqualByComparingTo("5058.64");
         assertThat(detail.path("realName").asText()).isEqualTo("系统管理员");
 
         mvc.perform(post("/api/v1/performance/payrolls/" + payrollId + "/pay")
@@ -165,7 +167,7 @@ class PerformanceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("period", period))))
                 .andExpect(jsonPath("$.data").value(0));
-        assertThat(payroll(payrollId, period).path("netAmount").decimalValue()).isEqualByComparingTo("5062");
+        assertThat(payroll(payrollId, period).path("netAmount").decimalValue()).isEqualByComparingTo("5058.64");
 
         mvc.perform(put("/api/v1/performance/payrolls/" + payrollId)
                         .header(AUTH, "Bearer " + token)

@@ -50,11 +50,16 @@ const columns: DataTableColumns<PayrollView> = [
     minWidth: 160,
     render: row => `${row.realName || ''}${row.realName ? ' / ' : ''}${row.username || '-'}`
   },
-  { title: '基本工资', key: 'baseSalary', width: 120, render: row => money(row.baseSalary) },
-  { title: '提成', key: 'commissionAmount', width: 110, render: row => money(row.commissionAmount) },
-  { title: '奖金', key: 'bonusAmount', width: 100, render: row => money(row.bonusAmount) },
-  { title: '扣款', key: 'deductionAmount', width: 100, render: row => money(row.deductionAmount) },
-  { title: '实发工资', key: 'netAmount', width: 130, render: row => money(row.netAmount) },
+  { title: '基本工资', key: 'baseSalary', width: 110, render: row => money(row.baseSalary) },
+  { title: '考勤扣款', key: 'attendanceDeduction', width: 110, render: row => money(row.attendanceDeduction) },
+  { title: '提成', key: 'commissionAmount', width: 100, render: row => money(row.commissionAmount) },
+  { title: '社保', key: 'socialInsurance', width: 100, render: row => money(row.socialInsurance) },
+  { title: '公积金', key: 'housingFund', width: 100, render: row => money(row.housingFund) },
+  { title: '个税', key: 'incomeTax', width: 100, render: row => money(row.incomeTax) },
+  { title: '应发合计', key: 'grossAmount', width: 110, render: row => money(row.grossAmount) },
+  { title: '奖金', key: 'bonusAmount', width: 90, render: row => money(row.bonusAmount) },
+  { title: '其他扣款', key: 'deductionAmount', width: 100, render: row => money(row.deductionAmount) },
+  { title: '实发工资', key: 'netAmount', width: 120, render: row => money(row.netAmount) },
   {
     title: '状态',
     key: 'status',
@@ -118,12 +123,48 @@ const saving = ref(false);
 const form = reactive<PayrollForm>({ id: '', bonusAmount: 0, deductionAmount: 0, remark: '' });
 const editTarget = ref<PayrollView | null>(null);
 
-const previewNet = computed(() => {
+function calcTax(taxable: number) {
+  if (taxable <= 0) return 0;
+  const brackets = [
+    [3000, 0.03, 0],
+    [12000, 0.1, 210],
+    [25000, 0.2, 1410],
+    [35000, 0.25, 2660],
+    [55000, 0.3, 4410],
+    [80000, 0.35, 7160],
+    [Infinity, 0.45, 15160]
+  ] as const;
+  const [, rate, quick] = brackets.find(([limit]) => taxable <= limit) || brackets[brackets.length - 1];
+  return Math.max(0, taxable * rate - quick);
+}
+
+const previewTax = computed(() => {
   if (!editTarget.value) return 0;
-  return (
+  const gross =
     Number(editTarget.value.baseSalary || 0) +
     Number(editTarget.value.commissionAmount || 0) +
-    Number(form.bonusAmount || 0) -
+    Number(form.bonusAmount || 0);
+  const taxable =
+    gross -
+    Number(editTarget.value.attendanceDeduction || 0) -
+    Number(editTarget.value.socialInsurance || 0) -
+    Number(editTarget.value.housingFund || 0) -
+    5000;
+  return calcTax(taxable);
+});
+
+const previewNet = computed(() => {
+  if (!editTarget.value) return 0;
+  const gross =
+    Number(editTarget.value.baseSalary || 0) +
+    Number(editTarget.value.commissionAmount || 0) +
+    Number(form.bonusAmount || 0);
+  return (
+    gross -
+    Number(editTarget.value.attendanceDeduction || 0) -
+    Number(editTarget.value.socialInsurance || 0) -
+    Number(editTarget.value.housingFund || 0) -
+    previewTax.value -
     Number(form.deductionAmount || 0)
   );
 });
@@ -247,7 +288,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1300"
+        :scroll-x="1900"
       />
 
       <div class="mt-16px flex justify-end">
@@ -271,14 +312,23 @@ onMounted(load);
         <NFormItem label="基本工资">
           <span>{{ money(editTarget?.baseSalary) }}</span>
         </NFormItem>
+        <NFormItem label="考勤扣款">
+          <span>-{{ money(editTarget?.attendanceDeduction) }}</span>
+        </NFormItem>
         <NFormItem label="提成">
           <span>{{ money(editTarget?.commissionAmount) }}</span>
+        </NFormItem>
+        <NFormItem label="社保/公积金">
+          <span>-{{ money(editTarget?.socialInsurance) }} / -{{ money(editTarget?.housingFund) }}</span>
         </NFormItem>
         <NFormItem label="奖金">
           <NInputNumber v-model:value="form.bonusAmount" class="w-full" :min="0" :precision="2" />
         </NFormItem>
-        <NFormItem label="扣款">
+        <NFormItem label="其他扣款">
           <NInputNumber v-model:value="form.deductionAmount" class="w-full" :min="0" :precision="2" />
+        </NFormItem>
+        <NFormItem label="个税（预估）">
+          <span>-{{ money(previewTax) }}</span>
         </NFormItem>
         <NFormItem label="实发工资">
           <span class="font-500">{{ money(previewNet) }}</span>

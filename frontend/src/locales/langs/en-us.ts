@@ -288,6 +288,7 @@ const local: App.I18n.Schema = {
     performance_commission: 'Commissions',
     performance_salary: 'Employee Salaries',
     performance_payroll: 'Payroll',
+    performance_attendance: 'Attendance',
     finance: 'Finance',
     finance_receivable: 'Receivables',
     finance_payable: 'Payables',

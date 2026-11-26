@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -107,6 +108,10 @@ public class SalaryConfigService {
     private void apply(HrSalaryConfig config, SalaryRequest request) {
         config.setUserId(request.userId());
         config.setBaseSalary(request.baseSalary());
+        config.setSocialBase(nz(request.socialBase()));
+        config.setSocialRate(nz(request.socialRate()));
+        config.setFundBase(nz(request.fundBase()));
+        config.setFundRate(nz(request.fundRate()));
         config.setStatus(request.status() == null ? 1 : request.status());
         config.setRemark(request.remark());
     }
@@ -126,7 +131,13 @@ public class SalaryConfigService {
             return new SalaryView(config.getId(), config.getUserId(),
                     user == null ? null : user.getUsername(),
                     user == null ? null : user.getRealName(),
-                    config.getBaseSalary(), config.getStatus(), config.getRemark(), config.getCreatedAt());
+                    config.getBaseSalary(), config.getSocialBase(), config.getSocialRate(),
+                    config.getFundBase(), config.getFundRate(), config.getStatus(),
+                    config.getRemark(), config.getCreatedAt());
         }).toList();
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

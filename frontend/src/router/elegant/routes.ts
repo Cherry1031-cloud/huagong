@@ -607,6 +607,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'performance_attendance',
+        path: '/performance/attendance',
+        component: 'view.performance_attendance',
+        meta: {
+          title: 'performance_attendance',
+          i18nKey: 'route.performance_attendance'
+        }
+      },
+      {
         name: 'performance_commission',
         path: '/performance/commission',
         component: 'view.performance_commission',

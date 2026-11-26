@@ -12,6 +12,10 @@ public record SalaryView(
         String username,
         String realName,
         BigDecimal baseSalary,
+        BigDecimal socialBase,
+        BigDecimal socialRate,
+        BigDecimal fundBase,
+        BigDecimal fundRate,
         Integer status,
         String remark,
         LocalDateTime createdAt

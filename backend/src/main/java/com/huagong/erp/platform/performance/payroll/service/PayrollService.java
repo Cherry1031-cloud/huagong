@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.performance.attendance.entity.HrAttendance;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceService;
 import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.performance.payroll.dto.PayrollQuery;
 import com.huagong.erp.platform.performance.payroll.dto.PayrollUpdateRequest;
@@ -40,6 +42,8 @@ public class PayrollService {
     private final HrPayrollMapper payrollMapper;
     private final SalaryConfigService salaryConfigService;
     private final CommissionService commissionService;
+    private final AttendanceService attendanceService;
+    private final IncomeTaxService incomeTaxService;
     private final SysUserMapper userMapper;
 
     @Transactional
@@ -56,21 +60,18 @@ public class PayrollService {
             }
             BigDecimal commission = money(commissionService.sumByUserAndPeriod(config.getUserId(), period));
             BigDecimal base = money(config.getBaseSalary());
+            HrAttendance attendance = attendanceService.find(period, config.getUserId());
             if (payroll == null) {
                 payroll = new HrPayroll();
                 payroll.setPeriod(period);
                 payroll.setUserId(config.getUserId());
-                payroll.setBaseSalary(base);
-                payroll.setCommissionAmount(commission);
                 payroll.setBonusAmount(ZERO);
                 payroll.setDeductionAmount(ZERO);
-                payroll.setNetAmount(base.add(commission));
                 payroll.setStatus(DRAFT);
+                applyGenerated(payroll, config, attendance, base, commission);
                 payrollMapper.insert(payroll);
             } else {
-                payroll.setBaseSalary(base);
-                payroll.setCommissionAmount(commission);
-                payroll.setNetAmount(net(base, commission, payroll.getBonusAmount(), payroll.getDeductionAmount()));
+                applyGenerated(payroll, config, attendance, base, commission);
                 payrollMapper.updateById(payroll);
             }
             changed++;
@@ -116,7 +117,7 @@ public class PayrollService {
         BigDecimal deduction = request.deductionAmount() == null ? ZERO : request.deductionAmount();
         payroll.setBonusAmount(bonus);
         payroll.setDeductionAmount(deduction);
-        payroll.setNetAmount(net(payroll.getBaseSalary(), payroll.getCommissionAmount(), bonus, deduction));
+        recalculate(payroll);
         if (request.remark() != null) {
             payroll.setRemark(request.remark());
         }
@@ -133,8 +134,58 @@ public class PayrollService {
         payrollMapper.updateById(payroll);
     }
 
-    private BigDecimal net(BigDecimal base, BigDecimal commission, BigDecimal bonus, BigDecimal deduction) {
-        return money(base).add(money(commission)).add(money(bonus)).subtract(money(deduction));
+    private void applyGenerated(HrPayroll payroll, HrSalaryConfig config, HrAttendance attendance,
+                                BigDecimal base, BigDecimal commission) {
+        BigDecimal standard = attendance == null || attendance.getStandardDays() == null
+                ? new BigDecimal("21.75") : attendance.getStandardDays();
+        BigDecimal actual = attendance == null || attendance.getAttendanceDays() == null
+                ? standard : attendance.getAttendanceDays();
+        BigDecimal absent = attendance == null || attendance.getAbsentDays() == null
+                ? BigDecimal.ZERO : attendance.getAbsentDays();
+
+        BigDecimal attendanceDeduction = standard.signum() > 0
+                ? base.divide(standard, 4, RoundingMode.HALF_UP).multiply(absent)
+                        .setScale(2, RoundingMode.HALF_UP)
+                : ZERO;
+        BigDecimal social = money2(nz(config.getSocialBase()).multiply(nz(config.getSocialRate())));
+        BigDecimal fund = money2(nz(config.getFundBase()).multiply(nz(config.getFundRate())));
+
+        payroll.setBaseSalary(base);
+        payroll.setStandardDays(standard);
+        payroll.setAttendanceDays(actual);
+        payroll.setAttendanceDeduction(attendanceDeduction);
+        payroll.setCommissionAmount(commission);
+        payroll.setSocialInsurance(social);
+        payroll.setHousingFund(fund);
+        recalculate(payroll);
+    }
+
+    private void recalculate(HrPayroll payroll) {
+        BigDecimal base = money(payroll.getBaseSalary());
+        BigDecimal commission = money(payroll.getCommissionAmount());
+        BigDecimal bonus = money(payroll.getBonusAmount());
+        BigDecimal attendanceDeduction = money(payroll.getAttendanceDeduction());
+        BigDecimal social = money(payroll.getSocialInsurance());
+        BigDecimal fund = money(payroll.getHousingFund());
+        BigDecimal otherDeduction = money(payroll.getDeductionAmount());
+
+        BigDecimal gross = base.add(commission).add(bonus);
+        BigDecimal taxableGross = gross.subtract(attendanceDeduction);
+        BigDecimal tax = incomeTaxService.monthlyTax(taxableGross, social, fund);
+        BigDecimal net = gross.subtract(attendanceDeduction).subtract(social).subtract(fund)
+                .subtract(tax).subtract(otherDeduction);
+
+        payroll.setGrossAmount(money(gross));
+        payroll.setIncomeTax(tax);
+        payroll.setNetAmount(money(net));
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private static BigDecimal money2(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal money(BigDecimal value) {
@@ -153,9 +204,11 @@ public class PayrollService {
         return new PayrollView(payroll.getId(), payroll.getPeriod(), payroll.getUserId(),
                 user == null ? null : user.getUsername(),
                 user == null ? null : user.getRealName(),
-                payroll.getBaseSalary(), payroll.getCommissionAmount(), payroll.getBonusAmount(),
-                payroll.getDeductionAmount(), payroll.getNetAmount(), payroll.getStatus(),
-                payroll.getRemark(), payroll.getCreatedAt());
+                payroll.getBaseSalary(), payroll.getStandardDays(), payroll.getAttendanceDays(),
+                payroll.getAttendanceDeduction(), payroll.getCommissionAmount(),
+                payroll.getSocialInsurance(), payroll.getHousingFund(), payroll.getIncomeTax(),
+                payroll.getGrossAmount(), payroll.getBonusAmount(), payroll.getDeductionAmount(),
+                payroll.getNetAmount(), payroll.getStatus(), payroll.getRemark(), payroll.getCreatedAt());
     }
 
     private List<PayrollView> toViews(List<HrPayroll> records) {

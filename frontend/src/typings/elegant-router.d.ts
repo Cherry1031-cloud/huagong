@@ -89,6 +89,7 @@ declare module "@elegant-router/types" {
     "multi-menu_second_child": "/multi-menu/second/child";
     "multi-menu_second_child_home": "/multi-menu/second/child/home";
     "performance": "/performance";
+    "performance_attendance": "/performance/attendance";
     "performance_commission": "/performance/commission";
     "performance_commission_rule": "/performance/commission/rule";
     "performance_payroll": "/performance/payroll";
@@ -264,6 +265,7 @@ declare module "@elegant-router/types" {
     | "manage_user"
     | "multi-menu_first_child"
     | "multi-menu_second_child_home"
+    | "performance_attendance"
     | "performance_commission"
     | "performance_commission_rule"
     | "performance_payroll"

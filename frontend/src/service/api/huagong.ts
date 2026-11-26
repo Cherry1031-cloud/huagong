@@ -1453,6 +1453,10 @@ export interface SalaryView {
   username: string | null;
   realName: string | null;
   baseSalary: number;
+  socialBase: number;
+  socialRate: number;
+  fundBase: number;
+  fundRate: number;
   status: number;
   remark: string | null;
   createdAt: string;
@@ -1461,6 +1465,10 @@ export interface SalaryView {
 export interface SalaryPayload {
   userId: string;
   baseSalary: number;
+  socialBase?: number;
+  socialRate?: number;
+  fundBase?: number;
+  fundRate?: number;
   status?: number;
   remark?: string | null;
 }
@@ -1488,7 +1496,14 @@ export interface PayrollView {
   username: string | null;
   realName: string | null;
   baseSalary: number;
+  standardDays: number;
+  attendanceDays: number;
+  attendanceDeduction: number;
   commissionAmount: number;
+  socialInsurance: number;
+  housingFund: number;
+  incomeTax: number;
+  grossAmount: number;
   bonusAmount: number;
   deductionAmount: number;
   netAmount: number;
@@ -2367,4 +2382,54 @@ export function submitExpense(id: string) {
 
 export function payExpense(id: string) {
   return request<void>({ url: `/finance/expenses/${id}/pay`, method: 'post' });
+}
+
+export interface AttendancePayload {
+  userId: string;
+  period: string;
+  standardDays?: number;
+  attendanceDays?: number;
+  leaveDays?: number;
+  absentDays?: number;
+  overtimeHours?: number;
+  lateCount?: number;
+  remark?: string | null;
+}
+
+export interface AttendanceView {
+  id: string;
+  period: string;
+  userId: string;
+  username: string | null;
+  realName: string | null;
+  standardDays: number;
+  attendanceDays: number;
+  leaveDays: number;
+  absentDays: number;
+  overtimeHours: number;
+  lateCount: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchAttendancePage(params: {
+  current: number;
+  size: number;
+  period?: string;
+  keyword?: string;
+  userId?: string;
+}) {
+  return request<PageResult<AttendanceView>>({ url: '/hr/attendance', method: 'get', params });
+}
+
+export function createAttendance(data: AttendancePayload) {
+  return request<string>({ url: '/hr/attendance', method: 'post', data });
+}
+
+export function updateAttendance(id: string, data: AttendancePayload) {
+  return request<void>({ url: `/hr/attendance/${id}`, method: 'put', data });
+}
+
+export function deleteAttendance(id: string) {
+  return request<void>({ url: `/hr/attendance/${id}`, method: 'delete' });
 }

@@ -37,7 +37,19 @@ const columns: DataTableColumns<SalaryView> = [
     minWidth: 180,
     render: row => `${row.realName || ''}${row.realName ? ' / ' : ''}${row.username || '-'}`
   },
-  { title: '基本工资', key: 'baseSalary', width: 140, render: row => money(row.baseSalary) },
+  { title: '基本工资', key: 'baseSalary', width: 130, render: row => money(row.baseSalary) },
+  {
+    title: '社保',
+    key: 'social',
+    width: 160,
+    render: row => `${money(row.socialBase)} × ${(Number(row.socialRate || 0) * 100).toFixed(2)}%`
+  },
+  {
+    title: '公积金',
+    key: 'fund',
+    width: 160,
+    render: row => `${money(row.fundBase)} × ${(Number(row.fundRate || 0) * 100).toFixed(2)}%`
+  },
   {
     title: '状态',
     key: 'status',
@@ -83,12 +95,26 @@ interface SalaryForm {
   id: string;
   userId: string | null;
   baseSalary: number;
+  socialBase: number;
+  socialRatePercent: number;
+  fundBase: number;
+  fundRatePercent: number;
   status: number;
   remark: string;
 }
 
 function emptyForm(): SalaryForm {
-  return { id: '', userId: null, baseSalary: 0, status: 1, remark: '' };
+  return {
+    id: '',
+    userId: null,
+    baseSalary: 0,
+    socialBase: 0,
+    socialRatePercent: 0,
+    fundBase: 0,
+    fundRatePercent: 0,
+    status: 1,
+    remark: ''
+  };
 }
 
 const showModal = ref(false);
@@ -151,6 +177,10 @@ function openEdit(row: SalaryView) {
     id: row.id,
     userId: row.userId,
     baseSalary: Number(row.baseSalary || 0),
+    socialBase: Number(row.socialBase || 0),
+    socialRatePercent: Number(row.socialRate || 0) * 100,
+    fundBase: Number(row.fundBase || 0),
+    fundRatePercent: Number(row.fundRate || 0) * 100,
     status: row.status,
     remark: row.remark || ''
   });
@@ -166,6 +196,10 @@ async function submit() {
   const payload: SalaryPayload = {
     userId: form.userId,
     baseSalary: form.baseSalary,
+    socialBase: Number(form.socialBase || 0),
+    socialRate: Number(form.socialRatePercent || 0) / 100,
+    fundBase: Number(form.fundBase || 0),
+    fundRate: Number(form.fundRatePercent || 0) / 100,
     status: form.status,
     remark: form.remark || null
   };
@@ -214,7 +248,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="900"
+        :scroll-x="1100"
       />
 
       <div class="mt-16px flex justify-end">
@@ -238,6 +272,28 @@ onMounted(async () => {
         <NFormItem label="基本工资" required>
           <NInputNumber v-model:value="form.baseSalary" class="w-full" :min="0" :precision="2" />
         </NFormItem>
+        <NGrid :cols="2" :x-gap="12">
+          <NGi>
+            <NFormItem label="社保基数">
+              <NInputNumber v-model:value="form.socialBase" class="w-full" :min="0" :precision="2" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="社保比例%">
+              <NInputNumber v-model:value="form.socialRatePercent" class="w-full" :min="0" :max="100" :precision="2" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="公积金基数">
+              <NInputNumber v-model:value="form.fundBase" class="w-full" :min="0" :precision="2" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="公积金比例%">
+              <NInputNumber v-model:value="form.fundRatePercent" class="w-full" :min="0" :max="100" :precision="2" />
+            </NFormItem>
+          </NGi>
+        </NGrid>
         <NFormItem label="状态"><NSelect v-model:value="form.status" :options="statusOptions" /></NFormItem>
         <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
       </NForm>

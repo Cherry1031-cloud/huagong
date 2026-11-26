@@ -466,18 +466,43 @@ function print() {
               </tr>
               <tr>
                 <td class="text-center">2</td>
+                <td>考勤扣款（{{ payroll.attendanceDays }}/{{ payroll.standardDays }} 天）</td>
+                <td class="text-right">-{{ money(payroll.attendanceDeduction) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">3</td>
                 <td>绩效提成</td>
                 <td class="text-right">{{ money(payroll.commissionAmount) }}</td>
               </tr>
               <tr>
-                <td class="text-center">3</td>
+                <td class="text-center">4</td>
                 <td>奖金</td>
                 <td class="text-right">{{ money(payroll.bonusAmount) }}</td>
               </tr>
               <tr>
-                <td class="text-center">4</td>
-                <td>扣款</td>
+                <td class="text-center">5</td>
+                <td>社保个人部分</td>
+                <td class="text-right">-{{ money(payroll.socialInsurance) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">6</td>
+                <td>公积金个人部分</td>
+                <td class="text-right">-{{ money(payroll.housingFund) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">7</td>
+                <td>个人所得税</td>
+                <td class="text-right">-{{ money(payroll.incomeTax) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">8</td>
+                <td>其他扣款</td>
                 <td class="text-right">-{{ money(payroll.deductionAmount) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">9</td>
+                <td>应发合计</td>
+                <td class="text-right">{{ money(payroll.grossAmount) }}</td>
               </tr>
               <tr>
                 <td class="text-center"></td>

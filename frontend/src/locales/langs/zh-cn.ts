@@ -284,6 +284,7 @@ const local: App.I18n.Schema = {
     performance_commission: '提成明细',
     performance_salary: '员工薪资',
     performance_payroll: '工资单',
+    performance_attendance: '考勤管理',
     finance: '财务管理',
     finance_receivable: '应收管理',
     finance_payable: '应付管理',

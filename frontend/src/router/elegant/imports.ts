@@ -59,6 +59,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   manage_user: () => import("@/views/manage/user/index.vue"),
   "multi-menu_first_child": () => import("@/views/multi-menu/first_child/index.vue"),
   "multi-menu_second_child_home": () => import("@/views/multi-menu/second_child_home/index.vue"),
+  performance_attendance: () => import("@/views/performance/attendance/index.vue"),
   performance_commission: () => import("@/views/performance/commission/index.vue"),
   performance_commission_rule: () => import("@/views/performance/commission_rule/index.vue"),
   performance_payroll: () => import("@/views/performance/payroll/index.vue"),

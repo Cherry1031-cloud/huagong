@@ -394,12 +394,16 @@ public class ExportService {
             SysUser user = users.get(item.getUserId());
             return row(item.getPeriod(),
                     user == null ? null : (user.getRealName() == null ? user.getUsername() : user.getRealName()),
-                    money(item.getBaseSalary()), money(item.getCommissionAmount()), money(item.getBonusAmount()),
+                    money(item.getBaseSalary()), money(item.getAttendanceDeduction()),
+                    money(item.getCommissionAmount()), money(item.getSocialInsurance()),
+                    money(item.getHousingFund()), money(item.getIncomeTax()),
+                    money(item.getGrossAmount()), money(item.getBonusAmount()),
                     money(item.getDeductionAmount()), money(item.getNetAmount()),
                     "DRAFT".equals(item.getStatus()) ? "待发放" : "已发放");
         }).toList();
         ExcelExportUtil.write(response, "工资单-" + period + ".xlsx",
-                List.of("月份", "员工", "基本工资", "提成", "奖金", "扣款", "实发工资", "状态"), rows);
+                List.of("月份", "员工", "基本工资", "考勤扣款", "提成", "社保", "公积金", "个税",
+                        "应发合计", "奖金", "其他扣款", "实发工资", "状态"), rows);
     }
 
     private <T> void applyStockQuery(LambdaQueryWrapper<T> wrapper, StockQuery query,
