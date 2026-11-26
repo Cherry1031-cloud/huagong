@@ -1,0 +1,180 @@
+package com.huagong.erp.platform.crm.followup.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageParam;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.auth.security.DataScopeService;
+import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.crm.customer.entity.CrmContact;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmContactMapper;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.crm.customer.service.CustomerService;
+import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
+import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
+import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
+import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
+import com.huagong.erp.platform.dept.entity.SysDept;
+import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class FollowUpService {
+
+    private final CrmFollowUpMapper followUpMapper;
+    private final CustomerService customerService;
+    private final CrmCustomerMapper customerMapper;
+    private final CrmContactMapper contactMapper;
+    private final SysUserMapper userMapper;
+    private final SysDeptMapper deptMapper;
+    private final DataScopeService dataScopeService;
+
+    public PageResult<FollowUpView> pageByCustomer(Long customerId, PageParam query) {
+        customerService.assertVisible(customerId);
+        var wrapper = Wrappers.<CrmFollowUp>lambdaQuery().eq(CrmFollowUp::getCustomerId, customerId);
+        dataScopeService.apply(wrapper, CrmFollowUp::getDeptId, CrmFollowUp::getOwnerId);
+        wrapper.orderByDesc(CrmFollowUp::getCreatedAt).orderByDesc(CrmFollowUp::getId);
+
+        Page<CrmFollowUp> page = followUpMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public PageResult<FollowUpView> reminders(String scope, PageParam query) {
+        LoginUser user = CurrentUser.require();
+        var wrapper = Wrappers.<CrmFollowUp>lambdaQuery()
+                .eq(CrmFollowUp::getOwnerId, user.id())
+                .isNotNull(CrmFollowUp::getNextTime);
+
+        if ("TODAY".equalsIgnoreCase(scope)) {
+            LocalDateTime start = LocalDate.now().atStartOfDay();
+            wrapper.ge(CrmFollowUp::getNextTime, start)
+                    .lt(CrmFollowUp::getNextTime, start.plusDays(1));
+        } else if ("OVERDUE".equalsIgnoreCase(scope)) {
+            wrapper.lt(CrmFollowUp::getNextTime, LocalDateTime.now());
+        }
+
+        wrapper.orderByAsc(CrmFollowUp::getNextTime).orderByDesc(CrmFollowUp::getId);
+        Page<CrmFollowUp> page = followUpMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    @Transactional
+    public Long create(FollowUpRequest request) {
+        customerService.assertVisible(request.customerId());
+        validateContact(request.customerId(), request.contactId());
+        LoginUser owner = CurrentUser.require();
+
+        CrmFollowUp followUp = new CrmFollowUp();
+        followUp.setCustomerId(request.customerId());
+        followUp.setContactId(request.contactId());
+        followUp.setType(request.type());
+        followUp.setContent(request.content());
+        followUp.setNextTime(request.nextTime());
+        followUp.setOwnerId(owner.id());
+        followUp.setDeptId(owner.deptId());
+        followUpMapper.insert(followUp);
+        return followUp.getId();
+    }
+
+    @Transactional
+    public void update(Long id, FollowUpRequest request) {
+        CrmFollowUp followUp = requireVisible(id);
+        validateContact(followUp.getCustomerId(), request.contactId());
+        followUp.setContactId(request.contactId());
+        followUp.setType(request.type());
+        followUp.setContent(request.content());
+        followUp.setNextTime(request.nextTime());
+        followUpMapper.updateById(followUp);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        requireVisible(id);
+        followUpMapper.deleteById(id);
+    }
+
+    private void validateContact(Long customerId, Long contactId) {
+        if (contactId == null) {
+            return;
+        }
+        CrmContact contact = contactMapper.selectOne(Wrappers.<CrmContact>lambdaQuery()
+                .eq(CrmContact::getId, contactId)
+                .eq(CrmContact::getCustomerId, customerId));
+        if (contact == null) {
+            throw BizException.badRequest("联系人不属于该客户");
+        }
+    }
+
+    private CrmFollowUp requireVisible(Long id) {
+        var wrapper = Wrappers.<CrmFollowUp>lambdaQuery().eq(CrmFollowUp::getId, id);
+        dataScopeService.apply(wrapper, CrmFollowUp::getDeptId, CrmFollowUp::getOwnerId);
+        CrmFollowUp followUp = followUpMapper.selectOne(wrapper);
+        if (followUp == null) {
+            throw BizException.notFound("跟进记录不存在或无权访问");
+        }
+        return followUp;
+    }
+
+    private List<FollowUpView> toViews(List<CrmFollowUp> followUps) {
+        if (followUps.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> customerIds = followUps.stream().map(CrmFollowUp::getCustomerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> customerNames = customerIds.isEmpty()
+                ? Map.of()
+                : customerMapper.selectBatchIds(customerIds).stream()
+                        .collect(Collectors.toMap(CrmCustomer::getId, CrmCustomer::getName));
+        Set<Long> contactIds = followUps.stream().map(CrmFollowUp::getContactId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> contactNames = contactIds.isEmpty()
+                ? Map.of()
+                : contactMapper.selectBatchIds(contactIds).stream()
+                        .collect(Collectors.toMap(CrmContact::getId, CrmContact::getName));
+        Set<Long> ownerIds = followUps.stream().map(CrmFollowUp::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> ownerNames = ownerIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(ownerIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName()) ? user.getRealName() : user.getUsername()));
+        Set<Long> deptIds = followUps.stream().map(CrmFollowUp::getDeptId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> deptNames = deptIds.isEmpty()
+                ? Map.of()
+                : deptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getId, SysDept::getName));
+
+        return followUps.stream().map(followUp -> new FollowUpView(
+                followUp.getId(),
+                followUp.getCustomerId(),
+                customerNames.get(followUp.getCustomerId()),
+                followUp.getContactId(),
+                followUp.getContactId() == null ? null : contactNames.get(followUp.getContactId()),
+                followUp.getType(),
+                followUp.getContent(),
+                followUp.getNextTime(),
+                followUp.getOwnerId(),
+                followUp.getOwnerId() == null ? null : ownerNames.get(followUp.getOwnerId()),
+                followUp.getDeptId(),
+                followUp.getDeptId() == null ? null : deptNames.get(followUp.getDeptId()),
+                followUp.getCreatedAt())).toList();
+    }
+}

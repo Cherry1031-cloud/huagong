@@ -500,3 +500,55 @@ export function updateContact(customerId: string, contactId: string, data: Conta
 export function deleteContact(customerId: string, contactId: string) {
   return request<void>({ url: `/crm/customers/${customerId}/contacts/${contactId}`, method: 'delete' });
 }
+
+export interface FollowUpView {
+  id: string;
+  customerId: string;
+  customerName: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  type: string | null;
+  content: string;
+  nextTime: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  createdAt: string;
+}
+
+export interface FollowUpPayload {
+  customerId: string;
+  contactId?: string | null;
+  type?: string | null;
+  content: string;
+  nextTime?: string | null;
+}
+
+export function fetchCustomerFollowUps(customerId: string, params: { current: number; size: number }) {
+  return request<PageResult<FollowUpView>>({
+    url: `/crm/customers/${customerId}/follow-ups`,
+    method: 'get',
+    params
+  });
+}
+
+export function fetchFollowUpReminders(scope: 'TODAY' | 'OVERDUE', params: { current: number; size: number }) {
+  return request<PageResult<FollowUpView>>({
+    url: '/crm/follow-ups/reminders',
+    method: 'get',
+    params: { ...params, scope }
+  });
+}
+
+export function createFollowUp(data: FollowUpPayload) {
+  return request<string>({ url: '/crm/follow-ups', method: 'post', data });
+}
+
+export function updateFollowUp(id: string, data: FollowUpPayload) {
+  return request<void>({ url: `/crm/follow-ups/${id}`, method: 'put', data });
+}
+
+export function deleteFollowUp(id: string) {
+  return request<void>({ url: `/crm/follow-ups/${id}`, method: 'delete' });
+}

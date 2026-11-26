@@ -2,17 +2,27 @@
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
+import dayjs from 'dayjs';
 import {
   createContact,
   createCustomer,
+  createFollowUp,
   deleteContact,
   deleteCustomer,
   fetchContacts,
+  fetchCustomerFollowUps,
   fetchCustomerPage,
   updateContact,
   updateCustomer
 } from '@/service/api';
-import type { Contact, ContactPayload, CustomerPayload, CustomerView } from '@/service/api';
+import type {
+  Contact,
+  ContactPayload,
+  CustomerPayload,
+  CustomerView,
+  FollowUpPayload,
+  FollowUpView
+} from '@/service/api';
 
 defineOptions({
   name: 'CrmCustomer'
@@ -181,6 +191,28 @@ const drawerVisible = ref(false);
 const currentCustomer = ref<CustomerView | null>(null);
 const contacts = ref<Contact[]>([]);
 const contactLoading = ref(false);
+
+const followUps = ref<FollowUpView[]>([]);
+const followUpLoading = ref(false);
+const followUpModal = ref(false);
+const followUpSaving = ref(false);
+const followUpForm = reactive({
+  type: 'PHONE',
+  content: '',
+  nextTime: null as number | null
+});
+
+const followUpTypeLabels: Record<string, string> = {
+  PHONE: '电话',
+  VISIT: '拜访',
+  WECHAT: '微信',
+  EMAIL: '邮件',
+  OTHER: '其他'
+};
+const followUpTypeOptions: SelectOption[] = Object.entries(followUpTypeLabels).map(([value, label]) => ({
+  label,
+  value
+}));
 
 const contactModal = ref(false);
 const editingContact = ref(false);
@@ -357,7 +389,45 @@ async function remove(row: CustomerView) {
 async function openDetail(row: CustomerView) {
   currentCustomer.value = row;
   drawerVisible.value = true;
-  await loadContacts(row.id);
+  await Promise.all([loadContacts(row.id), loadFollowUps(row.id)]);
+}
+
+async function loadFollowUps(customerId: string) {
+  followUpLoading.value = true;
+  const { data, error } = await fetchCustomerFollowUps(customerId, { current: 1, size: 50 });
+  if (!error && data) {
+    followUps.value = data.records;
+  }
+  followUpLoading.value = false;
+}
+
+function openCreateFollowUp() {
+  followUpForm.type = 'PHONE';
+  followUpForm.content = '';
+  followUpForm.nextTime = null;
+  followUpModal.value = true;
+}
+
+async function submitFollowUp() {
+  if (!currentCustomer.value || !followUpForm.content.trim()) {
+    message.error('跟进内容必填');
+    return;
+  }
+  followUpSaving.value = true;
+  const payload: FollowUpPayload = {
+    customerId: currentCustomer.value.id,
+    type: followUpForm.type,
+    content: followUpForm.content,
+    nextTime: followUpForm.nextTime ? dayjs(followUpForm.nextTime).format('YYYY-MM-DD HH:mm:ss') : null
+  };
+  const res = await createFollowUp(payload);
+  followUpSaving.value = false;
+  if (res.error) {
+    return;
+  }
+  message.success('跟进已记录');
+  followUpModal.value = false;
+  await loadFollowUps(currentCustomer.value.id);
 }
 
 async function loadContacts(customerId: string) {
@@ -556,6 +626,23 @@ onMounted(load);
         </NDescriptions>
 
         <div class="mb-12px mt-20px flex items-center justify-between">
+          <div class="text-16px font-500">跟进记录</div>
+          <NButton type="primary" size="small" @click="openCreateFollowUp">新增跟进</NButton>
+        </div>
+        <NSpin :show="followUpLoading">
+          <NTimeline v-if="followUps.length">
+            <NTimelineItem v-for="item in followUps" :key="item.id" :time="formatTime(item.createdAt)">
+              <div class="font-500">
+                {{ followUpTypeLabels[item.type || ''] || '跟进' }} · {{ item.ownerName || '-' }}
+              </div>
+              <div class="mt-4px whitespace-pre-wrap">{{ item.content }}</div>
+              <div v-if="item.nextTime" class="mt-4px text-12px text-#888">下次跟进：{{ item.nextTime }}</div>
+            </NTimelineItem>
+          </NTimeline>
+          <NEmpty v-else description="暂无跟进记录" />
+        </NSpin>
+
+        <div class="mb-12px mt-20px flex items-center justify-between">
           <div class="text-16px font-500">联系人</div>
           <NButton type="primary" size="small" @click="openCreateContact">新增联系人</NButton>
         </div>
@@ -610,6 +697,26 @@ onMounted(load);
         <div class="flex justify-end gap-12px">
           <NButton @click="contactModal = false">取消</NButton>
           <NButton type="primary" :loading="contactSaving" @click="submitContact">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="followUpModal" preset="card" title="新增跟进" style="width: 520px">
+      <NForm label-placement="left" label-width="90">
+        <NFormItem label="跟进方式">
+          <NSelect v-model:value="followUpForm.type" :options="followUpTypeOptions" />
+        </NFormItem>
+        <NFormItem label="跟进内容" required>
+          <NInput v-model:value="followUpForm.content" type="textarea" :rows="4" />
+        </NFormItem>
+        <NFormItem label="下次跟进">
+          <NDatePicker v-model:value="followUpForm.nextTime" type="datetime" clearable class="w-full" />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="followUpModal = false">取消</NButton>
+          <NButton type="primary" :loading="followUpSaving" @click="submitFollowUp">保存</NButton>
         </div>
       </template>
     </NModal>

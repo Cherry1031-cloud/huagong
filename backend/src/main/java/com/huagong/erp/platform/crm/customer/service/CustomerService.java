@@ -159,6 +159,10 @@ public class CustomerService {
                 .eq(CrmContact::getCustomerId, customerId));
     }
 
+    public void assertVisible(Long customerId) {
+        requireVisible(customerId);
+    }
+
     private CrmCustomer requireVisible(Long id) {
         var wrapper = Wrappers.<CrmCustomer>lambdaQuery().eq(CrmCustomer::getId, id);
         dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);

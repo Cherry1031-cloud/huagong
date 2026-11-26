@@ -41,6 +41,7 @@ declare module "@elegant-router/types" {
     "alova_scenes": "/alova/scenes";
     "crm": "/crm";
     "crm_customer": "/crm/customer";
+    "crm_followup": "/crm/followup";
     "function": "/function";
     "function_hide-child": "/function/hide-child";
     "function_hide-child_one": "/function/hide-child/one";
@@ -189,6 +190,7 @@ declare module "@elegant-router/types" {
     | "alova_request"
     | "alova_scenes"
     | "crm_customer"
+    | "crm_followup"
     | "function_hide-child_one"
     | "function_hide-child_three"
     | "function_hide-child_two"

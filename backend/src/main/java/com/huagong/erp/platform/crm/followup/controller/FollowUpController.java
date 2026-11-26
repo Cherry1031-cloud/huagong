@@ -1,0 +1,62 @@
+package com.huagong.erp.platform.crm.followup.controller;
+
+import com.huagong.erp.common.api.PageParam;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
+import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
+import com.huagong.erp.platform.crm.followup.service.FollowUpService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/crm")
+@RequiredArgsConstructor
+public class FollowUpController {
+
+    private final FollowUpService followUpService;
+
+    @GetMapping("/customers/{customerId}/follow-ups")
+    @RequiresPermission("crm:followup:query")
+    public Result<PageResult<FollowUpView>> pageByCustomer(@PathVariable Long customerId,
+                                                           @Valid PageParam query) {
+        return Result.success(followUpService.pageByCustomer(customerId, query));
+    }
+
+    @GetMapping("/follow-ups/reminders")
+    @RequiresPermission("crm:followup:query")
+    public Result<PageResult<FollowUpView>> reminders(@RequestParam(defaultValue = "TODAY") String scope,
+                                                      @Valid PageParam query) {
+        return Result.success(followUpService.reminders(scope, query));
+    }
+
+    @PostMapping("/follow-ups")
+    @RequiresPermission("crm:followup:create")
+    public Result<String> create(@Valid @RequestBody FollowUpRequest request) {
+        return Result.success(String.valueOf(followUpService.create(request)));
+    }
+
+    @PutMapping("/follow-ups/{id}")
+    @RequiresPermission("crm:followup:update")
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody FollowUpRequest request) {
+        followUpService.update(id, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/follow-ups/{id}")
+    @RequiresPermission("crm:followup:delete")
+    public Result<Void> delete(@PathVariable Long id) {
+        followUpService.delete(id);
+        return Result.success();
+    }
+}
