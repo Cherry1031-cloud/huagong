@@ -42,6 +42,9 @@ declare module "@elegant-router/types" {
     "crm": "/crm";
     "crm_customer": "/crm/customer";
     "crm_followup": "/crm/followup";
+    "finance": "/finance";
+    "finance_payable": "/finance/payable";
+    "finance_receivable": "/finance/receivable";
     "function": "/function";
     "function_hide-child": "/function/hide-child";
     "function_hide-child_one": "/function/hide-child/one";
@@ -168,6 +171,7 @@ declare module "@elegant-router/types" {
     | "about"
     | "alova"
     | "crm"
+    | "finance"
     | "function"
     | "home"
     | "iframe-page"
@@ -208,6 +212,8 @@ declare module "@elegant-router/types" {
     | "alova_scenes"
     | "crm_customer"
     | "crm_followup"
+    | "finance_payable"
+    | "finance_receivable"
     | "function_hide-child_one"
     | "function_hide-child_three"
     | "function_hide-child_two"

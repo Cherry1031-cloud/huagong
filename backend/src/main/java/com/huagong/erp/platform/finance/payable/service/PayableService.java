@@ -1,0 +1,173 @@
+package com.huagong.erp.platform.finance.payable.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.finance.payable.dto.PayableQuery;
+import com.huagong.erp.platform.finance.payable.dto.PayableView;
+import com.huagong.erp.platform.finance.payable.dto.PaymentRecordView;
+import com.huagong.erp.platform.finance.payable.dto.PaymentRequest;
+import com.huagong.erp.platform.finance.payable.entity.FinPayable;
+import com.huagong.erp.platform.finance.payable.entity.FinPaymentRecord;
+import com.huagong.erp.platform.finance.payable.mapper.FinPayableMapper;
+import com.huagong.erp.platform.finance.payable.mapper.FinPaymentRecordMapper;
+import com.huagong.erp.platform.purchase.order.entity.PurOrder;
+import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
+import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class PayableService {
+
+    public static final String UNPAID = "UNPAID";
+    public static final String PARTIAL = "PARTIAL";
+    public static final String PAID = "PAID";
+    public static final String OVERDUE = "OVERDUE";
+
+    private static final BigDecimal ZERO = new BigDecimal("0.0000");
+
+    private final FinPayableMapper payableMapper;
+    private final FinPaymentRecordMapper recordMapper;
+    private final PurSupplierMapper supplierMapper;
+
+    @Transactional
+    public void createForOrder(PurOrder order) {
+        Long count = payableMapper.selectCount(Wrappers.<FinPayable>lambdaQuery()
+                .eq(FinPayable::getPurchaseOrderId, order.getId()));
+        if (count != null && count > 0) {
+            return;
+        }
+        FinPayable payable = new FinPayable();
+        payable.setPurchaseOrderId(order.getId());
+        payable.setOrderCode(order.getCode());
+        payable.setSupplierId(order.getSupplierId());
+        payable.setTotalAmount(order.getTotalAmount() == null ? ZERO : order.getTotalAmount());
+        payable.setPaidAmount(ZERO);
+        LocalDate due = order.getExpectedDate();
+        if (due == null) {
+            LocalDate base = order.getOrderDate() == null ? LocalDate.now() : order.getOrderDate();
+            due = base.plusDays(30);
+        }
+        payable.setDueDate(due);
+        payable.setStatus(UNPAID);
+        payable.setRemark("采购入库自动生成");
+        payableMapper.insert(payable);
+    }
+
+    public PageResult<PayableView> page(PayableQuery query) {
+        var wrapper = Wrappers.<FinPayable>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(FinPayable::getOrderCode, keyword).or().like(FinPayable::getRemark, keyword));
+        }
+        if (query.getSupplierId() != null) {
+            wrapper.eq(FinPayable::getSupplierId, query.getSupplierId());
+        }
+        LocalDate today = LocalDate.now();
+        if (PAID.equals(query.getStatus())) {
+            wrapper.eq(FinPayable::getStatus, PAID);
+        } else if (OVERDUE.equals(query.getStatus())) {
+            wrapper.ne(FinPayable::getStatus, PAID)
+                    .isNotNull(FinPayable::getDueDate)
+                    .lt(FinPayable::getDueDate, today);
+        } else if (UNPAID.equals(query.getStatus()) || PARTIAL.equals(query.getStatus())) {
+            wrapper.eq(FinPayable::getStatus, query.getStatus())
+                    .and(w -> w.isNull(FinPayable::getDueDate).or().ge(FinPayable::getDueDate, today));
+        }
+        wrapper.orderByAsc(FinPayable::getStatus).orderByAsc(FinPayable::getDueDate)
+                .orderByDesc(FinPayable::getId);
+
+        Page<FinPayable> page = payableMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public List<PaymentRecordView> payments(Long id) {
+        require(id);
+        return recordMapper.selectList(Wrappers.<FinPaymentRecord>lambdaQuery()
+                        .eq(FinPaymentRecord::getPayableId, id)
+                        .orderByDesc(FinPaymentRecord::getPayDate)
+                        .orderByDesc(FinPaymentRecord::getId))
+                .stream()
+                .map(record -> new PaymentRecordView(record.getId(), record.getAmount(), record.getPayDate(),
+                        record.getMethod(), record.getRemark(), record.getCreatedAt()))
+                .toList();
+    }
+
+    @Transactional
+    public void pay(Long id, PaymentRequest request) {
+        FinPayable payable = require(id);
+        if (PAID.equals(payable.getStatus())) {
+            throw BizException.conflict("该应付账款已付清");
+        }
+        BigDecimal total = payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount();
+        BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
+        BigDecimal outstanding = total.subtract(paid);
+        if (request.amount().compareTo(outstanding) > 0) {
+            throw BizException.badRequest("付款金额超过未付金额");
+        }
+
+        FinPaymentRecord record = new FinPaymentRecord();
+        record.setPayableId(id);
+        record.setAmount(request.amount());
+        record.setPayDate(request.payDate() == null ? LocalDate.now() : request.payDate());
+        record.setMethod(StringUtils.hasText(request.method()) ? request.method() : "BANK");
+        record.setRemark(request.remark());
+        recordMapper.insert(record);
+
+        BigDecimal newPaid = paid.add(request.amount());
+        payable.setPaidAmount(newPaid);
+        payable.setStatus(newPaid.compareTo(total) >= 0 ? PAID : PARTIAL);
+        payableMapper.updateById(payable);
+    }
+
+    private FinPayable require(Long id) {
+        FinPayable payable = payableMapper.selectById(id);
+        if (payable == null) {
+            throw BizException.notFound("应付账款不存在");
+        }
+        return payable;
+    }
+
+    private List<PayableView> toViews(List<FinPayable> records) {
+        if (records.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> supplierIds = records.stream().map(FinPayable::getSupplierId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, PurSupplier> suppliers = supplierIds.isEmpty()
+                ? Map.of()
+                : supplierMapper.selectBatchIds(supplierIds).stream()
+                        .collect(Collectors.toMap(PurSupplier::getId, supplier -> supplier));
+        LocalDate today = LocalDate.now();
+        return records.stream().map(payable -> {
+            PurSupplier supplier = suppliers.get(payable.getSupplierId());
+            BigDecimal total = payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount();
+            BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
+            String status;
+            if (PAID.equals(payable.getStatus())) {
+                status = PAID;
+            } else if (payable.getDueDate() != null && payable.getDueDate().isBefore(today)) {
+                status = OVERDUE;
+            } else {
+                status = payable.getStatus();
+            }
+            return new PayableView(payable.getId(), payable.getPurchaseOrderId(), payable.getOrderCode(),
+                    payable.getSupplierId(), supplier == null ? null : supplier.getName(),
+                    total, paid, total.subtract(paid), payable.getDueDate(), status,
+                    payable.getRemark(), payable.getCreatedAt());
+        }).toList();
+    }
+}

@@ -114,6 +114,35 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'finance',
+    path: '/finance',
+    component: 'layout.base',
+    meta: {
+      title: 'finance',
+      i18nKey: 'route.finance'
+    },
+    children: [
+      {
+        name: 'finance_payable',
+        path: '/finance/payable',
+        component: 'view.finance_payable',
+        meta: {
+          title: 'finance_payable',
+          i18nKey: 'route.finance_payable'
+        }
+      },
+      {
+        name: 'finance_receivable',
+        path: '/finance/receivable',
+        component: 'view.finance_receivable',
+        meta: {
+          title: 'finance_receivable',
+          i18nKey: 'route.finance_receivable'
+        }
+      }
+    ]
+  },
+  {
     name: 'function',
     path: '/function',
     component: 'layout.base',

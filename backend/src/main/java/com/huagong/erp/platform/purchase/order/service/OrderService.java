@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.finance.payable.service.PayableService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
@@ -48,6 +49,7 @@ public class OrderService {
     private final InvProductMapper productMapper;
     private final NumberRuleService numberRuleService;
     private final StockInService stockInService;
+    private final PayableService payableService;
 
     public PageResult<OrderView> page(OrderQuery query) {
         var wrapper = Wrappers.<PurOrder>lambdaQuery();
@@ -162,6 +164,7 @@ public class OrderService {
         order.setStockInId(stockInId);
         order.setStockInCode(stockIn.code());
         orderMapper.updateById(order);
+        payableService.createForOrder(order);
         return stockIn.code();
     }
 

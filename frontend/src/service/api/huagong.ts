@@ -1275,3 +1275,84 @@ export function receiveOrder(id: string, warehouseId: string) {
 export function cancelOrder(id: string) {
   return request<void>({ url: `/purchase/orders/${id}/cancel`, method: 'post' });
 }
+
+export interface ReceivableView {
+  id: string;
+  contractId: string;
+  contractCode: string | null;
+  contractTitle: string | null;
+  customerName: string | null;
+  seq: number;
+  planDate: string | null;
+  amount: number;
+  receivedAmount: number;
+  outstandingAmount: number;
+  status: string;
+  remark: string | null;
+}
+
+export interface ReceivableQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  status?: string;
+}
+
+export function fetchReceivablePage(params: ReceivableQueryParams) {
+  return request<PageResult<ReceivableView>>({ url: '/finance/receivables', method: 'get', params });
+}
+
+export function receiveReceivable(id: string, data: { amount: number; remark?: string | null }) {
+  return request<void>({ url: `/finance/receivables/${id}/receive`, method: 'post', data });
+}
+
+export interface PayableView {
+  id: string;
+  purchaseOrderId: string;
+  orderCode: string;
+  supplierId: string;
+  supplierName: string | null;
+  totalAmount: number;
+  paidAmount: number;
+  outstandingAmount: number;
+  dueDate: string | null;
+  status: string;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface PaymentRecordView {
+  id: string;
+  amount: number;
+  payDate: string | null;
+  method: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface PayableQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  supplierId?: string;
+  status?: string;
+}
+
+export interface PayablePaymentPayload {
+  amount: number;
+  payDate?: string | null;
+  method?: string | null;
+  remark?: string | null;
+}
+
+export function fetchPayablePage(params: PayableQueryParams) {
+  return request<PageResult<PayableView>>({ url: '/finance/payables', method: 'get', params });
+}
+
+export function fetchPayablePayments(id: string) {
+  return request<PaymentRecordView[]>({ url: `/finance/payables/${id}/payments`, method: 'get' });
+}
+
+export function payPayable(id: string, data: PayablePaymentPayload) {
+  return request<void>({ url: `/finance/payables/${id}/payments`, method: 'post', data });
+}
