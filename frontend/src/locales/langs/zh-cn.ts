@@ -289,6 +289,7 @@ const local: App.I18n.Schema = {
     purchase: '采购管理',
     purchase_supplier: '供应商',
     purchase_order: '采购订单',
+    purchase_return: '采购退货',
     inventory: '库存管理',
     inventory_batch: '批次库存',
     inventory_product: '产品列表',

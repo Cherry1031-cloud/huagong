@@ -1219,6 +1219,7 @@ export interface OrderItemView {
   productName: string;
   unit: string | null;
   quantity: number;
+  receivedQuantity: number;
   unitPrice: number;
   amount: number;
   remark: string | null;
@@ -1273,8 +1274,12 @@ export function confirmOrder(id: string) {
   return request<void>({ url: `/purchase/orders/${id}/confirm`, method: 'post' });
 }
 
-export function receiveOrder(id: string, warehouseId: string) {
-  return request<string>({ url: `/purchase/orders/${id}/receive`, method: 'post', data: { warehouseId } });
+export function receiveOrder(id: string, warehouseId: string, items?: { orderItemId: string; quantity: number }[]) {
+  return request<string>({
+    url: `/purchase/orders/${id}/receive`,
+    method: 'post',
+    data: { warehouseId, items }
+  });
 }
 
 export function cancelOrder(id: string) {
@@ -1846,4 +1851,79 @@ export function fetchSupplierStatement(id: string, params: { from?: string; to?:
     method: 'get',
     params
   });
+}
+
+export interface ReturnItemPayload {
+  productId: string;
+  quantity: number;
+  unitPrice?: number | null;
+  remark?: string | null;
+}
+
+export interface ReturnPayload {
+  supplierId: string;
+  purchaseOrderId?: string | null;
+  warehouseId: string;
+  returnDate?: string | null;
+  remark?: string | null;
+  items: ReturnItemPayload[];
+}
+
+export interface ReturnItemView {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  remark: string | null;
+}
+
+export interface ReturnView {
+  id: string;
+  code: string;
+  supplierId: string;
+  supplierName: string | null;
+  purchaseOrderId: string | null;
+  purchaseOrderCode: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  returnDate: string | null;
+  status: string;
+  totalQuantity: number;
+  totalAmount: number;
+  remark: string | null;
+  createdAt: string;
+  items: ReturnItemView[];
+}
+
+export function fetchReturnPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  supplierId?: string;
+  status?: string;
+}) {
+  return request<PageResult<ReturnView>>({ url: '/purchase/returns', method: 'get', params });
+}
+
+export function fetchReturn(id: string) {
+  return request<ReturnView>({ url: `/purchase/returns/${id}`, method: 'get' });
+}
+
+export function createReturn(data: ReturnPayload) {
+  return request<string>({ url: '/purchase/returns', method: 'post', data });
+}
+
+export function updateReturn(id: string, data: ReturnPayload) {
+  return request<void>({ url: `/purchase/returns/${id}`, method: 'put', data });
+}
+
+export function deleteReturn(id: string) {
+  return request<void>({ url: `/purchase/returns/${id}`, method: 'delete' });
+}
+
+export function confirmReturn(id: string) {
+  return request<void>({ url: `/purchase/returns/${id}/confirm`, method: 'post' });
 }

@@ -52,28 +52,38 @@ public class PayableService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public void createForOrder(PurOrder order) {
-        Long count = payableMapper.selectCount(Wrappers.<FinPayable>lambdaQuery()
-                .eq(FinPayable::getPurchaseOrderId, order.getId()));
-        if (count != null && count > 0) {
+    public void addForReceipt(PurOrder order, BigDecimal receiptAmount) {
+        if (receiptAmount == null || receiptAmount.signum() <= 0) {
             return;
         }
-        FinPayable payable = new FinPayable();
-        payable.setPurchaseOrderId(order.getId());
-        payable.setSourceType("PURCHASE");
-        payable.setOrderCode(order.getCode());
-        payable.setSupplierId(order.getSupplierId());
-        payable.setTotalAmount(order.getTotalAmount() == null ? ZERO : order.getTotalAmount());
-        payable.setPaidAmount(ZERO);
-        LocalDate due = order.getExpectedDate();
-        if (due == null) {
-            LocalDate base = order.getOrderDate() == null ? LocalDate.now() : order.getOrderDate();
-            due = base.plusDays(30);
+        FinPayable payable = payableMapper.selectOne(Wrappers.<FinPayable>lambdaQuery()
+                .eq(FinPayable::getPurchaseOrderId, order.getId())
+                .last("limit 1"));
+        if (payable == null) {
+            payable = new FinPayable();
+            payable.setPurchaseOrderId(order.getId());
+            payable.setSourceType("PURCHASE");
+            payable.setOrderCode(order.getCode());
+            payable.setSupplierId(order.getSupplierId());
+            payable.setTotalAmount(receiptAmount);
+            payable.setPaidAmount(ZERO);
+            LocalDate due = order.getExpectedDate();
+            if (due == null) {
+                LocalDate base = order.getOrderDate() == null ? LocalDate.now() : order.getOrderDate();
+                due = base.plusDays(30);
+            }
+            payable.setDueDate(due);
+            payable.setStatus(UNPAID);
+            payable.setRemark("采购入库自动生成");
+            payableMapper.insert(payable);
+            return;
         }
-        payable.setDueDate(due);
-        payable.setStatus(UNPAID);
-        payable.setRemark("采购入库自动生成");
-        payableMapper.insert(payable);
+        BigDecimal total = (payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount()).add(receiptAmount);
+        BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
+        payable.setTotalAmount(total);
+        payable.setStatus(paid.compareTo(total) >= 0 ? PAID
+                : paid.signum() > 0 ? PARTIAL : UNPAID);
+        payableMapper.updateById(payable);
     }
 
     public PageResult<PayableView> page(PayableQuery query) {

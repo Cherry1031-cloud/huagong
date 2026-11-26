@@ -84,7 +84,7 @@ public class OrderController {
     @AuditLog(module = "purchase_order", action = "receive")
     @RequiresPermission("pur:order:receive")
     public Result<String> receive(@PathVariable Long id, @Valid @RequestBody ReceiveRequest request) {
-        return Result.success(orderService.receive(id, request.warehouseId()));
+        return Result.success(orderService.receive(id, request));
     }
 
     @PostMapping("/{id}/cancel")

@@ -19,6 +19,8 @@ import com.huagong.erp.platform.purchase.order.dto.OrderItemView;
 import com.huagong.erp.platform.purchase.order.dto.OrderQuery;
 import com.huagong.erp.platform.purchase.order.dto.OrderRequest;
 import com.huagong.erp.platform.purchase.order.dto.OrderView;
+import com.huagong.erp.platform.purchase.order.dto.ReceiveItemRequest;
+import com.huagong.erp.platform.purchase.order.dto.ReceiveRequest;
 import com.huagong.erp.platform.purchase.order.entity.PurOrder;
 import com.huagong.erp.platform.purchase.order.entity.PurOrderItem;
 import com.huagong.erp.platform.purchase.order.mapper.PurOrderItemMapper;
@@ -35,7 +37,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +48,7 @@ public class OrderService {
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
     public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
+    public static final String PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED";
     public static final String RECEIVED = "RECEIVED";
     public static final String CANCELLED = "CANCELLED";
 
@@ -160,6 +165,9 @@ public class OrderService {
         if (PENDING_APPROVAL.equals(order.getStatus())) {
             throw BizException.conflict("审批中的采购订单不能取消");
         }
+        if (PARTIALLY_RECEIVED.equals(order.getStatus())) {
+            throw BizException.conflict("已部分入库的采购订单不能取消");
+        }
         if (RECEIVED.equals(order.getStatus()) || CANCELLED.equals(order.getStatus())) {
             throw BizException.conflict("当前状态不能取消");
         }
@@ -168,29 +176,69 @@ public class OrderService {
     }
 
     @Transactional
-    public String receive(Long id, Long warehouseId) {
+    public String receive(Long id, ReceiveRequest request) {
         PurOrder order = require(id);
-        if (!CONFIRMED.equals(order.getStatus())) {
-            throw BizException.conflict("只有已确认的采购订单可以入库");
+        if (!CONFIRMED.equals(order.getStatus()) && !PARTIALLY_RECEIVED.equals(order.getStatus())) {
+            throw BizException.conflict("当前采购订单状态不允许入库");
         }
         List<PurOrderItem> items = loadItems(id);
         if (items.isEmpty()) {
             throw BizException.conflict("采购订单没有明细，无法入库");
         }
-        List<StockItemRequest> stockItems = items.stream()
-                .map(item -> new StockItemRequest(item.getProductId(), item.getQuantity(), item.getUnitPrice(),
-                        null, null, null, "采购入库"))
-                .toList();
+        Map<Long, PurOrderItem> byId = new HashMap<>();
+        items.forEach(item -> byId.put(item.getId(), item));
+
+        boolean explicit = request.items() != null && !request.items().isEmpty();
+        Map<Long, BigDecimal> requested = new HashMap<>();
+        if (explicit) {
+            for (ReceiveItemRequest item : request.items()) {
+                if (!byId.containsKey(item.orderItemId())) {
+                    throw BizException.badRequest("采购明细不存在");
+                }
+                requested.merge(item.orderItemId(), item.quantity(), BigDecimal::add);
+            }
+        }
+
+        List<StockItemRequest> stockItems = new ArrayList<>();
+        BigDecimal receiptAmount = BigDecimal.ZERO;
+        boolean allReceived = true;
+        for (PurOrderItem item : items) {
+            BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
+            BigDecimal remaining = item.getQuantity().subtract(received);
+            BigDecimal receiveQty = explicit ? requested.getOrDefault(item.getId(), BigDecimal.ZERO) : remaining;
+            if (receiveQty.signum() == 0) {
+                if (remaining.signum() > 0) {
+                    allReceived = false;
+                }
+                continue;
+            }
+            if (receiveQty.compareTo(remaining) > 0) {
+                throw BizException.conflict("入库数量超过未入库数量：" + item.getProductName());
+            }
+            stockItems.add(new StockItemRequest(item.getProductId(), receiveQty, item.getUnitPrice(),
+                    null, null, null, "采购入库"));
+            receiptAmount = receiptAmount.add(receiveQty.multiply(item.getUnitPrice()));
+            BigDecimal newReceived = received.add(receiveQty);
+            item.setReceivedQuantity(newReceived);
+            itemMapper.updateById(item);
+            if (newReceived.compareTo(item.getQuantity()) < 0) {
+                allReceived = false;
+            }
+        }
+        if (stockItems.isEmpty()) {
+            throw BizException.conflict("没有可入库的采购明细");
+        }
+
         Long stockInId = stockInService.create(new StockDocumentRequest(
-                warehouseId, LocalDate.now(), "采购订单 " + order.getCode(), stockItems));
+                request.warehouseId(), LocalDate.now(), "采购订单 " + order.getCode(), stockItems));
         StockDocumentView stockIn = stockInService.view(stockInId);
         stockInService.confirm(stockInId);
 
-        order.setStatus(RECEIVED);
+        order.setStatus(allReceived ? RECEIVED : PARTIALLY_RECEIVED);
         order.setStockInId(stockInId);
         order.setStockInCode(stockIn.code());
         orderMapper.updateById(order);
-        payableService.createForOrder(order);
+        payableService.addForReceipt(order, receiptAmount);
         return stockIn.code();
     }
 
@@ -223,6 +271,7 @@ public class OrderService {
             item.setProductName(product.getName());
             item.setUnit(product.getUnit());
             item.setQuantity(quantity);
+            item.setReceivedQuantity(BigDecimal.ZERO);
             item.setUnitPrice(unitPrice);
             item.setAmount(amount);
             item.setRemark(itemRequest.remark());
@@ -271,7 +320,9 @@ public class OrderService {
 
     private OrderItemView toItemView(PurOrderItem item) {
         return new OrderItemView(item.getId(), item.getProductId(), item.getProductName(), item.getUnit(),
-                item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
+                item.getQuantity(),
+                item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity(),
+                item.getUnitPrice(), item.getAmount(), item.getRemark());
     }
 
     private record Built(List<PurOrderItem> items, BigDecimal totalQuantity, BigDecimal totalAmount) {

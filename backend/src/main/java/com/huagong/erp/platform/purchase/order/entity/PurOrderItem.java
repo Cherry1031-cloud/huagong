@@ -22,6 +22,8 @@ public class PurOrderItem extends BaseEntity {
 
     private BigDecimal quantity;
 
+    private BigDecimal receivedQuantity;
+
     private BigDecimal unitPrice;
 
     private BigDecimal amount;

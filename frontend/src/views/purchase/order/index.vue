@@ -38,6 +38,7 @@ function openPrint(row: OrderView) {
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
   CONFIRMED: '已确认',
+  PARTIALLY_RECEIVED: '部分入库',
   PENDING_APPROVAL: '待审批',
   RECEIVED: '已入库',
   CANCELLED: '已取消'
@@ -46,6 +47,7 @@ const statusLabels: Record<string, string> = {
 const statusTypes: Record<string, 'default' | 'warning' | 'success' | 'error'> = {
   DRAFT: 'default',
   CONFIRMED: 'warning',
+  PARTIALLY_RECEIVED: 'warning',
   PENDING_APPROVAL: 'warning',
   RECEIVED: 'success',
   CANCELLED: 'error'
@@ -191,6 +193,7 @@ const detailItemColumns: DataTableColumns<OrderItemView> = [
   { title: '产品名称', key: 'productName', minWidth: 180 },
   { title: '单位', key: 'unit', width: 80 },
   { title: '数量', key: 'quantity', width: 110, render: row => quantity(row.quantity) },
+  { title: '已入库', key: 'receivedQuantity', width: 110, render: row => quantity(row.receivedQuantity) },
   { title: '单价', key: 'unitPrice', width: 110, render: row => money(row.unitPrice) },
   { title: '金额', key: 'amount', width: 120, render: row => money(row.amount) },
   { title: '备注', key: 'remark', minWidth: 140, render: row => row.remark || '-' }
@@ -244,6 +247,9 @@ const detail = ref<OrderView | null>(null);
 const receiveVisible = ref(false);
 const receiveSaving = ref(false);
 const receiveOrderId = ref('');
+const receiveItems = ref<
+  { orderItemId: string; productName: string; unit: string | null; remaining: number; quantity: number }[]
+>([]);
 const receiveWarehouseId = ref<string | null>(null);
 
 async function load() {
@@ -379,7 +385,25 @@ async function runConfirm(row: OrderView) {
   await load();
 }
 
-function openReceive(row: OrderView) {
+async function openReceive(row: OrderView) {
+  const { data, error } = await fetchOrder(row.id);
+  if (error || !data) return;
+  receiveItems.value = data.items
+    .map(item => {
+      const remaining = Number(item.quantity || 0) - Number(item.receivedQuantity || 0);
+      return {
+        orderItemId: item.id,
+        productName: item.productName,
+        unit: item.unit,
+        remaining,
+        quantity: remaining
+      };
+    })
+    .filter(item => item.remaining > 0);
+  if (!receiveItems.value.length) {
+    message.warning('该订单已全部入库');
+    return;
+  }
   receiveOrderId.value = row.id;
   receiveWarehouseId.value = warehouses.value.length === 1 ? warehouses.value[0].id : null;
   receiveVisible.value = true;
@@ -390,8 +414,24 @@ async function submitReceive() {
     message.error('请选择入库仓库');
     return;
   }
+  if (
+    receiveItems.value.some(item => {
+      const value = Number(item.quantity || 0);
+      return value < 0 || value > item.remaining;
+    })
+  ) {
+    message.error('入库数量不能超过未入库数量');
+    return;
+  }
+  const items = receiveItems.value
+    .filter(item => Number(item.quantity || 0) > 0)
+    .map(item => ({ orderItemId: item.orderItemId, quantity: Number(item.quantity) }));
+  if (!items.length) {
+    message.error('请至少填写一行入库数量');
+    return;
+  }
   receiveSaving.value = true;
-  const res = await receiveOrder(receiveOrderId.value, receiveWarehouseId.value);
+  const res = await receiveOrder(receiveOrderId.value, receiveWarehouseId.value, items);
   receiveSaving.value = false;
   if (res.error) return;
   message.success(`已生成入库单 ${res.data}`);
@@ -562,12 +602,24 @@ onMounted(async () => {
       </template>
     </NModal>
 
-    <NModal v-model:show="receiveVisible" preset="card" title="采购入库" style="width: 420px">
+    <NModal v-model:show="receiveVisible" preset="card" title="采购入库" style="width: 640px">
       <NForm label-placement="left" label-width="90">
         <NFormItem label="入库仓库" required>
           <NSelect v-model:value="receiveWarehouseId" :options="warehouseOptions" placeholder="选择仓库" />
         </NFormItem>
       </NForm>
+      <div class="mb-8px text-14px font-500">入库明细（可分批入库）</div>
+      <div v-for="item in receiveItems" :key="item.orderItemId" class="mb-8px flex items-center gap-8px">
+        <span class="flex-1 text-14px">{{ item.productName }}</span>
+        <span class="text-12px text-#888">未入库 {{ quantity(item.remaining) }}</span>
+        <NInputNumber
+          v-model:value="item.quantity"
+          class="w-140px flex-none"
+          :min="0"
+          :max="item.remaining"
+          :precision="4"
+        />
+      </div>
       <div class="text-13px text-#888">入库后将自动生成并确认一张入库单，库存随之增加。</div>
       <template #footer>
         <div class="flex justify-end gap-12px">
@@ -603,7 +655,11 @@ onMounted(async () => {
 
             <div class="mt-20px flex justify-end gap-12px">
               <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runConfirm(detail)">确认订单</NButton>
-              <NButton v-if="detail.status === 'CONFIRMED'" type="success" @click="openReceive(detail)">
+              <NButton
+                v-if="detail.status === 'CONFIRMED' || detail.status === 'PARTIALLY_RECEIVED'"
+                type="success"
+                @click="openReceive(detail)"
+              >
                 采购入库
               </NButton>
             </div>

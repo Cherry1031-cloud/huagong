@@ -86,6 +86,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   "pro-naive_table_remote": () => import("@/views/pro-naive/table/remote/index.vue"),
   "pro-naive_table_row-edit": () => import("@/views/pro-naive/table/row-edit/index.vue"),
   purchase_order: () => import("@/views/purchase/order/index.vue"),
+  purchase_return: () => import("@/views/purchase/return/index.vue"),
   purchase_supplier: () => import("@/views/purchase/supplier/index.vue"),
   sales_contract: () => import("@/views/sales/contract/index.vue"),
   "user-center": () => import("@/views/user-center/index.vue"),

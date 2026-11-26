@@ -125,6 +125,7 @@ declare module "@elegant-router/types" {
     "pro-naive_table_row-edit": "/pro-naive/table/row-edit";
     "purchase": "/purchase";
     "purchase_order": "/purchase/order";
+    "purchase_return": "/purchase/return";
     "purchase_supplier": "/purchase/supplier";
     "sales": "/sales";
     "sales_contract": "/sales/contract";
@@ -285,6 +286,7 @@ declare module "@elegant-router/types" {
     | "pro-naive_table_remote"
     | "pro-naive_table_row-edit"
     | "purchase_order"
+    | "purchase_return"
     | "purchase_supplier"
     | "sales_contract"
     | "user-center"

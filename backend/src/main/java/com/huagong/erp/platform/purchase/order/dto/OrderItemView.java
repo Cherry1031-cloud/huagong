@@ -11,6 +11,7 @@ public record OrderItemView(
         String productName,
         String unit,
         BigDecimal quantity,
+        BigDecimal receivedQuantity,
         BigDecimal unitPrice,
         BigDecimal amount,
         String remark

@@ -974,6 +974,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'purchase_return',
+        path: '/purchase/return',
+        component: 'view.purchase_return',
+        meta: {
+          title: 'purchase_return',
+          i18nKey: 'route.purchase_return'
+        }
+      },
+      {
         name: 'purchase_supplier',
         path: '/purchase/supplier',
         component: 'view.purchase_supplier',
