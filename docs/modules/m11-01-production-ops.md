@@ -39,11 +39,10 @@
 
 ### CI
 
-- 工作流文件：`ci/github-actions-ci.yml`
+- 工作流文件：`.github/workflows/ci.yml`（源文件同步于 `ci/github-actions-ci.yml`）
   - 后端：MySQL 8 + Redis 7 服务，Java 17，运行全量测试
   - 前端：Node 22 + pnpm，`typecheck` + 生产构建
-- 启用方式：复制到 `.github/workflows/ci.yml` 后推送；当前 GitHub OAuth Token 无 `workflow` scope，
-  需使用具备该权限的 Token 或通过 GitHub 网页添加
+- push / PR 自动触发
 
 ### 文档
 
