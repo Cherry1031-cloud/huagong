@@ -18,6 +18,8 @@ obj/
 .env
 .env.*
 !**/.env.example
+!**/.env.prod
+!**/.env.test
 appsettings.*.local.json
 
 # Research crawl artifacts (root-level)
@@ -32,3 +34,6 @@ appsettings.*.local.json
 backend/target/
 backend/data/
 *.iml
+# Ops artifacts
+deploy/backups/
+frontend/docker/certs/

@@ -1,26 +1,40 @@
 package com.huagong.erp.platform.auth.security;
 
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory token blacklist for logout/refresh rotation. Replace with Redis
- * when the platform runs more than one instance.
+ * Redis-backed token blacklist with in-memory fallback when Redis is unavailable.
  */
 @Service
+@RequiredArgsConstructor
 public class TokenBlacklistService {
 
-    private final Map<String, Instant> entries = new ConcurrentHashMap<>();
+    private static final String PREFIX = "huagong:auth:blacklist:";
+
+    private final StringRedisTemplate redis;
+    private final Map<String, Instant> fallback = new ConcurrentHashMap<>();
 
     public void blacklist(String jti, Date expiration) {
         if (jti == null || expiration == null) {
             return;
         }
-        entries.put(jti, expiration.toInstant());
+        long millis = expiration.getTime() - System.currentTimeMillis();
+        if (millis <= 0) {
+            return;
+        }
+        try {
+            redis.opsForValue().set(PREFIX + jti, "1", Duration.ofMillis(millis));
+        } catch (RuntimeException e) {
+            fallback.put(jti, expiration.toInstant());
+        }
     }
 
     public boolean isBlacklisted(String jti) {
@@ -28,11 +42,18 @@ public class TokenBlacklistService {
             return false;
         }
         cleanup();
-        return entries.containsKey(jti);
+        if (fallback.containsKey(jti)) {
+            return true;
+        }
+        try {
+            return Boolean.TRUE.equals(redis.hasKey(PREFIX + jti));
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private void cleanup() {
         Instant now = Instant.now();
-        entries.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
+        fallback.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
     }
 }
