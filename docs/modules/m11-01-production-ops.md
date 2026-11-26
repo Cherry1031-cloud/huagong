@@ -43,6 +43,7 @@
   - 后端：MySQL 8 + Redis 7 服务，Java 17，运行全量测试
   - 前端：Node 22 + pnpm，`typecheck` + 生产构建
 - push / PR 自动触发
+- 首次运行（2026-11-27）：后端测试与前端 typecheck/build 均通过
 
 ### 文档
 
@@ -53,6 +54,7 @@
 
 - 后端全量 **77 个测试通过**（Redis 真连本机 6380）
 - 前端 `pnpm typecheck`、`pnpm build` 通过
+- GitHub Actions 首次运行通过（后端测试 + 前端构建）
 - `docker compose config` 校验通过
 - 运行中后端：
   - `/actuator/health` 返回 `UP`
