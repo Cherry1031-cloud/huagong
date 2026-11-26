@@ -2,6 +2,7 @@ package com.huagong.erp.platform.role.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.role.dto.DataScopeRequest;
 import com.huagong.erp.platform.role.dto.IdsRequest;
@@ -49,12 +50,14 @@ public class RoleController {
     }
 
     @PostMapping
+    @AuditLog(module = "role", action = "create")
     @RequiresPermission("system:role:create")
     public Result<String> create(@Valid @RequestBody RoleRequest request) {
         return Result.success(String.valueOf(roleService.create(request)));
     }
 
     @PutMapping("/{id}")
+    @AuditLog(module = "role", action = "update")
     @RequiresPermission("system:role:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody RoleRequest request) {
         roleService.update(id, request);
@@ -62,6 +65,7 @@ public class RoleController {
     }
 
     @DeleteMapping("/{id}")
+    @AuditLog(module = "role", action = "delete")
     @RequiresPermission("system:role:delete")
     public Result<Void> delete(@PathVariable Long id) {
         roleService.delete(id);
@@ -69,6 +73,7 @@ public class RoleController {
     }
 
     @PutMapping("/{id}/menus")
+    @AuditLog(module = "role", action = "assign-menus")
     @RequiresPermission("system:role:update")
     public Result<Void> assignMenus(@PathVariable Long id, @Valid @RequestBody IdsRequest request) {
         roleService.assignMenus(id, request);
@@ -76,6 +81,7 @@ public class RoleController {
     }
 
     @PutMapping("/{id}/data-scope")
+    @AuditLog(module = "role", action = "assign-data-scope")
     @RequiresPermission("system:role:update")
     public Result<Void> assignDataScope(@PathVariable Long id, @Valid @RequestBody DataScopeRequest request) {
         roleService.assignDataScope(id, request);

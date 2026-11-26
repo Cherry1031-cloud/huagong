@@ -30,4 +30,5 @@ appsettings.*.local.json
 
 # Java
 backend/target/
+backend/data/
 *.iml

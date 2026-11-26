@@ -3,6 +3,10 @@ spring:
     import: optional:file:./.env[.properties]
   application:
     name: erp-backend
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/huagong_erp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${DB_USERNAME:root}
@@ -45,3 +49,6 @@ app:
   security:
     max-login-failures: 5
     lock-minutes: 15
+  file:
+    root: ${FILE_ROOT:./data/files}
+    max-size: 10485760

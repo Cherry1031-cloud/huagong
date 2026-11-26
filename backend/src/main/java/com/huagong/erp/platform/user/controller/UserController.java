@@ -2,6 +2,7 @@ package com.huagong.erp.platform.user.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.user.dto.ResetPasswordRequest;
 import com.huagong.erp.platform.user.dto.StatusRequest;
@@ -43,12 +44,14 @@ public class UserController {
     }
 
     @PostMapping
+    @AuditLog(module = "user", action = "create")
     @RequiresPermission("system:user:create")
     public Result<String> create(@Valid @RequestBody UserCreateRequest request) {
         return Result.success(String.valueOf(userService.create(request)));
     }
 
     @PutMapping("/{id}")
+    @AuditLog(module = "user", action = "update")
     @RequiresPermission("system:user:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
         userService.update(id, request);
@@ -56,6 +59,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
+    @AuditLog(module = "user", action = "delete")
     @RequiresPermission("system:user:delete")
     public Result<Void> delete(@PathVariable Long id) {
         userService.delete(id);
@@ -63,6 +67,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}/status")
+    @AuditLog(module = "user", action = "status")
     @RequiresPermission("system:user:update")
     public Result<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
         userService.updateStatus(id, request.status());
@@ -70,6 +75,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}/password")
+    @AuditLog(module = "user", action = "reset-password")
     @RequiresPermission("system:user:update")
     public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
         userService.resetPassword(id, request);

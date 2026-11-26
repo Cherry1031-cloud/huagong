@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.dept.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.dept.dto.DeptNode;
 import com.huagong.erp.platform.dept.dto.DeptRequest;
@@ -32,12 +33,14 @@ public class DeptController {
     }
 
     @PostMapping
+    @AuditLog(module = "dept", action = "create")
     @RequiresPermission("system:dept:create")
     public Result<String> create(@Valid @RequestBody DeptRequest request) {
         return Result.success(String.valueOf(deptService.create(request)));
     }
 
     @PutMapping("/{id}")
+    @AuditLog(module = "dept", action = "update")
     @RequiresPermission("system:dept:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody DeptRequest request) {
         deptService.update(id, request);
@@ -45,6 +48,7 @@ public class DeptController {
     }
 
     @DeleteMapping("/{id}")
+    @AuditLog(module = "dept", action = "delete")
     @RequiresPermission("system:dept:delete")
     public Result<Void> delete(@PathVariable Long id) {
         deptService.delete(id);

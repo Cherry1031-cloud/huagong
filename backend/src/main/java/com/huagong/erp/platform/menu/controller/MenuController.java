@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.menu.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.menu.dto.MenuNode;
 import com.huagong.erp.platform.menu.dto.MenuRequest;
@@ -32,12 +33,14 @@ public class MenuController {
     }
 
     @PostMapping
+    @AuditLog(module = "menu", action = "create")
     @RequiresPermission("system:menu:create")
     public Result<String> create(@Valid @RequestBody MenuRequest request) {
         return Result.success(String.valueOf(menuService.create(request)));
     }
 
     @PutMapping("/{id}")
+    @AuditLog(module = "menu", action = "update")
     @RequiresPermission("system:menu:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody MenuRequest request) {
         menuService.update(id, request);
@@ -45,6 +48,7 @@ public class MenuController {
     }
 
     @DeleteMapping("/{id}")
+    @AuditLog(module = "menu", action = "delete")
     @RequiresPermission("system:menu:delete")
     public Result<Void> delete(@PathVariable Long id) {
         menuService.delete(id);
