@@ -7,10 +7,18 @@ import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.dataimport.dto.CustomerImportRow;
 import com.huagong.erp.platform.dataimport.dto.ImportError;
 import com.huagong.erp.platform.dataimport.dto.ImportResult;
+import com.huagong.erp.platform.dataimport.dto.OpeningStockImportRow;
 import com.huagong.erp.platform.dataimport.dto.ProductImportRow;
 import com.huagong.erp.platform.dataimport.dto.SupplierImportRow;
 import com.huagong.erp.platform.inventory.product.dto.ProductRequest;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.inventory.product.service.ProductService;
+import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
+import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
+import com.huagong.erp.platform.inventory.stock.service.StockInService;
+import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
+import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.purchase.supplier.dto.SupplierRequest;
 import com.huagong.erp.platform.purchase.supplier.service.SupplierService;
 import lombok.RequiredArgsConstructor;
@@ -22,9 +30,14 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +49,9 @@ public class DataImportService {
     private final CustomerService customerService;
     private final SupplierService supplierService;
     private final ProductService productService;
+    private final StockInService stockInService;
+    private final InvWarehouseMapper warehouseMapper;
+    private final InvProductMapper productMapper;
 
     @Transactional
     public ImportResult importCustomers(MultipartFile file) {
@@ -140,6 +156,145 @@ public class DataImportService {
         }
         requests.forEach(productService::create);
         return new ImportResult(total, requests.size(), List.of());
+    }
+
+    @Transactional
+    public ImportResult importOpeningStock(MultipartFile file) {
+        List<OpeningStockImportRow> rows = read(file, OpeningStockImportRow.class);
+        List<ImportError> errors = new ArrayList<>();
+        Map<Long, List<StockItemRequest>> grouped = new LinkedHashMap<>();
+
+        List<InvWarehouse> warehouses = warehouseMapper.selectList(null);
+        List<InvProduct> products = productMapper.selectList(null);
+        Map<String, InvWarehouse> warehouseByCode = warehouses.stream()
+                .filter(item -> item.getCode() != null)
+                .collect(Collectors.toMap(InvWarehouse::getCode, item -> item, (a, b) -> a));
+        Map<String, List<InvWarehouse>> warehousesByName = warehouses.stream()
+                .filter(item -> item.getName() != null)
+                .collect(Collectors.groupingBy(InvWarehouse::getName));
+        Map<String, InvProduct> productByCode = products.stream()
+                .filter(item -> item.getCode() != null)
+                .collect(Collectors.toMap(InvProduct::getCode, item -> item, (a, b) -> a));
+        Map<String, List<InvProduct>> productsByName = products.stream()
+                .filter(item -> item.getName() != null)
+                .collect(Collectors.groupingBy(InvProduct::getName));
+
+        int total = 0;
+        int rowNo = 1;
+        for (OpeningStockImportRow row : rows) {
+            rowNo++;
+            if (isBlankOpeningStock(row)) {
+                continue;
+            }
+            total++;
+            int before = errors.size();
+            InvWarehouse warehouse = resolveWarehouse(row, warehouseByCode, warehousesByName, rowNo, errors);
+            InvProduct product = resolveProduct(row, productByCode, productsByName, rowNo, errors);
+            BigDecimal quantity = decimal(row.getQuantity(), "数量", rowNo, errors);
+            if (quantity != null && quantity.signum() <= 0) {
+                errors.add(new ImportError(rowNo, "数量必须大于 0"));
+            }
+            String batchNo = optional(row.getBatchNo(), "批号", 50, rowNo, errors);
+            LocalDate productionDate = date(row.getProductionDate(), "生产日期", rowNo, errors);
+            LocalDate expiryDate = date(row.getExpiryDate(), "到期日期", rowNo, errors);
+            if ((productionDate != null || expiryDate != null) && batchNo == null) {
+                errors.add(new ImportError(rowNo, "填写生产日期或到期日期时必须填写批号"));
+            }
+            if (productionDate != null && expiryDate != null && expiryDate.isBefore(productionDate)) {
+                errors.add(new ImportError(rowNo, "到期日期不能早于生产日期"));
+            }
+            if (errors.size() == before && warehouse != null && product != null && quantity != null) {
+                grouped.computeIfAbsent(warehouse.getId(), key -> new ArrayList<>())
+                        .add(new StockItemRequest(product.getId(), quantity, null,
+                                batchNo, productionDate, expiryDate, "期初库存"));
+            }
+        }
+        if (!errors.isEmpty()) {
+            return new ImportResult(total, 0, errors);
+        }
+        for (Map.Entry<Long, List<StockItemRequest>> entry : grouped.entrySet()) {
+            Long stockInId = stockInService.create(new StockDocumentRequest(
+                    entry.getKey(), LocalDate.now(), "期初库存导入", entry.getValue()));
+            stockInService.confirm(stockInId);
+        }
+        return new ImportResult(total, total, List.of());
+    }
+
+    private InvWarehouse resolveWarehouse(OpeningStockImportRow row, Map<String, InvWarehouse> byCode,
+                                          Map<String, List<InvWarehouse>> byName, int rowNo,
+                                          List<ImportError> errors) {
+        String code = trimToNull(row.getWarehouseCode());
+        String name = trimToNull(row.getWarehouseName());
+        if (code != null) {
+            InvWarehouse warehouse = byCode.get(code);
+            if (warehouse == null) {
+                errors.add(new ImportError(rowNo, "仓库编码不存在：" + code));
+            }
+            return warehouse;
+        }
+        if (name == null) {
+            errors.add(new ImportError(rowNo, "仓库编码或仓库名称至少填写一个"));
+            return null;
+        }
+        List<InvWarehouse> matches = byName.get(name);
+        if (matches == null || matches.isEmpty()) {
+            errors.add(new ImportError(rowNo, "仓库名称不存在：" + name));
+            return null;
+        }
+        if (matches.size() > 1) {
+            errors.add(new ImportError(rowNo, "仓库名称不唯一，请填写仓库编码"));
+            return null;
+        }
+        return matches.get(0);
+    }
+
+    private InvProduct resolveProduct(OpeningStockImportRow row, Map<String, InvProduct> byCode,
+                                      Map<String, List<InvProduct>> byName, int rowNo,
+                                      List<ImportError> errors) {
+        String code = trimToNull(row.getProductCode());
+        String name = trimToNull(row.getProductName());
+        if (code != null) {
+            InvProduct product = byCode.get(code);
+            if (product == null) {
+                errors.add(new ImportError(rowNo, "产品编号不存在：" + code));
+            }
+            return product;
+        }
+        if (name == null) {
+            errors.add(new ImportError(rowNo, "产品编号或产品名称至少填写一个"));
+            return null;
+        }
+        List<InvProduct> matches = byName.get(name);
+        if (matches == null || matches.isEmpty()) {
+            errors.add(new ImportError(rowNo, "产品名称不存在：" + name));
+            return null;
+        }
+        if (matches.size() > 1) {
+            errors.add(new ImportError(rowNo, "产品名称不唯一，请填写产品编号"));
+            return null;
+        }
+        return matches.get(0);
+    }
+
+    private LocalDate date(String value, String field, int row, List<ImportError> errors) {
+        String text = trimToNull(value);
+        if (text == null) {
+            return null;
+        }
+        String normalized = text.length() > 10 ? text.substring(0, 10) : text;
+        try {
+            return LocalDate.parse(normalized);
+        } catch (DateTimeParseException e) {
+            errors.add(new ImportError(row, field + "格式应为 yyyy-MM-dd"));
+            return null;
+        }
+    }
+
+    private boolean isBlankOpeningStock(OpeningStockImportRow row) {
+        return trimToNull(row.getWarehouseCode()) == null && trimToNull(row.getWarehouseName()) == null
+                && trimToNull(row.getProductCode()) == null && trimToNull(row.getProductName()) == null
+                && trimToNull(row.getQuantity()) == null && trimToNull(row.getBatchNo()) == null
+                && trimToNull(row.getProductionDate()) == null && trimToNull(row.getExpiryDate()) == null;
     }
 
     private <T> List<T> read(MultipartFile file, Class<T> head) {

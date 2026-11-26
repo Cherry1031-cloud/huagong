@@ -4,6 +4,7 @@ import com.alibaba.excel.EasyExcel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.platform.dataimport.dto.CustomerImportRow;
+import com.huagong.erp.platform.dataimport.dto.OpeningStockImportRow;
 import com.huagong.erp.platform.dataimport.dto.ProductImportRow;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -116,6 +119,58 @@ class DataImportTest {
     }
 
     @Test
+    void importsOpeningStockWithBatches() throws Exception {
+        String warehouseId = postForId("/api/v1/inventory/warehouses", Map.of(
+                "code", "OS_" + suffix(), "name", "期初仓_" + suffix(), "status", 1));
+        String productName = "期初产品_" + suffix();
+        String productId = postForId("/api/v1/inventory/products", Map.of(
+                "name", productName, "unit", "袋", "purchasePrice", new BigDecimal("8"), "status", 1));
+        JsonNode product = page("/api/v1/inventory/products", productName)
+                .path("data").path("records").get(0);
+        String productCode = product.path("code").asText();
+        String warehouseCode = getJson("/api/v1/inventory/warehouses?current=1&size=10&keyword=OS_")
+                .path("data").path("records").get(0).path("code").asText();
+
+        OpeningStockImportRow first = new OpeningStockImportRow();
+        first.setWarehouseCode(warehouseCode);
+        first.setProductCode(productCode);
+        first.setQuantity("6");
+        first.setBatchNo("OS-B1");
+        first.setExpiryDate(LocalDate.now().plusDays(30).toString());
+        OpeningStockImportRow second = new OpeningStockImportRow();
+        second.setWarehouseCode(warehouseCode);
+        second.setProductCode(productCode);
+        second.setQuantity("4");
+        second.setBatchNo("OS-B2");
+
+        JsonNode result = importFile("opening-stocks", excel(OpeningStockImportRow.class, List.of(first, second)));
+        assertThat(result.path("data").path("success").asInt()).isEqualTo(2);
+
+        JsonNode stock = getJson("/api/v1/inventory/stocks",
+                "productId", productId, "warehouseId", warehouseId);
+        assertThat(stock.path("data").path("total").asInt()).isEqualTo(1);
+        assertThat(stock.path("data").path("records").get(0).path("quantity").decimalValue())
+                .isEqualByComparingTo("10");
+        JsonNode batches = getJson("/api/v1/inventory/batches",
+                "productId", productId, "warehouseId", warehouseId);
+        assertThat(batches.path("data").path("total").asInt()).isEqualTo(2);
+
+        OpeningStockImportRow invalid = new OpeningStockImportRow();
+        invalid.setWarehouseCode(warehouseCode);
+        invalid.setProductCode("NOT-EXIST");
+        invalid.setQuantity("5");
+        JsonNode failed = importFile("opening-stocks", excel(OpeningStockImportRow.class, List.of(invalid)));
+        assertThat(failed.path("data").path("success").asInt()).isZero();
+        assertThat(failed.path("data").path("errors").get(0).path("message").asText())
+                .contains("产品编号不存在");
+
+        JsonNode unchanged = getJson("/api/v1/inventory/stocks",
+                "productId", productId, "warehouseId", warehouseId);
+        assertThat(unchanged.path("data").path("records").get(0).path("quantity").decimalValue())
+                .isEqualByComparingTo("10");
+    }
+
+    @Test
     void downloadsImportTemplates() throws Exception {
         mvc.perform(get("/api/v1/import/templates/customers")
                         .header(AUTH, "Bearer " + token))
@@ -123,6 +178,11 @@ class DataImportTest {
                 .andExpect(header().string("Content-Type", containsString("spreadsheetml")));
 
         mvc.perform(get("/api/v1/import/templates/products")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("spreadsheetml")));
+
+        mvc.perform(get("/api/v1/import/templates/opening-stocks")
                         .header(AUTH, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", containsString("spreadsheetml")));
@@ -147,6 +207,33 @@ class DataImportTest {
 
     private JsonNode productPage(String keyword) throws Exception {
         return page("/api/v1/inventory/products", keyword);
+    }
+
+    private String postForId(String url, Map<String, Object> body) throws Exception {
+        String response = mvc.perform(post(url)
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private JsonNode getJson(String url, String... params) throws Exception {
+        var request = get(url).header(AUTH, "Bearer " + token);
+        for (int i = 0; i + 1 < params.length; i += 2) {
+            request = request.param(params[i], params[i + 1]);
+        }
+        String response = mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response);
     }
 
     private JsonNode page(String url, String keyword) throws Exception {

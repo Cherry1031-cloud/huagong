@@ -21,6 +21,7 @@ import {
   updateStockOut
 } from '@/service/api';
 import type { Product, StockDocumentPayload, StockDocumentView, StockItemView, Warehouse } from '@/service/api';
+import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
   name: 'StockDocumentPage'
@@ -451,6 +452,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <ExcelImport v-if="isIn" type="opening-stocks" title="期初库存" @success="load" />
         <NButton type="primary" @click="openCreate">新增{{ title }}</NButton>
       </div>
 
