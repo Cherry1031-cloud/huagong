@@ -4,7 +4,19 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.dashboard.dto.AgingBucket;
+import com.huagong.erp.platform.dashboard.dto.DashboardInsights;
 import com.huagong.erp.platform.dashboard.dto.DashboardSummary;
+import com.huagong.erp.platform.dashboard.dto.LowStockItem;
+import com.huagong.erp.platform.dashboard.dto.TrendPoint;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.stock.entity.InvInventory;
+import com.huagong.erp.platform.inventory.stock.mapper.InvInventoryMapper;
+import com.huagong.erp.platform.performance.commission.entity.FinCommission;
+import com.huagong.erp.platform.performance.commission.mapper.FinCommissionMapper;
+import com.huagong.erp.platform.purchase.order.entity.PurOrder;
+import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
@@ -16,10 +28,17 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +49,10 @@ public class DashboardService {
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final SalPaymentPlanMapper planMapper;
+    private final PurOrderMapper purchaseOrderMapper;
+    private final InvInventoryMapper inventoryMapper;
+    private final InvProductMapper productMapper;
+    private final FinCommissionMapper commissionMapper;
     private final DataScopeService dataScopeService;
 
     public DashboardSummary summary() {
@@ -79,6 +102,161 @@ public class DashboardService {
                 scale(contractAmount),
                 scale(receivable),
                 scale(overdue));
+    }
+
+    public DashboardInsights insights() {
+        YearMonth current = YearMonth.now();
+        List<String> months = IntStream.rangeClosed(0, 5)
+                .mapToObj(i -> current.minusMonths(5 - i).toString())
+                .toList();
+
+        var contractWrapper = Wrappers.<SalContract>lambdaQuery();
+        dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
+        List<SalContract> contracts = contractMapper.selectList(contractWrapper);
+
+        Map<String, BigDecimal> salesByMonth = zeroMonths(months);
+        Map<String, BigDecimal> grossByMonth = zeroMonths(months);
+        BigDecimal monthSales = BigDecimal.ZERO;
+        BigDecimal monthGross = BigDecimal.ZERO;
+        Set<Long> contractIds = contracts.stream().map(SalContract::getId).collect(Collectors.toSet());
+        for (SalContract contract : contracts) {
+            LocalDate contractDate = contract.getSignDate() != null
+                    ? contract.getSignDate()
+                    : (contract.getCreatedAt() == null ? null : contract.getCreatedAt().toLocalDate());
+            if (contractDate == null) {
+                continue;
+            }
+            String month = YearMonth.from(contractDate).toString();
+            BigDecimal amount = contract.getTotalAmount() == null ? BigDecimal.ZERO : contract.getTotalAmount();
+            BigDecimal gross = contract.getGrossProfit() == null ? BigDecimal.ZERO : contract.getGrossProfit();
+            if (salesByMonth.containsKey(month)) {
+                salesByMonth.merge(month, amount, BigDecimal::add);
+                grossByMonth.merge(month, gross, BigDecimal::add);
+            }
+            if (month.equals(current.toString())) {
+                monthSales = monthSales.add(amount);
+                monthGross = monthGross.add(gross);
+            }
+        }
+        List<TrendPoint> salesTrend = months.stream()
+                .map(month -> new TrendPoint(month, scale(salesByMonth.get(month)), scale(grossByMonth.get(month))))
+                .toList();
+
+        Map<String, BigDecimal> purchaseByMonth = zeroMonths(months);
+        BigDecimal monthPurchase = BigDecimal.ZERO;
+        List<PurOrder> orders = purchaseOrderMapper.selectList(Wrappers.<PurOrder>lambdaQuery()
+                .ne(PurOrder::getStatus, "CANCELLED")
+                .isNotNull(PurOrder::getOrderDate));
+        for (PurOrder order : orders) {
+            String month = YearMonth.from(order.getOrderDate()).toString();
+            BigDecimal amount = order.getTotalAmount() == null ? BigDecimal.ZERO : order.getTotalAmount();
+            if (purchaseByMonth.containsKey(month)) {
+                purchaseByMonth.merge(month, amount, BigDecimal::add);
+            }
+            if (month.equals(current.toString())) {
+                monthPurchase = monthPurchase.add(amount);
+            }
+        }
+        List<TrendPoint> purchaseTrend = months.stream()
+                .map(month -> new TrendPoint(month, scale(purchaseByMonth.get(month)), ZERO))
+                .toList();
+
+        BigDecimal notDue = BigDecimal.ZERO;
+        BigDecimal overdue30 = BigDecimal.ZERO;
+        BigDecimal overdue60 = BigDecimal.ZERO;
+        BigDecimal overdue90 = BigDecimal.ZERO;
+        if (!contractIds.isEmpty()) {
+            List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
+                    .in(SalPaymentPlan::getContractId, contractIds));
+            LocalDate today = LocalDate.now();
+            for (SalPaymentPlan plan : plans) {
+                BigDecimal amount = plan.getAmount() == null ? BigDecimal.ZERO : plan.getAmount();
+                BigDecimal received = plan.getReceivedAmount() == null ? BigDecimal.ZERO : plan.getReceivedAmount();
+                BigDecimal remaining = amount.subtract(received);
+                if (remaining.signum() <= 0) {
+                    continue;
+                }
+                if (plan.getPlanDate() == null || !plan.getPlanDate().isBefore(today)) {
+                    notDue = notDue.add(remaining);
+                } else {
+                    long days = ChronoUnit.DAYS.between(plan.getPlanDate(), today);
+                    if (days <= 30) {
+                        overdue30 = overdue30.add(remaining);
+                    } else if (days <= 60) {
+                        overdue60 = overdue60.add(remaining);
+                    } else {
+                        overdue90 = overdue90.add(remaining);
+                    }
+                }
+            }
+        }
+        List<AgingBucket> aging = List.of(
+                new AgingBucket("未到期", scale(notDue)),
+                new AgingBucket("逾期 1-30 天", scale(overdue30)),
+                new AgingBucket("逾期 31-60 天", scale(overdue60)),
+                new AgingBucket("逾期 60 天以上", scale(overdue90)));
+
+        List<InvInventory> inventories = inventoryMapper.selectList(Wrappers.<InvInventory>lambdaQuery());
+        Set<Long> productIds = inventories.stream().map(InvInventory::getProductId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, InvProduct> products = productIds.isEmpty()
+                ? Map.of()
+                : productMapper.selectBatchIds(productIds).stream()
+                        .collect(Collectors.toMap(InvProduct::getId, product -> product));
+        Map<Long, BigDecimal> quantityByProduct = inventories.stream()
+                .filter(inventory -> inventory.getProductId() != null)
+                .collect(Collectors.toMap(InvInventory::getProductId,
+                        inventory -> inventory.getQuantity() == null ? BigDecimal.ZERO : inventory.getQuantity(),
+                        BigDecimal::add));
+        BigDecimal inventoryValue = BigDecimal.ZERO;
+        for (InvInventory inventory : inventories) {
+            InvProduct product = products.get(inventory.getProductId());
+            if (product == null) {
+                continue;
+            }
+            BigDecimal price = product.getPurchasePrice() == null ? BigDecimal.ZERO : product.getPurchasePrice();
+            BigDecimal quantity = inventory.getQuantity() == null ? BigDecimal.ZERO : inventory.getQuantity();
+            inventoryValue = inventoryValue.add(quantity.multiply(price));
+        }
+        List<LowStockItem> lowStock = new ArrayList<>();
+        for (Map.Entry<Long, BigDecimal> entry : quantityByProduct.entrySet()) {
+            InvProduct product = products.get(entry.getKey());
+            if (product == null || product.getSafetyStock() == null
+                    || product.getSafetyStock().signum() <= 0
+                    || entry.getValue().compareTo(product.getSafetyStock()) >= 0) {
+                continue;
+            }
+            lowStock.add(new LowStockItem(product.getId(), product.getCode(), product.getName(),
+                    entry.getValue(), product.getSafetyStock()));
+        }
+        lowStock.sort(Comparator.comparing(item -> item.quantity().subtract(item.safetyStock())));
+        if (lowStock.size() > 10) {
+            lowStock = lowStock.subList(0, 10);
+        }
+
+        BigDecimal monthCommission = commissionMapper.selectList(Wrappers.<FinCommission>lambdaQuery()
+                        .eq(FinCommission::getPeriod, current.toString()))
+                .stream()
+                .map(FinCommission::getAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new DashboardInsights(
+                salesTrend,
+                purchaseTrend,
+                aging,
+                lowStock,
+                scale(inventoryValue),
+                scale(monthSales),
+                scale(monthPurchase),
+                scale(monthGross),
+                scale(monthCommission));
+    }
+
+    private Map<String, BigDecimal> zeroMonths(List<String> months) {
+        Map<String, BigDecimal> values = new LinkedHashMap<>();
+        months.forEach(month -> values.put(month, BigDecimal.ZERO));
+        return values;
     }
 
     private static BigDecimal scale(BigDecimal value) {

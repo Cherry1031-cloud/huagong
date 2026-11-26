@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.dashboard.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.dashboard.dto.DashboardInsights;
 import com.huagong.erp.platform.dashboard.dto.DashboardSummary;
 import com.huagong.erp.platform.dashboard.service.DashboardService;
 import lombok.RequiredArgsConstructor;
@@ -18,5 +19,10 @@ public class DashboardController {
     @GetMapping("/summary")
     public Result<DashboardSummary> summary() {
         return Result.success(dashboardService.summary());
+    }
+
+    @GetMapping("/insights")
+    public Result<DashboardInsights> insights() {
+        return Result.success(dashboardService.insights());
     }
 }

@@ -47,5 +47,19 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.data.contractAmount").isNumber())
                 .andExpect(jsonPath("$.data.receivableAmount").isNumber())
                 .andExpect(jsonPath("$.data.overdueAmount").isNumber());
+
+        mvc.perform(get("/api/v1/dashboard/insights")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.salesTrend.length()").value(6))
+                .andExpect(jsonPath("$.data.purchaseTrend.length()").value(6))
+                .andExpect(jsonPath("$.data.receivableAging.length()").value(4))
+                .andExpect(jsonPath("$.data.lowStock").isArray())
+                .andExpect(jsonPath("$.data.inventoryValue").isNumber())
+                .andExpect(jsonPath("$.data.monthSalesAmount").isNumber())
+                .andExpect(jsonPath("$.data.monthPurchaseAmount").isNumber())
+                .andExpect(jsonPath("$.data.monthGrossProfit").isNumber())
+                .andExpect(jsonPath("$.data.monthCommissionAmount").isNumber());
     }
 }

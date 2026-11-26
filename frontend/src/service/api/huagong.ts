@@ -1492,3 +1492,38 @@ export function updatePayroll(
 export function payPayroll(id: string) {
   return request<void>({ url: `/performance/payrolls/${id}/pay`, method: 'post' });
 }
+
+export interface TrendPoint {
+  month: string;
+  amount: number;
+  grossProfit: number;
+}
+
+export interface AgingBucket {
+  label: string;
+  amount: number;
+}
+
+export interface LowStockItem {
+  id: string;
+  code: string;
+  name: string;
+  quantity: number;
+  safetyStock: number;
+}
+
+export interface DashboardInsights {
+  salesTrend: TrendPoint[];
+  purchaseTrend: TrendPoint[];
+  receivableAging: AgingBucket[];
+  lowStock: LowStockItem[];
+  inventoryValue: number;
+  monthSalesAmount: number;
+  monthPurchaseAmount: number;
+  monthGrossProfit: number;
+  monthCommissionAmount: number;
+}
+
+export function fetchDashboardInsights() {
+  return request<DashboardInsights>({ url: '/dashboard/insights', method: 'get' });
+}
