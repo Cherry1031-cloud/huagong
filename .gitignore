@@ -1,0 +1,28 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node
+node_modules/
+dist/
+*.log
+
+# .NET
+bin/
+obj/
+*.user
+
+# Secrets / local config
+.env
+.env.*
+appsettings.*.local.json
+
+# Research crawl artifacts (root-level)
+/chrome-profile/
+/*.html
+/*.js
+/*.asp
+/*.txt
+/code.png

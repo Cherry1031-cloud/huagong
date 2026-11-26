@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html style='padding:0px;margin:0px;'>
+<head>
+<!--[if gte IE 10]>
+<script language='javascript'>
+top.IsIE10 = true;
+</script>
+<![endif]-->
+<!--[if gte IE 11]>
+<script language='javascript'>
+top.IsIE10 = true;
+</script>
+<![endif]-->
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" id='cFF'/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title id='I1'></title><!--title ID为 I1有特殊用途，勿删-->
+
+<link type="text/css" href="../../SYSA/skin/default/css/navTree.css?uType=&uId=&ver=10230220601" rel="stylesheet">
+<link type="text/css" href="../../SYSA/skin/default/css/defaultaspx.css?uType=&uId=&ver=20251202" rel="stylesheet">
+<script>window.curruserid="0";</script>
+<script type="text/javascript" src='../../WebSource.ashx?f=emxpYi5jb21tLmxhbi5qcw%3d%3d&n=zlib.comm.lan.js&ver=3227'></script>
+<script type="text/JavaScript" src="../../SYSN/skin/script/jquery-1.12.2.min.js?ver=3227"></script>
+<script type="text/JavaScript" src="../skin/default/js/comm.js?ver=3227"></script>
+<script type="text/javascript" src='../../SYSA/skin/default/js/navTree.js?ver=3227'></script>
+<script type="text/javascript" src='default.js?ver=322701'></script>
+    
+        <script type="text/javascript" src='tabsUi.js?ver=3227'></script>
+
+    
+</head>
+<script type="text/JavaScript">
+    var zoomcss = "";
+    window.CurrPageZoom = parent.UserInfo ? parent.UserInfo.Zoom : 1;
+    var isChrome128 = (parent.UserInfo ? parent.UserInfo.ZoomResetV : 1)*1>1;
+	if (window.parent != window) {
+		if (window.parent.app && window.parent.app.IeVer >= 100) {
+            window.CurrPageZoom = isChrome128 ? 1 : (window.parent.document.body.style.zoom || 1) * 1;
+            if (window.CurrPageZoom != 1) {
+				document.write("<style>html{zoom:" + window.CurrPageZoom + "}</style>");
+			}
+		}
+	}
+    document.write("<body onresize='pageload()' onscroll='document.body.scrollTop=\"0px\"' " + zoomcss + ">");
+	//阻止事件冒泡
+	function stopPop(e) {
+	    var e = e || window.event;
+	    e.stopPropagation ? e.stopPropagation() : window.event.cancelBubble = true;
+    }
+
+    if (window.top && window.top.SysConfig && window.top.location.href.indexOf('/initmes/') > 0) {
+        window.top.SysConfig.MonConsole = "0";
+    }
+
+    //导航面板隐藏
+    $('#navPanelMask').on('click', function () { $(this).hide(); $(curhtml).removeClass("listActived"); }) 
+</script>
+<table id='frame-body'>
+<tr>
+    
+           <td style='width:212px;'  id='mleftbody' valign='top'>
+      <iframe src='leftmenu.html?32.27&t=639313149713043276' onload='closeproc()' name='leftFrame' frameborder='no' scrolling='No' noresize=true id='leftFrame'></iframe>
+	   </td>
+    
+            <td style='width:0px;background-color:#3085cb;'  valign='top'  class="disselect"  id='borderFrame'>
+    
+	        <div id='borderFramedivbg' style="display:none">&nbsp;</div>
+	        <div id='borderFramediv' style="display:none" ondblclick='if(this.offsetHeight > (event.offsetY + 30)){return;} try{document.getElementById("mainFrame").contentWindow.document.body.oncontextmenu=null}catch(e){}'>&nbsp;</div>
+	        <img src="../skin/default/images/btn_left.gif" id="spliterimg" onclick='toggleMenu()' style="display:none">
+    
+    
+	        <iframe src="btn-border.html"  class='childremenu0' scrolling="no" frameborder="no" id="spliter"></iframe>
+    
+	</td>
+	<td style='width:auto;'  id='mmainbody' valign='top'>
+    
+            <script>
+                window.InitUrlInfo = function ()
+                {
+                    if (window.top && window.top.UserInfo && window.top.UserInfo.VirUTY == 2) {
+                        return{ url: "../../SYSN/uview/SPP/init/default.ashx" }
+                    } else if (window.top && window.top.UserInfo && window.top.UserInfo.VirUTY == 3) {
+                        return { url: "../../SYSN/uview/CCP/init/default.ashx" }
+                    } else if (window.top && window.top.SysConfig && window.top.location.href.indexOf('/initmes/') > 0) {
+                        if (window.top.SysConfig.MonConsole) {
+                            if (window.top.SysConfig.MonConsole == 1) {
+                                return { url: "../../extrasys/mes/#/pro/home" };
+                            } else if (window.top.SysConfig.MonConsole == 2) {
+                                return { url: "../../extrasys/mes/#/Equipment/MaintenanceHomepage" };
+                            }
+                            else {
+                                return { url: "../../SYSA/china2/mes.home.html" };
+                            }
+                        }
+                        else {
+                            return { url: "../../SYSA/china2/mes.home.html" };
+                        }
+                    } else if (window.top && window.top.SysConfig && window.top.SysConfig.ProductVersion == "99213") {
+                        return { url: "../../SYSN/uview/sales/Pages/EngineeringProjects/home.ashx" };
+                    } else {
+                        return { url: "../../SYSN/view/init/homes/newmain.ashx" };
+                    }     
+                }
+                window.ConvertInitUrlInfo = function (initinfo)
+                {
+                    window.top.execMenuByNodeAttr(initinfo);
+                    if (initinfo.url.indexOf("about:") >= 0)
+                    {
+                        initinfo = window.InitUrlInfo();
+                    }
+                    var urlinitsigns = window.top.location.href.replace("?", "&").split("&initurlcode=");
+                    if (urlinitsigns.length>1)
+                    {
+                        try {
+                            var initurl = urlinitsigns[1].split("&")[0];
+                            initurl = atob(decodeURI(initurl));
+                            var initurllow = initurl.toLowerCase();
+                            if (initurllow.indexOf("/sysa") == 0 || initurllow.indexOf("/sysn") == 0) {
+                                initinfo.url ="../.." + initurl;
+                            }
+                            else
+                            {
+                                alert("无法识别当前自定义初始化首页，URL=" + initurl);
+                            }
+                        }
+                        catch (ex)
+                        {
+                            alert("无法识别当前自定义初始化首页，" + ex.message);
+                        }
+                    }
+                }
+                window.InitMainFrame = function () {
+                    var initinfo = window.InitUrlInfo();
+                    var obj = window.top.GetPageOpenStyleInfo();
+                    var IeVer = window.top.app && window.top.app.IeVer;
+                    window.ConvertInitUrlInfo(initinfo);
+                    if (obj.currOpenStyle == "pop" || (IeVer && IeVer <= 8)) {
+                        document.write("<iframe src=\"" + initinfo.url + "\" frameborder=\"no\" onresize='this.style.height=\"100%\"' onload='window.top.GetNavCacheInfoObject().UapteCurrUrl(this.getAttribute(\"src\"));pageload();pageload2()'  style='box-sizing: border-box;padding: 0px 0px 10px;background-color: #efefef!important;' name=\"mainFrame\" id=\"mainFrame\" scrolling=\"auto\" noresize=true></iframe>");
+                    }
+                    else
+                    {
+                        var h = window.document.documentElement.offsetHeight;
+                        /*解决safari浏览器切换标签卡顿*/
+                        var cssnm = "";
+                        if ((/Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent))) {
+                            cssnm = "Safari";
+                        }
+                        document.write("<div id=tabDiv><div class='leftarrow sarrow disabled hidden' onclick='labelScrollLeft()'></div>");
+                        document.write("<div id='labelTabDivs'><div id='currMoveDiv'></div><div id='labelTabItems' style='left:0px;' oncontextmenu='rightKeyMuneShow();self.event.returnValue=false;'></div></div><div id='rightSolidArea'></div><div class='gradientMask' id='gradientMask'></div><div class='rightarrow sarrow disabled hidden' onclick='labelScrollRight()'></div><div id='performanceTip'>" + ZLang('当前打开标签较多，可能影响您的使用体验，请注意及时关闭标签') + "</div><div class='fulltagbtn nstate'id='fullscreenbtn' onclick='zbfullscreen()' title='" + ZLang('最大化') + "'></div>");
+                        if (window.top && window.top.SysConfig && window.top.location.href.indexOf('/initmes/') > 0)
+                        {
+                            document.write("<div id='refreshActivedTab' class='refresh_iconfont' onclick='refreshCurrWindow()' style='right:32px' title='" + ZLang('刷新') + "'></div></div><div id='labelListMask' onclick='closeLabelMask()'>")
+                        } else
+                        {
+                            document.write("<div class='downlist' onclick='toggleLabelList(this)' title='" + ZLang('更多设置') + "'></div>");
+                            document.write("<div id='refreshActivedTab' class='refresh_iconfont' onclick='refreshCurrWindow()' title='" + ZLang('刷新') + "'></div></div><div id='labelListMask' onclick='closeLabelMask()'>");
+                        }
+                        document.write("<div id='labelList'><div class='lableitem closeItem' onclick='deleteAllLabelPages()'>" + ZLang("关闭全部标签") + "</div><div id='setPageShowType' class='lableitem'><span id='inFrame' class='type' onclick='changePageShowType(this,\"pop\")'>" + ZLang('弹窗式') + "<span class='tag_icon'></span></span><span id='inLabel' onclick='changePageShowType(this,\"tag\")' class='type actived'>" + ZLang('标签式') + "<span class='tag_icon'></span></span></div><ul id='labelsItems'></ul></div></div><div id='iframesDivc'class='" + cssnm + "'style='height:" + (h - 40) + "px;'></div><div id='iframesDivcMask' style='height:" + (h - 40) + "px;'></div>");
+                        if (top.HomeTabs)
+                        {
+                            top.HomeTabs.TabsPool.AddTab(initinfo);
+                        }
+                    }
+                }
+                window.InitMainFrame();
+            </script>
+        
+        
+	</td>
+	
+</tr>
+</table>
+
+<script>
+	parent.UserUniqueID="0";
+    parent.UserUniqueSID = "";
+    window.sysTypeIsMoZi = window.top.SysConfig && window.top.SysConfig.SystemType == 3 ? true : false;
+    window.sysTypeIsTxy = window.top.SysConfig && window.top.SysConfig.SystemType == 4 ? true : false;
+    window.sysTypeIsProject = window.top.SysConfig && window.top.SysConfig.ProductVersion == '99213' ? true : false;
+    //计算点击次数
+    function countNum(a, n) {
+        var index = a.getAttribute("data-index");
+        var leftLinksBars = window.top.PageInitParams[0] && window.top.PageInitParams[0].LeftLinkBars ? window.top.PageInitParams[0].LeftLinkBars : [];
+        var arr = [];
+        var indexArr = index.split("-");
+        var m,n=0;
+        for (var i = 0; i < indexArr.length; i++) {
+            m = indexArr[i].split("_");
+            m&&m[1]?arr.push(m[1]):"";
+        }
+        var thirdItem;
+        while (n < arr.length) {
+            if (n == 0) {
+                thirdItem = leftLinksBars[arr[0]]
+            } else {
+                thirdItem = thirdItem.ChildMenus[arr[n]]
+            }
+            n++;
+        }
+        thirdItem.ClickNum = thirdItem.ClickNum * 1 + 1;
+        $.ajax({
+            type: "GET",
+            url: "../../sysn/json/comm/Home.ashx",
+            data: { actionName: "InsertUserHobby", menuId:a.id},
+            success: function (res) {
+                console.log(res);
+            }
+        })
+    }
+    var cuhtmls = ''
+    window.CurrnavPaneHtml =""
+    //末级菜单面板
+    window.creatMunePanel = function (a, htm, curhtml) {
+        cuhtmls = curhtml;
+        var mask_div = window.document.getElementById("navPanelMask");;
+        if (!mask_div) {
+            mask_div = document.createElement("div");
+            mask_div.id = "navPanelMask";
+            mask_div.style.display = "none";
+            mask_div.innerHTML = "<div id='navPanel' onclick='stopPop()'><div id='navPanelLayer1' onclick='HideInputHistoryForthreeNav()'></div><div id='panelColseIcon' onclick='$(\"#navPanelMask\").hide()'></div></div>";
+            window.document.body.appendChild(mask_div);
+        }
+        var divPanel = mask_div.children[0];
+        var div = divPanel ? divPanel.children[0] : "";
+        if (!div) { return; }
+        var topsearch = "<div class='navPanelBox_searchbox'>";
+        topsearch += "<input class='navPanelBox_searchinput' autocomplete='off' type='text' onkeypress='if(event.keyCode==13) {SearchInputForthreeNav()}' onclick='ShowInputHistoryForthreeNav()' id='navPanelBox_searchinput' value='' oninput='navPanelInputForthreeNav(this)' placeholder='" + ZLang("搜索本页导航名称") + "'>"
+        topsearch += "<img class='navPanelBox_searchicon' src='../../SYSN/skin/default/img/sdk/search.png'>"
+        topsearch += "<img class='navPanelBox_searchclear' id='navPanelBox_searchclear' title=" + ZLang("清空") + " onclick='claerSearchInputForthreeNav()' src='../../SYSN/skin/default/img/sdk/clear.png' style='display:none'>"
+        topsearch += "<button class='navPanelBox_searchbtn zb_btn' onclick='SearchInputForthreeNav()'>" + ZLang("搜索") + "</button>"
+        topsearch+="</div>"
+        window.CurrnavPaneHtml = htm.join("")
+        div.innerHTML = htm.length ? topsearch+"<div class='navPanelBox'>" +htm.join("")+"</div>" : "<div class='noNavInfo'>暂无导航信息</div>";
+        mask_div.style.display = "block";
+        resetPos(a, divPanel);
+        var isComposing = false;
+        $('#navPanel').hover(function () {
+            $('#navPanelMask').show()
+            $(curhtml).addClass("listActived").siblings().removeClass("listActived");
+        }, function () {
+            if (isComposing) return;
+            $(curhtml).removeClass("listActived");
+            $('#navPanelMask').hide()
+        })
+        $('#navPanel').on('compositionstart', function () {
+            isComposing = true;
+        }).on('compositionend', function () {
+            isComposing = false;
+        });
+    }
+
+    //面板定位
+    function resetPos(a, div) {
+        var z = window.top.uizoom ? window.top.uizoom : 1;
+        var top = 40
+        var borderFrame = window.document.getElementById("borderFrame");
+        left = borderFrame ? (borderFrame.offsetLeft * 1-18) : 230
+        div.style.top = top / z + "px";
+        div.style.left = (sysTypeIsMoZi ? 1 : -2) + "px";
+        div.parentNode.style.left = left + "px";
+    }
+
+    //展开导航
+    function expandNav() {
+        var mleftbody = document.getElementById("mleftbody");
+        mleftbody.style.width = "212px";
+        $("#expandIcon").hide();
+        $('#leftNavFoldIcon').fadeIn()
+        var iframe = document.getElementById("leftFrame");
+        var childWindow = iframe.contentWindow;
+        var doc = childWindow.document
+        if ($(doc.body).find('.actived').text() == ZLang('标准')) {
+            $('.serchpancont').show()
+        }
+        if (sysTypeIsTxy||sysTypeIsProject) {
+           $('.serchpancont').removeClass("showBigSearch")
+        }
+    }
+    //顶部菜单折叠
+    function pickup(a) {
+        var divIcon = $(a).find("div.fold span");
+        if (!divIcon[0] || !divIcon[0].offsetHeight) { return }
+        var names = divIcon.attr("class");
+        var flag = names.indexOf("expandIcon") >= 0;
+        var td = document.getElementById("mleftbody");
+        if (!td) { return }
+        if (!flag) {
+            divIcon.addClass("expandIcon");
+            td.style.width = "66px";
+            $(a).attr("title", "" + ZLang("展开左侧导航") + "")
+            $("#foldBorder").css({
+                "height": $("#leftMune").height(),
+                "display": "block"
+            })
+        } else {
+            $(a).attr("title", "" + ZLang("收起左侧导航") + "")
+            divIcon.removeClass("expandIcon");
+            td.style.width = "230px";
+            $("#foldBorder").css({
+                "display": "none"
+            })
+        }
+    }
+
+    function pickUpNav() {
+       /* var isExpandom = document.getElementById("expandIcon");
+        if (!isExpandom) { $('body').append("<div id='expandIcon' onclick='expandNav()' title='" + ZLang("展开左侧导航") + "'><span class='iisfo'></span></div>") }*/
+        var leftnavcon = document.getElementById("mleftbody");
+        if (sysTypeIsTxy || sysTypeIsProject) {
+             leftnavcon.style.width = "72px";
+            $('#leftNavFoldIcon').hide()
+            setTimeout(function () { $('#expandIcon').fadeIn(); },80)
+            $('.serchpancont').addClass("showBigSearch")
+            clearBox()
+        } else {
+             leftnavcon.style.width = "92px";
+            $('#leftNavFoldIcon').hide()
+            setTimeout(function () { $('#expandIcon').fadeIn(); },80)
+      
+            $('.serchpancont').hide()
+            clearBox()
+        }
+    }
+</script>
+
+</body>
+</html>

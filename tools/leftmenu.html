@@ -1,0 +1,38 @@
+﻿<!DOCTYPE html>
+<html lang="zh-cn">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <script>
+      function GetParentCssVer()
+      {
+          if (top == window) { return "20240819"; }
+          var links = top.document.getElementsByTagName("link");
+          for (var i = 0; i < links.length; i++)
+          {
+              var hrf = links[i].href;
+              if (hrf && hrf.indexOf("ver=") > 0)
+              {
+                  return hrf.split("ver=")[1];
+              }
+          }
+          return  "20240819"; 
+      }
+      window.cssver = GetParentCssVer();
+      if (window.top.SysConfig && window.top.SysConfig.SystemType == 3) { document.write('<link rel="stylesheet" href="../skin/default/css/leftmenu.css?ver=' + cssver +'">')}
+      else { document.write('<link rel="stylesheet" href="../skin/default/css/leftmenunew.css?v=' + cssver +'"><link rel="stylesheet" href="../skin/default/css/navTree.css?ver=' + cssver +'">') }
+  </script>  
+</head>
+<body>
+    <div id="navContain"></div>
+</body>
+<script src="../../WebSource.ashx?f=emxpYi5jb21tLmxhbi5qcw%3d%3d&n=zlib.comm.lan.js&ver=3212"></script>
+<script src="../inc/jQuery-1.7.2.min.js"></script>
+<script src="../skin/default/js/navTree.js?v=20221201"></script>
+<script src="../skin/default/js/leftmenu.js?v=20221201"></script>
+<script>
+    window.onpageinit();
+</script>
+</html>

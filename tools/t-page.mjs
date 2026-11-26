@@ -1,0 +1,21 @@
+import { open } from './cdp.mjs';
+import fs from 'fs';
+const url = process.argv[2];
+const name = process.argv[3] || 'page';
+const c = await open();
+await c.go(url, 5000);
+const info = await c.eval(`(()=>{
+  const vis = e => { const r=e.getBoundingClientRect(); return r.width>0 && r.height>0; };
+  const text = (document.body.innerText||'').replace(/\\n{2,}/g,'\\n').slice(0,2500);
+  const btns = [...document.querySelectorAll('input[type=button],button,a.zb_btn,.zb_btn')].filter(vis).map(e=>(e.value||e.innerText||'').trim()).filter(Boolean).slice(0,40);
+  const cols = [...document.querySelectorAll('th')].filter(vis).map(e=>e.innerText.trim()).filter(Boolean).slice(0,60);
+  const inputs = [...document.querySelectorAll('input[type=text],select,textarea')].filter(vis).length;
+  return JSON.stringify({title:document.title, url:location.href, inputs, btns, cols, text});
+})()`);
+const o = JSON.parse(info);
+console.log('TITLE:', o.title, '\nURL:', o.url, '\ninputs:', o.inputs);
+console.log('BUTTONS:', o.btns.join(' | '));
+console.log('COLS:', o.cols.join(' | '));
+console.log('TEXT:\n' + o.text);
+await c.shot(`e:/huagong/shots/${name}.png`);
+c.close();

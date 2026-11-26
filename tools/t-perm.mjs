@@ -1,0 +1,12 @@
+import { open } from './cdp.mjs';
+const c = await open();
+await c.go('https://demo12.zbintel.com:8220/SYSN/view/comm/Powers/QxTemplateList.ashx', 3500);
+const links = await c.eval(`JSON.stringify([...document.querySelectorAll('a')].map(a=>({t:a.innerText.trim(),h:a.getAttribute('href')||'',oc:(a.getAttribute('onclick')||'').slice(0,120)})).filter(x=>x.t.includes('详情')).slice(0,3))`);
+console.log(links);
+const clicked = await c.eval(`(()=>{const as=[...document.querySelectorAll('a')].filter(a=>a.innerText.trim()==='详情'); if(!as.length) return 'none'; as[5]?as[5].click():as[0].click(); return 'clicked '+as.length;})()`);
+console.log(clicked);
+await c.sleep(4000);
+console.log(await c.eval(`document.title+' | '+location.href`));
+console.log((await c.eval(`document.body.innerText.replace(/\\n{2,}/g,'\\n').slice(0,1500)`)));
+await c.shot('e:/huagong/shots/permission-detail.png');
+c.close();

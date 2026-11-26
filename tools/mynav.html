@@ -1,0 +1,119 @@
+﻿<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title></title>
+  <link rel="stylesheet" href="../skin/default/css/mynavset.css?v=20240424">
+  <link rel="stylesheet" href="../skin/default/css/navTree.css?v=20240424">
+</head>
+<script src="../../WebSource.ashx?f=emxpYi5jb21tLmxhbi5qcw%3d%3d&n=zlib.comm.lan.js"></script>
+<script src="../inc/TabsWinOpenModify.js"></script>
+<script src="../inc/jQuery-1.7.2.min.js"></script>
+<script src="../skin/default/js/navTree.js?v=20240424"></script>
+<script>
+    document.title = ZLang("我的导航设置");
+    getRequestParamVal("isTitleHide") ? document.documentElement.className = "inframe" : false;
+</script>
+<body>
+  <div id="myNavSetting">
+    <div id="comm_itembarbg">
+      <div id="comm_itembarICO"></div>
+      <div id="comm_itembarText" style="width:408px;"><span><script>document.write(ZLang('我的导航设置'))</script></span></div>
+      <div id="comm_itembarspc"></div>
+    </div>
+    <div id="comm_navSet_panle">
+      <!-- 标准导航 -->
+        <div id="navSorece" class="left_block">
+            <div class="titleText">
+                <script>document.write(ZLang('选择导航'))</script>
+            </div>
+            <div class="nav_search_box inlineblock">
+                <script>var sui = '<input class="search-input" id="search-input" placeholder="' + ZLang('请输入导航名称') + '">'; document.write(sui)</script>
+                <button class="navsearch-btn zb_btn" onclick="searchKeyWords(this)">
+                    <script>document.write(ZLang('检索'))</script>
+                </button>
+                <script>var sui = '<div class="init_left_nav inlineblock refresh_iconfont" title="' + ZLang('刷新标准导航') + '" onclick="initLeftNav()">&#xe67c;</div>'; document.write(sui)</script>
+            </div>
+            <div id="standarNav">
+                <ul id="leftMenu"></ul>
+                <div id="treeNav"></div>
+            </div>
+        </div>
+      <!-- 视图 -->
+        <div id="navView" class="left_block">
+            <div class="titleText">
+                <script>document.write(ZLang('已选导航'))</script>
+                <div class="nav_control rightcontrol" id="nav_control">
+                    <input type="checkbox" id="defaultNav" onclick="saveData()"><span class="text">
+                        <script>document.write(ZLang('进入系统默认显示我的导航'))</script>
+                    </span>
+                </div>
+            </div>
+            <div class="nav_search_box inlineblock" id="nav_top_box">
+                <div class="nav_control rightcontrol">
+                    <script>var addMune = ' <input type="button" class="addMenu zb_btn" onclick="addMune(this)" value="' + ZLang('添加目录') + '">'; document.write(addMune)</script>
+                    <script>
+                        var ioj = '<button class="oneSorting zb_btn" onclick="onesorting()" title="' + ZLang('一键去重是对多个相同的导航目录进行合并') + '，' + ZLang('相同的导航进行去重操作') + '">' + ZLang('一键去重') + '</button> ';
+                        var ioj2 = '<button class="oneSorting zb_btn" onclick="clearallmenu()" title="' + ZLang('清空导航是指将我的导航设置全部清除') + '，' + ZLang('以方便您进行重新设置') + '。">' + ZLang('全部清空') + '</button>';
+                        document.write(ioj2)
+                    </script>
+
+                </div>
+            </div>
+            <div id="mask"></div>
+            <div id="add_menu_container">
+                <div class="add_menu_title"><span class="arrowIcon"></span>
+                <script>document.write(ZLang('添加目录'))</script><span class="closeMenu">×</span></div>
+                <div class="add_menu_content">
+                    <span class="text">
+                        <span style="color: red;">*</span>
+                        <script>document.write(ZLang('目录名称')+":")</script>
+                    </span>
+                    <input id="addMuneText" class="menu_name" type="text">
+                    
+                </div>
+                <div class="add_menu_btns">
+                    <button id="reset_menu" class="zb_btn" onclick="addMuneClean()">
+                    <script>document.write(ZLang('重置'))</script></button>
+                    <button id="add_menu" class="zb_btn" onclick="addMuneSave(1)">
+                    <script>document.write(ZLang('继续新增'))</script></button>
+                    <button id="save_menu" class="zb_btn" onclick="addMuneSave()">
+                    <script>document.write(ZLang('保存'))</script></button>
+                </div>
+            </div>
+            <div id="myNavView">
+                <div id="previewMyNavTree"></div>
+                <div id="currMoveDiv"></div>
+            </div>
+            <div id='multipleModel' style="display: none;"></div>
+        </div>
+    </div>
+  </div>
+  <span id="originTips" style="display: none;"><span id="originName"></span><span class="arrow"></span></span>
+  <span id="checkTreeName" onclick="hideCheckTips(this)"><script>document.write(ZLang('不允许为空'))</script></span>
+  <div class='getInfoTips'><div class="tipInfo"><div class='onRunTime'></div><span><script>document.write(ZLang('数据正在加载中,请稍候'))</script>...</span></div></div>
+</body>
+<script src="../skin/default/js/json2.js"></script>
+<script src="../skin/default/js/myNavSetting.js?v=20240424"></script>
+<script>
+    var uizoom = top.uizoom ? top.uizoom : 1;
+    if ((top == window || (top.app && top.app.IeVer >= 100)) && uizoom != 1) {
+        $("body").css({ "position": "relative", "zoom": uizoom })
+    }
+    my_navSeting.isFromTemplate = my_navSeting.getRequestParamVal("MenuTemplateID");
+    my_navSeting.initPageContent();
+    $.ajax({
+        url:"../../SYSN/json/comm/MyMenuApi.ashx?actionName=GetMyMenuPageJsonString" + addtemplateparam(1),
+        dataType:"text",
+        success:function(res){
+            window.DataSource=eval("("+res+")");
+            $(".getInfoTips").css("display","none")
+            my_navSeting.creatNavAndTree();
+            window.IsEditPage = false
+        }
+    })
+</script>
+
+</html>

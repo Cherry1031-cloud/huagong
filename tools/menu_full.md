@@ -1,0 +1,1040 @@
+
+## 销售
+- 客户管理
+  - 客户添加
+    - 添加单位客户  [SYSA/work/add.asp]
+    - 添加个人客户  [SYSA/work/add.asp?intsort=2]
+    - 客户批量导入  [SYSN/view/sales/customer/Customerimport.ashx]
+    - 洽谈进展导入  [SYSA/load/newload/replydr.asp]
+  - 客户领用
+    - 客户池  [SYSA/work/teltop.asp]
+    - 客户批量领用  [SYSA/work/telcb.asp]
+    - 批量领用统计  [SYSA/tongji/kh_ly.asp]
+  - 客户跟进
+    - 客户列表  [SYSA/work/telhy.asp]
+    - 已保护客户  [SYSA/work/telhy.asp?H=6&lie_3=10]
+    - 我共享给他人  [SYSA/work/telhy.asp?H=7]
+    - 他人共享给我  [SYSA/work/telhy.asp?H=8]
+  - 客户联系人
+    - 联系人添加  [SYSA/person/add3.asp]
+    - 客户联系人列表  [SYSA/person/telall.asp?q=1&s3=1]
+    - 联系间隔分析  [SYSA/person/telday.asp]
+    - 今日生日提醒  [SYSA/person/birth.asp?s=1&s3=1]
+    - 本月生日提醒  [SYSA/person/birth.asp?s=2&s3=1]
+  - 客户设置
+    - 设置客户策略  [SYSA/sort3/set_khcl.asp]
+    - 客户字段自定义  [SYSA/sort3/set_khzdy.asp]
+    - 客户编号自定义  [SYSA/sort3/set_khbh.asp?sort1=1]
+    - 设置客户区域  [SYSA/sortcp/menuarea.asp]
+    - 设置客户行业  [SYSA/sort3/edit.asp?ord=11]
+    - 设置客户分类  [SYSA/sort5/edit2.asp]
+    - 设置客户来源  [SYSA/sort3/edit.asp?ord=13]
+    - 设置客户价值  [SYSA/sort3/edit.asp?ord=14]
+    - 设置跟进方式  [SYSA/sort3/edit.asp?ord=98]
+    - 设置客户池权限  [SYSA/manager/setsort.asp]
+    - 设置积分管理  [SYSA/sortjf/edit.asp]
+    - 设置客户经营策略  [SYSN/view/sales/customer/CustomerProductAliasStrategy.ashx]
+    - 客户修改历史  [SYSA/sort3/table_his.asp?ord=1]
+    - 联系人修改历史  [SYSA/sort3/table_his.asp?ord=2]
+    - 信封打印模板  [SYSA/contract/planall_out.asp?sort=7&main=1]
+    - 客户OCR使用记录  [sysn/uview/common/Pages/OCRRecognize/OCRRecognizeRecordList.ashx?fromtype=1]
+    - 设置客户打印模板  [SYSA/contract/planall_out.asp?sort=10001&main=1&isnew=1]
+- 合同管理
+  - 合同添加
+    - 合同添加  [SYSN/view/sales/contract/Contract.ashx]
+    - 销售开单  [SYSN/view/sales/contract/contractkd.ashx]
+  - 合同列表
+    - 即将到期合同  [SYSA/contract/planlist.asp]
+    - 我共享给他人  [SYSA/contract/planall.asp?SH=1&fst=1]
+    - 他人共享给我  [SYSA/contract/planall.asp?SH=2&fst=1]
+    - 所有合同列表  [SYSN/view/sales/contract/ContractSimpleList.ashx]
+    - 直接出库合同  [SYSN/view/sales/contract/ContractSimpleList.ashx?SortType=2]
+    - 待申请出库明细表  [SYSN/view/sales/contract/ContractWaitKoutDetail.ashx]
+    - 合同执行追踪表  [SYSN/view/sales/contract/ContractTracklist.ashx]
+  - 合同对账
+    - 对账工作台  [SYSN/view/finan/Checks/WorkBench.ashx]
+    - 对账单列表  [SYSN/view/finan/Checks/List.ashx]
+    - 合同全流程执行追踪表  [SYSN/uview/sales/Pages/Statistics/ContractProcessTrackingReport.ashx]
+    - 客户对账单  [SYSN/view/finan/payback/CustomStateMent1.ashx]
+  - 销售价格方案
+    - 价格方案添加  [SYSN/view/sales/ladderPrice/CustomerPriceSchemes.ashx?OpenType=1]
+    - 价格方案列表  [SYSN/view/sales/ladderPrice/CustomerPriceSchemesList.ashx]
+    - 阶梯模板列表  [SYSN/view/sales/ladderPrice/CustomerLadderTemplateList.ashx]
+  - 合同设置
+    - 合同字段自定义  [SYSN/view/sales/contract/Contract.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 合同编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=11001]
+    - 合同明细自定义  [SYSN/view/sales/contract/Contract.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置收款开票计划  [SYSA/contract/set_plan.asp]
+    - 合同策略控制  [SYSA/contract/set_ht.asp]
+    - 销售价格控制  [SYSA/xtsz/contract_jg.asp]
+    - 设置合同审批流程  [SYSN/view/Approve/sales/ContractApprove.ashx]
+    - 设置合同分类  [SYSA/sort3/edit.asp?ord=31]
+    - 设置合同状态  [SYSA/sort3/edit.asp?ord=32]
+    - 合同修改记录查看  [SYSA/sort3/table_his.asp?ord=3]
+    - 设置合同打印模板  [SYSA/contract/planall_out.asp?sort=11001&main=1&isnew=1]
+- 销售退货
+  - 退货单据
+    - 退货添加  [SYSA/contractth/addth.asp]
+    - 所有退货列表  [SYSA/contractth/planall.asp]
+    - 所有待审批  [SYSA/contractth/planall.asp?sp=1]
+    - 销售退货明细表  [SYSA/contractth/report_contractth_list.asp]
+    - 未通过审批  [SYSA/contractth/planall.asp?sp=2]
+  - 退货设置
+    - 退货字段自定义  [SYSA/sort3/set_bjzd.asp?sort1=41]
+    - 退货编号自定义  [SYSA/sort3/set_khbh.asp?sort1=41]
+    - 退货明细自定义  [SYSA/sort3/set_bjmx.asp?sort1=41]
+    - 设置退货审批流程  [SYSA/sortsp/edit.asp?ord=41]
+    - 设置退货策略  [SYSA/sort3/set_thcl.asp]
+    - 设置退货分类  [SYSA/sort3/edit.asp?ord=35]
+    - 设置退货状态  [SYSA/sort3/edit.asp?ord=36]
+    - 设置退货打印模板  [SYSA/contract/planall_out.asp?sort=41&main=1&isnew=1]
+- 销售换货
+  - 销售换货
+    - 添加换货单  [SYSN/uview/sales/Pages/SaleExchange/SaleExchangeBill.ashx?addType=1]
+    - 所有换货单  [SYSN/uview/sales/Pages/SaleExchange/SaleExchangeList.ashx]
+    - 换货明细表  [SYSN/uview/sales/Pages/SaleExchange/SaleExchangeScheduleList.ashx]
+  - 换货基础设置
+    - 换货字段自定义  [SYSN/uview/sales/Pages/SaleExchange/SaleExchangeBill.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 换货编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=19001]
+    - 换货明细自定义  [SYSN/uview/sales/Pages/SaleExchange/SaleExchangeBill.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置换货分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=19001]
+    - 设置换货原因  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=19002]
+    - 设置换货策略  [SYSN/uview/sales/Pages/SaleExchange/SettingStrategy.ashx]
+    - 设置换货打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=19001]
+    - 设置换货审批流程  [SYSN/uview/sales/Pages/SaleExchange/SaleExchangeApprove.ashx]
+- 售后服务
+  - 售后服务
+    - 售后添加  [SYSA/service/add.asp?h=1]
+    - 待处理售后  [SYSA/service/event.asp?H=2]
+    - 所有售后列表  [SYSA/service/event.asp]
+  - 售后服务设置
+    - 售后字段自定义  [SYSA/sort3/set_tzzd.asp?TName=88]
+    - 售后编号自定义  [SYSA/sort3/set_khbh.asp?sort1=42]
+    - 设置售后紧急程度  [SYSA/sort3/edit.asp?ord=52]
+    - 设置售后处理结果  [SYSA/sort3/edit.asp?ord=53]
+    - 设置售后分类  [SYSA/sort3/edit_Sevice.asp?ord=51]
+    - 设置售后方式  [SYSA/sort3/edit.asp?ord=55]
+    - 添加售后流程模板  [SYSA/service/add_lc.asp?sort=1&main=1]
+    - 售后流程模板列表  [SYSA/service/planall_lc.asp?main=1]
+    - 设置售后打印模板  [SYSA/contract/planall_out.asp?sort=18001&main=1&isnew=1]
+
+## 统计
+- 销售统计
+  - 客户统计分析
+    - 客户数量统计
+      - 人员对比  [SYSN/view/statistics/sale/customer/CustomerNumber/PersonnelComparison.ashx?frmn=1]
+      - 客户分类对比  [SYSA/tongji/kh4.asp]
+      - 跟进程度对比  [SYSA/tongji/kh5.asp]
+      - 价值评估对比  [SYSA/tongji/kh6.asp]
+      - 客户区域对比  [SYSA/tongji/kh9.asp]
+      - 客户行业对比  [SYSA/tongji/kh7.asp]
+      - 客户来源对比  [SYSA/tongji/kh8.asp]
+      - 新增客户走势  [SYSA/tongji/kh10.asp?frmn=1]
+      - 新增客户分布  [SYSA/report/index.asp?id=-2]
+      - 领用客户对比  [SYSA/report/index.asp?id=-3]
+      - 回收客户分布  [SYSA/report/index.asp?id=-5]
+    - 客户跟进统计
+      - 人员对比  [SYSN/view/statistics/sale/customer/CustomerFollowup/CustomerFollowup.ashx]
+      - 跟进客户走势  [SYSN/view/statistics/sale/customer/CustomerFollowup/CustomerFollowup.ashx]
+      - 跟进客户分布  [SYSA/report/index.asp?id=-4]
+      - 跟进次数排行  [SYSA/tongji/kh_jx5.asp]
+    - 客户联系人统计
+      - 区域分布  [SYSA/tongji/lxr1.asp]
+      - 行业分布  [SYSA/tongji/lxr2.asp]
+      - 性别分布  [SYSA/tongji/lxr3.asp]
+    - 客户绩效统计
+      - 跟进次数排行  [SYSA/tongji/kh_jx5.asp]
+      - 客户购买汇总  [SYSA/tongji/hz5.asp]
+      - 客户购买明细  [SYSA/tongji/hz7.asp]
+      - 合同购买汇总  [SYSN/view/statistics/sale/contract/CustomerContractStatement.ashx]
+      - 客户购买月对比汇总表  [SYSA/tongji/hz6.asp]
+      - 客户购买产品明细  [SYSA/tongji/hzdd3.asp]
+      - 客户购买产品汇总  [/SYSN/uview/sales/Pages/Contract/CustomContractStatics.ashx]
+      - 客户购买总额排行  [SYSA/tongji/kh_jx1.asp]
+      - 客户购买价格分析  [SYSA/tongji/hz8.asp]
+      - 客户产品出库对比  [SYSN/view/statistics/sale/customer/ProductKuoutContrast.ashx]
+      - 客户产品销售明细表  [SYSN/view/statistics/sale/customer/ProductSalesDetails.ashx]
+      - 市场机会对比分析  [SYSA/tongji/market_compare.asp]
+      - 客户退货排行  [SYSA/tongji/kh_jx4_2.asp]
+      - 客户退货明细表  [SYSA/contractth/report_contractth_list.asp]
+      - 客户费用排行  [SYSA/pay/fy4.asp]
+      - 销售利润统计  [SYSN/view/statistics/sale/contract/SalesProfitDetails_Contract.ashx]
+      - 客户预收款统计  [SYSA/money/khyfk.asp]
+      - 客户对账单  [SYSN/view/finan/payback/CustomStateMent1.ashx]
+  - 合同统计分析
+    - 合同数量统计
+      - 人员分布  [SYSN/view/statistics/sale/contract/PersonnelDistribution.ashx]
+      - 状态分布  [SYSA/tongji/ht4.asp]
+      - 分类分布  [SYSA/tongji/ht5.asp]
+      - 区域分布  [SYSA/tongji/ht7.asp]
+      - 行业分布  [SYSA/tongji/ht8.asp]
+      - 合同数量走势  [SYSA/tongji/ht10.asp?frmn=1]
+    - 合同金额统计
+      - 人员分布  [SYSN/view/statistics/sale/contract/PersonnelDistribution.ashx?datatype=1]
+      - 状态分布  [SYSA/tongji/ht4_m.asp]
+      - 分类分布  [SYSA/tongji/ht5_m.asp]
+      - 区域分布  [SYSA/tongji/ht7_m.asp]
+      - 行业分布  [SYSA/tongji/ht8_m.asp]
+      - 合同金额走势  [SYSA/tongji/ht10_m.asp?frmn=1]
+    - 合同数据汇总
+      - 龙虎榜  [SYSA/tongji/bbzj1.asp?frmn=1]
+      - 挑战记录  [SYSA/tongji/bbzj2.asp]
+      - 部门业绩对比  [SYSA/tongji/bbdd1_w.asp?frmn=1]
+      - 小组业绩对比  [SYSA/tongji/bbdd2_w.asp?frmn=1]
+      - 人员业绩对比  [SYSA/tongji/bbdd3_w.asp?frmn=1]
+      - 客户购买汇总表  [SYSA/tongji/hz5.asp]
+      - 合同全流程执行追踪表  [SYSN/uview/sales/Pages/Statistics/ContractProcessTrackingReport.ashx]
+      - 客户购买产品明细  [SYSA/tongji/hzdd3.asp]
+      - 人员出库业绩分析  [SYSA/tongji/sale_ckyj_hz.asp]
+      - 合同费用明细表  [SYSA/pay/fy6.asp]
+      - 销售利润统计  [SYSN/view/statistics/sale/contract/SalesProfitDetails_Contract.ashx]
+      - 客户合同购买汇总  [SYSN/view/statistics/sale/contract/CustomerContractStatement.ashx]
+  - 退货统计分析
+    - 退货数量统计
+      - 人员分布  [SYSN/view/statistics/sale/contract/PersonnelDistributionTH.ashx?datatype=0]
+      - 状态分布  [SYSA/tongji/th4.asp]
+      - 分类分布  [SYSA/tongji/th5.asp]
+      - 区域分布  [SYSA/tongji/th7.asp]
+      - 行业分布  [SYSA/tongji/th8.asp]
+      - 退货数量走势  [SYSA/tongji/th10.asp?frmn=1]
+      - 客户退货排行  [SYSA/tongji/kh_jx4_2.asp]
+    - 退货金额统计
+      - 人员分布  [SYSN/view/statistics/sale/contract/PersonnelDistributionTH.ashx?datatype=1]
+      - 状态分布  [SYSA/tongji/th4_m.asp]
+      - 分类分布  [SYSA/tongji/th5_m.asp]
+      - 区域分布  [SYSA/tongji/th7_m.asp]
+      - 行业分布  [SYSA/tongji/th8_m.asp]
+      - 退货金额走势  [SYSA/tongji/th10_m.asp?frmn=1]
+  - 售后统计分析
+    - 售后统计分析
+      - 人员对比  [SYSA/tongji/sh1.asp?frmn=1]
+      - 分类对比  [SYSA/tongji/sh4.asp]
+      - 处理结果分布  [SYSA/tongji/sh5.asp]
+      - 紧急程度分布  [SYSA/tongji/sh6.asp]
+      - 处理方式分布  [SYSA/tongji/sh7.asp]
+      - 区域分布  [SYSA/tongji/sh8.asp]
+      - 行业分布  [SYSA/tongji/sh9.asp]
+      - 售后数量走势  [SYSA/tongji/sh10.asp?frmn=1]
+      - 售后费用统计分析  [SYSA/pay/fy5.asp]
+- 营销统计
+  - 电话统计分析
+    - 人员对比  [SYSA/tongji/ld1.asp?frmn=1]
+    - 电话数量走势  [SYSA/tongji/ld4.asp?frmn=1]
+    - 电话统计汇总  [SYSA/tongji/hzld.asp]
+  - 短信统计分析
+    - 人员对比  [SYSA/tongji/SMS1.asp?frmn=1]
+    - 短信数量走势  [SYSA/tongji/SMS4.asp?frmn=1]
+    - 短信统计汇总  [SYSA/tongji/hzSMS.asp]
+- 采购统计
+  - 供应商统计分析
+    - 供应商联系人统计
+      - 区域分布  [SYSA/tongji/lxr1.asp?s3=2]
+      - 行业分布  [SYSA/tongji/lxr2.asp?s3=2]
+      - 性别分布  [SYSA/tongji/lxr3.asp?s3=2]
+    - 供应商数量统计
+      - 人员分布  [SYSA/tongji/kh1.asp?frmn=1&sort3=2]
+      - 区域对比  [SYSA/tongji/kh9.asp?sort3=2]
+      - 行业对比  [SYSA/tongji/kh7.asp?sort3=2]
+      - 供应商数量走势  [SYSA/tongji/kh10.asp?sort3=2&frmn=1]
+    - 供应商绩效统计
+      - 供应商供货汇总表  [SYSN/uview/buy/Statistics/SupplyGoodsGatherReport.ashx]
+      - 供应商供货明细表  [SYSN/view/sales/product/productPurchase.ashx?sort=0]
+      - 采购供货汇总表  [SYSA/tongji/caigou_gather.asp]
+      - 采购供货明细表  [SYSN/view/sales/product/productPurchase.ashx?sort=0]
+      - 供应商准时交货率分析  [SYSN/view/statistics/store/caigou/CaiGouOnTimeDeliveryAnalysis.ashx?DateType=3]
+      - 供应商退款排行  [SYSA/tongji/cgtk_gys.asp]
+      - 供应商费用统计分析  [SYSA/pay/fy14.asp]
+- 库存统计
+  - 库存统计分析
+    - 产品库存查看  [SYSN/view/store/inventory/InventorySummary.ashx]
+    - 库存一体化总览表  [sysn/uview/stock/Pages/Statistics/InventoryIntegrationStatistic.ashx]
+    - 库存变动表  [SYSA/tongji/hzkc3_hz.asp]
+    - 产品分类库存变动表  [SYSA/tongji/hzkc3_hz3.asp]
+    - 产品出库业绩对比  [SYSA/tongji/hz9.asp]
+    - 入库汇总表  [SYSA/tongji/hzkc2_rkhz.asp]
+    - 入库明细表  [SYSA/tongji/hzkc2.asp]
+    - 出库汇总表  [SYSA/tongji/hzkc3_ckhz.asp]
+    - 出库明细表  [SYSN/view/store/kuout/Detaillist.ashx]
+    - 调拨明细表  [SYSA/tongji/hzkc5.asp]
+    - 产品净出库统计表  [SYSN/uview/stock/Pages/Kuout/ProductKuOutStatis.ashx]
+    - 借货明细表  [SYSA/tongji/hzkc12.asp]
+    - 盘点明细表  [SYSA/tongji/hzkc4.asp]
+    - 未发货明细表  [SYSA/tongji/UnSendList.asp]
+    - 已发货明细表  [SYSA/tongji/hzkc6.asp]
+    - 预警中产品  [SYSN/view/store/kuwarn/warnproductlist.ashx]
+    - 产品周转率汇总表  [SYSA/tongji/hzkc_zzhz.asp]
+    - 产品周转率明细表  [SYSA/tongji/hzkc_zzmx.asp]
+    - 库龄分析表  [SYSN/view/store/kuwarn/kuAgeAnalyze.ashx]
+    - 客户产品出库对比  [SYSN/view/statistics/sale/customer/ProductKuoutContrast.ashx]
+  - 发货统计分析
+    - 已发货明细表  [SYSA/tongji/hzkc6.asp]
+    - 未发货明细表  [SYSA/tongji/UnSendList.asp]
+    - 发货费用统计分析  [SYSA/pay/fy12.asp]
+  - 产品统计分析
+    - 产品销售(数量)统计
+      - 人员分布  [SYSA/tongji/cp1.asp?frmn=1]
+      - 区域分布  [SYSA/tongji/cp4.asp]
+      - 行业分布  [SYSA/tongji/cp5.asp]
+      - 产品数量走势  [SYSA/tongji/cp6.asp?frmn=1]
+    - 产品销售(金额)统计
+      - 人员分布  [SYSA/tongji/cp1_m.asp?frmn=1]
+      - 区域分布  [SYSA/tongji/cp4_m.asp]
+      - 行业分布  [SYSA/tongji/cp5_m.asp]
+      - 产品金额走势  [SYSA/tongji/cp6_m.asp?frmn=1]
+    - 产品数据汇总
+      - 产品销售明细表  [SYSA/tongji/hzdd3.asp]
+      - 产品采购明细表  [SYSN/view/sales/product/productPurchase.ashx]
+      - 产品退货明细表  [SYSA/contractth/report_contractth_list.asp]
+      - 产品采购销售追踪表  [SYSA/tongji/product_GeneralView.asp]
+      - 畅销滞销品汇总分析  [SYSA/tongji/hzkc_zzhz.asp]
+      - 畅销滞销品明细分析  [SYSA/tongji/hzkc_zzmx.asp]
+      - 库存一体化总览表  [sysn/uview/stock/Pages/Statistics/InventoryIntegrationStatistic.ashx]
+      - 产品库存汇总表  [SYSN/view/store/inventory/InventorySummary.ashx]
+      - 产品库存明细表  [SYSN/view/store/inventory/InventoryDetails.ashx]
+      - 库存变动表  [SYSN/view/statistics/store/InventoryChangeSummary.ashx]
+      - 产品出库业绩对比  [SYSA/tongji/hz9.asp]
+- 财务统计
+  - 现金银行统计
+    - 现金银行统计
+      - 各账号余额统计  [SYSA/tongji/bank1.asp]
+      - 现金银行走势  [SYSA/tongji/bank2.asp?frmn=1]
+    - 现金流量分析
+      - 现金流量走势分析  [SYSA/tongji/cash_d.asp?frmn=1]
+      - 收入明细表  [SYSA/tongji/incash_m.asp?frmn=1]
+      - 支出明细表  [SYSA/tongji/outcash_m.asp?frmn=1]
+      - 收支明细表  [SYSA/tongji/inoutcash.asp]
+  - 收款统计分析
+    - 应收账款统计
+      - 人员分布  [SYSA/tongji/sk_ys1.asp?frmn=1]
+      - 应收账款走势  [SYSA/tongji/sk_ys4.asp?frmn=1]
+    - 实际到账统计
+      - 人员分布  [SYSA/tongji/sk_dz1.asp?frmn=1]
+      - 实际到账走势  [SYSA/tongji/sk_dz4.asp?frmn=1]
+      - 到账收款分布  [SYSA/tongji/sk_dz8.asp]
+    - 待开发票统计
+      - 人员分布  [SYSA/tongji/sk_dk1.asp?frmn=1]
+      - 待开发票走势  [SYSA/tongji/sk_dk4.asp?frmn=1]
+    - 已开发票统计
+      - 人员分布  [SYSA/tongji/sk_yk1.asp?frmn=1]
+      - 已开发票走势  [SYSA/tongji/sk_yk4.asp?frmn=1]
+    - 收款开票统计分析
+      - 收款开票汇总表  [SYSA/contract/planall_hk.asp]
+      - 客户预收款统计  [SYSA/money/khyfk.asp]
+      - 客户对账单  [SYSN/view/finan/payback/CustomStateMent1.ashx]
+      - 实开发票明细表  [SYSN/view/finan/InvoiceManage/MakeOutInvoice/MakeOutInvoiceDetailsList.ashx]
+  - 付款统计分析
+    - 应付账款统计
+      - 应付账款走势  [SYSA/tongji/fk_yf1.asp?frmn=1]
+    - 已付账款统计
+      - 已付账款走势  [SYSA/tongji/fk_yif1.asp?frmn=1]
+    - 待收发票统计
+      - 待收发票走势  [SYSA/tongji/fk_dk1.asp?frmn=1]
+    - 已收发票统计
+      - 已收发票走势  [SYSA/tongji/fk_yk1.asp?frmn=1]
+    - 付款收票统计分析
+      - 付款汇总表  [SYSN/view/finan/payout/PayoutSummary.ashx]
+      - 收票明细表  [sysn/view/finan/payout/payoutinvoice_list.ashx]
+  - 退款统计分析
+    - 应退账款统计
+      - 人员分布  [SYSA/tongji/tk_yt1.asp?frmn=1]
+      - 应退账款走势  [SYSA/tongji/tk_yt4.asp?frmn=1]
+    - 已退账款统计
+      - 人员分布  [SYSA/tongji/tk_st1.asp?frmn=1]
+      - 已退账款走势  [SYSA/tongji/tk_st4.asp?frmn=1]
+    - 退款统计分析
+      - 退款汇总表  [SYSA/money3/planall_hk.asp]
+  - 采购退款统计分析
+    - 应退账款统计
+      - 人员分布  [SYSA/tongji/cgtk_yt1.asp?frmn=1]
+      - 应退账款走势  [SYSA/tongji/cgtk_yt4.asp?frmn=1]
+    - 已退账款统计 
+      - 人员分布  [SYSA/tongji/cgtk_st1.asp?frmn=1]
+      - 已退账款走势  [SYSA/tongji/cgtk_st4.asp?frmn=1]
+      - 供应商退款排行  [SYSA/tongji/cgtk_gys.asp]
+    - 采购退款统计分析
+      - 采购退款汇总表  [SYSA/money4/planall2_hz.asp]
+  - 费用统计分析
+    - 费用人员分布  [SYSN/uview/finace/Pages/Statistics/ExpensePersonAnalysis.ashx]
+    - 费用分类统计  [SYSN/uview/finace/Pages/Statistics/ExpenseClassificationAnalysis.ashx]
+    - 费用走势统计  [SYSN/uview/finace/Pages/Statistics/ExpenseTrendAnalysis.ashx]
+  - 费用统计报表
+    - 合同费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseContractDetail.ashx]
+    - 售后费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseAfterSaleDetail.ashx]
+    - 客户费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseCustomerList.ashx]
+    - 供应商费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseCompanyList.ashx]
+    - 采购费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseBuyList.ashx]
+    - 发货费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseSendGoodsDetail.ashx]
+    - 部门费用明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseDepartmentDetail.ashx]
+    - 费用申请明细表  [SYSN/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApplyDetailList.ashx]
+    - 费用报销明细表  [SYSA/pay/paybxdet.asp]
+    - 借款返还统计表  [SYSN/uview/finace/Pages/Statistics/LoanReturnStatistics.ashx]
+    - 费用分类统计表  [SYSN/uview/finace/Pages/Statistics/ExpenseClassification.ashx]
+    - 费用分类明细表  [SYSN/uview/finace/Pages/Statistics/ExpenseClassificationDetail.ashx]
+- 人资统计
+  - 工资统计分析（人资）
+    - 人员分布  [SYSA/tongji/hrgz1.asp?frmn=1]
+    - 工资走势  [SYSA/tongji/hrgz4.asp?frmn=1]
+
+## 回收站
+- 销售
+  - 客户回收站  [SYSA/back/tel.asp]
+  - 联系人回收站  [SYSA/back/person.asp]
+  - 合同回收站  [SYSA/back/contract.asp]
+  - 退货回收站  [SYSA/back/tuihuo.asp]
+  - 销售换货回收站  [sysn/uview/sales/Pages/SaleExchange/Recycle.ashx]
+  - 售后回收站  [SYSA/back/tousu.asp]
+- 营销
+  - 短信模板回收站  [SYSA/back/messageMoban.asp]
+  - 来电回收站  [SYSA/back/call.asp]
+  - 二维码回收站  [SYSA/back/qrcode.asp]
+- 采购
+  - 预购回收站  [SYSN/view/recycle/store/YuGouRecycle.ashx]
+  - 采购回收站  [SYSN/view/recycle/store/PurchaseRecycle.ashx]
+  - 采购退货回收站  [SYSN/view/recycle/store/PurchaseReturnRecycle.ashx]
+- 库存
+  - 入库回收站  [SYSA/back/ruku.asp]
+  - 出库回收站  [SYSA/back/cuku.asp]
+  - 调拨回收站  [SYSA/back/db.asp]
+  - 盘点回收站  [SYSN/view/recycle/store/KupdRecoveryHandle.ashx]
+  - 借货回收站  [SYSN/uview/stock/Pages/Loan/Recycle.ashx]
+  - 还货回收站  [sysn/uview/stock/Pages/Lend/Recycle.ashx]
+  - 发货回收站  [SYSA/back/fahuo.asp]
+  - 产品回收站  [SYSA/back/product.asp]
+  - 物流单回收站  [SYSN/uview/stock/Pages/Logistics/Recycle.ashx]
+- 财务
+  - 入账回收站  [SYSA/back/rz.asp]
+  - 出账回收站  [SYSA/back/cz.asp]
+  - 转账回收站  [SYSA/back/zz.asp]
+  - 客户预收款回收站  [SYSA/back/money_yfk.asp]
+  - 客户退预收款回收站  [SYSA/back/money_backyfk.asp]
+  - 收款回收站  [SYSA/back/money.asp]
+  - 开票回收站  [SYSA/back/invoice.asp]
+  - 供应商预付款回收站  [SYSA/back/money_gysyfk.asp]
+  - 供应商退预付款回收站  [SYSA/back/money_backgysyfk.asp]
+  - 付款计划回收站  [SYSA/back/money2.asp]
+  - 收票回收站  [SYSN/view/recycle/finan/payoutinvoice.ashx]
+  - 退款回收站  [SYSA/back/money3.asp]
+  - 采购退款回收站  [SYSA/back/caigoutk.asp]
+  - 工资回收站  [SYSA/back/wages.asp]
+  - 费用申请回收站  [SYSN/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApplyRecycle.ashx]
+  - 费用报销回收站  [SYSN/uview/finace/Pages/Expenses/Reimbursement/ReimbursementRecycle.ashx]
+  - 费用借款回收站  [SYSN/uview/finace/Pages/Expenses/Loan/LoanRecycle.ashx]
+  - 费用返还回收站  [SYSN/uview//finace/Pages/Expenses/ExpenseReturn/ExpenseReturnRecycle.ashx]
+- 人资
+  - 人资回收站  [SYSA/Manufacture/inc/Recycling.asp?o1=1000&o2=2000]
+  - 档案回收站  [SYSA/back/personFile.asp]
+- 账号
+  - 账号回收站  [SYSN/view/recycle/magr/accountrecycle.ashx]
+
+## 财务
+- 现金银行
+  - 账户明细
+    - 各账户汇总及明细  [SYSA/bank/planall.asp]
+  - 直接入账
+    - 直接入账  [SYSN/view/finan/CashBank/DirectInOrOut/DirectCredit.ashx?redirect=1]
+    - 直接入账列表  [SYSA/bank/planall2.asp]
+  - 直接出账
+    - 直接出账  [SYSN/view/finan/CashBank/DirectInOrOut/DirectCreditOut.ashx?redirect=1]
+    - 直接出账列表  [SYSA/bank/bankoutlist.asp]
+  - 账间转账
+    - 账间转账  [sysn/view/finan/CashBank/AccountTran/Bill.ashx?redirect=1]
+    - 账间转账列表  [sysn/view/finan/CashBank/AccountTran/BillList.ashx]
+  - 承兑汇票
+    - 承兑汇票添加  [SYSN/view/finan/CashBank/AcceptanceBill/Bill.ashx?redirect=1]
+    - 承兑汇票列表  [SYSN/view/finan/CashBank/AcceptanceBill/List.ashx]
+    - 承兑汇票出票统计表  [sysn/uview/finace/Pages/AcceptanceBill/AcceptanceBillReport.ashx?DirectionType=1]
+    - 承兑汇票收票统计表  [sysn/uview/finace/Pages/AcceptanceBill/AcceptanceBillReport.ashx?DirectionType=0]
+  - 现金银行设置
+    - 设置银行账户  [SYSA/sortbank/edit.asp]
+    - 设置支付方式  [SYSA/sort3/edit.asp?ord=33]
+    - 设置发票类型  [SYSA/sort3/edit.asp?ord=34]
+    - 设置票据来源  [SYSA/sort3/edit.asp?ord=37]
+    - 设置多币种  [SYSA/sortbz/edit.asp]
+    - 汇率管理  [SYSN/view/finan/CashBank/HL/HlList.ashx]
+    - 设置直接入账分类  [SYSA/sort3/edit.asp?ord=45001]
+    - 设置直接入账审批  [SYSN/view/Approve/Finance/DirectCreditApproval.ashx]
+    - 设置直接出账分类  [SYSA/sort3/edit.asp?ord=45002]
+    - 设置直接出账审批  [SYSN/view/Approve/Finance/DirectCreditOutApproval.ashx]
+- 收款管理
+  - 客户预收款
+    - 添加预收款  [SYSN/view/finan/payback/PaybackPre/BankIn2.ashx?Type=1]
+    - 预收款列表  [SYSN/view/finan/payback/PaybackPre/BankList.ashx]
+    - 退预收款列表  [SYSN/view/finan/payback/PaybackPre/BankIn3List.ashx]
+    - 客户预收款统计分析  [SYSN/view/finan/payback/PaybackPre/BankIn3StatisticList.ashx]
+  - 销售对账
+    - 对账工作台  [SYSN/view/finan/Checks/WorkBench.ashx]
+    - 对账单列表  [SYSN/view/finan/Checks/List.ashx]
+  - 应收/实收
+    - 待建立收款计划  [SYSA/money/planall.asp]
+    - 应收账款列表  [SYSN/uview/finace/Pages/PayBack/PayBackList.ashx]
+    - 实收账款列表  [SYSN/view/finan/payback/PayBackSureList.ashx]
+    - 收款开票汇总表  [SYSN/view/finan/payback/PayBackSummary.ashx]
+    - 应收账龄分析表  [SYSN/view/finan/payback/AgingOfAccountAnalysis.ashx]
+    - 收款逾期罚款  [SYSN/view/finan/payback/PayBackOverduedetail.ashx]
+    - 客户对账单  [SYSN/view/finan/payback/CustomStateMent1.ashx]
+  - 对账单设置
+    - 对账明细自定义  [SYSN/view/finan/Checks/Bill.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置对账单打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=47001]
+    - 设置对账单策略  [SYSN/view/finan/Checks/Strategy.ashx]
+  - 预收款设置
+    - 设置预收款审批流程  [SYSN/view/finan/payback/PaybackPre/BankIn2Approval.ashx]
+    - 设置退预收款审批流程  [SYSN/view/finan/payback/PaybackPre/BankIn3Approval.ashx]
+    - 预收款打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=43001]
+    - 退预收款打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=43002]
+    - 设置预收款策略  [SYSN/view/Settings/SettingStrategy.ashx?sort=43001]
+    - 设置退预收款策略  [SYSN/view/Settings/SettingStrategy.ashx?sort=43002]
+  - 收款设置
+    - 收款计划字段自定义  [SYSA/sort3/set_tzzd.asp?TName=95]
+    - 收款计划编号自定义  [SYSA/sort3/set_khbh.asp?sort1=43009]
+    - 设置收款计划打印模板  [SYSA/contract/planall_out.asp?sort=43003&main=1&isnew=1]
+    - 设置收款逾期天数  [SYSA/sort3/setdatetype.asp]
+    - 收款编号自定义  [SYSA/sort3/set_khbh.asp?sort1=43011]
+    - 设置收款打印模板  [SYSA/contract/planall_out.asp?sort=43011&main=1&isnew=1]
+    - 客户对账单打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=74]
+- 销售退款
+  - 销售退款单据
+    - 退款列表  [SYSA/money3/planall2.asp]
+    - 退款汇总表  [SYSA/money3/planall_hk.asp]
+  - 退款设置
+    - 退款计划编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=43010]
+- 付款管理
+  - 采购对账
+    - 对账工作台  [SYSN/view/finan/CaigouChecks/WorkBench.ashx]
+    - 对账单列表  [SYSN/view/finan/CaigouChecks/BillCheckList.ashx]
+    - 对账分析表  [SYSN/view/finan/CaigouChecks/WaitAnalysis.ashx]
+    - 对账明细表  [SYSN/view/finan/CaigouChecks/WaitCheckDetail.ashx]
+  - 供应商预付款
+    - 添加预付款  [SYSN/view/finan/payout/payoutpre/AdvanceCharge.ashx?opentype=1]
+    - 预付款列表  [SYSN/view/finan/payout/payoutpre/AdvanceChargeList.ashx]
+    - 退预付款列表  [SYSA/money2/planall_backyfk.asp]
+    - 供应商预付款统计分析  [SYSA/money2/gysyfk.asp]
+  - 应付/实付
+    - 待建立付款计划  [SYSA/money2/planall.asp]
+    - 应付账款列表  [SYSA/money2/planall2.asp?type=1]
+    - 实付账款列表  [sysn/view/finan/payout/PayOutSureList.ashx]
+    - 付款收票汇总表  [SYSN/view/finan/payout/PayoutSummary.ashx]
+    - 应付账龄分析表  [SYSN/view/finan/payout/PayOutAgingOfAccountAnalysis.ashx]
+    - 供应商对账单  [SYSN/view/finan/payout/SupplierStateMent.ashx]
+  - 采购对账设置
+    - 对账编号自定义  [SYSA/sort3/set_khbh.asp?sort1=47002]
+    - 对账单明细自定义  [SYSN/view/finan/CaigouChecks/BillCheckAdd.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置对账单打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=47002]
+  - 预付款设置
+    - 设置预付款分类  [SYSN/view/finan/payout/payoutpre/PrePayOutClassifyList.ashx]
+    - 设置预付款审批流程  [SYSN/view/finan/payout/payoutpre/AdvanceChargeApproval.ashx]
+    - 设置预付款打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=44001]
+    - 设置退预付款打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=44002]
+    - 设置预付款策略  [SYSN/view/Settings/SettingStrategy.ashx?sort=44001]
+  - 付款设置
+    - 付款计划字段自定义  [SYSA/sort3/set_tzzd.asp?TName=8]
+    - 付款计划编号自定义  [SYSA/sort3/set_khbh.asp?sort1=44009]
+    - 设置付款计划打印模板  [SYSA/contract/planall_out.asp?sort=44009&main=1&isnew=1]
+    - 付款编号自定义  [SYSA/sort3/set_khbh.asp?sort1=44011]
+    - 设置付款分类  [sysn/view/finan/payout/PayoutTypeSetting.ashx]
+    - 设置付款策略  [sysn/view/finan/payout/SettingPayoutStrategy.ashx]
+    - 设置付款审批流程  [SYSA/../sysn/view/Approve/Finance/PayoutSureApproval.ashx]
+    - 设置付款打印模板  [SYSA/contract/planall_out.asp?sort=44011&main=1&isnew=1]
+    - 供应商对账表打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=75]
+- 采购退款
+  - 采购退款单据
+    - 采购退款列表  [SYSA/money4/planall2.asp]
+    - 采购退款汇总表  [SYSA/money4/planall2_hz.asp]
+  - 采购退款设置
+    - 采购退款计划编号自定义  [SYSA/sort3/set_khbh.asp?sort1=44010]
+- 发票管理
+  - 开票管理
+    - 待建立开票计划  [SYSA/money/paybackInvoice_pre.asp]
+    - 开票计划列表  [SYSA/money/paybackInvoice_List.asp]
+    - 待开票明细表  [SYSN/uview/finace/Pages/MakeOutInvoice/PendingInvoiceList.ashx]
+    - 实开发票列表  [SYSN/view/finan/InvoiceManage/MakeOutInvoice/MakeOutInvoiceList.ashx]
+    - 收款开票汇总表  [SYSN/view/finan/payback/PayBackSummary.ashx]
+    - 实开发票明细表  [SYSN/view/finan/InvoiceManage/MakeOutInvoice/MakeOutInvoiceDetailsList.ashx]
+  - 收票管理
+    - 待建立收票计划  [SYSN/view/finan/InvoiceManage/ReceiptInvoicePlan/ReceiptInvoicePlanPreList.ashx]
+    - 收票计划列表  [SYSN/view/finan/InvoiceManage/ReceiptInvoicePlan/ReceiptInvoicePlanList.ashx]
+    - 实收发票列表  [SYSN/view/finan/InvoiceManage/ReceivedInvoice/ReceivedInvoiceList.ashx]
+    - 付款收票汇总表  [SYSN/view/finan/payout/PayoutSummary.ashx]
+    - 实收发票明细表  [SYSN/view/finan/InvoiceManage/ReceivedInvoice/ReceivedInvoiceDetailsList.ashx]
+    - 查验发票  [SYSN/uview/finace/Pages/InvoiceProv/InvoiceVerifySingle.ashx]
+  - 开票设置
+    - 开票计划字段自定义  [sysn/view/finan/InvoiceManage/InvoicePlan/InvoicePlansAdd.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 开票产品明细自定义  [sysn/view/finan/InvoiceManage/InvoicePlan/InvoicePlansAdd.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=2]
+    - 开票计划编号自定义  [SYSA/sort3/set_khbh.asp?sort1=43005&title=%u5F00%u7968%u8BA1%u5212]
+    - 实开发票字段自定义  [sysn/view/finan/InvoiceManage/MakeOutInvoice/InvoiceApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 实开发票编号自定义  [SYSA/sort3/set_khbh.asp?sort1=43012&title=%u5B9E%u9645%u5F00%u7968]
+    - 设置开票审批流程  [SYSN/view/finan/InvoiceManage/MakeOutInvoice/InvoiceConfirmApproval.ashx]
+    - 设置开票打印模板  [SYSA/contract/planall_out.asp?sort=16&main=1&isnew=1]
+    - 设置实开打印模板  [SYSA/contract/planall_out.asp?sort=43012&main=1&isnew=1]
+    - 设置开票策略  [SYSN/view/finan/InvoiceManage/Setting/MakeoutInvoiceSetting.ashx]
+    - 设置发票类型  [SYSA/sort3/edit.asp?ord=34]
+  - 收票设置
+    - 收票计划字段自定义  [sysn/view/finan/InvoiceManage/ReceiptInvoicePlan/ReceiptInvoicePlanAdd.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 收票产品明细自定义  [sysn/view/finan/invoicemanage/receiptinvoiceplan/ReceiptInvoicePlanAdd.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=2]
+    - 收票计划编号自定义  [SYSA/sort3/set_khbh.asp?sort1=41002&title=%u6536%u7968%u8BA1%u5212]
+    - 实收发票字段自定义  [sysn/view/finan/InvoiceManage/ReceivedInvoice/ReceivedInvoiceConfirm.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 实收发票编号自定义  [SYSA/sort3/set_khbh.asp?sort1=44012&title=%u5B9E%u9645%u6536%u7968]
+    - 设置收票审批流程  [sysn/view/finan/InvoiceManage/ReceivedInvoice/ReceivedInvoiceApplyApproval.ashx]
+    - 设置收票打印模板  [SYSA/contract/planall_out.asp?sort=41002&main=1&isnew=1]
+    - 设置实收打印模板  [SYSA/contract/planall_out.asp?sort=44012&main=1&isnew=1]
+    - 设置收票策略  [SYSN/view/finan/InvoiceManage/Setting/ReceiptInvoiceSetting.ashx]
+    - 设置发票类型  [SYSA/sort3/edit.asp?ord=34]
+- 成本管理
+  - 成本调整
+    - 暂估成本调整列表  [SYSN/View/finan/CostAnalysis/CostChange/MCostChgForKuinList.ashx]
+    - 差异成本调整列表  [SYSN/view/finan/CostAnalysis/CostExpChange/CostExceptionList.ashx]
+    - 采购费用分摊列表  [SYSN/view/store/costsharing/costsharelist.ashx]
+    - 红蓝成本调整单  [SYSN/view/finan/CostAnalysis/CostChange/CostChangeRedBlueList.ashx]
+  - 成本核算
+    - 成本核算  [SYSN/view/finan/CostAnalysis/CostComputation/CostComputation.ashx]
+  - 库存成本分析
+    - 产品库存成本列表  [SYSN/view/finan/CostAnalysis/CostReport/InventoryCostList.ashx]
+    - 库存成本变动汇总表  [SYSN/view/finan/CostAnalysis/CostReport/InventoryCostChangeSummary.ashx]
+    - 库存成本变动明细表  [SYSN/view/finan/CostAnalysis/CostReport/InventoryCostChangeDetails.ashx]
+    - 入库成本明细表  [SYSN/view/finan/CostAnalysis/CostReport/InventoryCostKuinDetails.ashx]
+    - 出库成本明细表  [SYSN/view/finan/CostAnalysis/CostReport/InventoryCostKuoutDetails.ashx]
+    - 入库暂估统计表  [sysn/uview/finace/Pages/CostAnalysis/CostReport/MCostChgForKuinSummary.ashx]
+    - 收票暂估统计表  [sysn/uview/finace/Pages/CostAnalysis/CostReport/MCostChgForReceiveInvoiceSummary.ashx]
+  - 暂估成本调整设置
+    - 暂估编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=48002]
+    - 暂估明细自定义  [SYSN/view/finan/costanalysis/costchange/MCostChgForKuinBill.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 采购费用分摊编号自定义  [SYSA/sort3/set_khbh.asp?sort1=74001]
+    - 设置暂估策略  [SYSN/view/finan/costanalysis/costchange/settingstrategy.ashx]
+    - 设置暂估打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=48002]
+    - 设置调整单打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=48012]
+  - 差异成本调整设置
+    - 单据编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=48003]
+    - 单据明细自定义  [SYSN/view/finan/costanalysis/costExpchange/CostExceptionChange.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置单据打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=48003]
+- 费用管理
+  - 费用申请
+    - 申请添加  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx]
+    - 申请列表  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApplyList.ashx]
+    - 申请明细表  [SYSN/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApplyDetailList.ashx]
+  - 费用报销
+    - 报销添加  [SYSN/uview/finace/Pages/Expenses/Reimbursement/ReimbursementAddOrUpdate.ashx]
+    - 报销列表  [SYSN/UView/finace/Pages/Expenses/Reimbursement/ReimbursementList.ashx]
+    - 报销明细表  [SYSN/uview/finace/Pages/Expenses/Reimbursement/ReimbursementDetailList.ashx]
+  - 费用借款
+    - 借款添加  [sysn/uview/finace/Pages/Expenses/Loan/LoanAddOrUpdate.ashx]
+    - 借款列表  [sysn/uview/finace/Pages/Expenses/Loan/LoanList.ashx]
+  - 费用返还
+    - 返还添加  [sysn/uview/finace/Pages/Expenses/ExpenseReturn/ExpenseReturn.ashx]
+    - 返还列表  [sysn/uview/finace/Pages/Expenses/ExpenseReturn/ExpenseReturnList.ashx]
+  - 费用分摊
+    - 费用分摊  [SYSN/uview/finace/pages/InvoiceShare/InvoiceShareList.ashx]
+    - 分摊明细表  [SYSN/uview/finace/pages/InvoiceShare/ShareDetailList.ashx]
+  - 发票夹
+    - 发票添加  [sysn/uview/finace/Pages/InvoiceFolder/InvoiceBill.ashx?view=add&fromurl=2]
+    - 发票列表  [SYSN/uview/finace/pages/invoicefolder/invoicelist.ashx]
+    - 查验发票  [SYSN/uview/finace/Pages/InvoiceProv/InvoiceVerifySingle.ashx]
+    - OCR发票识别记录  [SYSN/uview/finace/Pages/InvoiceFolder/InvoiceRecordList.ashx]
+    - 发票查验记录  [SYSN/uview/finace/Pages/InvoiceProv/InvoiceVerifyList.ashx]
+  - 费用自定义设置
+    - 设置费用申请审批  [SYSN/uview/finace/Pages/Expenses/Setting/ExpenseApplyApproval.ashx]
+    - 费用申请编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=41008]
+    - 费用申请字段自定义  [SYSN/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 设置费用报销审批  [SYSN/uview/finace/Pages/Expenses/Reimbursement/ReimbursementApprove.ashx]
+    - 设置费用申请策略  [SYSN/uview/finace/Pages/Expenses/Setting/ExpenseApplyStrategy.ashx]
+    - 费用报销编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=41003]
+    - 费用报销字段自定义  [/SYSN/uview/finace/Pages/Expenses/Reimbursement/ReimbursementAddOrUpdate.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 设置费用报销分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=10001]
+    - 设置费用报销策略  [SYSN/uview/finace/Pages/Expenses/Reimbursement/ReimbursementStrategy.ashx]
+    - 设置费用借款审批  [SYSN/sysn/uview/finace/Pages/Expenses/Loan/LoanApprove.ashx]
+    - 费用借款编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=41006]
+    - 费用借款字段自定义  [/SYSN/uview/finace/Pages/Expenses/Loan/LoanAddOrUpdate.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 设置费用返还审批  [sysn/uview/finace/Pages/Expenses/Setting/ExpenseReturnApproval.ashx]
+    - 设置费用分类  [sysn/uview/finace/Pages/Expenses/Setting/ExpenseApplyCategorySetting.ashx]
+    - 设置借款分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=41006]
+    - 设置发票夹  [SYSN/uview/finace/Pages/InvoiceFolder/InvoiceFolderList.ashx]
+    - 设置费用借款策略  [SYSN/view/Settings/SettingStrategy.ashx?sort=41006]
+    - 设置费用返还策略  [SYSN/view/Settings/SettingStrategy.ashx?sort=41007]
+  - 费用打印模板设置
+    - 设置费用申请打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=41008]
+    - 设置费用报销打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=21]
+    - 设置费用借款打印模板  [/SYSN/view/comm/PrintTemplateList.ashx?sort=22]
+    - 设置费用返还打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=41007]
+  - 设置费用分类格式
+    - 默认格式  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 交通格式  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=2]
+    - 住宿格式  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=3]
+    - 公关格式  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=4]
+    - 办公格式  [sysn/uview/finace/Pages/Expenses/ExpenseApply/ExpenseApply.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=5]
+
+## 库存
+- 库存管理
+  - 库存查看
+    - 产品库存列表  [SYSN/view/store/inventory/InventorySummary.ashx]
+    - 产品库存明细表  [SYSN/view/store/inventory/InventoryDetails.ashx]
+    - 库存变动汇总表  [SYSN/view/statistics/store/InventoryChangeSummary.ashx]
+    - 库存一体化总览表  [sysn/uview/stock/Pages/Statistics/InventoryIntegrationStatistic.ashx]
+    - 库存变动明细表  [SYSN/view/statistics/store/InventoryChangeDetails.ashx]
+    - 产品分类库存变动表  [SYSA/tongji/hzkc3_hz3.asp]
+    - 库存日志  [SYSA/store/planall_KuLog.asp]
+    - 产品追溯  [SYSN/view/sales/product/ProductLifeCycle.ashx]
+    - 库位库存看板  [sysn/uview/stock/Pages/WareHouse/PositionInventoryDashboard.ashx]
+  - 库位绑定
+    - 产品库位绑定  [sysn/uview/stock/Pages/WareHouse/WareHousePositionBindList.ashx]
+  - 库存设置
+    - 设置仓库档案  [SYSA/sortkc1/storeList.asp]
+    - 设置可用库存  [SYSA/store/setAvailStock.asp]
+    - 设置仓库库位  [sysn/uview/stock/Pages/WareHouse/SettingList.ashx]
+    - 设置包装方式  [SYSA/sort3/edit.asp?ord=82]
+    - 库存初始化  [SYSA/store/setover.asp]
+    - 库存备份设置  [SYSA/store/kubackManager.asp]
+    - 设置仓库打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=17000]
+    - 设置库位打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=213101]
+- 入库管理
+  - 入库单据
+    - 直接入库  [SYSN/view/store/kuin/Kuin.ashx?complete1=3]
+    - 所有入库单  [SYSN/view/store/kuin/List.ashx]
+    - 待入库单  [SYSN/view/store/kuin/List.ashx?rkzt=-1,1]
+    - 待入库明细表  [SYSN/view/store/kuin/KuinToBeStored.ashx]
+  - 入库统计
+    - 入库汇总表  [SYSN/view/store/kuin/KuinSummary.ashx]
+    - 入库明细表  [SYSN/view/store/kuin/KuinDetails.ashx]
+  - 入库设置
+    - 入库字段自定义  [SYSN/view/store/kuin/kuin.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 入库编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=61001]
+    - 入库明细自定义  [SYSN/view/store/kuin/kuin.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置入库审批流程  [SYSN/view/Approve/store/KuinApproval.ashx]
+    - 设置入库类别简称  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=61001]
+    - 设置入库策略  [SYSN/view/store/kuin/SettingStrategy.ashx]
+    - 产品编码列表  [SYSN/view/store/kuin/ProductCodeList.ashx]
+    - 设置产品编码打印模板  [SYSA/contract/planall_out.asp?sort=61011&main=1&isnew=1]
+    - 设置入库打印模板  [SYSA/contract/planall_out.asp?sort=6&main=1&isnew=1]
+- 出库管理
+  - 出库单据
+    - 直接出库  [SYSN/view/store/kuout/DirectKuoutExec.ashx?complete1=3]
+    - 所有出库单  [SYSN/view/store/kuout/list.ashx]
+    - 待出库单  [SYSN/view/store/kuout/List.ashx?ckzt=-1,1]
+    - 待出库明细表  [SYSN/view/store/kuout/UnKuoutDetaillist.ashx]
+    - 待申请发货  [SYSN/view/store/kuout/List.ashx?ckzt=8&type=send]
+  - 出库统计
+    - 出库汇总表  [SYSA/tongji/hzkc3_ckhz.asp]
+    - 出库明细表  [SYSN/view/store/kuout/Detaillist.ashx]
+    - 产品净出库统计表  [SYSN/uview/stock/Pages/Kuout/ProductKuOutStatis.ashx]
+  - 出库设置
+    - 出库字段自定义  [SYSN/view/comm/sdk/BCFSettingPage.ashx?billtype=PW2_MTAwMjY%3D&listtype=0]
+    - 出库编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=62001]
+    - 出库明细自定义  [SYSN/view/store/kuout/kuout.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置出库审批流程  [SYSN/view/Approve/store/KuoutApproval.ashx]
+    - 设置出库类别简称  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=62001]
+    - 设置出库策略  [SYSN/view/store/kuout/SettingStrategy.ashx]
+    - 设置出库打印模板  [SYSA/contract/planall_out.asp?sort=62001&main=1&isnew=1]
+- 库间调拨
+  - 库存调拨单据
+    - 调拨申请  [SYSN/view/store/kumove/kumoveadd.ashx]
+    - 库间精确移货  [SYSA/store/db/kjdb.asp]
+    - 库间汇总移货  [SYSA/store/db/kjhzdb.asp]
+    - 所有调拨单  [SYSA/store/planalldb.asp]
+    - 调拨明细表  [SYSA/tongji/hzkc5.asp]
+  - 库间调拨设置
+    - 调拨编号自定义  [SYSA/sort3/set_khbh.asp?sort1=36]
+    - 调拨明细自定义  [SYSA/sort3/set_bjmx.asp?sort1=1003]
+    - 设置调拨打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=64001]
+    - 设置调拨审批流程  [SYSN/view/Approve/store/KuMoveApproval.ashx]
+- 借货还货
+  - 借货单据
+    - 添加借货单  [SYSN/uview/stock/Pages/Loan/LoanBill.ashx?OpenType=1]
+    - 所有借货单  [SYSN/uview/stock/Pages/Loan/LoanList.ashx]
+    - 借货明细表  [SYSN/uview/stock/Pages/Loan/LoanDetailReport.ashx]
+  - 还货单据
+    - 添加还货单  [sysn/uview/stock/Pages/Lend/LendBill.ashx?OpenType=1]
+    - 所有还货单  [sysn/uview/stock/Pages/Lend/LendList.ashx]
+    - 还货明细表  [sysn/uview/stock/Pages/Lend/LendDetailReport.ashx]
+  - 借货管理设置
+    - 借货字段自定义  [SYSN/view/comm/sdk/BCFSettingPage.ashx?billtype=67001&listtype=0]
+    - 借货编号自定义  [SYSA/sort3/set_khbh.asp?sort1=37]
+    - 借货明细自定义  [SYSN/view/comm/sdk/BCFSettingPage.ashx?billtype=67001&listtype=1]
+    - 设置借货审批流程  [SYSN/uview/stock/Pages/Loan/LoanApprove.ashx]
+    - 设置借货策略  [SYSN/uview/stock/Pages/Loan/SettingStrategy.ashx]
+    - 设置借货打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=67001]
+    - 设置借货分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=67001]
+  - 还货管理设置
+    - 还货字段自定义  [SYSN/view/comm/sdk/BCFSettingPage.ashx?billtype=67002&listtype=0]
+    - 还货编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=67002]
+    - 还货明细自定义  [SYSN/view/comm/sdk/BCFSettingPage.ashx?billtype=67002&listtype=1]
+    - 设置还货审批流程  [sysn/uview/stock/Pages/Lend/LendApprove.ashx]
+    - 设置还货策略  [sysn/uview/stock/Pages/Lend/SettingStrategy.ashx]
+    - 设置还货打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=67002]
+- 库存盘点
+  - 盘点单据
+    - 直接盘点  [/SYSN/view/store/kupd/StocktakingAdd.ashx]
+    - 添加盘点计划  [/SYSN/view/store/kupd/StocktakingPlanAdd.ashx]
+    - 所有盘点单  [/SYSN/view/store/kupd/StocktakingList.ashx]
+    - 待审批盘点  [/SYSN/view/store/kupd/StocktakingList.ashx?status=4]
+    - 已盘点明细表  [/SYSN/view/store/kupd/StocktakingDetailList.ashx]
+  - 库存盘点设置
+    - 盘点编号自定义  [SYSA/sort3/set_khbh.asp?sort1=35]
+    - 盘点明细自定义  [/SYSN/view/store/kupd/Stocktaking.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置盘点审批流程  [/SYSN/view/Approve/store/StocktakingApprovalConfig.ashx]
+    - 设置盘点策略  [/SYSN/view/store/kupd/SetStocktakingConfig.ashx]
+    - 设置盘点打印模板  [SYSA/contract/planall_out.asp?sort=63001&main=1&isnew=1]
+- 库存预警
+  - 库存预警
+    - 预警中产品  [SYSN/view/store/kuwarn/warnproductlist.ashx]
+    - 产品周转率汇总表  [SYSA/tongji/hzkc_zzhz.asp]
+    - 产品周转率明细表  [SYSA/tongji/hzkc_zzmx.asp]
+    - 库龄分析表  [SYSN/view/store/kuwarn/kuAgeAnalyze.ashx]
+    - 库存效期分析表  [sysn/uview/stock/Pages/ProductManage/ProductInventoryValidAnalysis.ashx]
+  - 库存预警设置
+    - 设置预警策略  [SYSN/view/store/cangku/SortckProductSet.ashx]
+- 序列号管理
+  - 序列号列表
+    - 序列号列表  [SYSN/view/store/SerialNumber/list.ashx]
+  - 序列号设置
+    - 设置序列号规则  [SYSN/view/store/SerialNumber/rulelist.ashx]
+    - 设置打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=54010]
+- 批号管理
+  - 批号列表
+    - 批号列表  [SYSN/uview/stock/Pages/BatchNoManage/BatchNoList.ashx]
+  - 批号设置
+    - 设置批号规则  [SYSN/uview/stock/Pages/BatchNoManage/BatchNoRuleList.ashx]
+    - 设置批号打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=65401]
+- 发货管理
+  - 按发货状态管理
+    - 所有发货单  [SYSN/view/store/sent/list.ashx?a=2]
+    - 未发货单  [SYSN/view/store/sent/list.ashx?a=0]
+    - 已发货单  [SYSN/view/store/sent/list.ashx?a=1]
+    - 快递查询  [SYSA/sent/searchLogistics.asp]
+    - 快递对账单  [SYSA/sent/logisticsStatement.asp]
+  - 发货统计
+    - 已发货明细表  [SYSN/view/store/sent/SendDetailList.ashx]
+    - 未发货明细表  [SYSA/tongji/UnSendList.asp]
+  - 发货设置
+    - 发货字段自定义  [SYSN/view/store/sent/Sent.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 发货明细自定义  [SYSN/view/store/sent/Sent.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 发货编号自定义  [SYSA/sort3/set_khbh.asp?sort1=33]
+    - 设置发货策略  [SYSN/view/store/sent/SettingStrategy.ashx]
+    - 设置发货方式  [SYSA/sort3/edit.asp?ord=81]
+    - 设置发货打印模板  [SYSA/contract/planall_out.asp?sort=68001&main=1&isnew=1]
+- 物流管理
+  - 物流单
+    - 直接下单  [SYSN/uview/stock/Pages/Logistics/LogisticsBill.ashx?addType=1]
+    - 物流单列表  [SYSN/uview/stock/Pages/Logistics/LogisticsList.ashx]
+    - 物流查询  [SYSA/sent/searchLogistics.asp]
+  - 物流对账单
+    - 物流对账单添加  [SYSN/uview/stock/Pages/Logistics/LogisticsStatementBill.ashx]
+    - 物流对账单列表  [SYSN/uview/stock/Pages/Logistics/LogisticsStatementList.ashx]
+  - 物流设置
+    - 物流编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=61101]
+    - 物流对账编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=61201]
+    - 设置物流策略  [SYSN/uview/stock/Pages/Logistics/SettingStrategy.ashx]
+    - 设置物流公司  [SYSN/view/store/sent/ExpressCompany.ashx]
+    - 设置物流账号  [SYSN/view/Logistics/Comm/ExpressAccountList.ashx]
+    - 发货信息管理  [SYSN/uview/stock/Pages/Logistics/DispatchGoodsList.ashx]
+    - 收货信息管理  [SYSN/uview/stock/Pages/Logistics/ReceiveGoodsList.ashx]
+    - 物流打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=61101]
+    - 物流对账打印模板  [SYSN/view/comm/PrintTemplateList.ashx?sort=61201]
+- 产品管理
+  - 产品档案
+    - 产品添加  [SYSA/product/add.asp]
+    - 产品列表  [sysn/view/sales/product/productalllist.ashx]
+  - 产品设置
+    - 设置产品策略  [SYSA/sort3/setProStrategy.asp]
+    - 产品字段自定义  [SYSA/sort3/set_proZDY.asp]
+    - 设置产品分类  [SYSN/view/sales/product/CategorySetting.ashx]
+    - 设置产品单位  [SYSA/sort3/edit.asp?ord=61]
+    - 设置产品单位属性  [SYSN/view/sales/product/UnitAttrsSetting.ashx]
+    - 产品编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=16001]
+    - 设置产品审批流程  [SYSA/sortsp/edit.asp?ord=16001]
+    - 设置产品打印模板  [SYSA/contract/planall_out.asp?sort=2003&main=1&isnew=1]
+
+## 人资
+- 工资管理
+  - 工资发放
+    - 编制工资表  [SYSA/HrWages/add.asp]
+    - 工资发放  [sysn/uview/finace/Pages/Wages/WagesNeedGrantList.ashx?wagetype=1]
+    - 已发放工资  [sysn/uview/finace/Pages/Wages/WagesAlreadyGrantList.ashx?wagetype=1]
+  - 工资查询
+    - 工资查询  [SYSA/HrWages/planallall.asp]
+  - 调薪管理
+    - 调薪申请  [SYSA/manufacture/inc/Bill.asp?orderid=1018]
+    - 调薪列表  [SYSA/manufacture/inc/Billlist.asp?orderid=1018]
+  - 工资统计分析
+    - 工资部门分布  [SYSA/tongji/hrgz1.asp]
+    - 工资小组分布  [SYSA/tongji/hrgz2.asp]
+    - 工资人员分布  [SYSA/tongji/hrgz3.asp]
+    - 工资每月走势  [SYSA/tongji/hrgz4.asp]
+    - 工资每年走势  [SYSA/tongji/hrgz5.asp]
+  - 工资设置
+    - 工资项目设置  [SYSA/HrSortwages/edit.asp?ord=35]
+    - 工资账套设置  [SYSA/hrm/gz_salaryClass.asp]
+    - 社会保险设置  [SYSA/hrm/gz_Welfare.asp]
+    - 个税设置  [SYSA/hrm/gz_PersonTax.asp]
+    - 年终奖个税设置  [SYSA/hrm/gz_PersonTax.asp?sort1=0]
+  - 调薪设置
+    - 自定义字段设置  [SYSA/manufacture/inc/fdconfig.asp?id=1018]
+    - 审批流程设置  [SYSA/manufacture/inc/SPConfig.asp?id=1018]
+- 档案管理
+  - 员工档案
+    - 员工档案添加  [SYSA/hrm/personAdd.asp]
+    - 员工档案列表  [SYSN/view/hrm/list.ashx]
+    - 待体检档案列表  [SYSA/hrm/hzaltTj.asp]
+  - 员工合同
+    - 员工合同添加  [SYSA/manufacture/inc/Bill.asp?orderid=1042]
+    - 员工合同列表  [SYSA/manufacture/inc/Billlist.asp?orderid=1042]
+    - 即将到期员工合同  [SYSA/manufacture/inc/Billlist.asp?orderid=1044]
+  - 档案设置
+    - 添加档案打印模板  [SYSA/Manufacture/inc/PrinterCreator.asp?sort=2001]
+    - 档案打印模板列表  [SYSA/Manufacture/PrinterList.asp?sort=2001]
+    - 扩展工资字段设置  [SYSN/uview/office/Pages/HRPerson/ExtendSalaryClassList.ashx]
+  - 员工合同设置
+    - 分类设置  [SYSA/sorthr/SortMenu.asp?OrderID=1042&TypeID=1]
+    - 自定义字段设置  [SYSA/manufacture/inc/fdconfig.asp?id=1042]
+    - 自定义编号设置  [SYSA/sort3/set_khbh.asp?sort1=6042]
+    - 审批流程设置  [SYSA/manufacture/inc/SPConfig.asp?id=1042]
+- 公司信息
+  - 公司信息
+    - 公司信息添加  [SYSA/manufacture/inc/Bill.asp?orderid=1043]
+    - 公司信息列表  [SYSA/manufacture/inc/Billlist.asp?orderid=1043]
+
+## 账号
+- 组织架构与岗位
+  - 组织架构  [SYSN/view/magr/OrganizList.ashx]
+  - 岗位管理  [SYSN/view/magr/postlist.ashx]
+- 账号与权限
+  - 账号管理
+    - 账号列表  [SYSN/view/magr/Accountlist.ashx]
+    - 账号总览  [SYSN/view/magr/AccountView.ashx]
+  - 权限管理
+    - 权限模板  [SYSN/view/comm/Powers/QxTemplateList.ashx]
+    - 权限总览  [SYSN/view/comm/Powers/QxView.ashx]
+    - 权限追踪  [SYSN/view/comm/Powers/QxTrack.ashx]
+- 操作日志
+  - 操作日志
+    - 操作日志  [SYSA/manager/action_list.asp]
+  - 登录监控
+    - 在线用户  [SYSN/view/init/onlinelist.ashx]
+    - 移动登录  [SYSA/Mobile/loginLog.asp]
+
+## 营销
+- 喜鹊营销
+  - 线索管理
+    - 开通机器人留资  [SYSN/view/market/businessmanage/XiQueRobotKeepStrategy.ashx]
+  - 订单在线查询
+    - 开通机器人订单在线查询  [sysn/view/market/aftersales/XiQueRobotSearchStrategy.ashx]
+- 呼叫中心
+  - 通话列表
+    - 通话列表  [SYSA/call/event.asp]
+    - 电话数量人员对比  [SYSA/tongji/ld1.asp?frmn=1]
+    - 电话数量走势  [SYSA/tongji/ld4.asp?frmn=1]
+    - 电话统计汇总  [SYSA/tongji/hzld.asp]
+  - 电话设置
+    - 设置电话配置  [SYSN/view/market/callcenter/PhoneSettings.ashx]
+- 短信管理
+  - 短信发送
+    - 短信发送  [SYSA/message/topadd.asp]
+    - 短信地址  [SYSA/message/alliframe.asp]
+    - 发送记录  [SYSA/message/logList.asp]
+    - 短信模板  [SYSA/message/listMoban.asp]
+  - 短信设置
+    - 分组设置  [SYSA/sortsms/menu.asp]
+    - 模板分类  [SYSA/message/editSort.asp]
+    - 短信签名  [SYSN/Uview/sales/Pages/SMS/ReportSignatureList.ashx]
+    - 短信提醒模板  [SYSA/message/sms_temp_list.asp]
+    - 短信提醒设置  [SYSA/message/sms_temp_sort.asp]
+    - 短信接入配置  [SYSN/Uview/sales/Pages/SMS/AlSmsSettingStrategy.ashx]
+- 二维码管理
+  - 二维码
+    - 添加二维码  [SYSA/code2/add.asp]
+    - 二维码列表  [SYSA/code2/list.asp]
+    - 外部码识别规则  [SYSN/view/market/qrcode/RecognitionRuleList.ashx]
+    - 内部码生成规则  [SYSN/view/market/qrcode/GenerationRulesList.ashx]
+  - 二维码设置
+    - 分类设置  [SYSA/code2/clsedit.asp]
+    - 设置二维码打印模板  [SYSA/contract/planall_out.asp?sort=11&main=1&isnew=1]
+
+## 采购
+- 供应商管理
+  - 供应商添加
+    - 供应商添加  [SYSA/work2/add.asp]
+    - 供应商草稿箱  [SYSA/work2/telhy.asp?H=1000]
+    - 供应商批量导入  [SYSN/view/import/gysImport.ashx]
+  - 供应商列表
+    - 所有供应商  [SYSA/work2/telhy.asp]
+    - 供应商资质列表  [SYSN/uview/buy/Qualifications/SupplierQualificationsList.ashx]
+  - 供应商联系人
+    - 供应商联系人  [SYSA/person/telall.asp?q=1&s3=2]
+    - 今日生日提醒  [SYSA/person/birth.asp?s=1&s3=2]
+    - 本月生日提醒  [SYSA/person/birth.asp?s=2&s3=2]
+  - 供应商供货信息维护
+    - 供应商供货信息添加  [SYSN/view/store/supplier/SupplierPriceSchemes.ashx?OpenType=1]
+    - 供应商供货信息列表  [SYSN/view/store/supplier/SupplierPriceSchemesList.ashx]
+    - 供应商产品别名明细表  [SYSN/view/sales/customer/CustomerProductAliasList.ashx?fromType=2]
+    - 采购阶梯价格模板  [SYSN/view/store/supplier/SupplierLadderTemplateList.ashx]
+  - 供应商设置
+    - 供应商字段自定义  [SYSA/sort3/set_tzzd.asp?TName=26]
+    - 供应商编号自定义  [SYSA/sort3/set_khbh.asp?sort1=26]
+    - 设置供应商分类  [SYSA/sort3/edit.asp?ord=17]
+    - 信封打印模板  [SYSA/contract/planall_out.asp?sort=126&main=1]
+    - 设置供应商资质策略  [SYSA/sortClass/setcl.asp?sort=1]
+    - 设置供应商资质类型  [SYSN/uview/buy/Qualifications/SortClassList.ashx]
+    - 设置供应商资质分类  [SYSN/uview/buy/Qualifications/SortTypeList.ashx]
+    - 设置资质审批流程  [SYSN/uview/buy/Qualifications/SupplierQualificationApprove.ashx]
+    - 供应商资质日志  [SYSN/Uview/buy/Qualifications/QualificationLogsList.ashx?sort=2]
+    - 设置供应商级别  [SYSA/sort3/edit.asp?ord=18]
+    - 设置跟进方式  [SYSA/sort3/edit.asp?ord=98]
+    - 设置供应商区域  [SYSA/sortcp/menuarea.asp?ord=111]
+    - 设置供应商行业  [SYSA/sort3/edit.asp?ord=11&gystype=1]
+    - 设置供应商供货策略  [SYSN/view/store/supplier/SupplierSupplyStrategy.ashx]
+    - 设置供货信息审批流程  [SYSN/view/Approve/store/SupplierPriceSchemesApprove.ashx]
+    - 供应商OCR使用记录  [sysn/uview/common/Pages/OCRRecognize/OCRRecognizeRecordList.ashx?fromtype=2]
+    - 设置供应商打印模板  [SYSA/contract/planall_out.asp?sort=70001&main=1&isnew=1]
+- 预购管理
+  - 预购管理
+    - 预购添加  [SYSN/view/store/yugou/YuGou.ashx?OpenType=1]
+    - 预购列表  [SYSN/view/store/yugou/YuGouList.ashx]
+    - 预购明细表  [SYSN/view/store/yugou/YuGouScheduleList.ashx]
+    - 待采购明细表  [SYSN/view/store/yugou/YugouPool.ashx]
+    - 待预购明细表  [SYSN/uview/buy/PreOrder/PendingPrePurchaseDetailList.ashx]
+  - 预购设置
+    - 预购字段自定义  [SYSN/view/store/yugou/YuGou.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 预购编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=72001]
+    - 预购明细自定义  [SYSN/view/store/yugou/YuGou.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置预购策略  [SYSN/view/store/yugou/SettingStrategy.ashx]
+    - 设置预购分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=25]
+    - 设置预购审批流程  [SYSN/view/Approve/store/YuGouApprove.ashx]
+    - 设置预购打印模板  [SYSA/contract/planall_out.asp?sort=72001&main=1&isnew=1]
+- 采购管理
+  - 采购单据
+    - 采购添加  [SYSN/view/store/caigou/caigou.ashx?OpenType=1]
+    - 所有采购列表  [SYSN/view/store/caigou/caigoulist.ashx]
+    - 待确认采购列表  [SYSN/view/store/caigou/PendingConfirmCaigouList.ashx]
+    - 到货提醒  [SYSN/view/store/caigou/caigouplanlist.ashx?remind=9]
+    - 对账工作台  [SYSN/view/finan/CaigouChecks/WorkBench.ashx]
+    - 对账单列表  [SYSN/view/finan/CaigouChecks/BillCheckList.ashx]
+    - 对账分析表  [SYSN/view/finan/CaigouChecks/WaitAnalysis.ashx]
+    - 对账明细表  [SYSN/view/finan/CaigouChecks/WaitCheckDetail.ashx]
+  - 采购分析
+    - 产品采购预测表  [SYSA/caigou/Predict.asp]
+    - 供应商采购对账表  [SYSN/view/statistics/store/purchase/SupplierPurSoa.ashx]
+    - 供应商对账单  [SYSN/view/finan/payout/SupplierStateMent.ashx]
+    - 采购执行追踪表  [SYSN/view/store/caigou/CaiGouTracklist.ashx]
+    - 产品采购明细表  [SYSN/view/sales/product/productPurchase.ashx?sort=0]
+    - 供应商准时交货分析表  [SYSN/view/store/caigou/CaiGouOnTimeDeliveryList.ashx]
+  - 采购设置
+    - 采购字段自定义  [SYSN/view/store/caigou/caigou.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 采购编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=73001]
+    - 采购明细自定义  [SYSN/view/store/caigou/caigou.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&ListType=1]
+    - 设置付款收票计划  [SYSN/view/store/caigou/SetPaymentInvoicePlan.ashx]
+    - 设置采购分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=71]
+    - 设置采购策略  [SYSN/view/store/caigou/SettingStrategy.ashx]
+    - 设置采购价格策略  [SYSN/view/store/caigou/PirceControl.ashx]
+    - 设置自动采购策略  [SYSN/view/store/caigou/AutoCaigouStrategy.ashx]
+    - 设置采购审批流程  [SYSN/view/Approve/store/CaiGouApprove.ashx]
+    - 采购修改记录查看  [SYSA/sort3/table_his.asp?ord=22]
+    - 设置采购打印模板  [SYSA/contract/planall_out.asp?sort=3&main=1&isnew=1]
+- 采购退货
+  - 采购退货单据
+    - 采购退货添加  [SYSN/view/store/caigouth/PurchaseReturn.ashx?fromModel=1&addType=1]
+    - 采购退货列表  [SYSN/view/store/caigouth/PurchaseReturnList.ashx]
+  - 采购退货设置
+    - 采购退货字段自定义  [SYSN/view/store/caigouth/PurchaseReturn.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage]
+    - 采购退货编号自定义  [SYSN/view/Settings/SetBH.ashx?billtype=75001]
+    - 采购退货明细自定义  [SYSN/view/store/caigouth/PurchaseReturn.ashx?__sys_msgid=sdk_sys_ShowCustomFieldConfigPage&listtype=1]
+    - 设置采购退货状态  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=76]
+    - 设置采购退货策略  [SYSN/view/store/caigouth/SettingStrategy.ashx]
+    - 设置采购退货分类  [SYSN/view/comm/SortonehyTypeList.ashx?gate2=75]
+    - 设置采购退货审批流  [SYSN/view/Approve/store/CaigouthApprove.ashx]
+    - 设置采购退货打印模板  [SYSA/contract/planall_out.asp?sort=8&main=1&isnew=1]

@@ -1,0 +1,10 @@
+import { open } from './cdp.mjs';
+import fs from 'fs';
+const url = process.argv[2];
+const out = process.argv[3];
+const c = await open();
+const text = await c.eval(`fetch(${JSON.stringify(url)}, {credentials:'include'}).then(r=>r.text())`);
+fs.writeFileSync(out, text);
+console.log('len', text.length);
+console.log(text.slice(0, 800));
+c.close();
