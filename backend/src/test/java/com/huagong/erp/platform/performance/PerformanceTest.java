@@ -1,7 +1,10 @@
 package com.huagong.erp.platform.performance;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.huagong.erp.platform.performance.attendance.entity.HrAttendance;
+import com.huagong.erp.platform.performance.attendance.mapper.HrAttendanceMapper;
 import com.huagong.erp.platform.performance.commission.mapper.FinCommissionMapper;
 import com.huagong.erp.platform.performance.payroll.mapper.HrPayrollMapper;
 import com.huagong.erp.platform.performance.salary.mapper.HrSalaryConfigMapper;
@@ -50,6 +53,9 @@ class PerformanceTest {
     @Autowired
     private FinCommissionMapper commissionMapper;
 
+    @Autowired
+    private HrAttendanceMapper attendanceMapper;
+
     private String token;
 
     @BeforeEach
@@ -65,6 +71,9 @@ class PerformanceTest {
                 .getContentAsString();
         token = objectMapper.readTree(response).path("data").path("token").asText();
         salaryMapper.hardDeleteByUserId(1000L);
+        attendanceMapper.delete(Wrappers.<HrAttendance>lambdaQuery()
+                .eq(HrAttendance::getUserId, 1000L)
+                .eq(HrAttendance::getPeriod, YearMonth.now().toString()));
         payrollMapper.hardDeleteByUserAndPeriod(1000L, YearMonth.now().toString());
         commissionMapper.hardDeleteByUserAndPeriod(1000L, YearMonth.now().toString());
     }

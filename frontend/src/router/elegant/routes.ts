@@ -536,6 +536,53 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'mobile',
+    path: '/mobile',
+    component: 'layout.base',
+    meta: {
+      title: 'mobile',
+      i18nKey: 'route.mobile'
+    },
+    children: [
+      {
+        name: 'mobile_approvals',
+        path: '/mobile/approvals',
+        component: 'view.mobile_approvals',
+        meta: {
+          title: 'mobile_approvals',
+          i18nKey: 'route.mobile_approvals'
+        }
+      },
+      {
+        name: 'mobile_followups',
+        path: '/mobile/followups',
+        component: 'view.mobile_followups',
+        meta: {
+          title: 'mobile_followups',
+          i18nKey: 'route.mobile_followups'
+        }
+      },
+      {
+        name: 'mobile_home',
+        path: '/mobile/home',
+        component: 'view.mobile_home',
+        meta: {
+          title: 'mobile_home',
+          i18nKey: 'route.mobile_home'
+        }
+      },
+      {
+        name: 'mobile_receivables',
+        path: '/mobile/receivables',
+        component: 'view.mobile_receivables',
+        meta: {
+          title: 'mobile_receivables',
+          i18nKey: 'route.mobile_receivables'
+        }
+      }
+    ]
+  },
+  {
     name: 'multi-menu',
     path: '/multi-menu',
     component: 'layout.base',
