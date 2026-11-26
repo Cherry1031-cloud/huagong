@@ -1628,3 +1628,60 @@ export function closePeriod(period: string) {
 export function reopenPeriod(period: string) {
   return request<void>({ url: `/finance/periods/${period}/reopen`, method: 'post' });
 }
+
+function buildExportUrl(path: string, params: Record<string, string | number | undefined | null>) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+  });
+  const suffix = query.toString();
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}${path}${suffix ? `?${suffix}` : ''}`;
+}
+
+export function supplierExportUrl(params: { keyword?: string; status?: number | null }) {
+  return buildExportUrl('/purchase/suppliers/export', params);
+}
+
+export function orderExportUrl(params: { keyword?: string; supplierId?: string | null; status?: string | null }) {
+  return buildExportUrl('/purchase/orders/export', params);
+}
+
+export function stockInExportUrl(params: { keyword?: string; warehouseId?: string | null; status?: string | null }) {
+  return buildExportUrl('/inventory/stock-ins/export', params);
+}
+
+export function stockOutExportUrl(params: { keyword?: string; warehouseId?: string | null; status?: string | null }) {
+  return buildExportUrl('/inventory/stock-outs/export', params);
+}
+
+export function transferExportUrl(params: { keyword?: string; warehouseId?: string | null; status?: string | null }) {
+  return buildExportUrl('/inventory/transfers/export', params);
+}
+
+export function stocktakeExportUrl(params: { keyword?: string; warehouseId?: string | null; status?: string | null }) {
+  return buildExportUrl('/inventory/stocktakes/export', params);
+}
+
+export function inventoryExportUrl(params: { keyword?: string; warehouseId?: string | null }) {
+  return buildExportUrl('/inventory/stocks/export', params);
+}
+
+export function receivableExportUrl(params: { keyword?: string; status?: string | null }) {
+  return buildExportUrl('/finance/receivables/export', params);
+}
+
+export function payableExportUrl(params: { keyword?: string; status?: string | null }) {
+  return buildExportUrl('/finance/payables/export', params);
+}
+
+export function commissionExportUrl(params: { keyword?: string; period?: string; userId?: string | null }) {
+  return buildExportUrl('/performance/commissions/export', params);
+}
+
+export function payrollExportUrl(params: { period?: string; status?: string | null }) {
+  return buildExportUrl('/performance/payrolls/export', params);
+}
+
+export function fetchPayroll(id: string) {
+  return request<PayrollView>({ url: `/performance/payrolls/${id}`, method: 'get' });
+}

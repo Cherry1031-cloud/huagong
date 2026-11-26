@@ -78,6 +78,12 @@ public class PayrollService {
         return changed;
     }
 
+    public PayrollView get(Long id) {
+        HrPayroll payroll = require(id);
+        SysUser user = payroll.getUserId() == null ? null : userMapper.selectById(payroll.getUserId());
+        return toView(payroll, user);
+    }
+
     public PageResult<PayrollView> page(PayrollQuery query) {
         String period = StringUtils.hasText(query.getPeriod()) ? query.getPeriod() : YearMonth.now().toString();
         var wrapper = Wrappers.<HrPayroll>lambdaQuery().eq(HrPayroll::getPeriod, period);
@@ -143,6 +149,15 @@ public class PayrollService {
         return payroll;
     }
 
+    private PayrollView toView(HrPayroll payroll, SysUser user) {
+        return new PayrollView(payroll.getId(), payroll.getPeriod(), payroll.getUserId(),
+                user == null ? null : user.getUsername(),
+                user == null ? null : user.getRealName(),
+                payroll.getBaseSalary(), payroll.getCommissionAmount(), payroll.getBonusAmount(),
+                payroll.getDeductionAmount(), payroll.getNetAmount(), payroll.getStatus(),
+                payroll.getRemark(), payroll.getCreatedAt());
+    }
+
     private List<PayrollView> toViews(List<HrPayroll> records) {
         if (records.isEmpty()) {
             return List.of();
@@ -153,14 +168,6 @@ public class PayrollService {
                 ? Map.of()
                 : userMapper.selectBatchIds(userIds).stream()
                         .collect(Collectors.toMap(SysUser::getId, user -> user));
-        return records.stream().map(payroll -> {
-            SysUser user = users.get(payroll.getUserId());
-            return new PayrollView(payroll.getId(), payroll.getPeriod(), payroll.getUserId(),
-                    user == null ? null : user.getUsername(),
-                    user == null ? null : user.getRealName(),
-                    payroll.getBaseSalary(), payroll.getCommissionAmount(), payroll.getBonusAmount(),
-                    payroll.getDeductionAmount(), payroll.getNetAmount(), payroll.getStatus(),
-                    payroll.getRemark(), payroll.getCreatedAt());
-        }).toList();
+        return records.stream().map(payroll -> toView(payroll, users.get(payroll.getUserId()))).toList();
     }
 }

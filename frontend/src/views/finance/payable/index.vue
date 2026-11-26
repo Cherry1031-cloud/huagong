@@ -3,7 +3,8 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchPayablePage, fetchPayablePayments, fetchSupplierPage, payPayable } from '@/service/api';
+import { downloadFile } from '@/utils/download';
+import { fetchPayablePage, fetchPayablePayments, fetchSupplierPage, payableExportUrl, payPayable } from '@/service/api';
 import type { PayableView, PaymentRecordView, Supplier } from '@/service/api';
 
 defineOptions({
@@ -172,6 +173,14 @@ function onPageSizeChange(size: number) {
   load();
 }
 
+async function exportData() {
+  try {
+    await downloadFile(payableExportUrl({ keyword: query.keyword, status: query.status }), '应付明细.xlsx');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 function openPay(row: PayableView) {
   payTarget.value = row;
   payForm.amount = Number(row.outstandingAmount || 0);
@@ -237,6 +246,7 @@ onMounted(async () => {
         <NSelect v-model:value="query.status" class="w-150px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
       </div>
 
       <NDataTable

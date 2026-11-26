@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NTag } from 'naive-ui';
+import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   fetchInventoryPage,
   fetchInventorySummary,
   fetchInventoryTransactions,
-  fetchWarehousePage
+  fetchWarehousePage,
+  inventoryExportUrl
 } from '@/service/api';
 import type { InventorySummary, InventoryTransactionView, InventoryView, Warehouse } from '@/service/api';
+
+const message = useMessage();
 
 defineOptions({
   name: 'InventoryStock'
@@ -180,6 +184,14 @@ async function loadTransactions() {
   transactionLoading.value = false;
 }
 
+async function exportData() {
+  try {
+    await downloadFile(inventoryExportUrl({ keyword: query.keyword, warehouseId: query.warehouseId }), '库存余额.xlsx');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 function openTransactions(row: InventoryView) {
   transactionQuery.productId = row.productId;
   transactionQuery.warehouseId = row.warehouseId;
@@ -238,6 +250,7 @@ onMounted(async () => {
         />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
       </div>
 
       <NDataTable

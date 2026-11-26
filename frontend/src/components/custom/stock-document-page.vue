@@ -3,6 +3,7 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   confirmStockIn,
   confirmStockOut,
@@ -17,6 +18,8 @@ import {
   fetchStockOut,
   fetchStockOutPage,
   fetchWarehousePage,
+  stockInExportUrl,
+  stockOutExportUrl,
   updateStockIn,
   updateStockOut
 } from '@/service/api';
@@ -350,6 +353,17 @@ async function reloadBatches() {
   await Promise.all(form.items.map(item => loadBatches(item)));
 }
 
+async function exportData() {
+  try {
+    const url = isIn.value
+      ? stockInExportUrl({ keyword: query.keyword, warehouseId: query.warehouseId, status: query.status })
+      : stockOutExportUrl({ keyword: query.keyword, warehouseId: query.warehouseId, status: query.status });
+    await downloadFile(url, isIn.value ? '入库单明细.xlsx' : '出库单明细.xlsx');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 function openCreate() {
   Object.assign(form, emptyForm());
   if (warehouses.value.length === 1) form.warehouseId = warehouses.value[0].id;
@@ -466,6 +480,7 @@ onMounted(async () => {
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
         <div class="flex-1"></div>
         <ExcelImport v-if="isIn" type="opening-stocks" title="期初库存" @success="load" />
         <NButton type="primary" @click="openCreate">新增{{ title }}</NButton>

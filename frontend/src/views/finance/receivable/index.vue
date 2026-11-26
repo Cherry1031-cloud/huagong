@@ -2,7 +2,8 @@
 import { h, onMounted, reactive, ref } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { fetchReceivablePage, receiveReceivable } from '@/service/api';
+import { downloadFile } from '@/utils/download';
+import { fetchReceivablePage, receivableExportUrl, receiveReceivable } from '@/service/api';
 import type { ReceivableView } from '@/service/api';
 
 defineOptions({
@@ -115,6 +116,14 @@ function onPageSizeChange(size: number) {
   load();
 }
 
+async function exportData() {
+  try {
+    await downloadFile(receivableExportUrl({ keyword: query.keyword, status: query.status }), '应收明细.xlsx');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 function openReceive(row: ReceivableView) {
   receiveTarget.value = row;
   receiveForm.amount = Number(row.outstandingAmount || 0);
@@ -157,6 +166,7 @@ onMounted(load);
         <NSelect v-model:value="query.status" class="w-150px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
       </div>
 
       <NDataTable

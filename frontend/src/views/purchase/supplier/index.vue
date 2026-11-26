@@ -2,7 +2,8 @@
 import { h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { createSupplier, deleteSupplier, fetchSupplierPage, updateSupplier } from '@/service/api';
+import { downloadFile } from '@/utils/download';
+import { createSupplier, deleteSupplier, fetchSupplierPage, supplierExportUrl, updateSupplier } from '@/service/api';
 import type { Supplier, SupplierPayload } from '@/service/api';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
@@ -172,6 +173,14 @@ async function submit() {
   await load();
 }
 
+async function exportData() {
+  try {
+    await downloadFile(supplierExportUrl({ keyword: query.keyword, status: query.status }), '供应商列表.xlsx');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 async function remove(row: Supplier) {
   const res = await deleteSupplier(row.id);
   if (res.error) return;
@@ -196,6 +205,7 @@ onMounted(load);
         <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
         <div class="flex-1"></div>
         <ExcelImport type="suppliers" title="供应商" @success="load" />
         <NButton type="primary" @click="openCreate">新增供应商</NButton>

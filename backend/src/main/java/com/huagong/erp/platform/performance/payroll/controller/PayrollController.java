@@ -9,8 +9,11 @@ import com.huagong.erp.platform.performance.payroll.dto.PayrollQuery;
 import com.huagong.erp.platform.performance.payroll.dto.PayrollUpdateRequest;
 import com.huagong.erp.platform.performance.payroll.dto.PayrollView;
 import com.huagong.erp.platform.performance.payroll.service.PayrollService;
+import com.huagong.erp.platform.export.service.ExportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,11 +28,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class PayrollController {
 
     private final PayrollService payrollService;
+    private final ExportService exportService;
 
     @GetMapping
     @RequiresPermission("hr:payroll:query")
     public Result<PageResult<PayrollView>> page(@Valid PayrollQuery query) {
         return Result.success(payrollService.page(query));
+    }
+
+    @GetMapping("/export")
+    @RequiresPermission("hr:payroll:query")
+    public void export(@Valid PayrollQuery query, HttpServletResponse response) throws IOException {
+        exportService.exportPayrolls(query, response);
+    }
+
+    @GetMapping("/{id}")
+    @RequiresPermission("hr:payroll:query")
+    public Result<PayrollView> get(@PathVariable Long id) {
+        return Result.success(payrollService.get(id));
     }
 
     @PostMapping("/generate")

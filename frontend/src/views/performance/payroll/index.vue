@@ -3,8 +3,10 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchPayrollPage, generatePayroll, payPayroll, updatePayroll } from '@/service/api';
+import { downloadFile } from '@/utils/download';
+import { fetchPayrollPage, generatePayroll, payPayroll, payrollExportUrl, updatePayroll } from '@/service/api';
 import type { PayrollView } from '@/service/api';
+import DocumentPrint from '@/components/custom/document-print.vue';
 
 defineOptions({
   name: 'PerformancePayroll'
@@ -24,6 +26,8 @@ const statusOptions: SelectOption[] = [
 
 const loading = ref(false);
 const generating = ref(false);
+const printVisible = ref(false);
+const printId = ref('');
 const rows = ref<PayrollView[]>([]);
 const total = ref(0);
 const query = reactive({
@@ -66,31 +70,37 @@ const columns: DataTableColumns<PayrollView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 180,
+    width: 240,
     render: row =>
       h(
         NSpace,
         { size: 4 },
         {
-          default: () =>
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'info', ghost: true, onClick: () => openPrint(row) },
+              { default: () => '打印' }
+            ),
             row.status === 'DRAFT'
-              ? [
-                  h(
-                    NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
-                    { default: () => '调整' }
-                  ),
-                  h(
-                    NPopconfirm,
-                    { onPositiveClick: () => runPay(row) },
-                    {
-                      trigger: () =>
-                        h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '发放' }),
-                      default: () => '确认发放该工资单？'
-                    }
-                  )
-                ]
-              : '-'
+              ? h(
+                  NButton,
+                  { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                  { default: () => '调整' }
+                )
+              : null,
+            row.status === 'DRAFT'
+              ? h(
+                  NPopconfirm,
+                  { onPositiveClick: () => runPay(row) },
+                  {
+                    trigger: () =>
+                      h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '发放' }),
+                    default: () => '确认发放该工资单？'
+                  }
+                )
+              : null
+          ]
         }
       )
   }
@@ -117,6 +127,19 @@ const previewNet = computed(() => {
     Number(form.deductionAmount || 0)
   );
 });
+
+function openPrint(row: PayrollView) {
+  printId.value = row.id;
+  printVisible.value = true;
+}
+
+async function exportData() {
+  try {
+    await downloadFile(payrollExportUrl({ period: query.period, status: query.status }), `工资单-${query.period}.xlsx`);
+  } catch {
+    message.error('导出失败');
+  }
+}
 
 async function load() {
   loading.value = true;
@@ -214,6 +237,7 @@ onMounted(load);
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
+        <NButton @click="exportData">导出</NButton>
         <NButton type="primary" :loading="generating" @click="runGenerate">生成工资单</NButton>
       </div>
 
@@ -268,5 +292,7 @@ onMounted(load);
         </div>
       </template>
     </NModal>
+
+    <DocumentPrint v-model:show="printVisible" type="payslip" :id="printId" />
   </div>
 </template>

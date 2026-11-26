@@ -9,8 +9,11 @@ import com.huagong.erp.platform.finance.payable.dto.PayableView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRecordView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRequest;
 import com.huagong.erp.platform.finance.payable.service.PayableService;
+import com.huagong.erp.platform.export.service.ExportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,11 +29,18 @@ import java.util.List;
 public class PayableController {
 
     private final PayableService payableService;
+    private final ExportService exportService;
 
     @GetMapping
     @RequiresPermission("fin:payable:query")
     public Result<PageResult<PayableView>> page(@Valid PayableQuery query) {
         return Result.success(payableService.page(query));
+    }
+
+    @GetMapping("/export")
+    @RequiresPermission("fin:payable:query")
+    public void export(@Valid PayableQuery query, HttpServletResponse response) throws IOException {
+        exportService.exportPayables(query.getKeyword(), query.getStatus(), response);
     }
 
     @GetMapping("/{id}/payments")

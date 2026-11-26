@@ -2,6 +2,7 @@ package com.huagong.erp.platform.purchase.order.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.export.service.ExportService;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.purchase.order.dto.OrderQuery;
@@ -11,6 +12,8 @@ import com.huagong.erp.platform.purchase.order.dto.ReceiveRequest;
 import com.huagong.erp.platform.purchase.order.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final ExportService exportService;
+
+    @GetMapping("/export")
+    @RequiresPermission("pur:order:query")
+    public void export(@Valid OrderQuery query, HttpServletResponse response) throws IOException {
+        exportService.exportOrders(query, response);
+    }
 
     @GetMapping
     @RequiresPermission("pur:order:query")

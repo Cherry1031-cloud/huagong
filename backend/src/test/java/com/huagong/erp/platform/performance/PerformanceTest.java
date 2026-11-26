@@ -150,6 +150,11 @@ class PerformanceTest {
         JsonNode updated = payroll(payrollId, period);
         assertThat(updated.path("netAmount").decimalValue()).isEqualByComparingTo("5062");
 
+        JsonNode detail = getJson("/api/v1/performance/payrolls/" + payrollId).path("data");
+        assertThat(detail.path("period").asText()).isEqualTo(period);
+        assertThat(detail.path("netAmount").decimalValue()).isEqualByComparingTo("5062");
+        assertThat(detail.path("realName").asText()).isEqualTo("系统管理员");
+
         mvc.perform(post("/api/v1/performance/payrolls/" + payrollId + "/pay")
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));

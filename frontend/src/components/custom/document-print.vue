@@ -2,15 +2,30 @@
 import { computed, ref, watch } from 'vue';
 import { useMessage } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchContract, fetchOrder, fetchStockIn, fetchStockOut, fetchStocktake, fetchTransfer } from '@/service/api';
-import type { ContractView, OrderView, StockDocumentView, StocktakeView, TransferView } from '@/service/api';
+import {
+  fetchContract,
+  fetchOrder,
+  fetchPayroll,
+  fetchStockIn,
+  fetchStockOut,
+  fetchStocktake,
+  fetchTransfer
+} from '@/service/api';
+import type {
+  ContractView,
+  OrderView,
+  PayrollView,
+  StockDocumentView,
+  StocktakeView,
+  TransferView
+} from '@/service/api';
 import printCss from './document-print.css?inline';
 
 defineOptions({
   name: 'DocumentPrint'
 });
 
-type PrintType = 'contract' | 'purchase' | 'stock-in' | 'stock-out' | 'transfer' | 'stocktake';
+type PrintType = 'contract' | 'purchase' | 'stock-in' | 'stock-out' | 'transfer' | 'stocktake' | 'payslip';
 
 const props = defineProps<{
   show: boolean;
@@ -30,6 +45,7 @@ const order = ref<OrderView | null>(null);
 const stockDoc = ref<StockDocumentView | null>(null);
 const transfer = ref<TransferView | null>(null);
 const stocktake = ref<StocktakeView | null>(null);
+const payroll = ref<PayrollView | null>(null);
 
 const titles: Record<PrintType, string> = {
   contract: '销售合同',
@@ -37,7 +53,8 @@ const titles: Record<PrintType, string> = {
   'stock-in': '入库单',
   'stock-out': '出库单',
   transfer: '调拨单',
-  stocktake: '盘点单'
+  stocktake: '盘点单',
+  payslip: '工资条'
 };
 
 const title = computed(() => titles[props.type]);
@@ -79,6 +96,7 @@ async function load() {
   stockDoc.value = null;
   transfer.value = null;
   stocktake.value = null;
+  payroll.value = null;
   if (props.type === 'contract') {
     const { data, error } = await fetchContract(props.id);
     if (!error && data) contract.value = data;
@@ -97,6 +115,9 @@ async function load() {
   } else if (props.type === 'stocktake') {
     const { data, error } = await fetchStocktake(props.id);
     if (!error && data) stocktake.value = data;
+  } else if (props.type === 'payslip') {
+    const { data, error } = await fetchPayroll(props.id);
+    if (!error && data) payroll.value = data;
   }
   loading.value = false;
 }
@@ -414,6 +435,60 @@ function print() {
           <div class="print-sign">
             <span>盘点人：</span>
             <span>复核人：</span>
+            <span>日期：____年__月__日</span>
+          </div>
+        </template>
+
+        <!-- 工资条 -->
+        <template v-if="payroll">
+          <table class="print-meta">
+            <tbody>
+              <tr>
+                <td>工资月份：{{ payroll.period }}</td>
+                <td>员工：{{ payroll.realName || payroll.username || '-' }}</td>
+                <td>状态：{{ payroll.status === 'PAID' ? '已发放' : '待发放' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th style="width: 40px">序号</th>
+                <th>项目</th>
+                <th style="width: 200px">金额</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="text-center">1</td>
+                <td>基本工资</td>
+                <td class="text-right">{{ money(payroll.baseSalary) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">2</td>
+                <td>绩效提成</td>
+                <td class="text-right">{{ money(payroll.commissionAmount) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">3</td>
+                <td>奖金</td>
+                <td class="text-right">{{ money(payroll.bonusAmount) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center">4</td>
+                <td>扣款</td>
+                <td class="text-right">-{{ money(payroll.deductionAmount) }}</td>
+              </tr>
+              <tr>
+                <td class="text-center"></td>
+                <td class="print-total">实发工资</td>
+                <td class="text-right print-total">{{ money(payroll.netAmount) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="print-remark">备注：{{ payroll.remark || '-' }}</div>
+          <div class="print-sign">
+            <span>员工签收：</span>
             <span>日期：____年__月__日</span>
           </div>
         </template>

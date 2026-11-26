@@ -38,3 +38,4 @@ backend/data/
 deploy/backups/
 frontend/docker/certs/
 backend/logs/
+tmp-downloads/

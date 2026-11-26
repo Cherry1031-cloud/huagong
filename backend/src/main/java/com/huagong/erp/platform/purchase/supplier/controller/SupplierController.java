@@ -2,6 +2,7 @@ package com.huagong.erp.platform.purchase.supplier.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.export.service.ExportService;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.purchase.supplier.dto.SupplierQuery;
@@ -10,6 +11,8 @@ import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.service.SupplierService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +28,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class SupplierController {
 
     private final SupplierService supplierService;
+    private final ExportService exportService;
+
+    @GetMapping("/export")
+    @RequiresPermission("pur:supplier:query")
+    public void export(@Valid SupplierQuery query, HttpServletResponse response) throws IOException {
+        exportService.exportSuppliers(query, response);
+    }
 
     @GetMapping
     @RequiresPermission("pur:supplier:query")

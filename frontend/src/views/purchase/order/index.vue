@@ -3,6 +3,7 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   cancelOrder,
   confirmOrder,
@@ -13,6 +14,7 @@ import {
   fetchProductPage,
   fetchSupplierPage,
   fetchWarehousePage,
+  orderExportUrl,
   receiveOrder,
   updateOrder
 } from '@/service/api';
@@ -403,6 +405,17 @@ async function runCancel(row: OrderView) {
   await load();
 }
 
+async function exportData() {
+  try {
+    await downloadFile(
+      orderExportUrl({ keyword: query.keyword, supplierId: query.supplierId, status: query.status }),
+      '采购订单.xlsx'
+    );
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 async function remove(row: OrderView) {
   const res = await deleteOrder(row.id);
   if (res.error) return;
@@ -445,6 +458,7 @@ onMounted(async () => {
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
         <div class="flex-1"></div>
         <NButton type="primary" @click="openCreate">新增采购订单</NButton>
       </div>

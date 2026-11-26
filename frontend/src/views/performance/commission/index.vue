@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
-import { NTag } from 'naive-ui';
+import { NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { fetchCommissionPage } from '@/service/api';
+import { downloadFile } from '@/utils/download';
+import { commissionExportUrl, fetchCommissionPage } from '@/service/api';
 import type { CommissionView } from '@/service/api';
+
+const message = useMessage();
 
 defineOptions({
   name: 'PerformanceCommission'
@@ -82,6 +85,14 @@ function resetQuery() {
   load();
 }
 
+async function exportData() {
+  try {
+    await downloadFile(commissionExportUrl({ keyword: query.keyword, period: query.period }), '提成明细.xlsx');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 function onPageChange(page: number) {
   query.current = page;
   load();
@@ -116,6 +127,7 @@ onMounted(load);
         />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
       </div>
 
       <NDataTable

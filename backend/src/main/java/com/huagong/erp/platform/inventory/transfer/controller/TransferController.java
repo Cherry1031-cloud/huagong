@@ -2,6 +2,7 @@ package com.huagong.erp.platform.inventory.transfer.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.export.service.ExportService;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.inventory.transfer.dto.TransferQuery;
@@ -10,6 +11,8 @@ import com.huagong.erp.platform.inventory.transfer.dto.TransferView;
 import com.huagong.erp.platform.inventory.transfer.service.TransferService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +28,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class TransferController {
 
     private final TransferService transferService;
+    private final ExportService exportService;
+
+    @GetMapping("/export")
+    @RequiresPermission("inv:transfer:query")
+    public void export(@Valid TransferQuery query, HttpServletResponse response) throws IOException {
+        exportService.exportTransfers(query, response);
+    }
 
     @GetMapping
     @RequiresPermission("inv:transfer:query")

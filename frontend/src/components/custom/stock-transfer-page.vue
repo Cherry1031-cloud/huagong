@@ -3,6 +3,7 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   confirmTransfer,
   createTransfer,
@@ -12,6 +13,7 @@ import {
   fetchTransfer,
   fetchTransferPage,
   fetchWarehousePage,
+  transferExportUrl,
   updateTransfer
 } from '@/service/api';
 import type { Product, TransferItemView, TransferPayload, TransferView, Warehouse } from '@/service/api';
@@ -312,6 +314,17 @@ async function reloadBatches() {
   await Promise.all(form.items.map(item => loadBatches(item)));
 }
 
+async function exportData() {
+  try {
+    await downloadFile(
+      transferExportUrl({ keyword: query.keyword, warehouseId: query.warehouseId, status: query.status }),
+      '调拨单.xlsx'
+    );
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 function openCreate() {
   Object.assign(form, emptyForm());
   editing.value = false;
@@ -429,6 +442,7 @@ onMounted(async () => {
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <NButton @click="exportData">导出</NButton>
         <div class="flex-1"></div>
         <NButton type="primary" @click="openCreate">新增调拨单</NButton>
       </div>
