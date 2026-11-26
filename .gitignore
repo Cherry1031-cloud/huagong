@@ -17,6 +17,7 @@ obj/
 # Secrets / local config
 .env
 .env.*
+!**/.env.example
 appsettings.*.local.json
 
 # Research crawl artifacts (root-level)
@@ -26,3 +27,7 @@ appsettings.*.local.json
 /*.asp
 /*.txt
 /code.png
+
+# Java
+backend/target/
+*.iml

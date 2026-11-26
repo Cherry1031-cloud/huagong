@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+# Monorepo pre-commit: the frontend template's hook assumes cwd is the frontend
+# package. Run it from frontend/ and only when frontend files are staged.
+set -e
+
+if ! git diff --cached --name-only | grep -q '^frontend/'; then
+  exit 0
+fi
+
+if [ ! -x frontend/node_modules/.bin/vp ]; then
+  echo "skip frontend check: frontend/node_modules is not installed"
+  exit 0
+fi
+
+cd frontend
+./node_modules/.bin/vp check --fix
+cd ..
+git add frontend
