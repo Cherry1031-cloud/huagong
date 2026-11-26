@@ -1153,3 +1153,125 @@ export interface BatchQueryParams {
 export function fetchBatchPage(params: BatchQueryParams) {
   return request<PageResult<BatchView>>({ url: '/inventory/batches', method: 'get', params });
 }
+
+export interface Supplier {
+  id: string;
+  code: string;
+  name: string;
+  contact: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface SupplierPayload {
+  name: string;
+  contact?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  status?: number;
+  remark?: string | null;
+}
+
+export function fetchSupplierPage(params: { current: number; size: number; keyword?: string; status?: number }) {
+  return request<PageResult<Supplier>>({ url: '/purchase/suppliers', method: 'get', params });
+}
+
+export function createSupplier(data: SupplierPayload) {
+  return request<string>({ url: '/purchase/suppliers', method: 'post', data });
+}
+
+export function updateSupplier(id: string, data: SupplierPayload) {
+  return request<void>({ url: `/purchase/suppliers/${id}`, method: 'put', data });
+}
+
+export function deleteSupplier(id: string) {
+  return request<void>({ url: `/purchase/suppliers/${id}`, method: 'delete' });
+}
+
+export interface OrderItemPayload {
+  productId: string;
+  quantity: number;
+  unitPrice?: number | null;
+  remark?: string | null;
+}
+
+export interface OrderPayload {
+  supplierId: string;
+  orderDate?: string | null;
+  expectedDate?: string | null;
+  remark?: string | null;
+  items: OrderItemPayload[];
+}
+
+export interface OrderItemView {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  remark: string | null;
+}
+
+export interface OrderView {
+  id: string;
+  code: string;
+  supplierId: string;
+  supplierName: string | null;
+  orderDate: string | null;
+  expectedDate: string | null;
+  status: string;
+  totalQuantity: number;
+  totalAmount: number;
+  stockInId: string | null;
+  stockInCode: string | null;
+  remark: string | null;
+  createdAt: string;
+  items: OrderItemView[];
+}
+
+export interface OrderQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  supplierId?: string;
+  status?: string;
+}
+
+export function fetchOrderPage(params: OrderQueryParams) {
+  return request<PageResult<OrderView>>({ url: '/purchase/orders', method: 'get', params });
+}
+
+export function fetchOrder(id: string) {
+  return request<OrderView>({ url: `/purchase/orders/${id}`, method: 'get' });
+}
+
+export function createOrder(data: OrderPayload) {
+  return request<string>({ url: '/purchase/orders', method: 'post', data });
+}
+
+export function updateOrder(id: string, data: OrderPayload) {
+  return request<void>({ url: `/purchase/orders/${id}`, method: 'put', data });
+}
+
+export function deleteOrder(id: string) {
+  return request<void>({ url: `/purchase/orders/${id}`, method: 'delete' });
+}
+
+export function confirmOrder(id: string) {
+  return request<void>({ url: `/purchase/orders/${id}/confirm`, method: 'post' });
+}
+
+export function receiveOrder(id: string, warehouseId: string) {
+  return request<string>({ url: `/purchase/orders/${id}/receive`, method: 'post', data: { warehouseId } });
+}
+
+export function cancelOrder(id: string) {
+  return request<void>({ url: `/purchase/orders/${id}/cancel`, method: 'post' });
+}

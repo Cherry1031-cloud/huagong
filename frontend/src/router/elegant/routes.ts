@@ -831,6 +831,35 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'purchase',
+    path: '/purchase',
+    component: 'layout.base',
+    meta: {
+      title: 'purchase',
+      i18nKey: 'route.purchase'
+    },
+    children: [
+      {
+        name: 'purchase_order',
+        path: '/purchase/order',
+        component: 'view.purchase_order',
+        meta: {
+          title: 'purchase_order',
+          i18nKey: 'route.purchase_order'
+        }
+      },
+      {
+        name: 'purchase_supplier',
+        path: '/purchase/supplier',
+        component: 'view.purchase_supplier',
+        meta: {
+          title: 'purchase_supplier',
+          i18nKey: 'route.purchase_supplier'
+        }
+      }
+    ]
+  },
+  {
     name: 'sales',
     path: '/sales',
     component: 'layout.base',

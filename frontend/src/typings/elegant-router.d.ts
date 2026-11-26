@@ -110,6 +110,9 @@ declare module "@elegant-router/types" {
     "pro-naive_table": "/pro-naive/table";
     "pro-naive_table_remote": "/pro-naive/table/remote";
     "pro-naive_table_row-edit": "/pro-naive/table/row-edit";
+    "purchase": "/purchase";
+    "purchase_order": "/purchase/order";
+    "purchase_supplier": "/purchase/supplier";
     "sales": "/sales";
     "sales_contract": "/sales/contract";
     "user-center": "/user-center";
@@ -174,6 +177,7 @@ declare module "@elegant-router/types" {
     | "multi-menu"
     | "plugin"
     | "pro-naive"
+    | "purchase"
     | "sales"
     | "user-center"
   >;
@@ -254,6 +258,8 @@ declare module "@elegant-router/types" {
     | "pro-naive_form_step"
     | "pro-naive_table_remote"
     | "pro-naive_table_row-edit"
+    | "purchase_order"
+    | "purchase_supplier"
     | "sales_contract"
     | "user-center"
   >;

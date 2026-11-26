@@ -256,6 +256,9 @@ const routeMap: RouteMap = {
   "pro-naive_table": "/pro-naive/table",
   "pro-naive_table_remote": "/pro-naive/table/remote",
   "pro-naive_table_row-edit": "/pro-naive/table/row-edit",
+  "purchase": "/purchase",
+  "purchase_order": "/purchase/order",
+  "purchase_supplier": "/purchase/supplier",
   "sales": "/sales",
   "sales_contract": "/sales/contract",
   "user-center": "/user-center"
