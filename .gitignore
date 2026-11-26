@@ -20,6 +20,7 @@ obj/
 !**/.env.example
 !**/.env.prod
 !**/.env.test
+!frontend/.env
 appsettings.*.local.json
 
 # Research crawl artifacts (root-level)
