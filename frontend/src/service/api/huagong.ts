@@ -167,3 +167,197 @@ export function deleteRole(id: string) {
 export function fetchMenuTree() {
   return request<MenuNode[]>({ url: '/system/menus/tree' });
 }
+
+export interface DeptPayload {
+  parentId: string;
+  name: string;
+  code: string;
+  leader?: string | null;
+  phone?: string | null;
+  sort?: number;
+  status?: number;
+}
+
+export function createDept(data: DeptPayload) {
+  return request<string>({ url: '/system/depts', method: 'post', data });
+}
+
+export function updateDept(id: string, data: DeptPayload) {
+  return request<void>({ url: `/system/depts/${id}`, method: 'put', data });
+}
+
+export function deleteDept(id: string) {
+  return request<void>({ url: `/system/depts/${id}`, method: 'delete' });
+}
+
+export interface DictType {
+  id: string;
+  type: string;
+  name: string;
+  status: number;
+  remark: string | null;
+}
+
+export interface DictItem {
+  id: string;
+  type: string;
+  label: string;
+  value: string;
+  sort: number;
+  color: string | null;
+  status: number;
+  remark: string | null;
+}
+
+export function fetchDictTypePage(params: { current: number; size: number; keyword?: string; status?: number }) {
+  return request<PageResult<DictType>>({ url: '/system/dict-types', method: 'get', params });
+}
+
+export function fetchAllDictTypes() {
+  return request<DictType[]>({ url: '/system/dict-types/all' });
+}
+
+export function createDictType(data: { type: string; name: string; status?: number; remark?: string | null }) {
+  return request<string>({ url: '/system/dict-types', method: 'post', data });
+}
+
+export function updateDictType(
+  id: string,
+  data: { type: string; name: string; status?: number; remark?: string | null }
+) {
+  return request<void>({ url: `/system/dict-types/${id}`, method: 'put', data });
+}
+
+export function deleteDictType(id: string) {
+  return request<void>({ url: `/system/dict-types/${id}`, method: 'delete' });
+}
+
+export function fetchDictItems(type: string) {
+  return request<DictItem[]>({ url: '/system/dict-items', method: 'get', params: { type } });
+}
+
+export function createDictItem(data: {
+  type: string;
+  label: string;
+  value: string;
+  sort?: number;
+  color?: string | null;
+  status?: number;
+  remark?: string | null;
+}) {
+  return request<string>({ url: '/system/dict-items', method: 'post', data });
+}
+
+export function updateDictItem(
+  id: string,
+  data: {
+    type: string;
+    label: string;
+    value: string;
+    sort?: number;
+    color?: string | null;
+    status?: number;
+    remark?: string | null;
+  }
+) {
+  return request<void>({ url: `/system/dict-items/${id}`, method: 'put', data });
+}
+
+export function deleteDictItem(id: string) {
+  return request<void>({ url: `/system/dict-items/${id}`, method: 'delete' });
+}
+
+export interface AuditLog {
+  id: string;
+  module: string;
+  action: string;
+  method: string | null;
+  path: string | null;
+  targetId: string | null;
+  beforeJson: string | null;
+  afterJson: string | null;
+  operatorId: string | null;
+  operatorName: string | null;
+  ip: string | null;
+  ua: string | null;
+  createdAt: string;
+}
+
+export interface LoginLog {
+  id: string;
+  username: string;
+  ip: string | null;
+  ua: string | null;
+  success: number;
+  message: string | null;
+  createdAt: string;
+}
+
+export function fetchAuditLogs(params: {
+  current: number;
+  size: number;
+  module?: string;
+  action?: string;
+  operatorId?: string;
+  start?: string;
+  end?: string;
+}) {
+  return request<PageResult<AuditLog>>({ url: '/system/audit-logs', method: 'get', params });
+}
+
+export function fetchLoginLogs(params: {
+  current: number;
+  size: number;
+  username?: string;
+  success?: number;
+  start?: string;
+  end?: string;
+}) {
+  return request<PageResult<LoginLog>>({ url: '/system/login-logs', method: 'get', params });
+}
+
+export interface RoleDetail extends Role {
+  menuIds: string[];
+  deptIds: string[];
+}
+
+export function fetchRoleDetail(id: string) {
+  return request<RoleDetail>({ url: `/system/roles/${id}` });
+}
+
+export function assignRoleMenus(id: string, ids: string[]) {
+  return request<void>({ url: `/system/roles/${id}/menus`, method: 'put', data: { ids } });
+}
+
+export function assignRoleDataScope(id: string, dataScope: string, deptIds: string[]) {
+  return request<void>({ url: `/system/roles/${id}/data-scope`, method: 'put', data: { dataScope, deptIds } });
+}
+
+export interface MenuPayload {
+  parentId: string;
+  routeName: string;
+  title: string;
+  type: string;
+  path?: string;
+  component?: string;
+  redirect?: string | null;
+  permission?: string | null;
+  icon?: string | null;
+  sort?: number;
+  visible?: number;
+  keepAlive?: number;
+  constant?: number;
+  status?: number;
+}
+
+export function createMenu(data: MenuPayload) {
+  return request<string>({ url: '/system/menus', method: 'post', data });
+}
+
+export function updateMenu(id: string, data: MenuPayload) {
+  return request<void>({ url: `/system/menus/${id}`, method: 'put', data });
+}
+
+export function deleteMenu(id: string) {
+  return request<void>({ url: `/system/menus/${id}`, method: 'delete' });
+}

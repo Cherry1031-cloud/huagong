@@ -9,7 +9,9 @@ import {
   fetchDeptTree,
   fetchPosts,
   fetchUserPage,
-  updateUser
+  resetUserPassword,
+  updateUser,
+  updateUserStatus
 } from '@/service/api';
 import type { DeptNode, Post, Role, UserPayload, UserView } from '@/service/api';
 
@@ -94,7 +96,7 @@ const columns: DataTableColumns<UserView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 150,
+    width: 320,
     render: row =>
       h(
         NSpace,
@@ -105,6 +107,17 @@ const columns: DataTableColumns<UserView> = [
               NButton,
               { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
               { default: () => '编辑' }
+            ),
+            h(NButton, { size: 'small', onClick: () => openPassword(row) }, { default: () => '重置密码' }),
+            h(
+              NButton,
+              {
+                size: 'small',
+                type: row.status === 1 ? 'warning' : 'success',
+                ghost: true,
+                onClick: () => toggleStatus(row)
+              },
+              { default: () => (row.status === 1 ? '停用' : '启用') }
             ),
             h(
               NPopconfirm,
@@ -258,6 +271,41 @@ async function remove(row: UserView) {
   }
 }
 
+const passwordModal = ref(false);
+const passwordTarget = ref<UserView | null>(null);
+const newPassword = ref('');
+const passwordSaving = ref(false);
+
+function openPassword(row: UserView) {
+  passwordTarget.value = row;
+  newPassword.value = '';
+  passwordModal.value = true;
+}
+
+async function savePassword() {
+  if (!passwordTarget.value || newPassword.value.length < 8) {
+    message.error('新密码至少 8 位');
+    return;
+  }
+  passwordSaving.value = true;
+  const res = await resetUserPassword(passwordTarget.value.id, newPassword.value);
+  passwordSaving.value = false;
+  if (res.error) {
+    return;
+  }
+  message.success('密码已重置');
+  passwordModal.value = false;
+}
+
+async function toggleStatus(row: UserView) {
+  const next = row.status === 1 ? 0 : 1;
+  const res = await updateUserStatus(row.id, next);
+  if (!res.error) {
+    message.success(next === 1 ? '已启用' : '已停用');
+    await load();
+  }
+}
+
 onMounted(async () => {
   const [deptRes, postRes, roleRes] = await Promise.all([fetchDeptTree(), fetchPosts(), fetchAllRoles()]);
   if (!deptRes.error && deptRes.data) {
@@ -347,6 +395,25 @@ onMounted(async () => {
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal
+      v-model:show="passwordModal"
+      preset="card"
+      :title="`重置密码 - ${passwordTarget?.username || ''}`"
+      style="width: 420px"
+    >
+      <NForm label-placement="left" label-width="90">
+        <NFormItem label="新密码" required>
+          <NInput v-model:value="newPassword" type="password" show-password-on="click" placeholder="至少 8 位" />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="passwordModal = false">取消</NButton>
+          <NButton type="primary" :loading="passwordSaving" @click="savePassword">保存</NButton>
         </div>
       </template>
     </NModal>

@@ -53,6 +53,9 @@ declare module "@elegant-router/types" {
     "iframe-page": "/iframe-page/:url";
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?";
     "manage": "/manage";
+    "manage_audit": "/manage/audit";
+    "manage_dept": "/manage/dept";
+    "manage_dict": "/manage/dict";
     "manage_menu": "/manage/menu";
     "manage_role": "/manage/role";
     "manage_user": "/manage/user";
@@ -191,6 +194,9 @@ declare module "@elegant-router/types" {
     | "function_tab"
     | "function_toggle-auth"
     | "home"
+    | "manage_audit"
+    | "manage_dept"
+    | "manage_dict"
     | "manage_menu"
     | "manage_role"
     | "manage_user-detail"

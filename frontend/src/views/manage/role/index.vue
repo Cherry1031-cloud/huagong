@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
-import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { createRole, deleteRole, fetchRolePage, updateRole } from '@/service/api';
-import type { Role, RolePayload } from '@/service/api';
+import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
+import {
+  assignRoleDataScope,
+  assignRoleMenus,
+  createRole,
+  deleteRole,
+  fetchDeptTree,
+  fetchMenuTree,
+  fetchRoleDetail,
+  fetchRolePage,
+  updateRole
+} from '@/service/api';
+import type { DeptNode, MenuNode, Role, RolePayload } from '@/service/api';
 
 defineOptions({
   name: 'SystemRole'
@@ -39,6 +49,25 @@ const dataScopeOptions: SelectOption[] = Object.entries(dataScopeLabels).map(([v
   value
 }));
 
+function toDeptOptions(nodes: DeptNode[]): TreeOption[] {
+  return nodes.map(node => ({
+    label: node.name,
+    key: node.id,
+    children: node.children?.length ? toDeptOptions(node.children) : undefined
+  }));
+}
+
+function toMenuOptions(nodes: MenuNode[]): TreeOption[] {
+  return nodes.map(node => ({
+    label: node.title,
+    key: node.id,
+    children: node.children?.length ? toMenuOptions(node.children) : undefined
+  }));
+}
+
+const deptOptions = ref<TreeOption[]>([]);
+const menuOptions = ref<TreeOption[]>([]);
+
 const columns: DataTableColumns<Role> = [
   { title: '角色编码', key: 'code', minWidth: 140 },
   { title: '角色名称', key: 'name', minWidth: 120 },
@@ -64,13 +93,18 @@ const columns: DataTableColumns<Role> = [
   {
     title: '操作',
     key: 'actions',
-    width: 150,
+    width: 240,
     render: row =>
       h(
         NSpace,
         { size: 4 },
         {
           default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'info', ghost: true, onClick: () => openMenus(row) },
+              { default: () => '菜单权限' }
+            ),
             h(
               NButton,
               { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
@@ -98,10 +132,11 @@ interface RoleForm {
   sort: number;
   status: number;
   remark: string;
+  deptIds: string[];
 }
 
 function emptyForm(): RoleForm {
-  return { id: '', code: '', name: '', dataScope: 'SELF', sort: 0, status: 1, remark: '' };
+  return { id: '', code: '', name: '', dataScope: 'SELF', sort: 0, status: 1, remark: '', deptIds: [] };
 }
 
 const showModal = ref(false);
@@ -109,25 +144,10 @@ const editing = ref(false);
 const saving = ref(false);
 const form = reactive<RoleForm>(emptyForm());
 
-function openCreate() {
-  Object.assign(form, emptyForm());
-  editing.value = false;
-  showModal.value = true;
-}
-
-function openEdit(row: Role) {
-  Object.assign(form, {
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    dataScope: row.dataScope,
-    sort: row.sort,
-    status: row.status,
-    remark: row.remark || ''
-  });
-  editing.value = true;
-  showModal.value = true;
-}
+const menuModal = ref(false);
+const menuSaving = ref(false);
+const menuRole = ref<Role | null>(null);
+const checkedMenuIds = ref<string[]>([]);
 
 async function load() {
   loading.value = true;
@@ -172,6 +192,31 @@ function onPageSizeChange(size: number) {
   load();
 }
 
+function openCreate() {
+  Object.assign(form, emptyForm());
+  editing.value = false;
+  showModal.value = true;
+}
+
+async function openEdit(row: Role) {
+  Object.assign(form, {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    dataScope: row.dataScope,
+    sort: row.sort,
+    status: row.status,
+    remark: row.remark || '',
+    deptIds: []
+  });
+  editing.value = true;
+  const { data, error } = await fetchRoleDetail(row.id);
+  if (!error && data) {
+    form.deptIds = data.deptIds || [];
+  }
+  showModal.value = true;
+}
+
 async function submit() {
   if (!form.code || !form.name) {
     message.error('角色编码和名称必填');
@@ -187,10 +232,15 @@ async function submit() {
     remark: form.remark || null
   };
   const res = editing.value ? await updateRole(form.id, payload) : await createRole(payload);
-  saving.value = false;
   if (res.error) {
+    saving.value = false;
     return;
   }
+  const roleId = editing.value ? form.id : res.data;
+  if (roleId) {
+    await assignRoleDataScope(roleId, form.dataScope, form.dataScope === 'CUSTOM' ? form.deptIds : []);
+  }
+  saving.value = false;
   message.success('保存成功');
   showModal.value = false;
   await load();
@@ -204,7 +254,39 @@ async function remove(row: Role) {
   }
 }
 
-onMounted(load);
+async function openMenus(row: Role) {
+  menuRole.value = row;
+  const detailRes = await fetchRoleDetail(row.id);
+  if (!detailRes.error && detailRes.data) {
+    checkedMenuIds.value = detailRes.data.menuIds || [];
+  } else {
+    checkedMenuIds.value = [];
+  }
+  menuModal.value = true;
+}
+
+async function saveMenus() {
+  if (!menuRole.value) return;
+  menuSaving.value = true;
+  const res = await assignRoleMenus(menuRole.value.id, checkedMenuIds.value);
+  menuSaving.value = false;
+  if (res.error) {
+    return;
+  }
+  message.success('菜单权限已保存');
+  menuModal.value = false;
+}
+
+onMounted(async () => {
+  const [deptRes, menuRes] = await Promise.all([fetchDeptTree(), fetchMenuTree()]);
+  if (!deptRes.error && deptRes.data) {
+    deptOptions.value = toDeptOptions(deptRes.data);
+  }
+  if (!menuRes.error && menuRes.data) {
+    menuOptions.value = toMenuOptions(menuRes.data);
+  }
+  await load();
+});
 </script>
 
 <template>
@@ -231,7 +313,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1000"
+        :scroll-x="1100"
       />
 
       <div class="mt-16px flex justify-end">
@@ -247,7 +329,7 @@ onMounted(load);
       </div>
     </NCard>
 
-    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑角色' : '新增角色'" style="width: 520px">
+    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑角色' : '新增角色'" style="width: 560px">
       <NForm label-placement="left" label-width="90">
         <NFormItem label="角色编码" required>
           <NInput v-model:value="form.code" placeholder="如 R_SALES" />
@@ -257,6 +339,17 @@ onMounted(load);
         </NFormItem>
         <NFormItem label="数据范围">
           <NSelect v-model:value="form.dataScope" :options="dataScopeOptions" />
+        </NFormItem>
+        <NFormItem v-if="form.dataScope === 'CUSTOM'" label="可见部门">
+          <NTreeSelect
+            v-model:value="form.deptIds"
+            :options="deptOptions"
+            multiple
+            checkable
+            cascade
+            clearable
+            placeholder="选择部门"
+          />
         </NFormItem>
         <NFormItem label="排序">
           <NInputNumber v-model:value="form.sort" :min="0" class="w-full" />
@@ -272,6 +365,24 @@ onMounted(load);
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="menuModal" preset="card" :title="`菜单权限 - ${menuRole?.name || ''}`" style="width: 560px">
+      <NTree
+        :data="menuOptions"
+        :checked-keys="checkedMenuIds"
+        checkable
+        cascade
+        default-expand-all
+        block-line
+        @update:checked-keys="keys => (checkedMenuIds = keys as string[])"
+      />
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="menuModal = false">取消</NButton>
+          <NButton type="primary" :loading="menuSaving" @click="saveMenus">保存</NButton>
         </div>
       </template>
     </NModal>
