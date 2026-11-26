@@ -5,5 +5,12 @@ import java.util.List;
 /**
  * Authenticated user stored in the SecurityContext.
  */
-public record LoginUser(Long id, String username, List<String> roles) {
+public record LoginUser(
+        Long id,
+        String username,
+        List<String> roles,
+        Long deptId,
+        DataScopeType dataScope,
+        List<Long> customDeptIds
+) {
 }

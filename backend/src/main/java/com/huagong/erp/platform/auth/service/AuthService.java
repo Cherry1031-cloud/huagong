@@ -10,6 +10,7 @@ import com.huagong.erp.platform.auth.dto.UserInfoResponse;
 import com.huagong.erp.platform.auth.security.JwtService;
 import com.huagong.erp.platform.auth.security.LoginAttemptService;
 import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.auth.security.LoginUserService;
 import com.huagong.erp.platform.auth.security.TokenBlacklistService;
 import com.huagong.erp.platform.log.entity.SysLoginLog;
 import com.huagong.erp.platform.log.mapper.SysLoginLogMapper;
@@ -37,6 +38,7 @@ public class AuthService {
     private final SysLoginLogMapper loginLogMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginUserService loginUserService;
     private final TokenBlacklistService blacklistService;
     private final LoginAttemptService loginAttemptService;
 
@@ -68,7 +70,7 @@ public class AuthService {
         userMapper.updateById(user);
         writeLoginLog(username, ip, ua, true, "登录成功");
 
-        LoginUser loginUser = toLoginUser(user);
+        LoginUser loginUser = loginUserService.build(user);
         return new LoginResponse(jwtService.createAccessToken(loginUser), jwtService.createRefreshToken(loginUser));
     }
 
@@ -92,7 +94,7 @@ public class AuthService {
         }
 
         blacklistService.blacklist(claims.getId(), claims.getExpiration());
-        LoginUser loginUser = toLoginUser(user);
+        LoginUser loginUser = loginUserService.build(user);
         return new LoginResponse(jwtService.createAccessToken(loginUser), jwtService.createRefreshToken(loginUser));
     }
 
@@ -111,13 +113,6 @@ public class AuthService {
                 .toList();
         List<String> buttons = menuMapper.selectPermissionsByUserId(userId);
         return new UserInfoResponse(String.valueOf(userId), user.getUsername(), roles, buttons);
-    }
-
-    private LoginUser toLoginUser(SysUser user) {
-        List<String> roles = roleMapper.selectByUserId(user.getId()).stream()
-                .map(SysRole::getCode)
-                .toList();
-        return new LoginUser(user.getId(), user.getUsername(), roles);
     }
 
     private void blacklist(String token) {

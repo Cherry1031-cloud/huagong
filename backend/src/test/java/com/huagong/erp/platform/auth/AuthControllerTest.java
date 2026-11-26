@@ -80,4 +80,27 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("8888"));
     }
+
+    @Test
+    void differentRolesReceiveDifferentPermissions() throws Exception {
+        String body = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userName":"sales01","password":"Admin@123"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String token = objectMapper.readTree(body).path("data").path("token").asText();
+
+        mvc.perform(get("/api/v1/auth/getUserInfo")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.roles[0]").value("R_SALES"))
+                .andExpect(jsonPath("$.data.buttons").isEmpty());
+    }
 }

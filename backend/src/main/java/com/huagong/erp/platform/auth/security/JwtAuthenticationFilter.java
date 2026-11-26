@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
-import com.huagong.erp.platform.role.entity.SysRole;
-import com.huagong.erp.platform.role.mapper.SysRoleMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import io.jsonwebtoken.Claims;
@@ -36,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final TokenBlacklistService blacklistService;
     private final SysUserMapper userMapper;
-    private final SysRoleMapper roleMapper;
+    private final LoginUserService loginUserService;
     private final SysMenuMapper menuMapper;
     private final ObjectMapper objectMapper;
 
@@ -73,14 +71,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        List<String> roles = roleMapper.selectByUserId(userId).stream()
-                .map(SysRole::getCode)
-                .toList();
         List<SimpleGrantedAuthority> authorities = menuMapper.selectPermissionsByUserId(userId).stream()
                 .map(SimpleGrantedAuthority::new)
                 .toList();
 
-        LoginUser principal = new LoginUser(userId, user.getUsername(), roles);
+        LoginUser principal = loginUserService.build(user);
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);
         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

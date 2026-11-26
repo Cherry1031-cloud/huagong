@@ -5,9 +5,9 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.platform.auth.security.JwtAuthenticationFilter;
 import com.huagong.erp.platform.auth.security.JwtService;
+import com.huagong.erp.platform.auth.security.LoginUserService;
 import com.huagong.erp.platform.auth.security.TokenBlacklistService;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
-import com.huagong.erp.platform.role.mapper.SysRoleMapper;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -46,11 +46,11 @@ public class SecurityConfig {
             JwtService jwtService,
             TokenBlacklistService blacklistService,
             SysUserMapper userMapper,
-            SysRoleMapper roleMapper,
+            LoginUserService loginUserService,
             SysMenuMapper menuMapper,
             ObjectMapper objectMapper) {
         return new JwtAuthenticationFilter(
-                jwtService, blacklistService, userMapper, roleMapper, menuMapper, objectMapper);
+                jwtService, blacklistService, userMapper, loginUserService, menuMapper, objectMapper);
     }
 
     @Bean

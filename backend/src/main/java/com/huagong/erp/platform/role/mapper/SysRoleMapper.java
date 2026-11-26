@@ -21,4 +21,13 @@ public interface SysRoleMapper extends BaseMapper<SysRole> {
             order by r.sort, r.id
             """)
     List<SysRole> selectByUserId(@Param("userId") Long userId);
+
+    @Select("""
+            select distinct rd.dept_id
+            from sys_role_dept rd
+            join sys_user_role ur on ur.role_id = rd.role_id
+            where ur.user_id = #{userId}
+            order by rd.dept_id
+            """)
+    List<Long> selectCustomDeptIdsByUserId(@Param("userId") Long userId);
 }
