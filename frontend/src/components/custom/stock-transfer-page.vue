@@ -15,12 +15,21 @@ import {
   updateTransfer
 } from '@/service/api';
 import type { Product, TransferItemView, TransferPayload, TransferView, Warehouse } from '@/service/api';
+import DocumentPrint from '@/components/custom/document-print.vue';
 
 defineOptions({
   name: 'StockTransferPage'
 });
 
 const message = useMessage();
+
+const printVisible = ref(false);
+const printId = ref('');
+
+function openPrint(row: TransferView) {
+  printId.value = row.id;
+  printVisible.value = true;
+}
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -103,7 +112,7 @@ const columns: DataTableColumns<TransferView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 260,
+    width: 310,
     render: row =>
       h(
         NSpace,
@@ -114,6 +123,11 @@ const columns: DataTableColumns<TransferView> = [
               NButton,
               { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
               { default: () => '详情' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+              { default: () => '打印' }
             ),
             row.status === 'DRAFT'
               ? h(
@@ -560,5 +574,7 @@ onMounted(async () => {
         </NSpin>
       </NDrawerContent>
     </NDrawer>
+
+    <DocumentPrint v-model:show="printVisible" type="transfer" :id="printId" />
   </div>
 </template>

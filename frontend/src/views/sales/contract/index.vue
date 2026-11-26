@@ -21,12 +21,21 @@ import {
   updateContract
 } from '@/service/api';
 import type { ContractItemView, ContractPayload, ContractView, CustomerView, PaymentPlanView } from '@/service/api';
+import DocumentPrint from '@/components/custom/document-print.vue';
 
 defineOptions({
   name: 'SalesContract'
 });
 
 const message = useMessage();
+
+const printVisible = ref(false);
+const printId = ref('');
+
+function openPrint(row: ContractView) {
+  printId.value = row.id;
+  printVisible.value = true;
+}
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -91,7 +100,7 @@ const columns: DataTableColumns<ContractView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 220,
+    width: 270,
     render: row =>
       h(
         NSpace,
@@ -103,6 +112,11 @@ const columns: DataTableColumns<ContractView> = [
                 NButton,
                 { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
                 { default: () => '详情' }
+              ),
+              h(
+                NButton,
+                { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+                { default: () => '打印' }
               ),
               row.status === 'DRAFT'
                 ? h(
@@ -726,5 +740,7 @@ onMounted(async () => {
         </div>
       </template>
     </NModal>
+
+    <DocumentPrint v-model:show="printVisible" type="contract" :id="printId" />
   </div>
 </template>
