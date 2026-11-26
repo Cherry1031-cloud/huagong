@@ -3,6 +3,8 @@ package com.huagong.erp.common.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.common.idempotency.IdempotencyFilter;
+import com.huagong.erp.common.idempotency.IdempotencyService;
 import com.huagong.erp.platform.auth.security.JwtAuthenticationFilter;
 import com.huagong.erp.platform.auth.security.JwtService;
 import com.huagong.erp.platform.auth.security.LoginUserService;
@@ -57,7 +59,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             ObjectMapper objectMapper,
-            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            IdempotencyService idempotencyService) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -85,7 +88,9 @@ public class SecurityConfig {
                                 writeJson(response, objectMapper, Result.fail(ErrorCode.LOGOUT)))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeJson(response, objectMapper, Result.fail(ErrorCode.FORBIDDEN))))
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new IdempotencyFilter(idempotencyService, objectMapper),
+                        JwtAuthenticationFilter.class);
         return http.build();
     }
 

@@ -49,10 +49,12 @@ services:
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       FILE_ROOT: /app/data/files
+      LOG_PATH: /app/logs
       SERVER_PORT: 8080
       TZ: Asia/Shanghai
     volumes:
       - backend-files:/app/data/files
+      - backend-logs:/app/logs
     depends_on:
       mysql:
         condition: service_healthy
@@ -82,3 +84,4 @@ volumes:
   mysql-data:
   redis-data:
   backend-files:
+  backend-logs:

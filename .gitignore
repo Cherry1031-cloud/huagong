@@ -37,3 +37,4 @@ backend/data/
 # Ops artifacts
 deploy/backups/
 frontend/docker/certs/
+backend/logs/

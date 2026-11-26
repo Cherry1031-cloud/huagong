@@ -15,6 +15,7 @@ import com.huagong.erp.platform.post.entity.SysPost;
 import com.huagong.erp.platform.post.mapper.SysPostMapper;
 import com.huagong.erp.platform.auth.security.JwtService;
 import com.huagong.erp.platform.auth.security.LoginAttemptService;
+import com.huagong.erp.platform.auth.security.LoginRateLimitService;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.auth.security.LoginUserService;
 import com.huagong.erp.platform.auth.security.TokenBlacklistService;
@@ -50,9 +51,11 @@ public class AuthService {
     private final LoginUserService loginUserService;
     private final TokenBlacklistService blacklistService;
     private final LoginAttemptService loginAttemptService;
+    private final LoginRateLimitService loginRateLimitService;
 
     public LoginResponse login(LoginRequest request, String ip, String ua) {
         String username = request.userName().trim();
+        loginRateLimitService.assertAllowed(ip);
         if (loginAttemptService.isLocked(username)) {
             throw new BizException(ErrorCode.FORBIDDEN, "登录失败次数过多，请稍后再试");
         }
@@ -64,11 +67,13 @@ public class AuthService {
 
         if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             loginAttemptService.onFailure(username);
+            loginRateLimitService.recordFailure(ip);
             writeLoginLog(username, ip, ua, false, "用户名或密码错误");
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
 
         if (!Integer.valueOf(1).equals(user.getStatus())) {
+            loginRateLimitService.recordFailure(ip);
             writeLoginLog(username, ip, ua, false, "账号已停用");
             throw new BizException(ErrorCode.FORBIDDEN, "账号已停用");
         }

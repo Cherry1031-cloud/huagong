@@ -13,9 +13,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -r -u 10001 appuser
 COPY --from=build /build/app.jar /app/app.jar
-RUN mkdir -p /app/data/files && chown -R appuser:appuser /app
+RUN mkdir -p /app/data/files /app/logs && chown -R appuser:appuser /app
 USER appuser
 ENV JAVA_OPTS="-Xms256m -Xmx512m"
+ENV LOG_PATH=/app/logs
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
     CMD curl -fsS http://localhost:8080/actuator/health || exit 1

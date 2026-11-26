@@ -7,6 +7,25 @@ import { useAuthStore } from '@/store/modules/auth';
 import { getAuthorization, handleExpiredRequest, showErrorMsg } from './shared';
 import type { RequestInstanceState } from './type';
 
+function hashText(value: string) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function buildIdempotencyKey(config: { method?: string; url?: string; data?: unknown }) {
+  const method = (config.method || 'get').toUpperCase();
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return null;
+  if (config.url?.startsWith('/auth/')) return null;
+  if (config.data instanceof FormData) return null;
+  const payload = typeof config.data === 'string' ? config.data : JSON.stringify(config.data ?? '');
+  const window = Math.floor(Date.now() / 5000);
+  return `${method.toLowerCase()}-${hashText(`${config.url}|${payload}|${window}`)}`;
+}
+
 const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === 'Y';
 const { baseURL, otherBaseURL } = getServiceBaseURL(import.meta.env, isHttpProxy);
 
@@ -28,6 +47,10 @@ export const request = createFlatRequest(
     async onRequest(config) {
       const Authorization = getAuthorization();
       Object.assign(config.headers, { Authorization });
+      if (!config.headers['Idempotency-Key']) {
+        const key = buildIdempotencyKey(config);
+        if (key) config.headers['Idempotency-Key'] = key;
+      }
 
       return config;
     },

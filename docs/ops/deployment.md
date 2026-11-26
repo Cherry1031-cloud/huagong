@@ -97,7 +97,18 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f backend
 docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f frontend
 ```
 
-当前日志输出到容器 stdout，建议接入 Loki/ELK 或云日志服务。
+- 后端同时写入容器内 `/app/logs/erp.log`（挂载 `backend-logs` 卷），按天/50MB 滚动，
+  保留 30 天，日志包含 `traceId`
+- 推荐用 Vector/Filebeat/Promtail 采集该卷或容器 stdout 到 Loki/ELK
+- HTTP 响应头 `X-Trace-Id` 与日志中的 `traceId` 一致，便于排查
+
+## 告警与幂等
+
+- Prometheus 已加载 `deploy/monitoring/alerts.yml`：后端不可达、5xx 比例、JVM 堆、连接池
+- 需自行接入 Alertmanager 与通知渠道（邮件/企业微信/钉钉）
+- 写接口支持 `Idempotency-Key` 请求头，Redis 120 秒内重复提交返回 `A0409`
+- 前端自动为写请求生成幂等键（方法+URL+Body+5 秒窗口）
+- 同一 IP 每分钟失败登录 30 次会被临时限流；同账号 5 次失败锁定 15 分钟
 
 ## 安全清单
 

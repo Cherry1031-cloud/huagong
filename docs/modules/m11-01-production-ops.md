@@ -59,7 +59,7 @@
   - `/actuator/health` 返回 `UP`
   - `/actuator/prometheus` 输出 JVM/应用指标
   - Redis 中存在 `huagong:auth:blacklist:*`、`huagong:auth:fail:*` 键
-- 后端/前端 Dockerfile 通过 `docker build --check`；完整镜像构建受本机网络限制未完成，部署时执行 `docker compose build`
+- 后端 Docker 镜像多阶段构建通过（约 686MB）；前端生产构建通过，前端 Dockerfile 通过 `docker build --check`
 
 ## 已知限制
 

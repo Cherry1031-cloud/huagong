@@ -61,6 +61,9 @@ app:
   security:
     max-login-failures: 5
     lock-minutes: 15
+    ip-failure-limit: 30
+    ip-failure-window-seconds: 60
+    idempotency-ttl-seconds: 120
   file:
     root: ${FILE_ROOT:./data/files}
     max-size: 10485760
