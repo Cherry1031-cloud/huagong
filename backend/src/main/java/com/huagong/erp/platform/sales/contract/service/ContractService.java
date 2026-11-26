@@ -22,6 +22,7 @@ import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.entity.SalContractItem;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractItemMapper;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -59,6 +60,7 @@ public class ContractService {
     private final SysDeptMapper deptMapper;
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
+    private final PaymentPlanService paymentPlanService;
 
     public PageResult<ContractView> page(ContractQuery query) {
         var wrapper = Wrappers.<SalContract>lambdaQuery();
@@ -135,7 +137,13 @@ public class ContractService {
 
     @Transactional
     public void activate(Long id) {
-        transition(id, PENDING, ACTIVE);
+        SalContract contract = requireVisible(id);
+        if (!PENDING.equals(contract.getStatus())) {
+            throw BizException.conflict("当前状态不允许该操作");
+        }
+        contract.setStatus(ACTIVE);
+        contractMapper.updateById(contract);
+        paymentPlanService.generateDefault(contract);
     }
 
     @Transactional

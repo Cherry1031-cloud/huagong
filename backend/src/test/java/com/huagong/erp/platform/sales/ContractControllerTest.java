@@ -94,6 +94,44 @@ class ContractControllerTest {
     }
 
     @Test
+    void generatesPaymentPlansOnActivationAndReceives() throws Exception {
+        String contractId = createContract("收款计划合同", "1120");
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/submit")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/activate")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode plans = getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans").path("data");
+        assertThat(plans.size()).isEqualTo(3);
+        assertThat(plans.get(0).path("amount").decimalValue()).isEqualByComparingTo(new BigDecimal("336.0000"));
+        assertThat(plans.get(1).path("amount").decimalValue()).isEqualByComparingTo(new BigDecimal("672.0000"));
+        assertThat(plans.get(2).path("amount").decimalValue()).isEqualByComparingTo(new BigDecimal("112.0000"));
+        assertThat(plans.get(0).path("status").asText()).isEqualTo("PENDING");
+
+        String planId = plans.get(0).path("id").asText();
+        mvc.perform(post("/api/v1/sales/payment-plans/" + planId + "/receive")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("amount", new BigDecimal("100")))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        plans = getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans").path("data");
+        assertThat(plans.get(0).path("status").asText()).isEqualTo("PARTIAL");
+        assertThat(plans.get(0).path("receivedAmount").decimalValue()).isEqualByComparingTo(new BigDecimal("100.0000"));
+
+        mvc.perform(post("/api/v1/sales/payment-plans/" + planId + "/receive")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("amount", new BigDecimal("236")))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        plans = getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans").path("data");
+        assertThat(plans.get(0).path("status").asText()).isEqualTo("PAID");
+    }
+
+    @Test
     void deletesDraftContract() throws Exception {
         String contractId = createContract("待删除合同", "1120");
 

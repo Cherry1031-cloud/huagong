@@ -679,3 +679,43 @@ export function completeContract(id: string) {
 export function closeContract(id: string) {
   return request<void>({ url: `/sales/contracts/${id}/close`, method: 'post' });
 }
+
+export interface PaymentPlanView {
+  id: string;
+  contractId: string;
+  seq: number;
+  planDate: string;
+  ratio: number;
+  amount: number;
+  receivedAmount: number;
+  status: string;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface PaymentPlanPayload {
+  planDate: string;
+  ratio?: number;
+  amount: number;
+  remark?: string | null;
+}
+
+export function fetchPaymentPlans(contractId: string) {
+  return request<PaymentPlanView[]>({ url: `/sales/contracts/${contractId}/payment-plans` });
+}
+
+export function createPaymentPlan(contractId: string, data: PaymentPlanPayload) {
+  return request<string>({ url: `/sales/contracts/${contractId}/payment-plans`, method: 'post', data });
+}
+
+export function updatePaymentPlan(id: string, data: PaymentPlanPayload) {
+  return request<void>({ url: `/sales/payment-plans/${id}`, method: 'put', data });
+}
+
+export function deletePaymentPlan(id: string) {
+  return request<void>({ url: `/sales/payment-plans/${id}`, method: 'delete' });
+}
+
+export function receivePaymentPlan(id: string, amount: number, remark?: string | null) {
+  return request<void>({ url: `/sales/payment-plans/${id}/receive`, method: 'post', data: { amount, remark } });
+}

@@ -12,10 +12,12 @@ import {
   fetchContract,
   fetchContractPage,
   fetchCustomerPage,
+  fetchPaymentPlans,
+  receivePaymentPlan,
   submitContract,
   updateContract
 } from '@/service/api';
-import type { ContractItemView, ContractPayload, ContractView } from '@/service/api';
+import type { ContractItemView, ContractPayload, ContractView, PaymentPlanView } from '@/service/api';
 
 defineOptions({
   name: 'SalesContract'
@@ -198,6 +200,26 @@ const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<ContractView | null>(null);
 
+const plans = ref<PaymentPlanView[]>([]);
+const planLoading = ref(false);
+const receiveModal = ref(false);
+const receiveSaving = ref(false);
+const receivingPlan = ref<PaymentPlanView | null>(null);
+const receiveForm = reactive({ amount: 0, remark: '' });
+
+const planStatusLabels: Record<string, string> = {
+  PENDING: '待收款',
+  PARTIAL: '部分收款',
+  PAID: '已收款',
+  OVERDUE: '已逾期'
+};
+const planStatusTypes: Record<string, 'default' | 'warning' | 'success' | 'error'> = {
+  PENDING: 'default',
+  PARTIAL: 'warning',
+  PAID: 'success',
+  OVERDUE: 'error'
+};
+
 const previewTotals = computed(() => {
   let incl = 0;
   let cost = 0;
@@ -357,11 +379,40 @@ async function remove(row: ContractView) {
 async function openDetail(row: ContractView) {
   detailVisible.value = true;
   detailLoading.value = true;
-  const { data, error } = await fetchContract(row.id);
-  if (!error && data) {
-    detail.value = data;
+  planLoading.value = true;
+  const [contractRes, planRes] = await Promise.all([fetchContract(row.id), fetchPaymentPlans(row.id)]);
+  if (!contractRes.error && contractRes.data) {
+    detail.value = contractRes.data;
   }
+  if (!planRes.error && planRes.data) {
+    plans.value = planRes.data;
+  }
+  planLoading.value = false;
   detailLoading.value = false;
+}
+
+function openReceive(plan: PaymentPlanView) {
+  receivingPlan.value = plan;
+  receiveForm.amount = Number(plan.amount) - Number(plan.receivedAmount);
+  receiveForm.remark = '';
+  receiveModal.value = true;
+}
+
+async function submitReceive() {
+  if (!receivingPlan.value || !receiveForm.amount || receiveForm.amount <= 0) {
+    message.error('请输入收款金额');
+    return;
+  }
+  receiveSaving.value = true;
+  const res = await receivePaymentPlan(receivingPlan.value.id, receiveForm.amount, receiveForm.remark || null);
+  receiveSaving.value = false;
+  if (res.error) return;
+  message.success('收款已登记');
+  receiveModal.value = false;
+  if (detail.value) {
+    const { data } = await fetchPaymentPlans(detail.value.id);
+    if (data) plans.value = data;
+  }
 }
 
 async function runStatus(action: 'submit' | 'activate' | 'complete' | 'close') {
@@ -388,6 +439,40 @@ const detailItemColumns: DataTableColumns<ContractItemView> = [
   { title: '税率', key: 'taxRate', width: 90, render: row => `${(Number(row.taxRate) * 100).toFixed(0)}%` },
   { title: '含税金额', key: 'amountInclTax', width: 130, render: row => money(row.amountInclTax) },
   { title: '成本金额', key: 'costAmount', width: 130, render: row => money(row.costAmount) }
+];
+
+const planColumns: DataTableColumns<PaymentPlanView> = [
+  { title: '期次', key: 'seq', width: 70 },
+  { title: '计划日期', key: 'planDate', width: 120 },
+  { title: '比例', key: 'ratio', width: 90, render: row => `${Number(row.ratio).toFixed(0)}%` },
+  { title: '计划金额', key: 'amount', width: 120, render: row => money(row.amount) },
+  { title: '已收金额', key: 'receivedAmount', width: 120, render: row => money(row.receivedAmount) },
+  {
+    title: '状态',
+    key: 'status',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: planStatusTypes[row.status] || 'default' },
+        {
+          default: () => planStatusLabels[row.status] || row.status
+        }
+      )
+  },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 100,
+    render: row =>
+      row.status === 'PAID'
+        ? '-'
+        : h(
+            NButton,
+            { size: 'small', type: 'primary', ghost: true, onClick: () => openReceive(row) },
+            { default: () => '收款' }
+          )
+  }
 ];
 
 onMounted(async () => {
@@ -570,6 +655,20 @@ onMounted(async () => {
               :pagination="false"
             />
 
+            <div class="mb-12px mt-20px flex items-center justify-between">
+              <div class="text-16px font-500">收款计划</div>
+              <div class="text-13px text-#888">
+                计划合计：{{ money(plans.reduce((sum, plan) => sum + Number(plan.amount || 0), 0)) }}
+              </div>
+            </div>
+            <NDataTable
+              :columns="planColumns"
+              :data="plans"
+              :loading="planLoading"
+              :row-key="row => row.id"
+              :pagination="false"
+            />
+
             <div class="mt-20px flex justify-end gap-12px">
               <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>
               <NButton v-if="detail.status === 'PENDING'" type="primary" @click="runStatus('activate')">生效</NButton>
@@ -580,5 +679,27 @@ onMounted(async () => {
         </NSpin>
       </NDrawerContent>
     </NDrawer>
+
+    <NModal
+      v-model:show="receiveModal"
+      preset="card"
+      :title="`收款登记 - 第 ${receivingPlan?.seq || ''} 期`"
+      style="width: 420px"
+    >
+      <NForm label-placement="left" label-width="90">
+        <NFormItem label="收款金额">
+          <NInputNumber v-model:value="receiveForm.amount" :min="0" class="w-full" />
+        </NFormItem>
+        <NFormItem label="备注">
+          <NInput v-model:value="receiveForm.remark" />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="receiveModal = false">取消</NButton>
+          <NButton type="primary" :loading="receiveSaving" @click="submitReceive">保存</NButton>
+        </div>
+      </template>
+    </NModal>
   </div>
 </template>
