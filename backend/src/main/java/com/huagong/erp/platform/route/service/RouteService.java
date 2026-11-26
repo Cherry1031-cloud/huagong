@@ -1,0 +1,126 @@
+package com.huagong.erp.platform.route.service;
+
+import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.menu.entity.SysMenu;
+import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
+import com.huagong.erp.platform.route.dto.UserRouteResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class RouteService {
+
+    private static final String SUPER_ROLE = "R_SUPER";
+    private static final String BUTTON = "F";
+
+    private final SysMenuMapper menuMapper;
+
+    public List<Map<String, Object>> constantRoutes() {
+        return List.of(
+                constantRoute("403", "/403", "layout.blank$view.403", "403", false),
+                constantRoute("404", "/404", "layout.blank$view.404", "404", false),
+                constantRoute("500", "/500", "layout.blank$view.500", "500", false),
+                constantRoute("login",
+                        "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?",
+                        "layout.blank$view.login", "登录", true));
+    }
+
+    public UserRouteResponse userRoutes(LoginUser user) {
+        List<SysMenu> menus = loadMenus(user);
+        List<Map<String, Object>> routes = buildChildren(0L, menus);
+        return new UserRouteResponse(routes, firstLeafName(routes));
+    }
+
+    public boolean routeExists(LoginUser user, String routeName) {
+        return loadMenus(user).stream()
+                .anyMatch(menu -> Objects.equals(menu.getRouteName(), routeName));
+    }
+
+    private List<SysMenu> loadMenus(LoginUser user) {
+        boolean superAdmin = user.roles() != null && user.roles().contains(SUPER_ROLE);
+        List<SysMenu> menus = superAdmin
+                ? menuMapper.selectAllEnabled()
+                : menuMapper.selectByUserId(user.id());
+        return menus.stream()
+                .filter(menu -> !BUTTON.equals(menu.getType()))
+                .collect(Collectors.toList());
+    }
+
+    private List<Map<String, Object>> buildChildren(Long parentId, List<SysMenu> menus) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (SysMenu menu : menus) {
+            if (!Objects.equals(menu.getParentId(), parentId)) {
+                continue;
+            }
+            Map<String, Object> route = new LinkedHashMap<>();
+            route.put("id", String.valueOf(menu.getId()));
+            route.put("name", menu.getRouteName());
+            route.put("path", menu.getPath());
+            route.put("component", menu.getComponent());
+            if (menu.getRedirect() != null && !menu.getRedirect().isBlank()) {
+                route.put("redirect", menu.getRedirect());
+            }
+
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("title", menu.getTitle());
+            if (menu.getIcon() != null && !menu.getIcon().isBlank()) {
+                meta.put("icon", menu.getIcon());
+            }
+            meta.put("order", menu.getSort());
+            meta.put("hideInMenu", !Integer.valueOf(1).equals(menu.getVisible()));
+            meta.put("keepAlive", Integer.valueOf(1).equals(menu.getKeepAlive()));
+            meta.put("constant", Integer.valueOf(1).equals(menu.getConstant()));
+            route.put("meta", meta);
+
+            List<Map<String, Object>> children = buildChildren(menu.getId(), menus);
+            if (!children.isEmpty()) {
+                route.put("children", children);
+            }
+            result.add(route);
+        }
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String firstLeafName(List<Map<String, Object>> routes) {
+        for (Map<String, Object> route : routes) {
+            Object children = route.get("children");
+            if (children instanceof List<?> list && !list.isEmpty()) {
+                String childHome = firstLeafName((List<Map<String, Object>>) list);
+                if (!"home".equals(childHome)) {
+                    return childHome;
+                }
+            }
+            Map<String, Object> meta = (Map<String, Object>) route.get("meta");
+            boolean hideInMenu = Boolean.TRUE.equals(meta.get("hideInMenu"));
+            if (!hideInMenu) {
+                return String.valueOf(route.get("name"));
+            }
+        }
+        return "home";
+    }
+
+    private Map<String, Object> constantRoute(String name, String path, String component,
+                                              String title, boolean props) {
+        Map<String, Object> route = new LinkedHashMap<>();
+        route.put("name", name);
+        route.put("path", path);
+        route.put("component", component);
+        if (props) {
+            route.put("props", true);
+        }
+        route.put("meta", Map.of(
+                "title", title,
+                "constant", true,
+                "hideInMenu", true));
+        return route;
+    }
+}

@@ -1,203 +1,354 @@
-<script setup lang="tsx">
-import { ref } from 'vue';
-import { NButton, NPopconfirm, NTag } from 'naive-ui';
-import { enableStatusRecord, userGenderRecord } from '@/constants/business';
-import { fetchGetUserList } from '@/service/api';
-import { $t } from '@/locales';
-import { useAppStore } from '@/store/modules/app';
-import { defaultTransform, useNaivePaginatedTable, useTableOperate } from '@/hooks/common/table';
-import UserOperateDrawer from './modules/user-operate-drawer.vue';
-import UserSearch from './modules/user-search.vue';
+<script setup lang="ts">
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns, SelectOption, TreeSelectOption } from 'naive-ui';
+import {
+  createUser,
+  deleteUser,
+  fetchAllRoles,
+  fetchDeptTree,
+  fetchPosts,
+  fetchUserPage,
+  updateUser
+} from '@/service/api';
+import type { DeptNode, Post, Role, UserPayload, UserView } from '@/service/api';
 
-const appStore = useAppStore();
+defineOptions({
+  name: 'SystemUser'
+});
 
-const searchParams = ref<Api.SystemManage.UserSearchParams>({
+const message = useMessage();
+
+const loading = ref(false);
+const rows = ref<UserView[]>([]);
+const total = ref(0);
+const query = reactive({
   current: 1,
   size: 10,
-  status: null,
-  userName: null,
-  userGender: null,
-  nickName: null,
-  userPhone: null,
-  userEmail: null
+  keyword: '',
+  status: null as number | null
 });
 
-const { columns, columnChecks, data, getData, getDataByPage, loading, mobilePagination } = useNaivePaginatedTable({
-  api: () => fetchGetUserList(searchParams.value),
-  transform: response => defaultTransform(response),
-  onPaginationParamsChange: params => {
-    searchParams.value.current = params.page;
-    searchParams.value.size = params.pageSize;
+const depts = ref<DeptNode[]>([]);
+const posts = ref<Post[]>([]);
+const roles = ref<Role[]>([]);
+
+const statusOptions: SelectOption[] = [
+  { label: '正常', value: 1 },
+  { label: '停用', value: 0 }
+];
+
+function toDeptOptions(nodes: DeptNode[]): TreeSelectOption[] {
+  return nodes.map(node => ({
+    label: node.name,
+    key: node.id,
+    children: node.children?.length ? toDeptOptions(node.children) : undefined
+  }));
+}
+
+const deptOptions = computed<TreeSelectOption[]>(() => toDeptOptions(depts.value));
+const postOptions = computed<SelectOption[]>(() => posts.value.map(item => ({ label: item.name, value: item.id })));
+const roleOptions = computed<SelectOption[]>(() =>
+  roles.value.map(item => ({ label: `${item.name} (${item.code})`, value: item.id }))
+);
+
+const columns: DataTableColumns<UserView> = [
+  { title: '用户名', key: 'username', minWidth: 110 },
+  { title: '姓名', key: 'realName', minWidth: 100 },
+  { title: '手机号', key: 'phone', minWidth: 120 },
+  { title: '部门', key: 'deptName', minWidth: 100 },
+  { title: '岗位', key: 'postName', minWidth: 90 },
+  {
+    title: '角色',
+    key: 'roles',
+    minWidth: 140,
+    render: row =>
+      row.roles.length
+        ? h(
+            NSpace,
+            { size: 4 },
+            {
+              default: () =>
+                row.roles.map(role => h(NTag, { size: 'small', bordered: false }, { default: () => role.name }))
+            }
+          )
+        : '-'
   },
-  columns: () => [
-    {
-      type: 'selection',
-      align: 'center',
-      width: 48
-    },
-    {
-      key: 'index',
-      title: $t('common.index'),
-      align: 'center',
-      width: 64,
-      render: (_, index) => index + 1
-    },
-    {
-      key: 'userName',
-      title: $t('page.manage.user.userName'),
-      align: 'center',
-      minWidth: 100
-    },
-    {
-      key: 'userGender',
-      title: $t('page.manage.user.userGender'),
-      align: 'center',
-      width: 100,
-      render: row => {
-        if (row.userGender === null) {
-          return null;
-        }
-
-        const tagMap: Record<Api.SystemManage.UserGender, NaiveUI.ThemeColor> = {
-          1: 'primary',
-          2: 'error'
-        };
-
-        const label = $t(userGenderRecord[row.userGender]);
-
-        return <NTag type={tagMap[row.userGender]}>{label}</NTag>;
-      }
-    },
-    {
-      key: 'nickName',
-      title: $t('page.manage.user.nickName'),
-      align: 'center',
-      minWidth: 100
-    },
-    {
-      key: 'userPhone',
-      title: $t('page.manage.user.userPhone'),
-      align: 'center',
-      width: 120
-    },
-    {
-      key: 'userEmail',
-      title: $t('page.manage.user.userEmail'),
-      align: 'center',
-      minWidth: 200
-    },
-    {
-      key: 'status',
-      title: $t('page.manage.user.userStatus'),
-      align: 'center',
-      width: 100,
-      render: row => {
-        if (row.status === null) {
-          return null;
-        }
-
-        const tagMap: Record<Api.Common.EnableStatus, NaiveUI.ThemeColor> = {
-          1: 'success',
-          2: 'warning'
-        };
-
-        const label = $t(enableStatusRecord[row.status]);
-
-        return <NTag type={tagMap[row.status]}>{label}</NTag>;
-      }
-    },
-    {
-      key: 'operate',
-      title: $t('common.operate'),
-      align: 'center',
-      width: 130,
-      render: row => (
-        <div class="flex-center gap-8px">
-          <NButton type="primary" ghost size="small" onClick={() => edit(row.id)}>
-            {$t('common.edit')}
-          </NButton>
-          <NPopconfirm onPositiveClick={() => handleDelete(row.id)}>
-            {{
-              default: () => $t('common.confirmDelete'),
-              trigger: () => (
-                <NButton type="error" ghost size="small">
-                  {$t('common.delete')}
-                </NButton>
-              )
-            }}
-          </NPopconfirm>
-        </div>
+  {
+    title: '状态',
+    key: 'status',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { type: row.status === 1 ? 'success' : 'error', size: 'small' },
+        { default: () => (row.status === 1 ? '正常' : '停用') }
       )
-    }
-  ]
+  },
+  {
+    title: '创建时间',
+    key: 'createdAt',
+    width: 170,
+    render: row => (row.createdAt ? row.createdAt.replace('T', ' ').slice(0, 19) : '-')
+  },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 150,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              { default: () => '编辑' }
+            ),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => remove(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                default: () => '确认删除该用户？'
+              }
+            )
+          ]
+        }
+      )
+  }
+];
+
+interface UserForm {
+  id: string;
+  username: string;
+  password: string;
+  realName: string;
+  nickname: string;
+  phone: string;
+  email: string;
+  deptId: string | null;
+  postId: string | null;
+  status: number;
+  roleIds: string[];
+}
+
+function emptyForm(): UserForm {
+  return {
+    id: '',
+    username: '',
+    password: '',
+    realName: '',
+    nickname: '',
+    phone: '',
+    email: '',
+    deptId: null,
+    postId: null,
+    status: 1,
+    roleIds: []
+  };
+}
+
+const showModal = ref(false);
+const editing = ref(false);
+const saving = ref(false);
+const form = reactive<UserForm>(emptyForm());
+
+function openCreate() {
+  Object.assign(form, emptyForm());
+  editing.value = false;
+  showModal.value = true;
+}
+
+function openEdit(row: UserView) {
+  Object.assign(form, {
+    id: row.id,
+    username: row.username,
+    password: '',
+    realName: row.realName || '',
+    nickname: row.nickname || '',
+    phone: row.phone || '',
+    email: row.email || '',
+    deptId: row.deptId,
+    postId: row.postId,
+    status: row.status,
+    roleIds: row.roles.map(role => role.id)
+  });
+  editing.value = true;
+  showModal.value = true;
+}
+
+async function load() {
+  loading.value = true;
+  const params: { current: number; size: number; keyword?: string; status?: number } = {
+    current: query.current,
+    size: query.size
+  };
+  if (query.keyword) {
+    params.keyword = query.keyword;
+  }
+  if (query.status !== null) {
+    params.status = query.status;
+  }
+  const { data, error } = await fetchUserPage(params);
+  if (!error && data) {
+    rows.value = data.records;
+    total.value = data.total;
+  }
+  loading.value = false;
+}
+
+function search() {
+  query.current = 1;
+  load();
+}
+
+function resetQuery() {
+  query.keyword = '';
+  query.status = null;
+  query.current = 1;
+  load();
+}
+
+function onPageChange(page: number) {
+  query.current = page;
+  load();
+}
+
+function onPageSizeChange(size: number) {
+  query.size = size;
+  query.current = 1;
+  load();
+}
+
+async function submit() {
+  if (!editing.value && (!form.username || form.password.length < 8)) {
+    message.error('用户名必填，密码至少 8 位');
+    return;
+  }
+  saving.value = true;
+  const payload: UserPayload = {
+    realName: form.realName || null,
+    nickname: form.nickname || null,
+    phone: form.phone || null,
+    email: form.email || null,
+    deptId: form.deptId,
+    postId: form.postId,
+    status: form.status,
+    roleIds: form.roleIds
+  };
+  const res = editing.value
+    ? await updateUser(form.id, payload)
+    : await createUser({ ...payload, username: form.username, password: form.password });
+  saving.value = false;
+  if (res.error) {
+    return;
+  }
+  message.success('保存成功');
+  showModal.value = false;
+  await load();
+}
+
+async function remove(row: UserView) {
+  const res = await deleteUser(row.id);
+  if (!res.error) {
+    message.success('已删除');
+    await load();
+  }
+}
+
+onMounted(async () => {
+  const [deptRes, postRes, roleRes] = await Promise.all([fetchDeptTree(), fetchPosts(), fetchAllRoles()]);
+  if (!deptRes.error && deptRes.data) {
+    depts.value = deptRes.data;
+  }
+  if (!postRes.error && postRes.data) {
+    posts.value = postRes.data;
+  }
+  if (!roleRes.error && roleRes.data) {
+    roles.value = roleRes.data;
+  }
+  await load();
 });
-
-const {
-  drawerVisible,
-  operateType,
-  editingData,
-  handleAdd,
-  handleEdit,
-  checkedRowKeys,
-  onBatchDeleted,
-  onDeleted
-  // closeDrawer
-} = useTableOperate(data, 'id', getData);
-
-async function handleBatchDelete() {
-  // request
-  console.log(checkedRowKeys.value);
-
-  onBatchDeleted();
-}
-
-function handleDelete(id: number) {
-  // request
-  console.log(id);
-
-  onDeleted();
-}
-
-function edit(id: number) {
-  handleEdit(id);
-}
 </script>
 
 <template>
-  <div class="min-h-500px flex-col-stretch gap-16px overflow-hidden lt-sm:overflow-auto">
-    <UserSearch v-model:model="searchParams" @search="getDataByPage" />
-    <NCard :title="$t('page.manage.user.title')" :bordered="false" size="small" class="card-wrapper sm:flex-1-hidden">
-      <template #header-extra>
-        <TableHeaderOperation
-          v-model:columns="columnChecks"
-          :disabled-delete="checkedRowKeys.length === 0"
-          :loading="loading"
-          @add="handleAdd"
-          @delete="handleBatchDelete"
-          @refresh="getData"
+  <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper">
+      <div class="mb-16px flex flex-wrap items-center gap-12px">
+        <NInput
+          v-model:value="query.keyword"
+          class="w-240px"
+          placeholder="用户名 / 姓名 / 手机号"
+          clearable
+          @keyup.enter="search"
         />
-      </template>
+        <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
+        <NButton type="primary" @click="search">查询</NButton>
+        <NButton @click="resetQuery">重置</NButton>
+        <div class="flex-1"></div>
+        <NButton type="primary" @click="openCreate">新增用户</NButton>
+      </div>
+
       <NDataTable
-        v-model:checked-row-keys="checkedRowKeys"
         :columns="columns"
-        :data="data"
-        size="small"
-        :flex-height="!appStore.isMobile"
-        :scroll-x="962"
+        :data="rows"
         :loading="loading"
-        remote
         :row-key="row => row.id"
-        :pagination="mobilePagination"
-        class="sm:h-full"
+        :pagination="false"
+        :scroll-x="1100"
       />
-      <UserOperateDrawer
-        v-model:visible="drawerVisible"
-        :operate-type="operateType"
-        :row-data="editingData"
-        @submitted="getDataByPage"
-      />
+
+      <div class="mt-16px flex justify-end">
+        <NPagination
+          :page="query.current"
+          :page-size="query.size"
+          :item-count="total"
+          :page-sizes="[10, 20, 50]"
+          show-size-picker
+          @update:page="onPageChange"
+          @update:page-size="onPageSizeChange"
+        />
+      </div>
     </NCard>
+
+    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑用户' : '新增用户'" style="width: 600px">
+      <NForm label-placement="left" label-width="90">
+        <NFormItem label="用户名" required>
+          <NInput v-model:value="form.username" :disabled="editing" placeholder="字母/数字/下划线，3-64 位" />
+        </NFormItem>
+        <NFormItem v-if="!editing" label="密码" required>
+          <NInput v-model:value="form.password" type="password" show-password-on="click" placeholder="至少 8 位" />
+        </NFormItem>
+        <NFormItem label="姓名">
+          <NInput v-model:value="form.realName" />
+        </NFormItem>
+        <NFormItem label="手机号">
+          <NInput v-model:value="form.phone" />
+        </NFormItem>
+        <NFormItem label="邮箱">
+          <NInput v-model:value="form.email" />
+        </NFormItem>
+        <NFormItem label="部门">
+          <NTreeSelect v-model:value="form.deptId" :options="deptOptions" clearable placeholder="选择部门" />
+        </NFormItem>
+        <NFormItem label="岗位">
+          <NSelect v-model:value="form.postId" :options="postOptions" clearable placeholder="选择岗位" />
+        </NFormItem>
+        <NFormItem label="角色">
+          <NSelect v-model:value="form.roleIds" :options="roleOptions" multiple clearable placeholder="选择角色" />
+        </NFormItem>
+        <NFormItem label="状态">
+          <NSelect v-model:value="form.status" :options="statusOptions" />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="showModal = false">取消</NButton>
+          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
   </div>
 </template>
-
-<style scoped></style>

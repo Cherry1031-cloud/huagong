@@ -74,7 +74,8 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/webjars/**",
                                 "/api/v1/auth/login",
-                                "/api/v1/auth/refreshToken"
+                                "/api/v1/auth/refreshToken",
+                                "/api/v1/route/getConstantRoutes"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling

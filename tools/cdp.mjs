@@ -13,6 +13,7 @@ export async function open() {
   let id = 0;
   const pending = new Map();
   const listeners = [];
+  const eventLog = [];
   ws.onmessage = ev => {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) {
@@ -20,6 +21,8 @@ export async function open() {
       pending.delete(msg.id);
       msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
     } else if (msg.method) {
+      eventLog.push(msg);
+      if (eventLog.length > 500) eventLog.shift();
       for (const l of listeners) l(msg);
     }
   };
@@ -41,6 +44,8 @@ export async function open() {
 
   return {
     send, sleep, waitEvent,
+    onEvent(fn) { listeners.push(fn); },
+    events() { return eventLog; },
     async setCookie(name, value, domain, path = '/') {
       await send('Network.setCookie', { name, value, domain, path, url: `https://${domain}/`, secure: true, httpOnly: true });
     },

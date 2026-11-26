@@ -24,4 +24,24 @@ public interface SysMenuMapper extends BaseMapper<SysMenu> {
             order by m.permission
             """)
     List<String> selectPermissionsByUserId(@Param("userId") Long userId);
+
+    @Select("""
+            select *
+            from sys_menu
+            where deleted_at is null and status = 1
+            order by sort, id
+            """)
+    List<SysMenu> selectAllEnabled();
+
+    @Select("""
+            select distinct m.*
+            from sys_menu m
+            join sys_role_menu rm on rm.menu_id = m.id
+            join sys_user_role ur on ur.role_id = rm.role_id
+            where ur.user_id = #{userId}
+              and m.deleted_at is null
+              and m.status = 1
+            order by m.sort, m.id
+            """)
+    List<SysMenu> selectByUserId(@Param("userId") Long userId);
 }

@@ -1,0 +1,30 @@
+import { open } from './cdp.mjs';
+const c = await open();
+await c.go('http://localhost:9527/login', 5000);
+await c.eval('localStorage.clear()');
+await c.go('http://localhost:9527/login', 6000);
+console.log('PAGE:', await c.eval('location.href + " | " + document.title'));
+console.log('TEXT:', (await c.eval('document.body.innerText')).slice(0, 500).replace(/\n+/g, ' | '));
+const filled = await c.eval(`(()=>{
+  const set=(el,v)=>{const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));};
+  const inputs=[...document.querySelectorAll('input')];
+  const user=inputs.find(i=>i.type==='text'||i.type==='');
+  const pwd=inputs.find(i=>i.type==='password');
+  if(!user||!pwd) return 'missing inputs: '+inputs.length;
+  set(user,'admin'); set(pwd,'Admin@123');
+  return 'filled';
+})()`);
+console.log('FILL:', filled);
+const clicked = await c.eval(`(()=>{
+  const btns=[...document.querySelectorAll('button')];
+  const b=btns.find(x=>x.innerText.trim()==='确认');
+  if(!b) return 'no button';
+  b.click(); return 'clicked';
+})()`);
+console.log('CLICK:', clicked);
+await c.sleep(9000);
+console.log('AFTER:', await c.eval('location.href + " | " + document.title'));
+console.log('STORAGE:', await c.eval(`JSON.stringify(Object.keys(localStorage).map(k=>k+'='+String(localStorage.getItem(k)).slice(0,40)))`));
+console.log('BODY:', (await c.eval('document.body.innerText')).slice(0, 900).replace(/\n+/g, ' | '));
+await c.shot('e:/huagong/shots/login-success.png');
+c.close();
