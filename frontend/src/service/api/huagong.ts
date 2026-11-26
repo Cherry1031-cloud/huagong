@@ -1565,3 +1565,31 @@ export async function importExcel(type: ImportType, file: File) {
     return { data: null, error };
   }
 }
+
+export interface NotificationView {
+  id: string;
+  type: string;
+  title: string;
+  content: string | null;
+  bizType: string | null;
+  bizId: string | null;
+  level: string;
+  readFlag: number;
+  createdAt: string;
+}
+
+export function fetchNotificationPage(params: { current: number; size: number; type?: string; readFlag?: number }) {
+  return request<PageResult<NotificationView>>({ url: '/notifications', method: 'get', params });
+}
+
+export function fetchNotificationUnreadCount() {
+  return request<number>({ url: '/notifications/unread-count', method: 'get' });
+}
+
+export function markNotificationRead(id: string) {
+  return request<void>({ url: `/notifications/${id}/read`, method: 'post' });
+}
+
+export function markAllNotificationsRead() {
+  return request<void>({ url: '/notifications/read-all', method: 'post' });
+}

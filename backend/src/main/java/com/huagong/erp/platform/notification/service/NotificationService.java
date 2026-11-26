@@ -1,0 +1,308 @@
+package com.huagong.erp.platform.notification.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
+import com.huagong.erp.platform.inventory.batch.mapper.InvStockBatchMapper;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.stock.entity.InvInventory;
+import com.huagong.erp.platform.inventory.stock.mapper.InvInventoryMapper;
+import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
+import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
+import com.huagong.erp.platform.notification.dto.NotificationQuery;
+import com.huagong.erp.platform.notification.dto.NotificationView;
+import com.huagong.erp.platform.notification.entity.SysNotification;
+import com.huagong.erp.platform.notification.mapper.SysNotificationMapper;
+import com.huagong.erp.platform.purchase.order.entity.PurOrder;
+import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
+import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
+import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
+import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
+import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
+import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
+
+    public static final String TYPE_RECEIVABLE_OVERDUE = "RECEIVABLE_OVERDUE";
+    public static final String TYPE_BATCH_EXPIRING = "BATCH_EXPIRING";
+    public static final String TYPE_LOW_STOCK = "LOW_STOCK";
+    public static final String TYPE_PURCHASE_PENDING = "PURCHASE_PENDING_RECEIPT";
+
+    private final SysNotificationMapper notificationMapper;
+    private final SalPaymentPlanMapper planMapper;
+    private final SalContractMapper contractMapper;
+    private final CrmCustomerMapper customerMapper;
+    private final InvStockBatchMapper batchMapper;
+    private final InvProductMapper productMapper;
+    private final InvWarehouseMapper warehouseMapper;
+    private final InvInventoryMapper inventoryMapper;
+    private final PurOrderMapper purchaseOrderMapper;
+    private final PurSupplierMapper supplierMapper;
+
+    @Transactional
+    public PageResult<NotificationView> page(NotificationQuery query) {
+        refresh();
+        var wrapper = Wrappers.<SysNotification>lambdaQuery();
+        if (StringUtils.hasText(query.getType())) {
+            wrapper.eq(SysNotification::getType, query.getType());
+        }
+        if (query.getReadFlag() != null) {
+            wrapper.eq(SysNotification::getReadFlag, query.getReadFlag());
+        }
+        wrapper.orderByDesc(SysNotification::getCreatedAt).orderByDesc(SysNotification::getId);
+
+        Page<SysNotification> page = notificationMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    @Transactional
+    public long unreadCount() {
+        refresh();
+        Long count = notificationMapper.selectCount(Wrappers.<SysNotification>lambdaQuery()
+                .eq(SysNotification::getReadFlag, 0));
+        return count == null ? 0 : count;
+    }
+
+    @Transactional
+    public void markRead(Long id) {
+        SysNotification notification = notificationMapper.selectById(id);
+        if (notification == null) {
+            throw BizException.notFound("通知不存在");
+        }
+        if (!Integer.valueOf(1).equals(notification.getReadFlag())) {
+            notification.setReadFlag(1);
+            notificationMapper.updateById(notification);
+        }
+    }
+
+    @Transactional
+    public void markAllRead() {
+        notificationMapper.update(null, Wrappers.<SysNotification>update()
+                .eq("read_flag", 0)
+                .set("read_flag", 1));
+    }
+
+    /**
+     * 扫描业务数据生成通知；同一类型 + 业务 id 只保留一条，未读时更新内容。
+     */
+    public void refresh() {
+        LocalDate today = LocalDate.now();
+        refreshReceivableOverdue(today);
+        refreshBatchExpiring(today);
+        refreshLowStock();
+        refreshPurchasePending(today);
+    }
+
+    private void refreshReceivableOverdue(LocalDate today) {
+        List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
+                .ne(SalPaymentPlan::getStatus, PaymentPlanService.PAID)
+                .isNotNull(SalPaymentPlan::getPlanDate)
+                .lt(SalPaymentPlan::getPlanDate, today)
+                .last("limit 200"));
+        if (plans.isEmpty()) {
+            return;
+        }
+        Set<Long> contractIds = plans.stream().map(SalPaymentPlan::getContractId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, SalContract> contracts = contractIds.isEmpty()
+                ? Map.of()
+                : contractMapper.selectBatchIds(contractIds).stream()
+                        .collect(Collectors.toMap(SalContract::getId, contract -> contract));
+        Set<Long> customerIds = contracts.values().stream().map(SalContract::getCustomerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, CrmCustomer> customers = customerIds.isEmpty()
+                ? Map.of()
+                : customerMapper.selectBatchIds(customerIds).stream()
+                        .collect(Collectors.toMap(CrmCustomer::getId, customer -> customer));
+        for (SalPaymentPlan plan : plans) {
+            BigDecimal amount = plan.getAmount() == null ? BigDecimal.ZERO : plan.getAmount();
+            BigDecimal received = plan.getReceivedAmount() == null ? BigDecimal.ZERO : plan.getReceivedAmount();
+            BigDecimal remaining = amount.subtract(received);
+            if (remaining.signum() <= 0) {
+                continue;
+            }
+            SalContract contract = contracts.get(plan.getContractId());
+            CrmCustomer customer = contract == null ? null : customers.get(contract.getCustomerId());
+            long days = ChronoUnit.DAYS.between(plan.getPlanDate(), today);
+            String title = "应收逾期：" + (contract == null ? "合同" : contract.getCode())
+                    + " 第 " + plan.getSeq() + " 期";
+            String content = "客户 " + (customer == null ? "-" : customer.getName())
+                    + " 应于 " + plan.getPlanDate() + " 收款 " + money(remaining)
+                    + " 元，已逾期 " + days + " 天";
+            upsert(TYPE_RECEIVABLE_OVERDUE, plan.getId(), "RECEIVABLE", title, content,
+                    days > 30 ? "ERROR" : "WARNING");
+        }
+    }
+
+    private void refreshBatchExpiring(LocalDate today) {
+        List<InvStockBatch> batches = batchMapper.selectList(Wrappers.<InvStockBatch>query()
+                .gt("quantity", BigDecimal.ZERO)
+                .isNotNull("expiry_date")
+                .le("expiry_date", today.plusDays(30))
+                .last("limit 200"));
+        if (batches.isEmpty()) {
+            return;
+        }
+        Set<Long> productIds = batches.stream().map(InvStockBatch::getProductId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, InvProduct> products = productIds.isEmpty()
+                ? Map.of()
+                : productMapper.selectBatchIds(productIds).stream()
+                        .collect(Collectors.toMap(InvProduct::getId, product -> product));
+        Set<Long> warehouseIds = batches.stream().map(InvStockBatch::getWarehouseId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, InvWarehouse> warehouses = warehouseIds.isEmpty()
+                ? Map.of()
+                : warehouseMapper.selectBatchIds(warehouseIds).stream()
+                        .collect(Collectors.toMap(InvWarehouse::getId, warehouse -> warehouse));
+        for (InvStockBatch batch : batches) {
+            InvProduct product = products.get(batch.getProductId());
+            InvWarehouse warehouse = warehouses.get(batch.getWarehouseId());
+            boolean expired = batch.getExpiryDate().isBefore(today);
+            long days = Math.abs(ChronoUnit.DAYS.between(today, batch.getExpiryDate()));
+            String title = (expired ? "批次过期：" : "批次临期：")
+                    + (product == null ? "-" : product.getName()) + " / " + batch.getBatchNo();
+            String content = "仓库 " + (warehouse == null ? "-" : warehouse.getName())
+                    + "，到期日 " + batch.getExpiryDate()
+                    + (expired ? "，已过期 " + days + " 天" : "，" + days + " 天后到期")
+                    + "，剩余 " + quantity(batch.getQuantity());
+            upsert(TYPE_BATCH_EXPIRING, batch.getId(), "BATCH", title, content,
+                    expired ? "ERROR" : "WARNING");
+        }
+    }
+
+    private void refreshLowStock() {
+        List<InvInventory> inventories = inventoryMapper.selectList(Wrappers.<InvInventory>lambdaQuery());
+        if (inventories.isEmpty()) {
+            return;
+        }
+        Set<Long> productIds = inventories.stream().map(InvInventory::getProductId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, InvProduct> products = productMapper.selectBatchIds(productIds).stream()
+                .collect(Collectors.toMap(InvProduct::getId, product -> product));
+        Map<Long, BigDecimal> quantityByProduct = inventories.stream()
+                .filter(inventory -> inventory.getProductId() != null)
+                .collect(Collectors.toMap(InvInventory::getProductId,
+                        inventory -> inventory.getQuantity() == null ? BigDecimal.ZERO : inventory.getQuantity(),
+                        BigDecimal::add));
+
+        record LowStock(InvProduct product, BigDecimal quantity, BigDecimal shortage) {
+        }
+        List<LowStock> items = quantityByProduct.entrySet().stream()
+                .map(entry -> {
+                    InvProduct product = products.get(entry.getKey());
+                    if (product == null || product.getSafetyStock() == null
+                            || product.getSafetyStock().signum() <= 0
+                            || entry.getValue().compareTo(product.getSafetyStock()) >= 0) {
+                        return null;
+                    }
+                    return new LowStock(product, entry.getValue(),
+                            product.getSafetyStock().subtract(entry.getValue()));
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparing(LowStock::shortage).reversed())
+                .limit(50)
+                .toList();
+        for (LowStock item : items) {
+            String title = "库存预警：" + item.product().getName();
+            String content = "当前库存 " + quantity(item.quantity())
+                    + "，安全库存 " + quantity(item.product().getSafetyStock())
+                    + "，缺口 " + quantity(item.shortage());
+            upsert(TYPE_LOW_STOCK, item.product().getId(), "PRODUCT", title, content,
+                    item.quantity().signum() == 0 ? "ERROR" : "WARNING");
+        }
+    }
+
+    private void refreshPurchasePending(LocalDate today) {
+        List<PurOrder> orders = purchaseOrderMapper.selectList(Wrappers.<PurOrder>lambdaQuery()
+                .eq(PurOrder::getStatus, "CONFIRMED")
+                .isNotNull(PurOrder::getExpectedDate)
+                .lt(PurOrder::getExpectedDate, today)
+                .last("limit 100"));
+        if (orders.isEmpty()) {
+            return;
+        }
+        Set<Long> supplierIds = orders.stream().map(PurOrder::getSupplierId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, PurSupplier> suppliers = supplierIds.isEmpty()
+                ? Map.of()
+                : supplierMapper.selectBatchIds(supplierIds).stream()
+                        .collect(Collectors.toMap(PurSupplier::getId, supplier -> supplier));
+        for (PurOrder order : orders) {
+            PurSupplier supplier = suppliers.get(order.getSupplierId());
+            String title = "采购待入库：" + order.getCode();
+            String content = "供应商 " + (supplier == null ? "-" : supplier.getName())
+                    + "，预计到货 " + order.getExpectedDate()
+                    + "，金额 " + money(order.getTotalAmount()) + " 元，尚未入库";
+            upsert(TYPE_PURCHASE_PENDING, order.getId(), "PURCHASE", title, content, "WARNING");
+        }
+    }
+
+    private void upsert(String type, Long bizId, String bizType, String title, String content, String level) {
+        if (bizId == null) {
+            return;
+        }
+        SysNotification existing = notificationMapper.selectOne(Wrappers.<SysNotification>lambdaQuery()
+                .eq(SysNotification::getType, type)
+                .eq(SysNotification::getBizId, bizId)
+                .last("limit 1"));
+        if (existing == null) {
+            SysNotification notification = new SysNotification();
+            notification.setType(type);
+            notification.setTitle(title);
+            notification.setContent(content);
+            notification.setBizType(bizType);
+            notification.setBizId(bizId);
+            notification.setLevel(level);
+            notification.setReadFlag(0);
+            notificationMapper.insert(notification);
+            return;
+        }
+        if (!Integer.valueOf(1).equals(existing.getReadFlag())) {
+            existing.setTitle(title);
+            existing.setContent(content);
+            existing.setBizType(bizType);
+            existing.setLevel(level);
+            notificationMapper.updateById(existing);
+        }
+    }
+
+    private NotificationView toView(SysNotification notification) {
+        return new NotificationView(notification.getId(), notification.getType(), notification.getTitle(),
+                notification.getContent(), notification.getBizType(), notification.getBizId(),
+                notification.getLevel(), notification.getReadFlag(), notification.getCreatedAt());
+    }
+
+    private String money(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private String quantity(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).stripTrailingZeros().toPlainString();
+    }
+}
