@@ -1,13 +1,16 @@
 package com.huagong.erp.platform.sales.contract.controller;
 
+import com.alibaba.excel.EasyExcel;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.sales.contract.dto.ContractExportRow;
 import com.huagong.erp.platform.sales.contract.dto.ContractQuery;
 import com.huagong.erp.platform.sales.contract.dto.ContractRequest;
 import com.huagong.erp.platform.sales.contract.dto.ContractView;
 import com.huagong.erp.platform.sales.contract.service.ContractService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,6 +21,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/v1/sales/contracts")
@@ -36,6 +43,18 @@ public class ContractController {
     @RequiresPermission("sal:contract:query")
     public Result<ContractView> view(@PathVariable Long id) {
         return Result.success(contractService.view(id));
+    }
+
+    @GetMapping("/export")
+    @RequiresPermission("sal:contract:query")
+    public void export(@Valid ContractQuery query, HttpServletResponse response) throws IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String fileName = URLEncoder.encode("合同列表.xlsx", StandardCharsets.UTF_8).replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), ContractExportRow.class)
+                .sheet("合同")
+                .doWrite(contractService.exportRows(query));
     }
 
     @PostMapping

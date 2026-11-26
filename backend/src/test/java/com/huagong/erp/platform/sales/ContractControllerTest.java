@@ -18,10 +18,12 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -129,6 +131,14 @@ class ContractControllerTest {
 
         plans = getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans").path("data");
         assertThat(plans.get(0).path("status").asText()).isEqualTo("PAID");
+    }
+
+    @Test
+    void exportsContractsToExcel() throws Exception {
+        mvc.perform(get("/api/v1/sales/contracts/export")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("spreadsheetml")));
     }
 
     @Test

@@ -1,29 +1,60 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { fetchDashboardSummary } from '@/service/api';
+import type { DashboardSummary } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
 
 const router = useRouter();
 const authStore = useAuthStore();
 
 const userName = computed(() => authStore.userInfo.userName || '用户');
+const summary = ref<DashboardSummary | null>(null);
 
-const stats = [
-  { label: '客户总数', value: '--', hint: 'M1 接入' },
-  { label: '合同总额', value: '--', hint: 'M1 接入' },
-  { label: '待收款', value: '--', hint: 'M4 接入' },
-  { label: '今日待办', value: '--', hint: 'M6 接入' }
-];
+function money(value: number | null | undefined) {
+  return value === null || value === undefined ? '--' : Number(value).toFixed(2);
+}
+
+const stats = computed(() => [
+  {
+    label: '客户总数',
+    value: summary.value ? String(summary.value.customerCount) : '--',
+    hint: `本月新增 ${summary.value?.newCustomerCount ?? 0}`
+  },
+  {
+    label: '合同总额',
+    value: money(summary.value?.contractAmount),
+    hint: `合同数 ${summary.value?.contractCount ?? 0}`
+  },
+  {
+    label: '待收款',
+    value: money(summary.value?.receivableAmount),
+    hint: '未收完计划合计'
+  },
+  {
+    label: '逾期收款',
+    value: money(summary.value?.overdueAmount),
+    hint: '已过计划日期'
+  }
+]);
 
 const shortcuts = [
-  { label: '用户管理', desc: '账号、角色、状态', path: '/system/user' },
-  { label: '角色管理', desc: '权限与数据范围', path: '/system/role' },
-  { label: '菜单管理', desc: '目录、菜单、按钮', path: '/system/menu' }
+  { label: '客户列表', desc: '客户档案与联系人', path: '/crm/customer' },
+  { label: '合同列表', desc: '合同/明细/收款计划', path: '/sales/contract' },
+  { label: '跟进记录', desc: '今日与逾期跟进', path: '/crm/follow-up' },
+  { label: '用户管理', desc: '账号、角色、状态', path: '/system/user' }
 ];
 
 function go(path: string) {
   router.push(path);
 }
+
+onMounted(async () => {
+  const { data, error } = await fetchDashboardSummary();
+  if (!error && data) {
+    summary.value = data;
+  }
+});
 </script>
 
 <template>
@@ -33,7 +64,7 @@ function go(path: string) {
         <div>
           <h2 class="m-0 text-22px">华工 ERP 工作台</h2>
           <p class="mt-8px mb-0 text-14px text-#888">
-            你好，{{ userName }}。M0 平台基座已就绪，客户/合同等业务模块即将接入。
+            你好，{{ userName }}。客户、合同与收款已打通，数据实时来自后端。
           </p>
         </div>
         <NTag type="success" round>系统运行正常</NTag>
@@ -68,12 +99,11 @@ function go(path: string) {
       </NGi>
       <NGi span="24 m:10">
         <NCard title="当前进度" :bordered="false" class="card-wrapper">
-          <NSteps :current="4" vertical>
-            <NStep title="M0-01 工程初始化" status="finish" />
-            <NStep title="M0-02 ~ M0-05 基座与权限" status="finish" />
-            <NStep title="M0-06 ~ M0-07 系统管理" status="finish" />
-            <NStep title="M0-08 前端接入" status="process" />
-            <NStep title="M1 客户/合同" status="wait" />
+          <NSteps :current="2" vertical>
+            <NStep title="M0 平台基座" status="finish" />
+            <NStep title="M1-01 ~ M1-04 客户/合同/收款" status="finish" />
+            <NStep title="M1-05 列表/导出/工作台" status="process" />
+            <NStep title="M2 采购/库存" status="wait" />
           </NSteps>
         </NCard>
       </NGi>

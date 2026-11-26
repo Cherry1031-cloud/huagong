@@ -719,3 +719,31 @@ export function deletePaymentPlan(id: string) {
 export function receivePaymentPlan(id: string, amount: number, remark?: string | null) {
   return request<void>({ url: `/sales/payment-plans/${id}/receive`, method: 'post', data: { amount, remark } });
 }
+
+export interface DashboardSummary {
+  customerCount: number;
+  newCustomerCount: number;
+  contractCount: number;
+  contractAmount: number;
+  receivableAmount: number;
+  overdueAmount: number;
+}
+
+export function fetchDashboardSummary() {
+  return request<DashboardSummary>({ url: '/dashboard/summary' });
+}
+
+export function customerExportUrl(params: { keyword?: string; level?: string; status?: number }) {
+  const query = new URLSearchParams();
+  if (params.keyword) query.set('keyword', params.keyword);
+  if (params.level) query.set('level', params.level);
+  if (params.status !== undefined && params.status !== null) query.set('status', String(params.status));
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/crm/customers/export?${query.toString()}`;
+}
+
+export function contractExportUrl(params: { keyword?: string; status?: string }) {
+  const query = new URLSearchParams();
+  if (params.keyword) query.set('keyword', params.keyword);
+  if (params.status) query.set('status', params.status);
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/sales/contracts/export?${query.toString()}`;
+}

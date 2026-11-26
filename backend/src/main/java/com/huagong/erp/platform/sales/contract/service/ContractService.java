@@ -13,6 +13,7 @@ import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.sales.contract.dto.ContractExportRow;
 import com.huagong.erp.platform.sales.contract.dto.ContractItemRequest;
 import com.huagong.erp.platform.sales.contract.dto.ContractItemView;
 import com.huagong.erp.platform.sales.contract.dto.ContractQuery;
@@ -63,6 +64,43 @@ public class ContractService {
     private final PaymentPlanService paymentPlanService;
 
     public PageResult<ContractView> page(ContractQuery query) {
+        Page<SalContract> page = contractMapper.selectPage(query.toPage(), buildQuery(query));
+        return new PageResult<>(toViews(page.getRecords(), false), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public List<ContractExportRow> exportRows(ContractQuery query) {
+        List<ContractView> views = toViews(contractMapper.selectList(buildQuery(query)), false);
+        return views.stream().map(view -> {
+            ContractExportRow row = new ContractExportRow();
+            row.setCode(view.code());
+            row.setTitle(view.title());
+            row.setCustomerName(view.customerName());
+            row.setStatusText(statusLabel(view.status()));
+            row.setTotalAmount(view.totalAmount());
+            row.setAmountExclTax(view.amountExclTax());
+            row.setTaxAmount(view.taxAmount());
+            row.setCostAmount(view.costAmount());
+            row.setGrossProfit(view.grossProfit());
+            row.setOwnerName(view.ownerName());
+            row.setSignDate(view.signDate() == null ? "" : view.signDate().toString());
+            return row;
+        }).toList();
+    }
+
+    private static String statusLabel(String status) {
+        if (status == null) return "";
+        return switch (status) {
+            case DRAFT -> "草稿";
+            case PENDING -> "待生效";
+            case ACTIVE -> "生效执行";
+            case COMPLETED -> "已完成";
+            case CLOSED -> "已关闭";
+            default -> status;
+        };
+    }
+
+    private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SalContract> buildQuery(
+            ContractQuery query) {
         var wrapper = Wrappers.<SalContract>lambdaQuery();
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
@@ -79,9 +117,7 @@ public class ContractService {
         }
         dataScopeService.apply(wrapper, SalContract::getDeptId, SalContract::getOwnerId);
         wrapper.orderByDesc(SalContract::getCreatedAt).orderByDesc(SalContract::getId);
-
-        Page<SalContract> page = contractMapper.selectPage(query.toPage(), wrapper);
-        return new PageResult<>(toViews(page.getRecords(), false), page.getTotal(), page.getCurrent(), page.getSize());
+        return wrapper;
     }
 
     public ContractView view(Long id) {

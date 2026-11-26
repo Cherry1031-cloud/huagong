@@ -3,10 +3,12 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   createContact,
   createCustomer,
   createFollowUp,
+  customerExportUrl,
   deleteContact,
   deleteCustomer,
   fetchContacts,
@@ -386,6 +388,20 @@ async function remove(row: CustomerView) {
   }
 }
 
+async function exportCustomers() {
+  try {
+    const url = customerExportUrl({
+      keyword: query.keyword || undefined,
+      level: query.level || undefined,
+      status: query.status ?? undefined
+    });
+    await downloadFile(url, '客户列表.xlsx');
+    message.success('导出已开始');
+  } catch {
+    message.error('导出失败');
+  }
+}
+
 async function openDetail(row: CustomerView) {
   currentCustomer.value = row;
   drawerVisible.value = true;
@@ -528,6 +544,7 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <NButton @click="exportCustomers">导出</NButton>
         <NButton type="primary" @click="openCreate">新增客户</NButton>
       </div>
 

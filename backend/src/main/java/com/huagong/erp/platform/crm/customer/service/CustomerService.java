@@ -8,6 +8,7 @@ import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.crm.customer.dto.ContactRequest;
+import com.huagong.erp.platform.crm.customer.dto.CustomerExportRow;
 import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
 import com.huagong.erp.platform.crm.customer.dto.CustomerView;
@@ -46,6 +47,33 @@ public class CustomerService {
     private final SysDeptMapper deptMapper;
 
     public PageResult<CustomerView> page(CustomerQuery query) {
+        Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), buildQuery(query));
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public List<CustomerExportRow> exportRows(CustomerQuery query) {
+        List<CustomerView> views = toViews(customerMapper.selectList(buildQuery(query)));
+        return views.stream().map(view -> {
+            CustomerExportRow row = new CustomerExportRow();
+            row.setCode(view.code());
+            row.setName(view.name());
+            row.setType(typeLabel(view.type()));
+            row.setLevel(levelLabel(view.level()));
+            row.setSource(sourceLabel(view.source()));
+            row.setOwnerName(view.ownerName());
+            row.setDeptName(view.deptName());
+            row.setPhone(view.phone());
+            row.setEmail(view.email());
+            row.setAddress(view.address());
+            row.setCreditLimit(view.creditLimit());
+            row.setStatusText(Integer.valueOf(1).equals(view.status()) ? "正常" : "停用");
+            row.setCreatedAt(view.createdAt() == null ? "" : view.createdAt().toString().replace('T', ' '));
+            return row;
+        }).toList();
+    }
+
+    private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CrmCustomer> buildQuery(
+            CustomerQuery query) {
         var wrapper = Wrappers.<CrmCustomer>lambdaQuery();
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
@@ -75,9 +103,32 @@ public class CustomerService {
         }
         dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         wrapper.orderByDesc(CrmCustomer::getCreatedAt).orderByDesc(CrmCustomer::getId);
+        return wrapper;
+    }
 
-        Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), wrapper);
-        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    private static String typeLabel(String type) {
+        if ("PERSON".equals(type)) return "个人";
+        if ("COMPANY".equals(type)) return "单位";
+        return type;
+    }
+
+    private static String levelLabel(String level) {
+        if ("A".equals(level)) return "重点";
+        if ("B".equals(level)) return "普通";
+        if ("C".equals(level)) return "潜在";
+        return level;
+    }
+
+    private static String sourceLabel(String source) {
+        if (source == null) return "";
+        return switch (source) {
+            case "PHONE" -> "电话";
+            case "VISIT" -> "拜访";
+            case "REFERRAL" -> "转介绍";
+            case "WEB" -> "网络";
+            case "OTHER" -> "其他";
+            default -> source;
+        };
     }
 
     public CustomerView view(Long id) {

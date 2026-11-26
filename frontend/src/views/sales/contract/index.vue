@@ -3,21 +3,24 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   activateContract,
   closeContract,
   completeContract,
+  contractExportUrl,
   createContract,
   deleteContract,
   fetchContract,
   fetchContractPage,
+  fetchCustomer,
   fetchCustomerPage,
   fetchPaymentPlans,
   receivePaymentPlan,
   submitContract,
   updateContract
 } from '@/service/api';
-import type { ContractItemView, ContractPayload, ContractView, PaymentPlanView } from '@/service/api';
+import type { ContractItemView, ContractPayload, ContractView, CustomerView, PaymentPlanView } from '@/service/api';
 
 defineOptions({
   name: 'SalesContract'
@@ -199,6 +202,7 @@ const form = reactive<ContractForm>(emptyForm());
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<ContractView | null>(null);
+const customerDetail = ref<CustomerView | null>(null);
 
 const plans = ref<PaymentPlanView[]>([]);
 const planLoading = ref(false);
@@ -380,15 +384,33 @@ async function openDetail(row: ContractView) {
   detailVisible.value = true;
   detailLoading.value = true;
   planLoading.value = true;
-  const [contractRes, planRes] = await Promise.all([fetchContract(row.id), fetchPaymentPlans(row.id)]);
+  const [contractRes, planRes, customerRes] = await Promise.all([
+    fetchContract(row.id),
+    fetchPaymentPlans(row.id),
+    fetchCustomer(row.customerId)
+  ]);
   if (!contractRes.error && contractRes.data) {
     detail.value = contractRes.data;
   }
   if (!planRes.error && planRes.data) {
     plans.value = planRes.data;
   }
+  customerDetail.value = customerRes.error ? null : customerRes.data || null;
   planLoading.value = false;
   detailLoading.value = false;
+}
+
+async function exportContracts() {
+  try {
+    const url = contractExportUrl({
+      keyword: query.keyword || undefined,
+      status: query.status || undefined
+    });
+    await downloadFile(url, '合同列表.xlsx');
+    message.success('导出已开始');
+  } catch {
+    message.error('导出失败');
+  }
 }
 
 function openReceive(plan: PaymentPlanView) {
@@ -499,6 +521,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <NButton @click="exportContracts">导出</NButton>
         <NButton type="primary" @click="openCreate">新增合同</NButton>
       </div>
 
@@ -635,6 +658,8 @@ onMounted(async () => {
             <NDescriptions :column="2" label-placement="left" bordered>
               <NDescriptionsItem label="合同主题">{{ detail.title }}</NDescriptionsItem>
               <NDescriptionsItem label="客户">{{ detail.customerName || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="客户电话">{{ customerDetail?.phone || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="客户地址">{{ customerDetail?.address || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="状态">{{ statusLabels[detail.status] || detail.status }}</NDescriptionsItem>
               <NDescriptionsItem label="负责人">{{ detail.ownerName || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="签订日期">{{ detail.signDate || '-' }}</NDescriptionsItem>

@@ -18,10 +18,12 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,6 +99,14 @@ class CustomerControllerTest {
         mvc.perform(delete("/api/v1/crm/customers/" + id).header(AUTH, "Bearer " + adminToken))
                 .andExpect(jsonPath("$.code").value("0000"));
         assertThat(customerPage(name, adminToken).path("total").asInt()).isZero();
+    }
+
+    @Test
+    void exportsCustomersToExcel() throws Exception {
+        mvc.perform(get("/api/v1/crm/customers/export")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("spreadsheetml")));
     }
 
     @Test

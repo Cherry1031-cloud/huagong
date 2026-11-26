@@ -1,14 +1,17 @@
 package com.huagong.erp.platform.crm.customer.controller;
 
+import com.alibaba.excel.EasyExcel;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.crm.customer.dto.ContactRequest;
+import com.huagong.erp.platform.crm.customer.dto.CustomerExportRow;
 import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
 import com.huagong.erp.platform.crm.customer.dto.CustomerView;
 import com.huagong.erp.platform.crm.customer.entity.CrmContact;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,6 +23,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
@@ -59,6 +65,18 @@ public class CustomerController {
     public Result<Void> delete(@PathVariable Long id) {
         customerService.delete(id);
         return Result.success();
+    }
+
+    @GetMapping("/export")
+    @RequiresPermission("crm:customer:query")
+    public void export(@Valid CustomerQuery query, HttpServletResponse response) throws IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String fileName = URLEncoder.encode("客户列表.xlsx", StandardCharsets.UTF_8).replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), CustomerExportRow.class)
+                .sheet("客户")
+                .doWrite(customerService.exportRows(query));
     }
 
     @GetMapping("/{id}/contacts")
