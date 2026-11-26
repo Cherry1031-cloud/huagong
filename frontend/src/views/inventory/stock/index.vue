@@ -3,8 +3,13 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NTag } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchInventoryPage, fetchInventoryTransactions, fetchWarehousePage } from '@/service/api';
-import type { InventoryTransactionView, InventoryView, Warehouse } from '@/service/api';
+import {
+  fetchInventoryPage,
+  fetchInventorySummary,
+  fetchInventoryTransactions,
+  fetchWarehousePage
+} from '@/service/api';
+import type { InventorySummary, InventoryTransactionView, InventoryView, Warehouse } from '@/service/api';
 
 defineOptions({
   name: 'InventoryStock'
@@ -12,6 +17,7 @@ defineOptions({
 
 const loading = ref(false);
 const rows = ref<InventoryView[]>([]);
+const summary = ref<InventorySummary>({ totalQuantity: 0, totalAmount: 0 });
 const total = ref(0);
 const query = reactive({
   current: 1,
@@ -57,6 +63,8 @@ const columns: DataTableColumns<InventoryView> = [
     render: row =>
       h('span', { class: Number(row.quantity) <= 0 ? 'text-#d03050 font-500' : 'font-500' }, quantity(row.quantity))
   },
+  { title: '平均成本', key: 'avgCost', width: 120, render: row => money(row.avgCost) },
+  { title: '库存金额', key: 'amount', width: 130, render: row => money(row.amount) },
   { title: '更新时间', key: 'updatedAt', width: 160, render: row => time(row.updatedAt) },
   {
     title: '操作',
@@ -95,7 +103,9 @@ const transactionColumns: DataTableColumns<InventoryTransactionView> = [
   { title: '数量', key: 'quantity', width: 110, render: row => quantity(row.quantity) },
   { title: '变动前', key: 'beforeQty', width: 110, render: row => quantity(row.beforeQty) },
   { title: '变动后', key: 'afterQty', width: 110, render: row => quantity(row.afterQty) },
-  { title: '单价', key: 'unitPrice', width: 100, render: row => money(row.unitPrice) }
+  { title: '单据单价', key: 'unitPrice', width: 110, render: row => money(row.unitPrice) },
+  { title: '单位成本', key: 'unitCost', width: 110, render: row => money(row.unitCost) },
+  { title: '成本金额', key: 'costAmount', width: 110, render: row => money(row.costAmount) }
 ];
 
 const transactionVisible = ref(false);
@@ -113,10 +123,16 @@ async function load() {
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.warehouseId) params.warehouseId = query.warehouseId;
-  const { data, error } = await fetchInventoryPage(params);
-  if (!error && data) {
-    rows.value = data.records;
-    total.value = data.total;
+  const summaryParams: { keyword?: string; warehouseId?: string } = {};
+  if (query.keyword) summaryParams.keyword = query.keyword;
+  if (query.warehouseId) summaryParams.warehouseId = query.warehouseId;
+  const [pageRes, summaryRes] = await Promise.all([fetchInventoryPage(params), fetchInventorySummary(summaryParams)]);
+  if (!pageRes.error && pageRes.data) {
+    rows.value = pageRes.data.records;
+    total.value = pageRes.data.total;
+  }
+  if (!summaryRes.error && summaryRes.data) {
+    summary.value = summaryRes.data;
   }
   loading.value = false;
 }
@@ -194,6 +210,17 @@ onMounted(async () => {
 <template>
   <div class="p-16px">
     <NCard :bordered="false" class="card-wrapper">
+      <div class="mb-16px flex flex-wrap gap-24px">
+        <div class="rounded-8px bg-#f7f8fa px-20px py-12px">
+          <div class="text-12px text-#888">库存总量</div>
+          <div class="mt-4px text-22px font-600">{{ quantity(summary.totalQuantity) }}</div>
+        </div>
+        <div class="rounded-8px bg-#f7f8fa px-20px py-12px">
+          <div class="text-12px text-#888">库存金额（移动加权）</div>
+          <div class="mt-4px text-22px font-600">{{ money(summary.totalAmount) }}</div>
+        </div>
+      </div>
+
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput
           v-model:value="query.keyword"
@@ -219,7 +246,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1100"
+        :scroll-x="1280"
       />
 
       <div class="mt-16px flex justify-end">
@@ -243,7 +270,7 @@ onMounted(async () => {
           :loading="transactionLoading"
           :row-key="row => row.id"
           :pagination="false"
-          :scroll-x="1040"
+          :scroll-x="1360"
         />
         <div class="mt-16px flex justify-end">
           <NPagination

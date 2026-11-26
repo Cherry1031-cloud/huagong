@@ -132,6 +132,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'finance_period',
+        path: '/finance/period',
+        component: 'view.finance_period',
+        meta: {
+          title: 'finance_period',
+          i18nKey: 'route.finance_period'
+        }
+      },
+      {
         name: 'finance_receivable',
         path: '/finance/receivable',
         component: 'view.finance_receivable',

@@ -4,6 +4,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.inventory.stock.dto.InventoryQuery;
+import com.huagong.erp.platform.inventory.stock.dto.InventorySummary;
 import com.huagong.erp.platform.inventory.stock.dto.InventoryTransactionView;
 import com.huagong.erp.platform.inventory.stock.dto.InventoryView;
 import com.huagong.erp.platform.inventory.stock.service.InventoryService;
@@ -24,6 +25,12 @@ public class InventoryController {
     @RequiresPermission("inv:stock:query")
     public Result<PageResult<InventoryView>> stocks(@Valid InventoryQuery query) {
         return Result.success(inventoryService.page(query));
+    }
+
+    @GetMapping("/stocks/summary")
+    @RequiresPermission("inv:stock:query")
+    public Result<InventorySummary> summary(@Valid InventoryQuery query) {
+        return Result.success(inventoryService.summary(query));
     }
 
     @GetMapping("/transactions")

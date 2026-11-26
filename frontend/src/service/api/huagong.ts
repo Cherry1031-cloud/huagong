@@ -943,6 +943,8 @@ export interface InventoryView {
   warehouseId: string;
   warehouseName: string | null;
   quantity: number;
+  avgCost: number;
+  amount: number;
   updatedAt: string;
 }
 
@@ -961,6 +963,8 @@ export interface InventoryTransactionView {
   beforeQty: number;
   afterQty: number;
   unitPrice: number;
+  unitCost: number;
+  costAmount: number;
   occurredAt: string;
 }
 
@@ -1592,4 +1596,35 @@ export function markNotificationRead(id: string) {
 
 export function markAllNotificationsRead() {
   return request<void>({ url: '/notifications/read-all', method: 'post' });
+}
+
+export interface InventorySummary {
+  totalQuantity: number;
+  totalAmount: number;
+}
+
+export function fetchInventorySummary(params: { keyword?: string; productId?: string; warehouseId?: string }) {
+  return request<InventorySummary>({ url: '/inventory/stocks/summary', method: 'get', params });
+}
+
+export interface PeriodView {
+  id: string;
+  period: string;
+  status: string;
+  closedAt: string | null;
+  closedByName: string | null;
+  remark: string | null;
+  updatedAt: string | null;
+}
+
+export function fetchPeriodPage(params: { current: number; size: number }) {
+  return request<PageResult<PeriodView>>({ url: '/finance/periods', method: 'get', params });
+}
+
+export function closePeriod(period: string) {
+  return request<PeriodView>({ url: `/finance/periods/${period}/close`, method: 'post' });
+}
+
+export function reopenPeriod(period: string) {
+  return request<void>({ url: `/finance/periods/${period}/reopen`, method: 'post' });
 }

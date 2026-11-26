@@ -44,6 +44,7 @@ declare module "@elegant-router/types" {
     "crm_followup": "/crm/followup";
     "finance": "/finance";
     "finance_payable": "/finance/payable";
+    "finance_period": "/finance/period";
     "finance_receivable": "/finance/receivable";
     "function": "/function";
     "function_hide-child": "/function/hide-child";
@@ -219,6 +220,7 @@ declare module "@elegant-router/types" {
     | "crm_customer"
     | "crm_followup"
     | "finance_payable"
+    | "finance_period"
     | "finance_receivable"
     | "function_hide-child_one"
     | "function_hide-child_three"

@@ -214,9 +214,9 @@ public class DashboardService {
             if (product == null) {
                 continue;
             }
-            BigDecimal price = product.getPurchasePrice() == null ? BigDecimal.ZERO : product.getPurchasePrice();
+            BigDecimal cost = inventory.getAvgCost() == null ? BigDecimal.ZERO : inventory.getAvgCost();
             BigDecimal quantity = inventory.getQuantity() == null ? BigDecimal.ZERO : inventory.getQuantity();
-            inventoryValue = inventoryValue.add(quantity.multiply(price));
+            inventoryValue = inventoryValue.add(quantity.multiply(cost));
         }
         List<LowStockItem> lowStock = new ArrayList<>();
         for (Map.Entry<Long, BigDecimal> entry : quantityByProduct.entrySet()) {

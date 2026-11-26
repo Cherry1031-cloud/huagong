@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
@@ -49,6 +50,7 @@ public class StocktakeService {
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
     private final StockBatchService batchService;
+    private final PeriodService periodService;
 
     public PageResult<StocktakeView> page(StocktakeQuery query) {
         var wrapper = Wrappers.<InvStocktake>lambdaQuery();
@@ -75,6 +77,7 @@ public class StocktakeService {
 
     @Transactional
     public Long create(StocktakeRequest request) {
+        periodService.assertOpen(request.bizDate());
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
         Built built = buildItems(warehouse.getId(), request.items());
         InvStocktake doc = new InvStocktake();
@@ -96,6 +99,7 @@ public class StocktakeService {
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("只有草稿盘点单可以修改");
         }
+        periodService.assertOpen(request.bizDate());
         requireWarehouse(request.warehouseId());
         Built built = buildItems(request.warehouseId(), request.items());
         doc.setWarehouseId(request.warehouseId());
@@ -114,6 +118,7 @@ public class StocktakeService {
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("只有草稿盘点单可以删除");
         }
+        periodService.assertOpen(doc.getBizDate());
         stocktakeMapper.deleteById(id);
         itemMapper.delete(Wrappers.<InvStocktakeItem>lambdaQuery().eq(InvStocktakeItem::getStocktakeId, id));
     }
@@ -124,6 +129,7 @@ public class StocktakeService {
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认");
         }
+        periodService.assertOpen(doc.getBizDate());
         for (InvStocktakeItem item : loadItems(id)) {
             if (item.getDiffQty().signum() == 0) {
                 BigDecimal current = currentQuantity(item.getProductId(), doc.getWarehouseId());

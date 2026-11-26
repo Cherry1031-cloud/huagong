@@ -16,6 +16,8 @@ public record InventoryView(
         @JsonSerialize(using = ToStringSerializer.class) Long warehouseId,
         String warehouseName,
         BigDecimal quantity,
+        BigDecimal avgCost,
+        BigDecimal amount,
         LocalDateTime updatedAt
 ) {
 }

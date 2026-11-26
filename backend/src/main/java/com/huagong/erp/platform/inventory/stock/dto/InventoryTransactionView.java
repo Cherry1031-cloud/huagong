@@ -22,6 +22,8 @@ public record InventoryTransactionView(
         BigDecimal beforeQty,
         BigDecimal afterQty,
         BigDecimal unitPrice,
+        BigDecimal unitCost,
+        BigDecimal costAmount,
         LocalDateTime occurredAt
 ) {
 }

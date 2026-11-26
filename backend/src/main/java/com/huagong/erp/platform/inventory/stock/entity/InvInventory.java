@@ -17,4 +17,6 @@ public class InvInventory extends BaseEntity {
     private Long warehouseId;
 
     private BigDecimal quantity;
+
+    private BigDecimal avgCost;
 }

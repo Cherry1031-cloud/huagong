@@ -44,6 +44,10 @@ public class InvInventoryTransaction {
 
     private BigDecimal unitPrice;
 
+    private BigDecimal unitCost;
+
+    private BigDecimal costAmount;
+
     private LocalDateTime occurredAt;
 
     private LocalDateTime createdAt;

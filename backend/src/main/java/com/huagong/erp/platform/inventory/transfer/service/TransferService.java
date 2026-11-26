@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
@@ -46,6 +47,7 @@ public class TransferService {
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
     private final StockBatchService batchService;
+    private final PeriodService periodService;
 
     public PageResult<TransferView> page(TransferQuery query) {
         var wrapper = Wrappers.<InvTransfer>lambdaQuery();
@@ -72,6 +74,7 @@ public class TransferService {
 
     @Transactional
     public Long create(TransferRequest request) {
+        periodService.assertOpen(request.bizDate());
         validateWarehouses(request.fromWarehouseId(), request.toWarehouseId());
         Built built = buildItems(request);
         InvTransfer doc = new InvTransfer();
@@ -94,6 +97,7 @@ public class TransferService {
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("只有草稿调拨单可以修改");
         }
+        periodService.assertOpen(request.bizDate());
         validateWarehouses(request.fromWarehouseId(), request.toWarehouseId());
         Built built = buildItems(request);
         doc.setFromWarehouseId(request.fromWarehouseId());
@@ -113,6 +117,7 @@ public class TransferService {
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("只有草稿调拨单可以删除");
         }
+        periodService.assertOpen(doc.getBizDate());
         transferMapper.deleteById(id);
         itemMapper.delete(Wrappers.<InvTransferItem>lambdaQuery().eq(InvTransferItem::getTransferId, id));
     }
@@ -123,6 +128,7 @@ public class TransferService {
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认");
         }
+        periodService.assertOpen(doc.getBizDate());
         for (InvTransferItem item : loadItems(id)) {
             String batchNo = StringUtils.hasText(item.getBatchNo()) ? item.getBatchNo() : null;
             LocalDate productionDate = null;
@@ -143,10 +149,12 @@ public class TransferService {
             } else if (batchService.hasStock(item.getProductId(), doc.getFromWarehouseId())) {
                 throw BizException.conflict("该产品存在批次库存，请选择批次后再调拨");
             }
-            ledgerService.decrease(item.getProductId(), doc.getFromWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode(), batchNo, expiryDate);
+            BigDecimal unitCost = ledgerService.decrease(item.getProductId(), doc.getFromWarehouseId(),
+                    item.getQuantity(), item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode(),
+                    batchNo, expiryDate);
             ledgerService.increase(item.getProductId(), doc.getToWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode(), batchNo, expiryDate);
+                    item.getUnitPrice(), unitCost, "STOCK_TRANSFER", doc.getId(), doc.getCode(),
+                    batchNo, expiryDate);
         }
         doc.setStatus(CONFIRMED);
         transferMapper.updateById(doc);

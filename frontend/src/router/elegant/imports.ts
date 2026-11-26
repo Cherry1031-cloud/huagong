@@ -26,6 +26,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   crm_customer: () => import("@/views/crm/customer/index.vue"),
   crm_followup: () => import("@/views/crm/followup/index.vue"),
   finance_payable: () => import("@/views/finance/payable/index.vue"),
+  finance_period: () => import("@/views/finance/period/index.vue"),
   finance_receivable: () => import("@/views/finance/receivable/index.vue"),
   "function_hide-child_one": () => import("@/views/function/hide-child/one/index.vue"),
   "function_hide-child_three": () => import("@/views/function/hide-child/three/index.vue"),
