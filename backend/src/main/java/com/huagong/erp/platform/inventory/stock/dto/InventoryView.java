@@ -1,0 +1,21 @@
+package com.huagong.erp.platform.inventory.stock.dto;
+
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record InventoryView(
+        @JsonSerialize(using = ToStringSerializer.class) Long id,
+        @JsonSerialize(using = ToStringSerializer.class) Long productId,
+        String productCode,
+        String productName,
+        String spec,
+        String unit,
+        @JsonSerialize(using = ToStringSerializer.class) Long warehouseId,
+        String warehouseName,
+        BigDecimal quantity,
+        LocalDateTime updatedAt
+) {
+}

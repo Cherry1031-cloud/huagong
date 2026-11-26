@@ -56,6 +56,9 @@ declare module "@elegant-router/types" {
     "iframe-page": "/iframe-page/:url";
     "inventory": "/inventory";
     "inventory_product": "/inventory/product";
+    "inventory_stock": "/inventory/stock";
+    "inventory_stockin": "/inventory/stockin";
+    "inventory_stockout": "/inventory/stockout";
     "inventory_warehouse": "/inventory/warehouse";
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?";
     "manage": "/manage";
@@ -208,6 +211,9 @@ declare module "@elegant-router/types" {
     | "function_toggle-auth"
     | "home"
     | "inventory_product"
+    | "inventory_stock"
+    | "inventory_stockin"
+    | "inventory_stockout"
     | "inventory_warehouse"
     | "manage_audit"
     | "manage_dept"

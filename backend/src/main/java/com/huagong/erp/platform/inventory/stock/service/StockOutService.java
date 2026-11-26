@@ -1,0 +1,208 @@
+package com.huagong.erp.platform.inventory.stock.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
+import com.huagong.erp.platform.inventory.stock.dto.StockDocumentView;
+import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
+import com.huagong.erp.platform.inventory.stock.dto.StockItemView;
+import com.huagong.erp.platform.inventory.stock.dto.StockQuery;
+import com.huagong.erp.platform.inventory.stock.entity.InvStockOut;
+import com.huagong.erp.platform.inventory.stock.entity.InvStockOutItem;
+import com.huagong.erp.platform.inventory.stock.mapper.InvStockOutItemMapper;
+import com.huagong.erp.platform.inventory.stock.mapper.InvStockOutMapper;
+import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
+import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
+import com.huagong.erp.platform.number.service.NumberRuleService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class StockOutService {
+
+    public static final String DRAFT = "DRAFT";
+    public static final String CONFIRMED = "CONFIRMED";
+
+    private final InvStockOutMapper stockOutMapper;
+    private final InvStockOutItemMapper itemMapper;
+    private final InvProductMapper productMapper;
+    private final InvWarehouseMapper warehouseMapper;
+    private final NumberRuleService numberRuleService;
+    private final StockLedgerService ledgerService;
+
+    public PageResult<StockDocumentView> page(StockQuery query) {
+        var wrapper = Wrappers.<InvStockOut>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(InvStockOut::getCode, keyword).or().like(InvStockOut::getRemark, keyword));
+        }
+        if (query.getWarehouseId() != null) {
+            wrapper.eq(InvStockOut::getWarehouseId, query.getWarehouseId());
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(InvStockOut::getStatus, query.getStatus());
+        }
+        wrapper.orderByDesc(InvStockOut::getCreatedAt).orderByDesc(InvStockOut::getId);
+
+        Page<InvStockOut> page = stockOutMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(page.getRecords().stream().map(doc -> toView(doc, false)).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public StockDocumentView view(Long id) {
+        return toView(require(id), true);
+    }
+
+    @Transactional
+    public Long create(StockDocumentRequest request) {
+        InvWarehouse warehouse = requireWarehouse(request.warehouseId());
+        Built built = buildItems(request);
+        InvStockOut doc = new InvStockOut();
+        doc.setCode(numberRuleService.next("STOCK_OUT"));
+        doc.setWarehouseId(warehouse.getId());
+        doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
+        doc.setStatus(DRAFT);
+        doc.setTotalQuantity(built.totalQuantity());
+        doc.setTotalAmount(built.totalAmount());
+        doc.setRemark(request.remark());
+        stockOutMapper.insert(doc);
+        saveItems(doc.getId(), built.items());
+        return doc.getId();
+    }
+
+    @Transactional
+    public void update(Long id, StockDocumentRequest request) {
+        InvStockOut doc = require(id);
+        if (!DRAFT.equals(doc.getStatus())) {
+            throw BizException.conflict("只有草稿出库单可以修改");
+        }
+        requireWarehouse(request.warehouseId());
+        Built built = buildItems(request);
+        doc.setWarehouseId(request.warehouseId());
+        doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
+        doc.setTotalQuantity(built.totalQuantity());
+        doc.setTotalAmount(built.totalAmount());
+        doc.setRemark(request.remark());
+        stockOutMapper.updateById(doc);
+        itemMapper.delete(Wrappers.<InvStockOutItem>lambdaQuery().eq(InvStockOutItem::getStockOutId, id));
+        saveItems(id, built.items());
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        InvStockOut doc = require(id);
+        if (!DRAFT.equals(doc.getStatus())) {
+            throw BizException.conflict("只有草稿出库单可以删除");
+        }
+        stockOutMapper.deleteById(id);
+        itemMapper.delete(Wrappers.<InvStockOutItem>lambdaQuery().eq(InvStockOutItem::getStockOutId, id));
+    }
+
+    @Transactional
+    public void confirm(Long id) {
+        InvStockOut doc = require(id);
+        if (!DRAFT.equals(doc.getStatus())) {
+            throw BizException.conflict("单据已确认");
+        }
+        for (InvStockOutItem item : loadItems(id)) {
+            ledgerService.decrease(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
+                    item.getUnitPrice(), "STOCK_OUT", doc.getId(), doc.getCode());
+        }
+        doc.setStatus(CONFIRMED);
+        stockOutMapper.updateById(doc);
+    }
+
+    private Built buildItems(StockDocumentRequest request) {
+        List<InvStockOutItem> items = new ArrayList<>();
+        BigDecimal totalQuantity = BigDecimal.ZERO;
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        for (StockItemRequest itemRequest : request.items()) {
+            InvProduct product = productMapper.selectById(itemRequest.productId());
+            if (product == null) {
+                throw BizException.badRequest("产品不存在");
+            }
+            BigDecimal quantity = itemRequest.quantity();
+            BigDecimal unitPrice = itemRequest.unitPrice() == null ? product.getSalePrice() : itemRequest.unitPrice();
+            if (unitPrice == null) {
+                unitPrice = BigDecimal.ZERO;
+            }
+            BigDecimal amount = quantity.multiply(unitPrice).setScale(4, RoundingMode.HALF_UP);
+
+            InvStockOutItem item = new InvStockOutItem();
+            item.setProductId(product.getId());
+            item.setProductName(product.getName());
+            item.setUnit(product.getUnit());
+            item.setQuantity(quantity);
+            item.setUnitPrice(unitPrice);
+            item.setAmount(amount);
+            item.setRemark(itemRequest.remark());
+            items.add(item);
+
+            totalQuantity = totalQuantity.add(quantity);
+            totalAmount = totalAmount.add(amount);
+        }
+        return new Built(items, totalQuantity, totalAmount);
+    }
+
+    private void saveItems(Long docId, List<InvStockOutItem> items) {
+        for (InvStockOutItem item : items) {
+            item.setStockOutId(docId);
+            itemMapper.insert(item);
+        }
+    }
+
+    private List<InvStockOutItem> loadItems(Long docId) {
+        return itemMapper.selectList(Wrappers.<InvStockOutItem>lambdaQuery()
+                .eq(InvStockOutItem::getStockOutId, docId)
+                .orderByAsc(InvStockOutItem::getId));
+    }
+
+    private InvStockOut require(Long id) {
+        InvStockOut doc = stockOutMapper.selectById(id);
+        if (doc == null) {
+            throw BizException.notFound("出库单不存在");
+        }
+        return doc;
+    }
+
+    private InvWarehouse requireWarehouse(Long id) {
+        InvWarehouse warehouse = warehouseMapper.selectById(id);
+        if (warehouse == null) {
+            throw BizException.badRequest("仓库不存在");
+        }
+        return warehouse;
+    }
+
+    private StockDocumentView toView(InvStockOut doc, boolean includeItems) {
+        InvWarehouse warehouse = warehouseMapper.selectById(doc.getWarehouseId());
+        List<StockItemView> items = includeItems
+                ? loadItems(doc.getId()).stream().map(this::toItemView).toList()
+                : List.of();
+        return new StockDocumentView(
+                doc.getId(), doc.getCode(), doc.getWarehouseId(),
+                warehouse == null ? null : warehouse.getName(),
+                doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
+                doc.getRemark(), doc.getCreatedAt(), items);
+    }
+
+    private StockItemView toItemView(InvStockOutItem item) {
+        return new StockItemView(item.getId(), item.getProductId(), item.getProductName(), item.getUnit(),
+                item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
+    }
+
+    private record Built(List<InvStockOutItem> items, BigDecimal totalQuantity, BigDecimal totalAmount) {
+    }
+}

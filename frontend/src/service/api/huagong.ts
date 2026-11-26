@@ -830,3 +830,143 @@ export function updateWarehouse(id: string, data: WarehousePayload) {
 export function deleteWarehouse(id: string) {
   return request<void>({ url: `/inventory/warehouses/${id}`, method: 'delete' });
 }
+
+export interface StockItemPayload {
+  productId: string;
+  quantity: number;
+  unitPrice?: number | null;
+  remark?: string | null;
+}
+
+export interface StockDocumentPayload {
+  warehouseId: string;
+  bizDate?: string | null;
+  remark?: string | null;
+  items: StockItemPayload[];
+}
+
+export interface StockItemView {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  remark: string | null;
+}
+
+export interface StockDocumentView {
+  id: string;
+  code: string;
+  warehouseId: string;
+  warehouseName: string | null;
+  bizDate: string | null;
+  status: string;
+  totalQuantity: number;
+  totalAmount: number;
+  remark: string | null;
+  createdAt: string;
+  items: StockItemView[];
+}
+
+export interface StockQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  warehouseId?: string;
+  status?: string;
+}
+
+export function fetchStockInPage(params: StockQueryParams) {
+  return request<PageResult<StockDocumentView>>({ url: '/inventory/stock-ins', method: 'get', params });
+}
+
+export function fetchStockIn(id: string) {
+  return request<StockDocumentView>({ url: `/inventory/stock-ins/${id}`, method: 'get' });
+}
+
+export function createStockIn(data: StockDocumentPayload) {
+  return request<string>({ url: '/inventory/stock-ins', method: 'post', data });
+}
+
+export function updateStockIn(id: string, data: StockDocumentPayload) {
+  return request<void>({ url: `/inventory/stock-ins/${id}`, method: 'put', data });
+}
+
+export function deleteStockIn(id: string) {
+  return request<void>({ url: `/inventory/stock-ins/${id}`, method: 'delete' });
+}
+
+export function confirmStockIn(id: string) {
+  return request<void>({ url: `/inventory/stock-ins/${id}/confirm`, method: 'post' });
+}
+
+export function fetchStockOutPage(params: StockQueryParams) {
+  return request<PageResult<StockDocumentView>>({ url: '/inventory/stock-outs', method: 'get', params });
+}
+
+export function fetchStockOut(id: string) {
+  return request<StockDocumentView>({ url: `/inventory/stock-outs/${id}`, method: 'get' });
+}
+
+export function createStockOut(data: StockDocumentPayload) {
+  return request<string>({ url: '/inventory/stock-outs', method: 'post', data });
+}
+
+export function updateStockOut(id: string, data: StockDocumentPayload) {
+  return request<void>({ url: `/inventory/stock-outs/${id}`, method: 'put', data });
+}
+
+export function deleteStockOut(id: string) {
+  return request<void>({ url: `/inventory/stock-outs/${id}`, method: 'delete' });
+}
+
+export function confirmStockOut(id: string) {
+  return request<void>({ url: `/inventory/stock-outs/${id}/confirm`, method: 'post' });
+}
+
+export interface InventoryView {
+  id: string;
+  productId: string;
+  productCode: string | null;
+  productName: string | null;
+  spec: string | null;
+  unit: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  quantity: number;
+  updatedAt: string;
+}
+
+export interface InventoryTransactionView {
+  id: string;
+  bizType: string;
+  bizNo: string | null;
+  direction: string;
+  productId: string;
+  productName: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  quantity: number;
+  beforeQty: number;
+  afterQty: number;
+  unitPrice: number;
+  occurredAt: string;
+}
+
+export interface InventoryQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  productId?: string;
+  warehouseId?: string;
+}
+
+export function fetchInventoryPage(params: InventoryQueryParams) {
+  return request<PageResult<InventoryView>>({ url: '/inventory/stocks', method: 'get', params });
+}
+
+export function fetchInventoryTransactions(params: InventoryQueryParams) {
+  return request<PageResult<InventoryTransactionView>>({ url: '/inventory/transactions', method: 'get', params });
+}
