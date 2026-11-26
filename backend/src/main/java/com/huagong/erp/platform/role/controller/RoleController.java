@@ -1,0 +1,84 @@
+package com.huagong.erp.platform.role.controller;
+
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.role.dto.DataScopeRequest;
+import com.huagong.erp.platform.role.dto.IdsRequest;
+import com.huagong.erp.platform.role.dto.RoleQuery;
+import com.huagong.erp.platform.role.dto.RoleRequest;
+import com.huagong.erp.platform.role.dto.RoleView;
+import com.huagong.erp.platform.role.entity.SysRole;
+import com.huagong.erp.platform.role.service.RoleService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/system/roles")
+@RequiredArgsConstructor
+public class RoleController {
+
+    private final RoleService roleService;
+
+    @GetMapping
+    @RequiresPermission("system:role:query")
+    public Result<PageResult<SysRole>> page(@Valid RoleQuery query) {
+        return Result.success(roleService.page(query));
+    }
+
+    @GetMapping("/all")
+    @RequiresPermission("system:role:query")
+    public Result<List<SysRole>> all() {
+        return Result.success(roleService.all());
+    }
+
+    @GetMapping("/{id}")
+    @RequiresPermission("system:role:query")
+    public Result<RoleView> view(@PathVariable Long id) {
+        return Result.success(roleService.view(id));
+    }
+
+    @PostMapping
+    @RequiresPermission("system:role:create")
+    public Result<String> create(@Valid @RequestBody RoleRequest request) {
+        return Result.success(String.valueOf(roleService.create(request)));
+    }
+
+    @PutMapping("/{id}")
+    @RequiresPermission("system:role:update")
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody RoleRequest request) {
+        roleService.update(id, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}")
+    @RequiresPermission("system:role:delete")
+    public Result<Void> delete(@PathVariable Long id) {
+        roleService.delete(id);
+        return Result.success();
+    }
+
+    @PutMapping("/{id}/menus")
+    @RequiresPermission("system:role:update")
+    public Result<Void> assignMenus(@PathVariable Long id, @Valid @RequestBody IdsRequest request) {
+        roleService.assignMenus(id, request);
+        return Result.success();
+    }
+
+    @PutMapping("/{id}/data-scope")
+    @RequiresPermission("system:role:update")
+    public Result<Void> assignDataScope(@PathVariable Long id, @Valid @RequestBody DataScopeRequest request) {
+        roleService.assignDataScope(id, request);
+        return Result.success();
+    }
+}

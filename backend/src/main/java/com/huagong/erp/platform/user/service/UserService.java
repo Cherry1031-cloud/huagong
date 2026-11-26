@@ -1,0 +1,245 @@
+package com.huagong.erp.platform.user.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.dept.entity.SysDept;
+import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.dept.service.DeptScopeService;
+import com.huagong.erp.platform.post.entity.SysPost;
+import com.huagong.erp.platform.post.mapper.SysPostMapper;
+import com.huagong.erp.platform.role.entity.SysRole;
+import com.huagong.erp.platform.role.mapper.SysRoleMapper;
+import com.huagong.erp.platform.user.dto.ResetPasswordRequest;
+import com.huagong.erp.platform.user.dto.UserCreateRequest;
+import com.huagong.erp.platform.user.dto.UserQuery;
+import com.huagong.erp.platform.user.dto.UserUpdateRequest;
+import com.huagong.erp.platform.user.dto.UserView;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import com.huagong.erp.platform.user.mapper.SysUserRoleMapper;
+import com.huagong.erp.platform.user.mapper.UserRoleRow;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final SysUserMapper userMapper;
+    private final SysUserRoleMapper userRoleMapper;
+    private final SysRoleMapper roleMapper;
+    private final SysDeptMapper deptMapper;
+    private final SysPostMapper postMapper;
+    private final DeptScopeService deptScopeService;
+    private final PasswordEncoder passwordEncoder;
+
+    public PageResult<UserView> page(UserQuery query) {
+        var wrapper = Wrappers.<SysUser>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(SysUser::getUsername, keyword)
+                    .or().like(SysUser::getRealName, keyword)
+                    .or().like(SysUser::getPhone, keyword));
+        }
+        if (query.getStatus() != null) {
+            wrapper.eq(SysUser::getStatus, query.getStatus());
+        }
+        if (query.getDeptId() != null) {
+            Set<Long> deptIds = deptScopeService.descendantIds(query.getDeptId());
+            if (deptIds.isEmpty()) {
+                wrapper.eq(SysUser::getId, -1L);
+            } else {
+                wrapper.in(SysUser::getDeptId, deptIds);
+            }
+        }
+        wrapper.orderByDesc(SysUser::getCreatedAt).orderByDesc(SysUser::getId);
+
+        Page<SysUser> page = userMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public UserView view(Long id) {
+        return toViews(List.of(requireUser(id))).get(0);
+    }
+
+    @Transactional
+    public Long create(UserCreateRequest request) {
+        Long exists = userMapper.selectCount(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getUsername, request.username()));
+        if (exists != null && exists > 0) {
+            throw BizException.conflict("用户名已存在");
+        }
+
+        SysUser user = new SysUser();
+        user.setUsername(request.username());
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRealName(request.realName());
+        user.setNickname(request.nickname());
+        user.setPhone(request.phone());
+        user.setEmail(request.email());
+        user.setDeptId(request.deptId());
+        user.setPostId(request.postId());
+        user.setStatus(request.status() == null ? 1 : request.status());
+        userMapper.insert(user);
+
+        assignRoles(user.getId(), request.roleIds());
+        return user.getId();
+    }
+
+    @Transactional
+    public void update(Long id, UserUpdateRequest request) {
+        SysUser user = requireUser(id);
+        user.setRealName(request.realName());
+        user.setNickname(request.nickname());
+        user.setPhone(request.phone());
+        user.setEmail(request.email());
+        user.setDeptId(request.deptId());
+        user.setPostId(request.postId());
+        if (request.status() != null) {
+            user.setStatus(request.status());
+        }
+        userMapper.updateById(user);
+
+        if (request.roleIds() != null) {
+            assignRoles(id, request.roleIds());
+        }
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        SysUser user = requireUser(id);
+        LoginUser current = CurrentUser.require();
+        if (Objects.equals(id, current.id())) {
+            throw BizException.conflict("不能删除当前登录用户");
+        }
+        if ("admin".equals(user.getUsername())) {
+            throw BizException.conflict("内置管理员不能删除");
+        }
+        userMapper.deleteById(id);
+        userRoleMapper.deleteByUserId(id);
+    }
+
+    @Transactional
+    public void updateStatus(Long id, Integer status) {
+        SysUser user = requireUser(id);
+        LoginUser current = CurrentUser.require();
+        if (Objects.equals(id, current.id()) && Integer.valueOf(0).equals(status)) {
+            throw BizException.conflict("不能停用当前登录用户");
+        }
+        user.setStatus(status);
+        userMapper.updateById(user);
+    }
+
+    @Transactional
+    public void resetPassword(Long id, ResetPasswordRequest request) {
+        SysUser user = requireUser(id);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        userMapper.updateById(user);
+    }
+
+    public List<Long> roleIds(Long id) {
+        requireUser(id);
+        return userRoleMapper.selectRoleIds(id);
+    }
+
+    private SysUser requireUser(Long id) {
+        SysUser user = userMapper.selectById(id);
+        if (user == null) {
+            throw BizException.notFound("用户不存在");
+        }
+        return user;
+    }
+
+    private void assignRoles(Long userId, List<Long> roleIds) {
+        userRoleMapper.deleteByUserId(userId);
+        if (roleIds == null || roleIds.isEmpty()) {
+            return;
+        }
+        List<Long> distinct = roleIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (distinct.isEmpty()) {
+            return;
+        }
+        List<SysRole> roles = roleMapper.selectBatchIds(distinct);
+        if (roles.size() != distinct.size()) {
+            throw BizException.badRequest("存在无效的角色");
+        }
+        for (Long roleId : distinct) {
+            userRoleMapper.insert(userId, roleId);
+        }
+    }
+
+    private List<UserView> toViews(List<SysUser> users) {
+        if (users.isEmpty()) {
+            return List.of();
+        }
+        List<Long> userIds = users.stream().map(SysUser::getId).toList();
+        Map<Long, List<Long>> roleIdsByUser = userRoleMapper.selectByUserIds(userIds).stream()
+                .collect(Collectors.groupingBy(UserRoleRow::getUserId,
+                        Collectors.mapping(UserRoleRow::getRoleId, Collectors.toList())));
+        Set<Long> roleIds = roleIdsByUser.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+        Map<Long, SysRole> roles = roleIds.isEmpty()
+                ? Map.of()
+                : roleMapper.selectBatchIds(roleIds).stream()
+                        .collect(Collectors.toMap(SysRole::getId, role -> role));
+
+        Set<Long> deptIds = users.stream().map(SysUser::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, SysDept> depts = deptIds.isEmpty()
+                ? Map.of()
+                : deptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getId, dept -> dept));
+        Set<Long> postIds = users.stream().map(SysUser::getPostId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, SysPost> posts = postIds.isEmpty()
+                ? Map.of()
+                : postMapper.selectBatchIds(postIds).stream()
+                        .collect(Collectors.toMap(SysPost::getId, post -> post));
+
+        return users.stream().map(user -> new UserView(
+                user.getId(),
+                user.getUsername(),
+                user.getRealName(),
+                user.getNickname(),
+                user.getPhone(),
+                user.getEmail(),
+                user.getDeptId(),
+                deptName(depts, user.getDeptId()),
+                user.getPostId(),
+                postName(posts, user.getPostId()),
+                user.getStatus(),
+                roleIdsByUser.getOrDefault(user.getId(), List.of()).stream()
+                        .map(roles::get)
+                        .filter(Objects::nonNull)
+                        .sorted((a, b) -> a.getId().compareTo(b.getId()))
+                        .map(role -> new UserView.RoleRef(role.getId(), role.getCode(), role.getName()))
+                        .toList(),
+                user.getCreatedAt())).toList();
+    }
+
+    private static String deptName(Map<Long, SysDept> depts, Long deptId) {
+        if (deptId == null) {
+            return null;
+        }
+        SysDept dept = depts.get(deptId);
+        return dept == null ? null : dept.getName();
+    }
+
+    private static String postName(Map<Long, SysPost> posts, Long postId) {
+        if (postId == null) {
+            return null;
+        }
+        SysPost post = posts.get(postId);
+        return post == null ? null : post.getName();
+    }
+}

@@ -1,0 +1,84 @@
+package com.huagong.erp.platform.user.controller;
+
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.user.dto.ResetPasswordRequest;
+import com.huagong.erp.platform.user.dto.StatusRequest;
+import com.huagong.erp.platform.user.dto.UserCreateRequest;
+import com.huagong.erp.platform.user.dto.UserQuery;
+import com.huagong.erp.platform.user.dto.UserUpdateRequest;
+import com.huagong.erp.platform.user.dto.UserView;
+import com.huagong.erp.platform.user.service.UserService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/system/users")
+@RequiredArgsConstructor
+public class UserController {
+
+    private final UserService userService;
+
+    @GetMapping
+    @RequiresPermission("system:user:query")
+    public Result<PageResult<UserView>> page(@Valid UserQuery query) {
+        return Result.success(userService.page(query));
+    }
+
+    @GetMapping("/{id}")
+    @RequiresPermission("system:user:query")
+    public Result<UserView> view(@PathVariable Long id) {
+        return Result.success(userService.view(id));
+    }
+
+    @PostMapping
+    @RequiresPermission("system:user:create")
+    public Result<String> create(@Valid @RequestBody UserCreateRequest request) {
+        return Result.success(String.valueOf(userService.create(request)));
+    }
+
+    @PutMapping("/{id}")
+    @RequiresPermission("system:user:update")
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
+        userService.update(id, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}")
+    @RequiresPermission("system:user:delete")
+    public Result<Void> delete(@PathVariable Long id) {
+        userService.delete(id);
+        return Result.success();
+    }
+
+    @PutMapping("/{id}/status")
+    @RequiresPermission("system:user:update")
+    public Result<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
+        userService.updateStatus(id, request.status());
+        return Result.success();
+    }
+
+    @PutMapping("/{id}/password")
+    @RequiresPermission("system:user:update")
+    public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
+        userService.resetPassword(id, request);
+        return Result.success();
+    }
+
+    @GetMapping("/{id}/roles")
+    @RequiresPermission("system:user:query")
+    public Result<List<Long>> roleIds(@PathVariable Long id) {
+        return Result.success(userService.roleIds(id));
+    }
+}
