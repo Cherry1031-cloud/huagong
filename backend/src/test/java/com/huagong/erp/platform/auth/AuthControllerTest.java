@@ -82,6 +82,28 @@ class AuthControllerTest {
     }
 
     @Test
+    void returnsCurrentUserProfile() throws Exception {
+        String loginBody = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userName":"admin","password":"Admin@123"}
+                                """))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String token = objectMapper.readTree(loginBody).path("data").path("token").asText();
+
+        mvc.perform(get("/api/v1/auth/profile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.username").value("admin"))
+                .andExpect(jsonPath("$.data.deptName").value("总经办"))
+                .andExpect(jsonPath("$.data.roles[0].code").value("R_SUPER"));
+    }
+
+    @Test
     void differentRolesReceiveDifferentPermissions() throws Exception {
         String body = mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

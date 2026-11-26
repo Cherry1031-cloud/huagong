@@ -63,14 +63,15 @@ class RouteControllerTest {
     }
 
     @Test
-    void salesUserReceivesNoSystemRoutes() throws Exception {
+    void salesUserReceivesOnlyHomeAndPersonalCenter() throws Exception {
         String token = login("sales01", "Admin@123");
 
         mvc.perform(get("/api/v1/route/getUserRoutes")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
-                .andExpect(jsonPath("$.data.routes").isEmpty())
+                .andExpect(jsonPath("$.data.routes[0].name").value("home"))
+                .andExpect(jsonPath("$.data.routes[1].name").value("user-center"))
                 .andExpect(jsonPath("$.data.home").value("home"));
     }
 

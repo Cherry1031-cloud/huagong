@@ -4,9 +4,15 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.auth.dto.ChangePasswordRequest;
 import com.huagong.erp.platform.auth.dto.LoginRequest;
 import com.huagong.erp.platform.auth.dto.LoginResponse;
+import com.huagong.erp.platform.auth.dto.ProfileResponse;
 import com.huagong.erp.platform.auth.dto.UserInfoResponse;
+import com.huagong.erp.platform.dept.entity.SysDept;
+import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.post.entity.SysPost;
+import com.huagong.erp.platform.post.mapper.SysPostMapper;
 import com.huagong.erp.platform.auth.security.JwtService;
 import com.huagong.erp.platform.auth.security.LoginAttemptService;
 import com.huagong.erp.platform.auth.security.LoginUser;
@@ -24,6 +30,7 @@ import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,6 +42,8 @@ public class AuthService {
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
     private final SysMenuMapper menuMapper;
+    private final SysDeptMapper deptMapper;
+    private final SysPostMapper postMapper;
     private final SysLoginLogMapper loginLogMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -113,6 +122,43 @@ public class AuthService {
                 .toList();
         List<String> buttons = menuMapper.selectPermissionsByUserId(userId);
         return new UserInfoResponse(String.valueOf(userId), user.getUsername(), roles, buttons);
+    }
+
+    public ProfileResponse profile(Long userId) {
+        SysUser user = userMapper.selectById(userId);
+        if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+        SysDept dept = user.getDeptId() == null ? null : deptMapper.selectById(user.getDeptId());
+        SysPost post = user.getPostId() == null ? null : postMapper.selectById(user.getPostId());
+        List<ProfileResponse.RoleRef> roles = roleMapper.selectByUserId(userId).stream()
+                .map(role -> new ProfileResponse.RoleRef(role.getId(), role.getCode(), role.getName()))
+                .toList();
+        return new ProfileResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getRealName(),
+                user.getNickname(),
+                user.getPhone(),
+                user.getEmail(),
+                dept == null ? null : dept.getName(),
+                post == null ? null : post.getName(),
+                roles,
+                user.getCreatedAt());
+    }
+
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request, String accessToken) {
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.notFound("用户不存在");
+        }
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
+            throw BizException.badRequest("原密码不正确");
+        }
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userMapper.updateById(user);
+        blacklist(accessToken);
     }
 
     private void blacklist(String token) {

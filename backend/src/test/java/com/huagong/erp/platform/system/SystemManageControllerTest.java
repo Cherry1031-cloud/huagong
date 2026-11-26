@@ -161,6 +161,37 @@ class SystemManageControllerTest {
     }
 
     @Test
+    void changesOwnPasswordAndInvalidatesOldOne() throws Exception {
+        String username = "pwd_" + suffix();
+        create("/api/v1/system/users", Map.of(
+                "username", username,
+                "password", "Passw0rd!",
+                "realName", "改密用户",
+                "deptId", 101,
+                "postId", 202,
+                "status", 1,
+                "roleIds", List.of(4)));
+
+        String token = login(username, "Passw0rd!");
+
+        mvc.perform(put("/api/v1/auth/password")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "oldPassword", "Passw0rd!",
+                                "newPassword", "NewPassw0rd!"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        assertThat(login(username, "NewPassw0rd!")).isNotBlank();
+
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", "Passw0rd!"))))
+                .andExpect(jsonPath("$.code").value("A0401"));
+    }
+
+    @Test
     void salesUserCannotManageAccounts() throws Exception {
         String salesToken = login("sales01", "Admin@123");
 

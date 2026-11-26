@@ -361,3 +361,30 @@ export function updateMenu(id: string, data: MenuPayload) {
 export function deleteMenu(id: string) {
   return request<void>({ url: `/system/menus/${id}`, method: 'delete' });
 }
+
+export interface ProfileRole {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface Profile {
+  id: string;
+  username: string;
+  realName: string | null;
+  nickname: string | null;
+  phone: string | null;
+  email: string | null;
+  deptName: string | null;
+  postName: string | null;
+  roles: ProfileRole[];
+  createdAt: string;
+}
+
+export function fetchProfile() {
+  return request<Profile>({ url: '/auth/profile' });
+}
+
+export function changePassword(oldPassword: string, newPassword: string) {
+  return request<void>({ url: '/auth/password', method: 'put', data: { oldPassword, newPassword } });
+}
