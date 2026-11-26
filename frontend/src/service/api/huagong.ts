@@ -747,3 +747,86 @@ export function contractExportUrl(params: { keyword?: string; status?: string })
   if (params.status) query.set('status', params.status);
   return `${import.meta.env.VITE_SERVICE_BASE_URL}/sales/contracts/export?${query.toString()}`;
 }
+
+export interface Product {
+  id: string;
+  code: string;
+  name: string;
+  spec: string | null;
+  category: string | null;
+  unit: string | null;
+  barcode: string | null;
+  purchasePrice: number;
+  salePrice: number;
+  safetyStock: number;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface ProductPayload {
+  name: string;
+  spec?: string | null;
+  category?: string | null;
+  unit?: string | null;
+  barcode?: string | null;
+  purchasePrice?: number;
+  salePrice?: number;
+  safetyStock?: number;
+  status?: number;
+  remark?: string | null;
+}
+
+export function fetchProductPage(params: { current: number; size: number; keyword?: string; status?: number }) {
+  return request<PageResult<Product>>({ url: '/inventory/products', method: 'get', params });
+}
+
+export function createProduct(data: ProductPayload) {
+  return request<string>({ url: '/inventory/products', method: 'post', data });
+}
+
+export function updateProduct(id: string, data: ProductPayload) {
+  return request<void>({ url: `/inventory/products/${id}`, method: 'put', data });
+}
+
+export function deleteProduct(id: string) {
+  return request<void>({ url: `/inventory/products/${id}`, method: 'delete' });
+}
+
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  address: string | null;
+  manager: string | null;
+  phone: string | null;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface WarehousePayload {
+  code: string;
+  name: string;
+  address?: string | null;
+  manager?: string | null;
+  phone?: string | null;
+  status?: number;
+  remark?: string | null;
+}
+
+export function fetchWarehousePage(params: { current: number; size: number; keyword?: string; status?: number }) {
+  return request<PageResult<Warehouse>>({ url: '/inventory/warehouses', method: 'get', params });
+}
+
+export function createWarehouse(data: WarehousePayload) {
+  return request<string>({ url: '/inventory/warehouses', method: 'post', data });
+}
+
+export function updateWarehouse(id: string, data: WarehousePayload) {
+  return request<void>({ url: `/inventory/warehouses/${id}`, method: 'put', data });
+}
+
+export function deleteWarehouse(id: string) {
+  return request<void>({ url: `/inventory/warehouses/${id}`, method: 'delete' });
+}

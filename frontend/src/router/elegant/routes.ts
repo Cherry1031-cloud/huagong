@@ -256,6 +256,35 @@ export const generatedRoutes: GeneratedRoute[] = [
     }
   },
   {
+    name: 'inventory',
+    path: '/inventory',
+    component: 'layout.base',
+    meta: {
+      title: 'inventory',
+      i18nKey: 'route.inventory'
+    },
+    children: [
+      {
+        name: 'inventory_product',
+        path: '/inventory/product',
+        component: 'view.inventory_product',
+        meta: {
+          title: 'inventory_product',
+          i18nKey: 'route.inventory_product'
+        }
+      },
+      {
+        name: 'inventory_warehouse',
+        path: '/inventory/warehouse',
+        component: 'view.inventory_warehouse',
+        meta: {
+          title: 'inventory_warehouse',
+          i18nKey: 'route.inventory_warehouse'
+        }
+      }
+    ]
+  },
+  {
     name: 'login',
     path: '/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?',
     component: 'layout.blank$view.login',
