@@ -391,7 +391,8 @@ public class ExportService {
             return row(item.getPeriod(),
                     user == null ? null : (user.getRealName() == null ? user.getUsername() : user.getRealName()),
                     money(item.getBaseSalary()), money(item.getCommissionAmount()), money(item.getBonusAmount()),
-                    money(item.getDeductionAmount()), money(item.getNetAmount()), status(item.getStatus()));
+                    money(item.getDeductionAmount()), money(item.getNetAmount()),
+                    "DRAFT".equals(item.getStatus()) ? "待发放" : "已发放");
         }).toList();
         ExcelExportUtil.write(response, "工资单-" + period + ".xlsx",
                 List.of("月份", "员工", "基本工资", "提成", "奖金", "扣款", "实发工资", "状态"), rows);
