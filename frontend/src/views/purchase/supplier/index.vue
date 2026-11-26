@@ -4,6 +4,7 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createSupplier, deleteSupplier, fetchSupplierPage, updateSupplier } from '@/service/api';
 import type { Supplier, SupplierPayload } from '@/service/api';
+import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
   name: 'PurchaseSupplier'
@@ -196,6 +197,7 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <ExcelImport type="suppliers" title="供应商" @success="load" />
         <NButton type="primary" @click="openCreate">新增供应商</NButton>
       </div>
 

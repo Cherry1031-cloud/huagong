@@ -25,6 +25,7 @@ import type {
   FollowUpPayload,
   FollowUpView
 } from '@/service/api';
+import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
   name: 'CrmCustomer'
@@ -545,6 +546,7 @@ onMounted(load);
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
         <NButton @click="exportCustomers">导出</NButton>
+        <ExcelImport type="customers" title="客户" @success="load" />
         <NButton type="primary" @click="openCreate">新增客户</NButton>
       </div>
 

@@ -1,3 +1,4 @@
+import { localStg } from '@/utils/storage';
 import { request } from '../request';
 
 export interface PageResult<T> {
@@ -1526,4 +1527,41 @@ export interface DashboardInsights {
 
 export function fetchDashboardInsights() {
   return request<DashboardInsights>({ url: '/dashboard/insights', method: 'get' });
+}
+
+export interface ImportRowError {
+  row: number;
+  message: string;
+}
+
+export interface ImportResult {
+  total: number;
+  success: number;
+  errors: ImportRowError[];
+}
+
+export type ImportType = 'customers' | 'suppliers' | 'products';
+
+export function importTemplateUrl(type: ImportType) {
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/import/templates/${type}`;
+}
+
+export async function importExcel(type: ImportType, file: File) {
+  const data = new FormData();
+  data.append('file', file);
+  const token = localStg.get('token');
+  try {
+    const response = await fetch(`${import.meta.env.VITE_SERVICE_BASE_URL}/import/${type}`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: data
+    });
+    const json = await response.json();
+    if (json.code !== '0000') {
+      return { data: null, error: json };
+    }
+    return { data: json.data as ImportResult, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
 }
