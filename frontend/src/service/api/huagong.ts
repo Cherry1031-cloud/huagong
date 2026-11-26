@@ -1307,8 +1307,13 @@ export function fetchReceivablePage(params: ReceivableQueryParams) {
   return request<PageResult<ReceivableView>>({ url: '/finance/receivables', method: 'get', params });
 }
 
+export interface ReceiveResult {
+  status: string;
+  approvalId: string | null;
+}
+
 export function receiveReceivable(id: string, data: { amount: number; remark?: string | null }) {
-  return request<void>({ url: `/finance/receivables/${id}/receive`, method: 'post', data });
+  return request<ReceiveResult>({ url: `/finance/receivables/${id}/receive`, method: 'post', data });
 }
 
 export interface PayableView {
@@ -1793,4 +1798,52 @@ export function rejectApproval(id: string, comment?: string | null) {
 export interface PaymentResult {
   status: string;
   approvalId: string | null;
+}
+
+export interface StatementLine {
+  code: string;
+  title: string | null;
+  date: string | null;
+  amount: number;
+  received: number;
+  outstanding: number;
+  status: string;
+}
+
+export interface CustomerStatementView {
+  customerId: string;
+  customerName: string;
+  from: string | null;
+  to: string | null;
+  totalAmount: number;
+  totalReceived: number;
+  totalOutstanding: number;
+  lines: StatementLine[];
+}
+
+export interface SupplierStatementView {
+  supplierId: string;
+  supplierName: string;
+  from: string | null;
+  to: string | null;
+  totalAmount: number;
+  totalPaid: number;
+  totalOutstanding: number;
+  lines: StatementLine[];
+}
+
+export function fetchCustomerStatement(id: string, params: { from?: string; to?: string }) {
+  return request<CustomerStatementView>({
+    url: `/finance/statements/customers/${id}`,
+    method: 'get',
+    params
+  });
+}
+
+export function fetchSupplierStatement(id: string, params: { from?: string; to?: string }) {
+  return request<SupplierStatementView>({
+    url: `/finance/statements/suppliers/${id}`,
+    method: 'get',
+    params
+  });
 }

@@ -159,6 +159,84 @@ class ApprovalTest {
         assertThat(after.path("status").asText()).isEqualTo("PARTIAL");
     }
 
+
+    @Test
+    void receivableReceiptWaitsForApproval() throws Exception {
+        createFlow("RECEIVABLE_RECEIVE", List.of("R_ADMIN"));
+        String customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "收款审批客户_" + suffix(), "type", "COMPANY", "status", 1));
+        String contractId = postForId("/api/v1/sales/contracts", Map.of(
+                "customerId", customerId,
+                "title", "收款审批合同_" + suffix(),
+                "type", "PRODUCT",
+                "taxRate", 0,
+                "items", List.of(Map.of(
+                        "productName", "服务A",
+                        "quantity", new BigDecimal("10"),
+                        "unitPrice", new BigDecimal("100"),
+                        "taxRate", 0,
+                        "costPrice", new BigDecimal("60")))));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/submit")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/activate")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode plan = getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans")
+                .path("data").get(0);
+        String planId = plan.path("id").asText();
+
+        JsonNode result = postJson("/api/v1/finance/receivables/" + planId + "/receive",
+                Map.of("amount", new BigDecimal("50")));
+        assertThat(result.path("data").path("status").asText()).isEqualTo("PENDING_APPROVAL");
+        JsonNode before = getJson("/api/v1/finance/receivables",
+                "keyword", "收款审批合同", "size", "50").path("data").path("records").get(0);
+        assertThat(before.path("receivedAmount").decimalValue()).isEqualByComparingTo("0");
+
+        approve(result.path("data").path("approvalId").asText(), "同意收款");
+        JsonNode after = getJson("/api/v1/finance/receivables",
+                "keyword", "收款审批合同", "size", "50").path("data").path("records").get(0);
+        assertThat(after.path("receivedAmount").decimalValue()).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void contractDiscountRequiresApprovalBeforeActivation() throws Exception {
+        createFlow("CONTRACT_DISCOUNT", List.of("R_ADMIN"));
+        String customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "折扣审批客户_" + suffix(), "type", "COMPANY", "status", 1));
+        String contractId = postForId("/api/v1/sales/contracts", Map.of(
+                "customerId", customerId,
+                "title", "折扣审批合同_" + suffix(),
+                "type", "PRODUCT",
+                "taxRate", 0,
+                "discountAmount", new BigDecimal("50"),
+                "items", List.of(Map.of(
+                        "productName", "服务A",
+                        "quantity", new BigDecimal("10"),
+                        "unitPrice", new BigDecimal("100"),
+                        "taxRate", 0,
+                        "costPrice", new BigDecimal("60")))));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/submit")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/activate")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode pending = getJson("/api/v1/sales/contracts/" + contractId).path("data");
+        String contractCode = pending.path("code").asText();
+        assertThat(pending.path("status").asText()).isEqualTo("PENDING_APPROVAL");
+        assertThat(getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans")
+                .path("data").size()).isZero();
+
+        JsonNode instance = approvalByKeyword(contractCode);
+        approve(instance.path("id").asText(), "同意折扣");
+        JsonNode active = getJson("/api/v1/sales/contracts/" + contractId).path("data");
+        assertThat(active.path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans")
+                .path("data").size()).isEqualTo(3);
+    }
+
     private void createFlow(String bizType, List<String> roleCodes) throws Exception {
         List<Map<String, String>> steps = roleCodes.stream().map(role -> Map.of("roleCode", role)).toList();
         mvc.perform(post("/api/v1/approval-flows")

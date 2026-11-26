@@ -6,6 +6,7 @@ import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.finance.receivable.dto.ReceivableQuery;
 import com.huagong.erp.platform.finance.receivable.dto.ReceivableView;
+import com.huagong.erp.platform.finance.receivable.dto.ReceiveResult;
 import com.huagong.erp.platform.finance.receivable.service.ReceivableService;
 import com.huagong.erp.platform.export.service.ExportService;
 import com.huagong.erp.platform.sales.payment.dto.ReceiveRequest;
@@ -43,8 +44,7 @@ public class ReceivableController {
     @PostMapping("/{id}/receive")
     @AuditLog(module = "receivable", action = "receive")
     @RequiresPermission("fin:receivable:receive")
-    public Result<Void> receive(@PathVariable Long id, @Valid @RequestBody ReceiveRequest request) {
-        receivableService.receive(id, request);
-        return Result.success();
+    public Result<ReceiveResult> receive(@PathVariable Long id, @Valid @RequestBody ReceiveRequest request) {
+        return Result.success(receivableService.receive(id, request));
     }
 }

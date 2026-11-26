@@ -1,11 +1,16 @@
 package com.huagong.erp.platform.finance.receivable.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.finance.receivable.dto.ReceivableQuery;
+import com.huagong.erp.platform.finance.receivable.dto.ReceiveResult;
 import com.huagong.erp.platform.finance.receivable.dto.ReceivableView;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
@@ -14,6 +19,7 @@ import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
 import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -36,6 +42,8 @@ public class ReceivableService {
     private final SalContractMapper contractMapper;
     private final CrmCustomerMapper customerMapper;
     private final PaymentPlanService paymentPlanService;
+    private final ApprovalService approvalService;
+    private final ObjectMapper objectMapper;
 
     public PageResult<ReceivableView> page(ReceivableQuery query) {
         var wrapper = Wrappers.<SalPaymentPlan>lambdaQuery();
@@ -88,8 +96,57 @@ public class ReceivableService {
     }
 
     @Transactional
-    public void receive(Long id, ReceiveRequest request) {
+    public ReceiveResult receive(Long id, ReceiveRequest request) {
+        SalPaymentPlan plan = planMapper.selectById(id);
+        if (plan == null) {
+            throw com.huagong.erp.common.exception.BizException.notFound("收款计划不存在");
+        }
+        BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
+        BigDecimal received = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
+        if (received.compareTo(amount) >= 0) {
+            throw com.huagong.erp.common.exception.BizException.conflict("该期已收款完成");
+        }
+        if (request.amount().compareTo(amount.subtract(received)) > 0) {
+            throw com.huagong.erp.common.exception.BizException.badRequest("收款金额超过未收金额");
+        }
+        String reference = reference(plan);
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(request);
+        } catch (JsonProcessingException e) {
+            throw com.huagong.erp.common.exception.BizException.badRequest("收款参数序列化失败");
+        }
+        Long approvalId = approvalService.start("RECEIVABLE_RECEIVE", plan.getId(), reference,
+                "收款审批：" + reference + " 第 " + plan.getSeq() + " 期", request.amount(), payload);
+        if (approvalId != null) {
+            return new ReceiveResult("PENDING_APPROVAL", approvalId);
+        }
         paymentPlanService.receive(id, request);
+        return new ReceiveResult("PAID", null);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"RECEIVABLE_RECEIVE".equals(event.bizType()) || !event.approved()) {
+            return;
+        }
+        ReceiveRequest request;
+        try {
+            request = objectMapper.readValue(event.payload(), ReceiveRequest.class);
+        } catch (JsonProcessingException e) {
+            throw com.huagong.erp.common.exception.BizException.badRequest("审批收款参数解析失败");
+        }
+        paymentPlanService.receive(event.bizId(), request);
+    }
+
+    private String reference(SalPaymentPlan plan) {
+        if (plan.getContractId() != null) {
+            SalContract contract = contractMapper.selectById(plan.getContractId());
+            if (contract != null) {
+                return contract.getCode();
+            }
+        }
+        return plan.getSourceNo() == null ? "期初应收" : plan.getSourceNo();
     }
 
     private List<ReceivableView> toViews(List<SalPaymentPlan> records) {

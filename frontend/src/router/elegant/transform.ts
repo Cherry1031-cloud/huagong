@@ -195,6 +195,7 @@ const routeMap: RouteMap = {
   "finance_payable": "/finance/payable",
   "finance_period": "/finance/period",
   "finance_receivable": "/finance/receivable",
+  "finance_statement": "/finance/statement",
   "function": "/function",
   "function_hide-child": "/function/hide-child",
   "function_hide-child_one": "/function/hide-child/one",

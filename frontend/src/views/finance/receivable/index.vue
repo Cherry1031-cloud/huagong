@@ -145,7 +145,7 @@ async function submitReceive() {
   });
   receiving.value = false;
   if (res.error) return;
-  message.success('收款登记成功');
+  message.success(res.data?.status === 'PENDING_APPROVAL' ? '已提交收款审批，通过后自动入账' : '收款登记成功');
   showReceive.value = false;
   await load();
 }

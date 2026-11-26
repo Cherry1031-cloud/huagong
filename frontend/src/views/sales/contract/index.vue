@@ -40,6 +40,7 @@ function openPrint(row: ContractView) {
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
   PENDING: '待生效',
+  PENDING_APPROVAL: '待审批',
   ACTIVE: '生效执行',
   COMPLETED: '已完成',
   CLOSED: '已关闭'
@@ -48,6 +49,7 @@ const statusLabels: Record<string, string> = {
 const statusTypes: Record<string, 'default' | 'warning' | 'success' | 'info' | 'error'> = {
   DRAFT: 'default',
   PENDING: 'warning',
+  PENDING_APPROVAL: 'warning',
   ACTIVE: 'success',
   COMPLETED: 'info',
   CLOSED: 'error'

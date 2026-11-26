@@ -31,7 +31,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ApprovalFlowService {
 
-    private static final Set<String> BIZ_TYPES = Set.of("PURCHASE_ORDER", "PAYABLE_PAYMENT");
+    private static final Set<String> BIZ_TYPES = Set.of(
+            "PURCHASE_ORDER", "PAYABLE_PAYMENT", "RECEIVABLE_RECEIVE", "CONTRACT_DISCOUNT");
 
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;

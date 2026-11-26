@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
@@ -28,6 +30,7 @@ import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -48,6 +51,7 @@ public class ContractService {
     public static final String DRAFT = "DRAFT";
     public static final String PENDING = "PENDING";
     public static final String ACTIVE = "ACTIVE";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
     public static final String COMPLETED = "COMPLETED";
     public static final String CLOSED = "CLOSED";
 
@@ -64,6 +68,7 @@ public class ContractService {
     private final DataScopeService dataScopeService;
     private final PaymentPlanService paymentPlanService;
     private final CommissionService commissionService;
+    private final ApprovalService approvalService;
 
     public PageResult<ContractView> page(ContractQuery query) {
         Page<SalContract> page = contractMapper.selectPage(query.toPage(), buildQuery(query));
@@ -179,9 +184,41 @@ public class ContractService {
         if (!PENDING.equals(contract.getStatus())) {
             throw BizException.conflict("当前状态不允许该操作");
         }
+        BigDecimal discount = contract.getDiscountAmount() == null ? BigDecimal.ZERO : contract.getDiscountAmount();
+        if (discount.signum() > 0) {
+            Long approvalId = approvalService.start("CONTRACT_DISCOUNT", contract.getId(), contract.getCode(),
+                    "合同折扣审批：" + contract.getCode(), discount, null);
+            if (approvalId != null) {
+                contract.setStatus(PENDING_APPROVAL);
+                contractMapper.updateById(contract);
+                return;
+            }
+        }
         contract.setStatus(ACTIVE);
         contractMapper.updateById(contract);
         paymentPlanService.generateDefault(contract);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"CONTRACT_DISCOUNT".equals(event.bizType())) {
+            return;
+        }
+        SalContract contract = contractMapper.selectById(event.bizId());
+        if (contract == null || !PENDING_APPROVAL.equals(contract.getStatus())) {
+            return;
+        }
+        if (event.approved()) {
+            contract.setStatus(ACTIVE);
+            contractMapper.updateById(contract);
+            paymentPlanService.generateDefault(contract);
+        } else {
+            contract.setStatus(PENDING);
+            if (event.comment() != null) {
+                contract.setRemark(event.comment());
+            }
+            contractMapper.updateById(contract);
+        }
     }
 
     @Transactional
@@ -193,6 +230,9 @@ public class ContractService {
     @Transactional
     public void close(Long id) {
         SalContract contract = requireVisible(id);
+        if (PENDING_APPROVAL.equals(contract.getStatus())) {
+            throw BizException.conflict("审批中的合同不能关闭");
+        }
         if (CLOSED.equals(contract.getStatus())) {
             throw BizException.conflict("合同已关闭");
         }

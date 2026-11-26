@@ -177,6 +177,15 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'finance_receivable',
           i18nKey: 'route.finance_receivable'
         }
+      },
+      {
+        name: 'finance_statement',
+        path: '/finance/statement',
+        component: 'view.finance_statement',
+        meta: {
+          title: 'finance_statement',
+          i18nKey: 'route.finance_statement'
+        }
       }
     ]
   },
