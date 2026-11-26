@@ -1,0 +1,24 @@
+package com.huagong.erp.platform.performance.payroll.dto;
+
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record PayrollView(
+        @JsonSerialize(using = ToStringSerializer.class) Long id,
+        String period,
+        @JsonSerialize(using = ToStringSerializer.class) Long userId,
+        String username,
+        String realName,
+        BigDecimal baseSalary,
+        BigDecimal commissionAmount,
+        BigDecimal bonusAmount,
+        BigDecimal deductionAmount,
+        BigDecimal netAmount,
+        String status,
+        String remark,
+        LocalDateTime createdAt
+) {
+}

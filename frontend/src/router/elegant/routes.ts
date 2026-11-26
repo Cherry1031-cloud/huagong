@@ -533,6 +533,55 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'performance',
+    path: '/performance',
+    component: 'layout.base',
+    meta: {
+      title: 'performance',
+      i18nKey: 'route.performance'
+    },
+    children: [
+      {
+        name: 'performance_commission',
+        path: '/performance/commission',
+        component: 'view.performance_commission',
+        meta: {
+          title: 'performance_commission',
+          i18nKey: 'route.performance_commission'
+        },
+        children: [
+          {
+            name: 'performance_commission_rule',
+            path: '/performance/commission/rule',
+            component: 'view.performance_commission_rule',
+            meta: {
+              title: 'performance_commission_rule',
+              i18nKey: 'route.performance_commission_rule'
+            }
+          }
+        ]
+      },
+      {
+        name: 'performance_payroll',
+        path: '/performance/payroll',
+        component: 'view.performance_payroll',
+        meta: {
+          title: 'performance_payroll',
+          i18nKey: 'route.performance_payroll'
+        }
+      },
+      {
+        name: 'performance_salary',
+        path: '/performance/salary',
+        component: 'view.performance_salary',
+        meta: {
+          title: 'performance_salary',
+          i18nKey: 'route.performance_salary'
+        }
+      }
+    ]
+  },
+  {
     name: 'plugin',
     path: '/plugin',
     component: 'layout.base',

@@ -1,0 +1,272 @@
+<script setup lang="ts">
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns, SelectOption } from 'naive-ui';
+import dayjs from 'dayjs';
+import { fetchPayrollPage, generatePayroll, payPayroll, updatePayroll } from '@/service/api';
+import type { PayrollView } from '@/service/api';
+
+defineOptions({
+  name: 'PerformancePayroll'
+});
+
+const message = useMessage();
+
+const statusLabels: Record<string, string> = {
+  DRAFT: '待发放',
+  PAID: '已发放'
+};
+
+const statusOptions: SelectOption[] = [
+  { label: '待发放', value: 'DRAFT' },
+  { label: '已发放', value: 'PAID' }
+];
+
+const loading = ref(false);
+const generating = ref(false);
+const rows = ref<PayrollView[]>([]);
+const total = ref(0);
+const query = reactive({
+  current: 1,
+  size: 10,
+  period: dayjs().format('YYYY-MM'),
+  keyword: '',
+  status: null as string | null
+});
+
+function money(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
+const columns: DataTableColumns<PayrollView> = [
+  { title: '月份', key: 'period', width: 110 },
+  {
+    title: '员工',
+    key: 'employee',
+    minWidth: 160,
+    render: row => `${row.realName || ''}${row.realName ? ' / ' : ''}${row.username || '-'}`
+  },
+  { title: '基本工资', key: 'baseSalary', width: 120, render: row => money(row.baseSalary) },
+  { title: '提成', key: 'commissionAmount', width: 110, render: row => money(row.commissionAmount) },
+  { title: '奖金', key: 'bonusAmount', width: 100, render: row => money(row.bonusAmount) },
+  { title: '扣款', key: 'deductionAmount', width: 100, render: row => money(row.deductionAmount) },
+  { title: '实发工资', key: 'netAmount', width: 130, render: row => money(row.netAmount) },
+  {
+    title: '状态',
+    key: 'status',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.status === 'PAID' ? 'success' : 'warning' },
+        { default: () => statusLabels[row.status] || row.status }
+      )
+  },
+  { title: '备注', key: 'remark', minWidth: 160, render: row => row.remark || '-' },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 180,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () =>
+            row.status === 'DRAFT'
+              ? [
+                  h(
+                    NButton,
+                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    { default: () => '调整' }
+                  ),
+                  h(
+                    NPopconfirm,
+                    { onPositiveClick: () => runPay(row) },
+                    {
+                      trigger: () =>
+                        h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '发放' }),
+                      default: () => '确认发放该工资单？'
+                    }
+                  )
+                ]
+              : '-'
+        }
+      )
+  }
+];
+
+interface PayrollForm {
+  id: string;
+  bonusAmount: number;
+  deductionAmount: number;
+  remark: string;
+}
+
+const showModal = ref(false);
+const saving = ref(false);
+const form = reactive<PayrollForm>({ id: '', bonusAmount: 0, deductionAmount: 0, remark: '' });
+const editTarget = ref<PayrollView | null>(null);
+
+const previewNet = computed(() => {
+  if (!editTarget.value) return 0;
+  return (
+    Number(editTarget.value.baseSalary || 0) +
+    Number(editTarget.value.commissionAmount || 0) +
+    Number(form.bonusAmount || 0) -
+    Number(form.deductionAmount || 0)
+  );
+});
+
+async function load() {
+  loading.value = true;
+  const params: {
+    current: number;
+    size: number;
+    period?: string;
+    keyword?: string;
+    status?: string;
+  } = { current: query.current, size: query.size, period: query.period };
+  if (query.keyword) params.keyword = query.keyword;
+  if (query.status) params.status = query.status;
+  const { data, error } = await fetchPayrollPage(params);
+  if (!error && data) {
+    rows.value = data.records;
+    total.value = data.total;
+  }
+  loading.value = false;
+}
+
+function search() {
+  query.current = 1;
+  load();
+}
+
+function onPageChange(page: number) {
+  query.current = page;
+  load();
+}
+
+function onPageSizeChange(size: number) {
+  query.size = size;
+  query.current = 1;
+  load();
+}
+
+async function runGenerate() {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(query.period)) {
+    message.error('月份格式应为 YYYY-MM');
+    return;
+  }
+  generating.value = true;
+  const res = await generatePayroll(query.period);
+  generating.value = false;
+  if (res.error) return;
+  message.success(`已生成/更新 ${res.data ?? 0} 条工资单`);
+  await load();
+}
+
+function openEdit(row: PayrollView) {
+  editTarget.value = row;
+  form.id = row.id;
+  form.bonusAmount = Number(row.bonusAmount || 0);
+  form.deductionAmount = Number(row.deductionAmount || 0);
+  form.remark = row.remark || '';
+  showModal.value = true;
+}
+
+async function submit() {
+  saving.value = true;
+  const res = await updatePayroll(form.id, {
+    bonusAmount: form.bonusAmount,
+    deductionAmount: form.deductionAmount,
+    remark: form.remark || null
+  });
+  saving.value = false;
+  if (res.error) return;
+  message.success('保存成功');
+  showModal.value = false;
+  await load();
+}
+
+async function runPay(row: PayrollView) {
+  const res = await payPayroll(row.id);
+  if (res.error) return;
+  message.success('工资单已发放');
+  await load();
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper">
+      <div class="mb-16px flex flex-wrap items-center gap-12px">
+        <NInput v-model:value="query.period" class="w-150px" placeholder="月份 YYYY-MM" @keyup.enter="search" />
+        <NInput
+          v-model:value="query.keyword"
+          class="w-220px"
+          placeholder="员工姓名 / 用户名"
+          clearable
+          @keyup.enter="search"
+        />
+        <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <NButton type="primary" @click="search">查询</NButton>
+        <div class="flex-1"></div>
+        <NButton type="primary" :loading="generating" @click="runGenerate">生成工资单</NButton>
+      </div>
+
+      <NDataTable
+        :columns="columns"
+        :data="rows"
+        :loading="loading"
+        :row-key="row => row.id"
+        :pagination="false"
+        :scroll-x="1300"
+      />
+
+      <div class="mt-16px flex justify-end">
+        <NPagination
+          :page="query.current"
+          :page-size="query.size"
+          :item-count="total"
+          :page-sizes="[10, 20, 50]"
+          show-size-picker
+          @update:page="onPageChange"
+          @update:page-size="onPageSizeChange"
+        />
+      </div>
+    </NCard>
+
+    <NModal v-model:show="showModal" preset="card" title="调整工资单" style="width: 460px">
+      <NForm label-placement="left" label-width="90">
+        <NFormItem label="员工">
+          <span>{{ editTarget?.realName || editTarget?.username || '-' }}</span>
+        </NFormItem>
+        <NFormItem label="基本工资">
+          <span>{{ money(editTarget?.baseSalary) }}</span>
+        </NFormItem>
+        <NFormItem label="提成">
+          <span>{{ money(editTarget?.commissionAmount) }}</span>
+        </NFormItem>
+        <NFormItem label="奖金">
+          <NInputNumber v-model:value="form.bonusAmount" class="w-full" :min="0" :precision="2" />
+        </NFormItem>
+        <NFormItem label="扣款">
+          <NInputNumber v-model:value="form.deductionAmount" class="w-full" :min="0" :precision="2" />
+        </NFormItem>
+        <NFormItem label="实发工资">
+          <span class="font-500">{{ money(previewNet) }}</span>
+        </NFormItem>
+        <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="showModal = false">取消</NButton>
+          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+  </div>
+</template>

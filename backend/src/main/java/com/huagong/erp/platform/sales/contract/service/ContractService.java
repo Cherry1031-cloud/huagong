@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.auth.security.LoginUser;
@@ -62,6 +63,7 @@ public class ContractService {
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final PaymentPlanService paymentPlanService;
+    private final CommissionService commissionService;
 
     public PageResult<ContractView> page(ContractQuery query) {
         Page<SalContract> page = contractMapper.selectPage(query.toPage(), buildQuery(query));
@@ -185,6 +187,7 @@ public class ContractService {
     @Transactional
     public void complete(Long id) {
         transition(id, ACTIVE, COMPLETED);
+        commissionService.generateForContract(contractMapper.selectById(id));
     }
 
     @Transactional

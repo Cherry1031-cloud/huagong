@@ -1356,3 +1356,139 @@ export function fetchPayablePayments(id: string) {
 export function payPayable(id: string, data: PayablePaymentPayload) {
   return request<void>({ url: `/finance/payables/${id}/payments`, method: 'post', data });
 }
+
+export interface CommissionRule {
+  id: string;
+  name: string;
+  minProfit: number;
+  maxProfit: number | null;
+  rate: number;
+  status: number;
+  remark: string | null;
+}
+
+export interface CommissionRulePayload {
+  name: string;
+  minProfit: number;
+  maxProfit?: number | null;
+  rate: number;
+  status?: number;
+  remark?: string | null;
+}
+
+export function fetchCommissionRulePage(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<CommissionRule>>({ url: '/performance/commission-rules', method: 'get', params });
+}
+
+export function createCommissionRule(data: CommissionRulePayload) {
+  return request<string>({ url: '/performance/commission-rules', method: 'post', data });
+}
+
+export function updateCommissionRule(id: string, data: CommissionRulePayload) {
+  return request<void>({ url: `/performance/commission-rules/${id}`, method: 'put', data });
+}
+
+export function deleteCommissionRule(id: string) {
+  return request<void>({ url: `/performance/commission-rules/${id}`, method: 'delete' });
+}
+
+export interface CommissionView {
+  id: string;
+  contractId: string;
+  contractCode: string;
+  contractTitle: string | null;
+  userId: string;
+  username: string | null;
+  realName: string | null;
+  grossProfit: number;
+  rate: number;
+  amount: number;
+  period: string;
+  status: string;
+  remark: string | null;
+}
+
+export function fetchCommissionPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  userId?: string;
+  period?: string;
+}) {
+  return request<PageResult<CommissionView>>({ url: '/performance/commissions', method: 'get', params });
+}
+
+export interface SalaryView {
+  id: string;
+  userId: string;
+  username: string | null;
+  realName: string | null;
+  baseSalary: number;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface SalaryPayload {
+  userId: string;
+  baseSalary: number;
+  status?: number;
+  remark?: string | null;
+}
+
+export function fetchSalaryPage(params: { current: number; size: number; keyword?: string; status?: number }) {
+  return request<PageResult<SalaryView>>({ url: '/performance/salary-configs', method: 'get', params });
+}
+
+export function createSalary(data: SalaryPayload) {
+  return request<string>({ url: '/performance/salary-configs', method: 'post', data });
+}
+
+export function updateSalary(id: string, data: SalaryPayload) {
+  return request<void>({ url: `/performance/salary-configs/${id}`, method: 'put', data });
+}
+
+export function deleteSalary(id: string) {
+  return request<void>({ url: `/performance/salary-configs/${id}`, method: 'delete' });
+}
+
+export interface PayrollView {
+  id: string;
+  period: string;
+  userId: string;
+  username: string | null;
+  realName: string | null;
+  baseSalary: number;
+  commissionAmount: number;
+  bonusAmount: number;
+  deductionAmount: number;
+  netAmount: number;
+  status: string;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchPayrollPage(params: {
+  current: number;
+  size: number;
+  period?: string;
+  keyword?: string;
+  status?: string;
+}) {
+  return request<PageResult<PayrollView>>({ url: '/performance/payrolls', method: 'get', params });
+}
+
+export function generatePayroll(period: string) {
+  return request<number>({ url: '/performance/payrolls/generate', method: 'post', data: { period } });
+}
+
+export function updatePayroll(
+  id: string,
+  data: { bonusAmount: number; deductionAmount: number; remark?: string | null }
+) {
+  return request<void>({ url: `/performance/payrolls/${id}`, method: 'put', data });
+}
+
+export function payPayroll(id: string) {
+  return request<void>({ url: `/performance/payrolls/${id}/pay`, method: 'post' });
+}
