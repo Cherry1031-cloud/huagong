@@ -2224,3 +2224,147 @@ export function deletePricePolicy(id: string) {
 export function matchPricePolicy(params: { customerId?: string; productId: string; quantity?: number }) {
   return request<PriceMatchView>({ url: '/sales/price-policies/match', method: 'get', params });
 }
+
+export interface InvoicePayload {
+  direction: string;
+  invoiceType?: string;
+  invoiceCode?: string | null;
+  invoiceNo: string;
+  partnerId: string;
+  invoiceDate?: string | null;
+  totalAmount: number;
+  taxRate?: number;
+  contractId?: string | null;
+  purchaseOrderId?: string | null;
+  remark?: string | null;
+}
+
+export interface InvoiceView {
+  id: string;
+  direction: string;
+  invoiceType: string;
+  invoiceCode: string | null;
+  invoiceNo: string;
+  partnerId: string;
+  partnerName: string;
+  invoiceDate: string | null;
+  amountExclTax: number;
+  taxRate: number;
+  taxAmount: number;
+  totalAmount: number;
+  contractId: string | null;
+  contractCode: string | null;
+  purchaseOrderId: string | null;
+  purchaseOrderCode: string | null;
+  status: string;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchInvoicePage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  direction?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+}) {
+  return request<PageResult<InvoiceView>>({ url: '/finance/invoices', method: 'get', params });
+}
+
+export function fetchInvoice(id: string) {
+  return request<InvoiceView>({ url: `/finance/invoices/${id}`, method: 'get' });
+}
+
+export function createInvoice(data: InvoicePayload) {
+  return request<string>({ url: '/finance/invoices', method: 'post', data });
+}
+
+export function updateInvoice(id: string, data: InvoicePayload) {
+  return request<void>({ url: `/finance/invoices/${id}`, method: 'put', data });
+}
+
+export function deleteInvoice(id: string) {
+  return request<void>({ url: `/finance/invoices/${id}`, method: 'delete' });
+}
+
+export function voidInvoice(id: string) {
+  return request<void>({ url: `/finance/invoices/${id}/void`, method: 'post' });
+}
+
+export interface ExpenseItemPayload {
+  expenseDate?: string | null;
+  category?: string | null;
+  amount: number;
+  remark?: string | null;
+}
+
+export interface ExpensePayload {
+  title: string;
+  expenseDate?: string | null;
+  payee?: string | null;
+  remark?: string | null;
+  items: ExpenseItemPayload[];
+}
+
+export interface ExpenseItemView {
+  id: string;
+  expenseDate: string | null;
+  category: string | null;
+  amount: number;
+  remark: string | null;
+}
+
+export interface ExpenseView {
+  id: string;
+  code: string;
+  applicantId: string;
+  applicantName: string | null;
+  deptId: string | null;
+  title: string;
+  expenseDate: string | null;
+  totalAmount: number;
+  status: string;
+  payee: string | null;
+  remark: string | null;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  items: ExpenseItemView[];
+}
+
+export function fetchExpensePage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  status?: string;
+  applicantId?: string;
+}) {
+  return request<PageResult<ExpenseView>>({ url: '/finance/expenses', method: 'get', params });
+}
+
+export function fetchExpense(id: string) {
+  return request<ExpenseView>({ url: `/finance/expenses/${id}`, method: 'get' });
+}
+
+export function createExpense(data: ExpensePayload) {
+  return request<string>({ url: '/finance/expenses', method: 'post', data });
+}
+
+export function updateExpense(id: string, data: ExpensePayload) {
+  return request<void>({ url: `/finance/expenses/${id}`, method: 'put', data });
+}
+
+export function deleteExpense(id: string) {
+  return request<void>({ url: `/finance/expenses/${id}`, method: 'delete' });
+}
+
+export function submitExpense(id: string) {
+  return request<void>({ url: `/finance/expenses/${id}/submit`, method: 'post' });
+}
+
+export function payExpense(id: string) {
+  return request<void>({ url: `/finance/expenses/${id}/pay`, method: 'post' });
+}

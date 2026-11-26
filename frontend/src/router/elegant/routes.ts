@@ -152,6 +152,24 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'finance_expense',
+        path: '/finance/expense',
+        component: 'view.finance_expense',
+        meta: {
+          title: 'finance_expense',
+          i18nKey: 'route.finance_expense'
+        }
+      },
+      {
+        name: 'finance_invoice',
+        path: '/finance/invoice',
+        component: 'view.finance_invoice',
+        meta: {
+          title: 'finance_invoice',
+          i18nKey: 'route.finance_invoice'
+        }
+      },
+      {
         name: 'finance_payable',
         path: '/finance/payable',
         component: 'view.finance_payable',

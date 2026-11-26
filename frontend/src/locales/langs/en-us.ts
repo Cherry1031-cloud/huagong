@@ -293,6 +293,8 @@ const local: App.I18n.Schema = {
     finance_payable: 'Payables',
     finance_period: 'Period Close',
     finance_statement: 'Statements',
+    finance_invoice: 'Invoices',
+    finance_expense: 'Expenses',
     purchase: 'Purchase',
     purchase_supplier: 'Suppliers',
     purchase_order: 'Purchase Orders',

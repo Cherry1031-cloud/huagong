@@ -1,7 +1,10 @@
 package com.huagong.erp.platform.sales;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.huagong.erp.platform.sales.price.entity.SalPricePolicy;
+import com.huagong.erp.platform.sales.price.mapper.SalPricePolicyMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +38,9 @@ class PricePolicyTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private SalPricePolicyMapper policyMapper;
+
     private String token;
     private String customerId;
     private String productId;
@@ -51,6 +57,7 @@ class PricePolicyTest {
                 .getResponse()
                 .getContentAsString();
         token = objectMapper.readTree(response).path("data").path("token").asText();
+        policyMapper.delete(Wrappers.<SalPricePolicy>lambdaQuery());
         customerId = postForId("/api/v1/crm/customers", Map.of(
                 "name", "价格客户_" + suffix(), "status", 1));
         productId = postForId("/api/v1/inventory/products", Map.of(

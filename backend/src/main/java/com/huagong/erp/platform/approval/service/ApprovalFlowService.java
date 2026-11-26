@@ -32,7 +32,8 @@ import java.util.stream.Collectors;
 public class ApprovalFlowService {
 
     private static final Set<String> BIZ_TYPES = Set.of(
-            "PURCHASE_ORDER", "PAYABLE_PAYMENT", "RECEIVABLE_RECEIVE", "CONTRACT_DISCOUNT");
+            "PURCHASE_ORDER", "PAYABLE_PAYMENT", "RECEIVABLE_RECEIVE", "CONTRACT_DISCOUNT",
+            "EXPENSE_REIMBURSEMENT");
 
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;

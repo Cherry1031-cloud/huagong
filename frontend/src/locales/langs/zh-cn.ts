@@ -289,6 +289,8 @@ const local: App.I18n.Schema = {
     finance_payable: '应付管理',
     finance_period: '月结管理',
     finance_statement: '对账单',
+    finance_invoice: '发票管理',
+    finance_expense: '费用报销',
     purchase: '采购管理',
     purchase_supplier: '供应商',
     purchase_order: '采购订单',

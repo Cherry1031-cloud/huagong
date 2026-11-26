@@ -46,6 +46,8 @@ declare module "@elegant-router/types" {
     "crm_customer": "/crm/customer";
     "crm_followup": "/crm/followup";
     "finance": "/finance";
+    "finance_expense": "/finance/expense";
+    "finance_invoice": "/finance/invoice";
     "finance_payable": "/finance/payable";
     "finance_period": "/finance/period";
     "finance_receivable": "/finance/receivable";
@@ -230,6 +232,8 @@ declare module "@elegant-router/types" {
     | "approval_flow"
     | "crm_customer"
     | "crm_followup"
+    | "finance_expense"
+    | "finance_invoice"
     | "finance_payable"
     | "finance_period"
     | "finance_receivable"

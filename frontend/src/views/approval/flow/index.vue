@@ -15,7 +15,8 @@ const bizLabels: Record<string, string> = {
   PURCHASE_ORDER: '采购订单',
   PAYABLE_PAYMENT: '付款审批',
   RECEIVABLE_RECEIVE: '收款审批',
-  CONTRACT_DISCOUNT: '合同折扣审批'
+  CONTRACT_DISCOUNT: '合同折扣审批',
+  EXPENSE_REIMBURSEMENT: '费用报销审批'
 };
 
 const bizOptions: SelectOption[] = Object.entries(bizLabels).map(([value, label]) => ({ label, value }));

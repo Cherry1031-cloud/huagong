@@ -1,0 +1,225 @@
+package com.huagong.erp.platform.finance.invoice.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.finance.invoice.dto.InvoiceQuery;
+import com.huagong.erp.platform.finance.invoice.dto.InvoiceRequest;
+import com.huagong.erp.platform.finance.invoice.dto.InvoiceView;
+import com.huagong.erp.platform.finance.invoice.entity.FinInvoice;
+import com.huagong.erp.platform.finance.invoice.mapper.FinInvoiceMapper;
+import com.huagong.erp.platform.purchase.order.entity.PurOrder;
+import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
+import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
+import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
+import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class InvoiceService {
+
+    public static final String SALES = "SALES";
+    public static final String PURCHASE = "PURCHASE";
+    public static final String NORMAL = "NORMAL";
+    public static final String VOID = "VOID";
+
+    private static final BigDecimal ZERO = BigDecimal.ZERO;
+    private static final BigDecimal ONE = BigDecimal.ONE;
+
+    private final FinInvoiceMapper invoiceMapper;
+    private final CrmCustomerMapper customerMapper;
+    private final PurSupplierMapper supplierMapper;
+    private final SalContractMapper contractMapper;
+    private final PurOrderMapper orderMapper;
+
+    public PageResult<InvoiceView> page(InvoiceQuery query) {
+        var wrapper = Wrappers.<FinInvoice>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(FinInvoice::getInvoiceNo, keyword)
+                    .or().like(FinInvoice::getInvoiceCode, keyword)
+                    .or().like(FinInvoice::getPartnerName, keyword));
+        }
+        if (StringUtils.hasText(query.getDirection())) {
+            wrapper.eq(FinInvoice::getDirection, query.getDirection());
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(FinInvoice::getStatus, query.getStatus());
+        }
+        if (query.getPartnerId() != null) {
+            wrapper.eq(FinInvoice::getPartnerId, query.getPartnerId());
+        }
+        if (query.getFrom() != null) {
+            wrapper.ge(FinInvoice::getInvoiceDate, query.getFrom());
+        }
+        if (query.getTo() != null) {
+            wrapper.le(FinInvoice::getInvoiceDate, query.getTo());
+        }
+        wrapper.orderByDesc(FinInvoice::getInvoiceDate).orderByDesc(FinInvoice::getId);
+        Page<FinInvoice> page = invoiceMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public InvoiceView view(Long id) {
+        return toViews(List.of(require(id))).get(0);
+    }
+
+    @Transactional
+    public Long create(InvoiceRequest request) {
+        validate(request, null);
+        FinInvoice invoice = new FinInvoice();
+        apply(invoice, request);
+        invoice.setStatus(NORMAL);
+        invoiceMapper.insert(invoice);
+        return invoice.getId();
+    }
+
+    @Transactional
+    public void update(Long id, InvoiceRequest request) {
+        FinInvoice invoice = require(id);
+        if (VOID.equals(invoice.getStatus())) {
+            throw BizException.conflict("已作废发票不能修改");
+        }
+        validate(request, id);
+        apply(invoice, request);
+        invoiceMapper.updateById(invoice);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        require(id);
+        invoiceMapper.deleteById(id);
+    }
+
+    @Transactional
+    public void voidInvoice(Long id) {
+        FinInvoice invoice = require(id);
+        if (VOID.equals(invoice.getStatus())) {
+            throw BizException.conflict("发票已作废");
+        }
+        invoice.setStatus(VOID);
+        invoiceMapper.updateById(invoice);
+    }
+
+    private void validate(InvoiceRequest request, Long excludeId) {
+        String direction = request.direction();
+        if (!SALES.equals(direction) && !PURCHASE.equals(direction)) {
+            throw BizException.badRequest("发票方向不合法");
+        }
+        Long duplicate = invoiceMapper.selectCount(Wrappers.<FinInvoice>lambdaQuery()
+                .eq(FinInvoice::getDirection, direction)
+                .eq(FinInvoice::getInvoiceNo, request.invoiceNo().trim())
+                .ne(excludeId != null, FinInvoice::getId, excludeId));
+        if (duplicate != null && duplicate > 0) {
+            throw BizException.conflict("该发票号码已登记");
+        }
+        if (SALES.equals(direction)) {
+            CrmCustomer customer = customerMapper.selectById(request.partnerId());
+            if (customer == null) {
+                throw BizException.badRequest("客户不存在");
+            }
+            if (request.contractId() != null) {
+                SalContract contract = contractMapper.selectById(request.contractId());
+                if (contract == null) {
+                    throw BizException.badRequest("合同不存在");
+                }
+                if (!contract.getCustomerId().equals(request.partnerId())) {
+                    throw BizException.badRequest("合同不属于该客户");
+                }
+            }
+            if (request.purchaseOrderId() != null) {
+                throw BizException.badRequest("销售发票不能关联采购订单");
+            }
+        } else {
+            PurSupplier supplier = supplierMapper.selectById(request.partnerId());
+            if (supplier == null) {
+                throw BizException.badRequest("供应商不存在");
+            }
+            if (request.purchaseOrderId() != null) {
+                PurOrder order = orderMapper.selectById(request.purchaseOrderId());
+                if (order == null) {
+                    throw BizException.badRequest("采购订单不存在");
+                }
+                if (!order.getSupplierId().equals(request.partnerId())) {
+                    throw BizException.badRequest("采购订单不属于该供应商");
+                }
+            }
+            if (request.contractId() != null) {
+                throw BizException.badRequest("采购发票不能关联销售合同");
+            }
+        }
+    }
+
+    private void apply(FinInvoice invoice, InvoiceRequest request) {
+        BigDecimal total = request.totalAmount();
+        BigDecimal rate = request.taxRate() == null ? ZERO : request.taxRate();
+        BigDecimal excl = total.divide(ONE.add(rate), 4, RoundingMode.HALF_UP);
+        BigDecimal tax = total.subtract(excl);
+
+        invoice.setDirection(request.direction());
+        invoice.setInvoiceType(StringUtils.hasText(request.invoiceType()) ? request.invoiceType() : "NORMAL");
+        invoice.setInvoiceCode(request.invoiceCode());
+        invoice.setInvoiceNo(request.invoiceNo().trim());
+        invoice.setPartnerId(request.partnerId());
+        invoice.setPartnerName(SALES.equals(request.direction())
+                ? customerMapper.selectById(request.partnerId()).getName()
+                : supplierMapper.selectById(request.partnerId()).getName());
+        invoice.setInvoiceDate(request.invoiceDate());
+        invoice.setAmountExclTax(excl);
+        invoice.setTaxRate(rate);
+        invoice.setTaxAmount(tax);
+        invoice.setTotalAmount(total);
+        invoice.setContractId(request.contractId());
+        invoice.setPurchaseOrderId(request.purchaseOrderId());
+        invoice.setRemark(request.remark());
+    }
+
+    private FinInvoice require(Long id) {
+        FinInvoice invoice = invoiceMapper.selectById(id);
+        if (invoice == null) {
+            throw BizException.notFound("发票不存在");
+        }
+        return invoice;
+    }
+
+    private List<InvoiceView> toViews(List<FinInvoice> invoices) {
+        if (invoices.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> contractIds = invoices.stream().map(FinInvoice::getContractId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> contractCodes = contractIds.isEmpty() ? Map.of()
+                : contractMapper.selectBatchIds(contractIds).stream()
+                        .collect(Collectors.toMap(SalContract::getId, SalContract::getCode));
+        Set<Long> orderIds = invoices.stream().map(FinInvoice::getPurchaseOrderId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> orderCodes = orderIds.isEmpty() ? Map.of()
+                : orderMapper.selectBatchIds(orderIds).stream()
+                        .collect(Collectors.toMap(PurOrder::getId, PurOrder::getCode));
+        return invoices.stream().map(invoice -> new InvoiceView(invoice.getId(), invoice.getDirection(),
+                invoice.getInvoiceType(), invoice.getInvoiceCode(), invoice.getInvoiceNo(),
+                invoice.getPartnerId(), invoice.getPartnerName(), invoice.getInvoiceDate(),
+                invoice.getAmountExclTax(), invoice.getTaxRate(), invoice.getTaxAmount(),
+                invoice.getTotalAmount(), invoice.getContractId(),
+                invoice.getContractId() == null ? null : contractCodes.get(invoice.getContractId()),
+                invoice.getPurchaseOrderId(),
+                invoice.getPurchaseOrderId() == null ? null : orderCodes.get(invoice.getPurchaseOrderId()),
+                invoice.getStatus(), invoice.getRemark(), invoice.getCreatedAt())).toList();
+    }
+}
