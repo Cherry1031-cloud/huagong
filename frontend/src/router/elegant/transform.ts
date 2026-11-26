@@ -275,6 +275,7 @@ const routeMap: RouteMap = {
   "purchase_supplier": "/purchase/supplier",
   "sales": "/sales",
   "sales_contract": "/sales/contract",
+  "sales_return": "/sales/return",
   "user-center": "/user-center"
 };
 

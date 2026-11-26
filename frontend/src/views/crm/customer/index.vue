@@ -12,6 +12,7 @@ import {
   deleteContact,
   deleteCustomer,
   fetchContacts,
+  fetchCustomerCredit,
   fetchCustomerFollowUps,
   fetchCustomerPage,
   updateContact,
@@ -20,6 +21,7 @@ import {
 import type {
   Contact,
   ContactPayload,
+  CreditView,
   CustomerPayload,
   CustomerView,
   FollowUpPayload,
@@ -112,11 +114,17 @@ const columns: DataTableColumns<CustomerView> = [
         { default: () => (row.status === 1 ? '正常' : '停用') }
       )
   },
+  {
+    title: '信用额度',
+    key: 'creditLimit',
+    width: 120,
+    render: row => (Number(row.creditLimit || 0) > 0 ? Number(row.creditLimit).toFixed(2) : '不限')
+  },
   { title: '创建时间', key: 'createdAt', width: 170, render: row => formatTime(row.createdAt) },
   {
     title: '操作',
     key: 'actions',
-    width: 200,
+    width: 260,
     render: row =>
       h(
         NSpace,
@@ -127,6 +135,11 @@ const columns: DataTableColumns<CustomerView> = [
               NButton,
               { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
               { default: () => '详情' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'warning', ghost: true, onClick: () => openCredit(row) },
+              { default: () => '信用' }
             ),
             h(
               NButton,
@@ -234,6 +247,24 @@ const contactForm = reactive({
 });
 
 const customerTitle = computed(() => currentCustomer.value?.name || '客户详情');
+
+const creditVisible = ref(false);
+const creditLoading = ref(false);
+const credit = ref<CreditView | null>(null);
+
+async function openCredit(row: CustomerView) {
+  creditVisible.value = true;
+  creditLoading.value = true;
+  const { data, error } = await fetchCustomerCredit(row.id);
+  creditLoading.value = false;
+  if (error || !data) return;
+  credit.value = data;
+}
+
+function amount(value: number | null | undefined, unlimited = false) {
+  if (value === null || value === undefined) return unlimited ? '不限' : '-';
+  return Number(value).toFixed(2);
+}
 
 const contactColumns: DataTableColumns<Contact> = [
   { title: '姓名', key: 'name', width: 110 },
@@ -623,6 +654,22 @@ onMounted(load);
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
         </div>
       </template>
+    </NModal>
+
+    <NModal v-model:show="creditVisible" preset="card" title="客户信用额度" style="width: 520px">
+      <NSpin :show="creditLoading">
+        <template v-if="credit">
+          <NDescriptions :column="2" label-placement="left" bordered>
+            <NDescriptionsItem label="客户">{{ credit.customerName }}</NDescriptionsItem>
+            <NDescriptionsItem label="信用额度">{{ amount(credit.creditLimit, true) }}</NDescriptionsItem>
+            <NDescriptionsItem label="已占用">{{ amount(credit.usedAmount) }}</NDescriptionsItem>
+            <NDescriptionsItem label="可用额度">{{ amount(credit.availableAmount, true) }}</NDescriptionsItem>
+            <NDescriptionsItem label="逾期未收">{{ amount(credit.overdueAmount) }}</NDescriptionsItem>
+            <NDescriptionsItem label="未结期数">{{ credit.unpaidCount }}</NDescriptionsItem>
+          </NDescriptions>
+          <div class="mt-12px text-12px text-gray-500">已占用额度按合同未收款计划余额汇总；额度为 0 表示不限额。</div>
+        </template>
+      </NSpin>
     </NModal>
 
     <NDrawer v-model:show="drawerVisible" :width="760">

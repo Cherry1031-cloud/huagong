@@ -6,6 +6,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
+import com.huagong.erp.platform.crm.credit.service.CreditService;
 import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
@@ -69,6 +70,7 @@ public class ContractService {
     private final PaymentPlanService paymentPlanService;
     private final CommissionService commissionService;
     private final ApprovalService approvalService;
+    private final CreditService creditService;
 
     public PageResult<ContractView> page(ContractQuery query) {
         Page<SalContract> page = contractMapper.selectPage(query.toPage(), buildQuery(query));
@@ -184,6 +186,7 @@ public class ContractService {
         if (!PENDING.equals(contract.getStatus())) {
             throw BizException.conflict("当前状态不允许该操作");
         }
+        creditService.assertAvailable(contract.getCustomerId(), contract.getTotalAmount(), contract.getCode());
         BigDecimal discount = contract.getDiscountAmount() == null ? BigDecimal.ZERO : contract.getDiscountAmount();
         if (discount.signum() > 0) {
             Long approvalId = approvalService.start("CONTRACT_DISCOUNT", contract.getId(), contract.getCode(),
@@ -209,6 +212,14 @@ public class ContractService {
             return;
         }
         if (event.approved()) {
+            try {
+                creditService.assertAvailable(contract.getCustomerId(), contract.getTotalAmount(), contract.getCode());
+            } catch (BizException e) {
+                contract.setStatus(PENDING);
+                contract.setRemark(e.getMessage());
+                contractMapper.updateById(contract);
+                return;
+            }
             contract.setStatus(ACTIVE);
             contractMapper.updateById(contract);
             paymentPlanService.generateDefault(contract);

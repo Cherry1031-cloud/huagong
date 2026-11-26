@@ -4,6 +4,8 @@ import com.alibaba.excel.EasyExcel;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.crm.credit.dto.CreditView;
+import com.huagong.erp.platform.crm.credit.service.CreditService;
 import com.huagong.erp.platform.crm.customer.dto.ContactRequest;
 import com.huagong.erp.platform.crm.customer.dto.CustomerExportRow;
 import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
@@ -34,11 +36,18 @@ import java.util.List;
 public class CustomerController {
 
     private final CustomerService customerService;
+    private final CreditService creditService;
 
     @GetMapping
     @RequiresPermission("crm:customer:query")
     public Result<PageResult<CustomerView>> page(@Valid CustomerQuery query) {
         return Result.success(customerService.page(query));
+    }
+
+    @GetMapping("/{id}/credit")
+    @RequiresPermission("crm:customer:query")
+    public Result<CreditView> credit(@PathVariable Long id) {
+        return Result.success(creditService.view(id));
     }
 
     @GetMapping("/{id}")

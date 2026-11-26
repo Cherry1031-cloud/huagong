@@ -459,6 +459,20 @@ export function deleteCustomer(id: string) {
   return request<void>({ url: `/crm/customers/${id}`, method: 'delete' });
 }
 
+export interface CreditView {
+  customerId: string;
+  customerName: string;
+  creditLimit: number;
+  usedAmount: number;
+  availableAmount: number | null;
+  overdueAmount: number;
+  unpaidCount: number;
+}
+
+export function fetchCustomerCredit(id: string) {
+  return request<CreditView>({ url: `/crm/customers/${id}/credit`, method: 'get' });
+}
+
 export interface Contact {
   id: string;
   customerId: string;
@@ -1926,4 +1940,100 @@ export function deleteReturn(id: string) {
 
 export function confirmReturn(id: string) {
   return request<void>({ url: `/purchase/returns/${id}/confirm`, method: 'post' });
+}
+
+export interface SalesReturnItemPayload {
+  productId: string;
+  quantity: number;
+  unitPrice?: number | null;
+  remark?: string | null;
+}
+
+export interface SalesReturnPayload {
+  customerId: string;
+  contractId?: string | null;
+  warehouseId: string;
+  returnDate?: string | null;
+  reason?: string | null;
+  remark?: string | null;
+  items: SalesReturnItemPayload[];
+}
+
+export interface SalesReturnItemView {
+  id: string;
+  productId: string;
+  productName: string;
+  spec: string | null;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  remark: string | null;
+}
+
+export interface SalesReturnView {
+  id: string;
+  code: string;
+  customerId: string;
+  customerName: string | null;
+  contractId: string | null;
+  contractCode: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  returnDate: string | null;
+  status: string;
+  totalQuantity: number;
+  totalAmount: number;
+  reason: string | null;
+  remark: string | null;
+  createdAt: string;
+  items: SalesReturnItemView[];
+}
+
+export interface ReturnableItemView {
+  contractItemId: string;
+  productId: string | null;
+  productName: string;
+  spec: string | null;
+  unit: string | null;
+  quantity: number;
+  returnedQuantity: number;
+  returnableQuantity: number;
+  unitPrice: number;
+  costPrice: number;
+  remark: string | null;
+}
+
+export function fetchSalesReturnPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  customerId?: string;
+  status?: string;
+}) {
+  return request<PageResult<SalesReturnView>>({ url: '/sales/returns', method: 'get', params });
+}
+
+export function fetchSalesReturn(id: string) {
+  return request<SalesReturnView>({ url: `/sales/returns/${id}`, method: 'get' });
+}
+
+export function fetchReturnableItems(contractId: string) {
+  return request<ReturnableItemView[]>({ url: `/sales/returns/returnable/${contractId}`, method: 'get' });
+}
+
+export function createSalesReturn(data: SalesReturnPayload) {
+  return request<string>({ url: '/sales/returns', method: 'post', data });
+}
+
+export function updateSalesReturn(id: string, data: SalesReturnPayload) {
+  return request<void>({ url: `/sales/returns/${id}`, method: 'put', data });
+}
+
+export function deleteSalesReturn(id: string) {
+  return request<void>({ url: `/sales/returns/${id}`, method: 'delete' });
+}
+
+export function confirmSalesReturn(id: string) {
+  return request<void>({ url: `/sales/returns/${id}/confirm`, method: 'post' });
 }

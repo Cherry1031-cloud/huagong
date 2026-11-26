@@ -1010,6 +1010,15 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'sales_contract',
           i18nKey: 'route.sales_contract'
         }
+      },
+      {
+        name: 'sales_return',
+        path: '/sales/return',
+        component: 'view.sales_return',
+        meta: {
+          title: 'sales_return',
+          i18nKey: 'route.sales_return'
+        }
       }
     ]
   },

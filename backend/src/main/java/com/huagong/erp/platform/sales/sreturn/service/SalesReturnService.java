@@ -1,0 +1,419 @@
+package com.huagong.erp.platform.sales.sreturn.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.finance.period.service.PeriodService;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.stock.service.StockLedgerService;
+import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
+import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
+import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.contract.entity.SalContractItem;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractItemMapper;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
+import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
+import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
+import com.huagong.erp.platform.sales.sreturn.dto.ReturnableItemView;
+import com.huagong.erp.platform.sales.sreturn.dto.SalesReturnItemRequest;
+import com.huagong.erp.platform.sales.sreturn.dto.SalesReturnItemView;
+import com.huagong.erp.platform.sales.sreturn.dto.SalesReturnQuery;
+import com.huagong.erp.platform.sales.sreturn.dto.SalesReturnRequest;
+import com.huagong.erp.platform.sales.sreturn.dto.SalesReturnView;
+import com.huagong.erp.platform.sales.sreturn.entity.SalReturn;
+import com.huagong.erp.platform.sales.sreturn.entity.SalReturnItem;
+import com.huagong.erp.platform.sales.sreturn.mapper.SalReturnItemMapper;
+import com.huagong.erp.platform.sales.sreturn.mapper.SalReturnMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 销售退货：确认后商品退回库存，并按退货金额冲减关联合同的未收款计划。
+ */
+@Service
+@RequiredArgsConstructor
+public class SalesReturnService {
+
+    public static final String DRAFT = "DRAFT";
+    public static final String CONFIRMED = "CONFIRMED";
+    private static final BigDecimal ZERO = BigDecimal.ZERO;
+    private static final Set<String> RETURNABLE_CONTRACT_STATUS =
+            Set.of("ACTIVE", "COMPLETED", "CLOSED");
+
+    private final SalReturnMapper returnMapper;
+    private final SalReturnItemMapper itemMapper;
+    private final CrmCustomerMapper customerMapper;
+    private final SalContractMapper contractMapper;
+    private final SalContractItemMapper contractItemMapper;
+    private final InvProductMapper productMapper;
+    private final InvWarehouseMapper warehouseMapper;
+    private final SalPaymentPlanMapper planMapper;
+    private final NumberRuleService numberRuleService;
+    private final StockLedgerService ledgerService;
+    private final PeriodService periodService;
+
+    public PageResult<SalesReturnView> page(SalesReturnQuery query) {
+        var wrapper = Wrappers.<SalReturn>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(SalReturn::getCode, keyword).or().like(SalReturn::getRemark, keyword));
+        }
+        if (query.getCustomerId() != null) {
+            wrapper.eq(SalReturn::getCustomerId, query.getCustomerId());
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(SalReturn::getStatus, query.getStatus());
+        }
+        wrapper.orderByDesc(SalReturn::getCreatedAt).orderByDesc(SalReturn::getId);
+        Page<SalReturn> page = returnMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(page.getRecords().stream().map(doc -> toView(doc, false)).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public SalesReturnView view(Long id) {
+        return toView(require(id), true);
+    }
+
+    public List<ReturnableItemView> returnable(Long contractId) {
+        SalContract contract = requireContract(contractId);
+        assertContractReturnable(contract);
+        Map<Long, BigDecimal> returned = confirmedQuantities(contractId);
+        return contractItemMapper.selectList(Wrappers.<SalContractItem>lambdaQuery()
+                        .eq(SalContractItem::getContractId, contractId)
+                        .orderByAsc(SalContractItem::getLineNo)
+                        .orderByAsc(SalContractItem::getId))
+                .stream()
+                .map(item -> {
+                    BigDecimal quantity = nz(item.getQuantity());
+                    BigDecimal already = item.getProductId() == null
+                            ? ZERO : returned.getOrDefault(item.getProductId(), ZERO);
+                    return new ReturnableItemView(item.getId(), item.getProductId(), item.getProductName(),
+                            item.getSpec(), item.getUnit(), quantity, already,
+                            quantity.subtract(already).max(ZERO), effectivePrice(item), nz(item.getCostPrice()),
+                            item.getRemark());
+                })
+                .toList();
+    }
+
+    @Transactional
+    public Long create(SalesReturnRequest request) {
+        validate(request);
+        Built built = buildItems(request);
+        SalReturn doc = new SalReturn();
+        doc.setCode(numberRuleService.next("SALES_RETURN"));
+        doc.setCustomerId(request.customerId());
+        doc.setContractId(request.contractId());
+        doc.setWarehouseId(request.warehouseId());
+        doc.setReturnDate(request.returnDate() == null ? LocalDate.now() : request.returnDate());
+        doc.setStatus(DRAFT);
+        doc.setTotalQuantity(built.totalQuantity());
+        doc.setTotalAmount(built.totalAmount());
+        doc.setReason(request.reason());
+        doc.setRemark(request.remark());
+        returnMapper.insert(doc);
+        saveItems(doc.getId(), built.items());
+        return doc.getId();
+    }
+
+    @Transactional
+    public void update(Long id, SalesReturnRequest request) {
+        SalReturn doc = require(id);
+        if (!DRAFT.equals(doc.getStatus())) {
+            throw BizException.conflict("只有草稿退货单可以修改");
+        }
+        validate(request);
+        Built built = buildItems(request);
+        doc.setCustomerId(request.customerId());
+        doc.setContractId(request.contractId());
+        doc.setWarehouseId(request.warehouseId());
+        doc.setReturnDate(request.returnDate() == null ? LocalDate.now() : request.returnDate());
+        doc.setTotalQuantity(built.totalQuantity());
+        doc.setTotalAmount(built.totalAmount());
+        doc.setReason(request.reason());
+        doc.setRemark(request.remark());
+        returnMapper.updateById(doc);
+        itemMapper.delete(Wrappers.<SalReturnItem>lambdaQuery().eq(SalReturnItem::getReturnId, id));
+        saveItems(id, built.items());
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        SalReturn doc = require(id);
+        if (!DRAFT.equals(doc.getStatus())) {
+            throw BizException.conflict("只有草稿退货单可以删除");
+        }
+        returnMapper.deleteById(id);
+        itemMapper.delete(Wrappers.<SalReturnItem>lambdaQuery().eq(SalReturnItem::getReturnId, id));
+    }
+
+    @Transactional
+    public void confirm(Long id) {
+        SalReturn doc = require(id);
+        if (!DRAFT.equals(doc.getStatus())) {
+            throw BizException.conflict("单据已确认");
+        }
+        periodService.assertOpen(doc.getReturnDate());
+        List<SalReturnItem> items = loadItems(id);
+        if (items.isEmpty()) {
+            throw BizException.conflict("退货单没有明细");
+        }
+        SalContract contract = doc.getContractId() == null ? null : requireContract(doc.getContractId());
+        if (contract != null) {
+            assertContractReturnable(contract);
+            validateQuantities(contract, items);
+            reduceReceivable(contract, doc.getTotalAmount());
+        }
+        for (SalReturnItem item : items) {
+            ledgerService.increase(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
+                    item.getUnitPrice(), item.getCostPrice(), "SALES_RETURN", doc.getId(), doc.getCode(),
+                    null, null);
+        }
+        doc.setStatus(CONFIRMED);
+        returnMapper.updateById(doc);
+    }
+
+    private void validateQuantities(SalContract contract, List<SalReturnItem> items) {
+        Map<Long, BigDecimal> contractQuantities = new HashMap<>();
+        for (SalContractItem item : contractItems(contract.getId())) {
+            if (item.getProductId() != null) {
+                contractQuantities.merge(item.getProductId(), nz(item.getQuantity()), BigDecimal::add);
+            }
+        }
+        Map<Long, BigDecimal> returned = confirmedQuantities(contract.getId());
+        Map<Long, BigDecimal> requested = new HashMap<>();
+        for (SalReturnItem item : items) {
+            requested.merge(item.getProductId(), nz(item.getQuantity()), BigDecimal::add);
+        }
+        for (Map.Entry<Long, BigDecimal> entry : requested.entrySet()) {
+            BigDecimal available = contractQuantities.getOrDefault(entry.getKey(), ZERO)
+                    .subtract(returned.getOrDefault(entry.getKey(), ZERO));
+            if (entry.getValue().compareTo(available) > 0) {
+                String name = items.stream().filter(item -> entry.getKey().equals(item.getProductId()))
+                        .map(SalReturnItem::getProductName).findFirst().orElse("商品");
+                throw BizException.conflict(String.format("产品【%s】可退数量不足，最多可退 %s",
+                        name, available.stripTrailingZeros().toPlainString()));
+            }
+        }
+    }
+
+    private void reduceReceivable(SalContract contract, BigDecimal amount) {
+        List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
+                .eq(SalPaymentPlan::getContractId, contract.getId())
+                .orderByDesc(SalPaymentPlan::getSeq)
+                .orderByDesc(SalPaymentPlan::getId));
+        BigDecimal reducible = plans.stream()
+                .map(plan -> nz(plan.getAmount()).subtract(nz(plan.getReceivedAmount())).max(ZERO))
+                .reduce(ZERO, BigDecimal::add);
+        if (amount.compareTo(reducible) > 0) {
+            throw BizException.conflict("退货金额超过合同未收金额，无法冲减，请先与客户确认退款方式");
+        }
+        BigDecimal remaining = amount;
+        for (SalPaymentPlan plan : plans) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+            BigDecimal received = nz(plan.getReceivedAmount());
+            BigDecimal open = nz(plan.getAmount()).subtract(received);
+            if (open.signum() <= 0) {
+                continue;
+            }
+            BigDecimal take = open.min(remaining);
+            plan.setAmount(nz(plan.getAmount()).subtract(take));
+            plan.setStatus(received.signum() <= 0 ? PaymentPlanService.PENDING
+                    : received.compareTo(plan.getAmount()) >= 0 ? PaymentPlanService.PAID
+                    : PaymentPlanService.PARTIAL);
+            planMapper.updateById(plan);
+            remaining = remaining.subtract(take);
+        }
+    }
+
+    private Map<Long, BigDecimal> confirmedQuantities(Long contractId) {
+        List<SalReturn> docs = returnMapper.selectList(Wrappers.<SalReturn>lambdaQuery()
+                .eq(SalReturn::getContractId, contractId)
+                .eq(SalReturn::getStatus, CONFIRMED));
+        if (docs.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = docs.stream().map(SalReturn::getId).toList();
+        Map<Long, BigDecimal> result = new HashMap<>();
+        for (SalReturnItem item : itemMapper.selectList(Wrappers.<SalReturnItem>lambdaQuery()
+                .in(SalReturnItem::getReturnId, ids))) {
+            result.merge(item.getProductId(), nz(item.getQuantity()), BigDecimal::add);
+        }
+        return result;
+    }
+
+    private void validate(SalesReturnRequest request) {
+        CrmCustomer customer = customerMapper.selectById(request.customerId());
+        if (customer == null) {
+            throw BizException.badRequest("客户不存在");
+        }
+        if (warehouseMapper.selectById(request.warehouseId()) == null) {
+            throw BizException.badRequest("仓库不存在");
+        }
+        if (request.contractId() != null) {
+            SalContract contract = requireContract(request.contractId());
+            if (!contract.getCustomerId().equals(request.customerId())) {
+                throw BizException.badRequest("合同不属于该客户");
+            }
+            assertContractReturnable(contract);
+        }
+    }
+
+    private void assertContractReturnable(SalContract contract) {
+        if (!RETURNABLE_CONTRACT_STATUS.contains(contract.getStatus())) {
+            throw BizException.conflict("合同当前状态不允许退货");
+        }
+    }
+
+    private Built buildItems(SalesReturnRequest request) {
+        SalContract contract = request.contractId() == null ? null : requireContract(request.contractId());
+        Map<Long, List<SalContractItem>> contractItems = contract == null ? Map.of()
+                : contractItems(contract.getId()).stream()
+                        .filter(item -> item.getProductId() != null)
+                        .collect(Collectors.groupingBy(SalContractItem::getProductId));
+
+        List<SalReturnItem> items = new ArrayList<>();
+        BigDecimal totalQuantity = ZERO;
+        BigDecimal totalAmount = ZERO;
+        for (SalesReturnItemRequest itemRequest : request.items()) {
+            InvProduct product = productMapper.selectById(itemRequest.productId());
+            if (product == null) {
+                throw BizException.badRequest("产品不存在");
+            }
+            String productName = product.getName();
+            String spec = product.getSpec();
+            String unit = product.getUnit();
+            BigDecimal unitPrice = itemRequest.unitPrice() == null ? product.getSalePrice() : itemRequest.unitPrice();
+            BigDecimal costPrice = product.getPurchasePrice();
+
+            if (contract != null) {
+                List<SalContractItem> matches = contractItems.get(product.getId());
+                if (matches == null || matches.isEmpty()) {
+                    throw BizException.badRequest("产品【" + productName + "】不在合同明细中");
+                }
+                SalContractItem contractItem = matches.get(0);
+                productName = contractItem.getProductName();
+                spec = contractItem.getSpec();
+                unit = contractItem.getUnit();
+                if (itemRequest.unitPrice() == null) {
+                    unitPrice = effectivePrice(contractItem);
+                }
+                if (contractItem.getCostPrice() != null && contractItem.getCostPrice().signum() > 0) {
+                    costPrice = contractItem.getCostPrice();
+                }
+            }
+            if (unitPrice == null) {
+                unitPrice = ZERO;
+            }
+            if (costPrice == null) {
+                costPrice = ZERO;
+            }
+            BigDecimal amount = itemRequest.quantity().multiply(unitPrice).setScale(4, RoundingMode.HALF_UP);
+
+            SalReturnItem item = new SalReturnItem();
+            item.setProductId(product.getId());
+            item.setProductName(productName);
+            item.setSpec(spec);
+            item.setUnit(unit);
+            item.setQuantity(itemRequest.quantity());
+            item.setUnitPrice(unitPrice);
+            item.setAmount(amount);
+            item.setCostPrice(costPrice);
+            item.setRemark(itemRequest.remark());
+            items.add(item);
+            totalQuantity = totalQuantity.add(itemRequest.quantity());
+            totalAmount = totalAmount.add(amount);
+        }
+        return new Built(items, totalQuantity, totalAmount);
+    }
+
+    /**
+     * 合同明细的含税净单价（扣除折扣率）。
+     */
+    private BigDecimal effectivePrice(SalContractItem item) {
+        BigDecimal price = nz(item.getUnitPrice());
+        BigDecimal discount = nz(item.getDiscountRate());
+        return price.multiply(BigDecimal.ONE.subtract(discount)).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private List<SalContractItem> contractItems(Long contractId) {
+        return contractItemMapper.selectList(Wrappers.<SalContractItem>lambdaQuery()
+                .eq(SalContractItem::getContractId, contractId));
+    }
+
+    private SalContract requireContract(Long contractId) {
+        SalContract contract = contractMapper.selectById(contractId);
+        if (contract == null) {
+            throw BizException.notFound("合同不存在");
+        }
+        return contract;
+    }
+
+    private void saveItems(Long returnId, List<SalReturnItem> items) {
+        for (SalReturnItem item : items) {
+            item.setReturnId(returnId);
+            itemMapper.insert(item);
+        }
+    }
+
+    private List<SalReturnItem> loadItems(Long returnId) {
+        return itemMapper.selectList(Wrappers.<SalReturnItem>lambdaQuery()
+                .eq(SalReturnItem::getReturnId, returnId)
+                .orderByAsc(SalReturnItem::getId));
+    }
+
+    private SalReturn require(Long id) {
+        SalReturn doc = returnMapper.selectById(id);
+        if (doc == null) {
+            throw BizException.notFound("销售退货单不存在");
+        }
+        return doc;
+    }
+
+    private SalesReturnView toView(SalReturn doc, boolean includeItems) {
+        CrmCustomer customer = customerMapper.selectById(doc.getCustomerId());
+        InvWarehouse warehouse = warehouseMapper.selectById(doc.getWarehouseId());
+        SalContract contract = doc.getContractId() == null ? null : contractMapper.selectById(doc.getContractId());
+        List<SalesReturnItemView> items = includeItems
+                ? loadItems(doc.getId()).stream().map(this::toItemView).toList()
+                : List.of();
+        return new SalesReturnView(doc.getId(), doc.getCode(), doc.getCustomerId(),
+                customer == null ? null : customer.getName(), doc.getContractId(),
+                contract == null ? null : contract.getCode(), doc.getWarehouseId(),
+                warehouse == null ? null : warehouse.getName(), doc.getReturnDate(), doc.getStatus(),
+                doc.getTotalQuantity(), doc.getTotalAmount(), doc.getReason(), doc.getRemark(),
+                doc.getCreatedAt(), items);
+    }
+
+    private SalesReturnItemView toItemView(SalReturnItem item) {
+        return new SalesReturnItemView(item.getId(), item.getProductId(), item.getProductName(),
+                item.getSpec(), item.getUnit(), item.getQuantity(), item.getUnitPrice(), item.getAmount(),
+                item.getRemark());
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? ZERO : value;
+    }
+
+    private record Built(List<SalReturnItem> items, BigDecimal totalQuantity, BigDecimal totalAmount) {
+    }
+}

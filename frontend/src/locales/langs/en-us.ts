@@ -277,6 +277,7 @@ const local: App.I18n.Schema = {
     crm_followup: 'Follow-up Records',
     sales: 'Sales',
     sales_contract: 'Contracts',
+    sales_return: 'Sales Returns',
     approval: 'Approvals',
     approval_center: 'Approval Inbox',
     approval_flow: 'Approval Flows',

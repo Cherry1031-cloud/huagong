@@ -129,6 +129,7 @@ declare module "@elegant-router/types" {
     "purchase_supplier": "/purchase/supplier";
     "sales": "/sales";
     "sales_contract": "/sales/contract";
+    "sales_return": "/sales/return";
     "user-center": "/user-center";
   };
 
@@ -289,6 +290,7 @@ declare module "@elegant-router/types" {
     | "purchase_return"
     | "purchase_supplier"
     | "sales_contract"
+    | "sales_return"
     | "user-center"
   >;
 
