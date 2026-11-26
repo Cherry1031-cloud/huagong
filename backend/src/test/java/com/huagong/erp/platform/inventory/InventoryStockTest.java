@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -161,6 +162,24 @@ class InventoryStockTest {
         assertThat(stock.path("productName").asText()).startsWith("库存测试品_");
         assertThat(stock.path("warehouseName").asText()).isEqualTo("库存测试仓");
         assertThat(stock.path("quantity").decimalValue()).isEqualByComparingTo("12");
+    }
+
+    @Test
+    void blocksDeletingProductOrWarehouseWithStock() throws Exception {
+        String stockInId = createStockIn(new BigDecimal("3"));
+        confirm("/api/v1/inventory/stock-ins", stockInId);
+
+        mvc.perform(delete("/api/v1/inventory/products/" + productId)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0409"));
+
+        mvc.perform(delete("/api/v1/inventory/warehouses/" + warehouseId)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0409"));
+
+        assertThat(stockQuantity()).isEqualByComparingTo("3");
     }
 
     private String createStockIn(BigDecimal quantity) throws Exception {

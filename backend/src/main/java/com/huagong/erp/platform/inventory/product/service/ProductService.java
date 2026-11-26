@@ -8,6 +8,8 @@ import com.huagong.erp.platform.inventory.product.dto.ProductQuery;
 import com.huagong.erp.platform.inventory.product.dto.ProductRequest;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.stock.entity.InvInventory;
+import com.huagong.erp.platform.inventory.stock.mapper.InvInventoryMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,7 @@ import java.math.BigDecimal;
 public class ProductService {
 
     private final InvProductMapper productMapper;
+    private final InvInventoryMapper inventoryMapper;
     private final NumberRuleService numberRuleService;
 
     public PageResult<InvProduct> page(ProductQuery query) {
@@ -63,6 +66,11 @@ public class ProductService {
     @Transactional
     public void delete(Long id) {
         require(id);
+        Long stockRows = inventoryMapper.selectCount(Wrappers.<InvInventory>lambdaQuery()
+                .eq(InvInventory::getProductId, id));
+        if (stockRows != null && stockRows > 0) {
+            throw BizException.conflict("产品已有库存记录，不能删除，请改为停用");
+        }
         productMapper.deleteById(id);
     }
 

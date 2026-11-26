@@ -4,6 +4,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.inventory.stock.entity.InvInventory;
+import com.huagong.erp.platform.inventory.stock.entity.InvStockIn;
+import com.huagong.erp.platform.inventory.stock.entity.InvStockOut;
+import com.huagong.erp.platform.inventory.stock.mapper.InvInventoryMapper;
+import com.huagong.erp.platform.inventory.stock.mapper.InvStockInMapper;
+import com.huagong.erp.platform.inventory.stock.mapper.InvStockOutMapper;
+import com.huagong.erp.platform.inventory.stocktake.entity.InvStocktake;
+import com.huagong.erp.platform.inventory.stocktake.mapper.InvStocktakeMapper;
+import com.huagong.erp.platform.inventory.transfer.entity.InvTransfer;
+import com.huagong.erp.platform.inventory.transfer.mapper.InvTransferMapper;
 import com.huagong.erp.platform.inventory.warehouse.dto.WarehouseQuery;
 import com.huagong.erp.platform.inventory.warehouse.dto.WarehouseRequest;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
@@ -18,6 +28,11 @@ import org.springframework.util.StringUtils;
 public class WarehouseService {
 
     private final InvWarehouseMapper warehouseMapper;
+    private final InvInventoryMapper inventoryMapper;
+    private final InvStockInMapper stockInMapper;
+    private final InvStockOutMapper stockOutMapper;
+    private final InvTransferMapper transferMapper;
+    private final InvStocktakeMapper stocktakeMapper;
 
     public PageResult<InvWarehouse> page(WarehouseQuery query) {
         var wrapper = Wrappers.<InvWarehouse>lambdaQuery();
@@ -54,7 +69,29 @@ public class WarehouseService {
     @Transactional
     public void delete(Long id) {
         require(id);
+        Long stockRows = inventoryMapper.selectCount(Wrappers.<InvInventory>lambdaQuery()
+                .eq(InvInventory::getWarehouseId, id));
+        if (stockRows != null && stockRows > 0) {
+            throw BizException.conflict("仓库已有库存记录，不能删除，请改为停用");
+        }
+        long documents = count(stockInMapper.selectCount(Wrappers.<InvStockIn>lambdaQuery()
+                .eq(InvStockIn::getWarehouseId, id)))
+                + count(stockOutMapper.selectCount(Wrappers.<InvStockOut>lambdaQuery()
+                .eq(InvStockOut::getWarehouseId, id)))
+                + count(transferMapper.selectCount(Wrappers.<InvTransfer>lambdaQuery()
+                .eq(InvTransfer::getFromWarehouseId, id)
+                .or()
+                .eq(InvTransfer::getToWarehouseId, id)))
+                + count(stocktakeMapper.selectCount(Wrappers.<InvStocktake>lambdaQuery()
+                .eq(InvStocktake::getWarehouseId, id)));
+        if (documents > 0) {
+            throw BizException.conflict("仓库已有业务单据，不能删除，请改为停用");
+        }
         warehouseMapper.deleteById(id);
+    }
+
+    private long count(Long value) {
+        return value == null ? 0 : value;
     }
 
     private InvWarehouse require(Long id) {
