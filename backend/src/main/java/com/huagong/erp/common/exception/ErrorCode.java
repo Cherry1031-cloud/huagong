@@ -1,0 +1,31 @@
+package com.huagong.erp.common.exception;
+
+import lombok.Getter;
+
+/**
+ * Application error codes. The success code is "0000" to match the
+ * Soybean Admin request wrapper (VITE_SERVICE_SUCCESS_CODE).
+ */
+@Getter
+public enum ErrorCode {
+
+    SUCCESS("0000", "成功", 200),
+    BAD_REQUEST("A0400", "请求参数不合法", 400),
+    UNAUTHORIZED("A0401", "未登录或登录已过期", 401),
+    TOKEN_EXPIRED("9999", "登录已过期", 401),
+    FORBIDDEN("A0403", "没有权限", 403),
+    NOT_FOUND("A0404", "资源不存在", 404),
+    METHOD_NOT_ALLOWED("A0405", "请求方法不支持", 405),
+    CONFLICT("A0409", "数据冲突，请刷新后重试", 409),
+    INTERNAL_ERROR("B0500", "系统繁忙，请稍后重试", 500);
+
+    private final String code;
+    private final String message;
+    private final int httpStatus;
+
+    ErrorCode(String code, String message, int httpStatus) {
+        this.code = code;
+        this.message = message;
+        this.httpStatus = httpStatus;
+    }
+}
