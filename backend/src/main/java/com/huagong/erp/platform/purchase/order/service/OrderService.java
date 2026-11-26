@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.finance.payable.service.PayableService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
@@ -24,6 +26,7 @@ import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
 import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -40,6 +43,7 @@ public class OrderService {
 
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
     public static final String RECEIVED = "RECEIVED";
     public static final String CANCELLED = "CANCELLED";
 
@@ -50,6 +54,7 @@ public class OrderService {
     private final NumberRuleService numberRuleService;
     private final StockInService stockInService;
     private final PayableService payableService;
+    private final ApprovalService approvalService;
 
     public PageResult<OrderView> page(OrderQuery query) {
         var wrapper = Wrappers.<PurOrder>lambdaQuery();
@@ -127,13 +132,34 @@ public class OrderService {
         if (!DRAFT.equals(order.getStatus())) {
             throw BizException.conflict("只有草稿采购订单可以确认");
         }
-        order.setStatus(CONFIRMED);
+        Long approvalId = approvalService.start("PURCHASE_ORDER", order.getId(), order.getCode(),
+                "采购订单审批：" + order.getCode(), order.getTotalAmount(), null);
+        order.setStatus(approvalId == null ? CONFIRMED : PENDING_APPROVAL);
+        orderMapper.updateById(order);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"PURCHASE_ORDER".equals(event.bizType())) {
+            return;
+        }
+        PurOrder order = orderMapper.selectById(event.bizId());
+        if (order == null || !PENDING_APPROVAL.equals(order.getStatus())) {
+            return;
+        }
+        order.setStatus(event.approved() ? CONFIRMED : DRAFT);
+        if (!event.approved() && event.comment() != null) {
+            order.setRemark(event.comment());
+        }
         orderMapper.updateById(order);
     }
 
     @Transactional
     public void cancel(Long id) {
         PurOrder order = require(id);
+        if (PENDING_APPROVAL.equals(order.getStatus())) {
+            throw BizException.conflict("审批中的采购订单不能取消");
+        }
         if (RECEIVED.equals(order.getStatus()) || CANCELLED.equals(order.getStatus())) {
             throw BizException.conflict("当前状态不能取消");
         }

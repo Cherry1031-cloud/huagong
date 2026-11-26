@@ -206,7 +206,7 @@ async function submitPay() {
   });
   paying.value = false;
   if (res.error) return;
-  message.success('付款登记成功');
+  message.success(res.data?.status === 'PENDING_APPROVAL' ? '已提交付款审批，通过后自动付款' : '付款登记成功');
   showPay.value = false;
   await load();
 }

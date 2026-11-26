@@ -52,6 +52,8 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  approval:
+    enabled: ${APPROVAL_ENABLED:true}
   jwt:
     # Change in production via the JWT_SECRET env var (minimum 32 bytes).
     secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}

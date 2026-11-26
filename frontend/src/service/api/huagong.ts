@@ -1359,7 +1359,7 @@ export function fetchPayablePayments(id: string) {
 }
 
 export function payPayable(id: string, data: PayablePaymentPayload) {
-  return request<void>({ url: `/finance/payables/${id}/payments`, method: 'post', data });
+  return request<PaymentResult>({ url: `/finance/payables/${id}/payments`, method: 'post', data });
 }
 
 export interface CommissionRule {
@@ -1690,4 +1690,107 @@ export function payrollExportUrl(params: { period?: string; status?: string | nu
 
 export function fetchPayroll(id: string) {
   return request<PayrollView>({ url: `/performance/payrolls/${id}`, method: 'get' });
+}
+
+export interface FlowStepView {
+  id: string;
+  stepNo: number;
+  roleCode: string;
+  roleName: string | null;
+}
+
+export interface FlowView {
+  id: string;
+  bizType: string;
+  name: string;
+  minAmount: number;
+  enabled: number;
+  remark: string | null;
+  createdAt: string;
+  steps: FlowStepView[];
+}
+
+export interface FlowStepPayload {
+  roleCode: string;
+}
+
+export interface FlowPayload {
+  bizType: string;
+  name: string;
+  minAmount: number;
+  enabled: number;
+  remark?: string | null;
+  steps: FlowStepPayload[];
+}
+
+export function fetchFlowPage(params: { current: number; size: number }) {
+  return request<PageResult<FlowView>>({ url: '/approval-flows', method: 'get', params });
+}
+
+export function createFlow(data: FlowPayload) {
+  return request<string>({ url: '/approval-flows', method: 'post', data });
+}
+
+export function updateFlow(id: string, data: FlowPayload) {
+  return request<void>({ url: `/approval-flows/${id}`, method: 'put', data });
+}
+
+export function deleteFlow(id: string) {
+  return request<void>({ url: `/approval-flows/${id}`, method: 'delete' });
+}
+
+export interface ApprovalTaskView {
+  id: string;
+  stepNo: number;
+  roleCode: string;
+  status: string;
+  approverId: string | null;
+  approverName: string | null;
+  comment: string | null;
+  actedAt: string | null;
+}
+
+export interface ApprovalInstanceView {
+  id: string;
+  bizType: string;
+  bizId: string;
+  bizNo: string | null;
+  title: string;
+  amount: number;
+  applicantId: string | null;
+  applicantName: string | null;
+  status: string;
+  currentStep: number;
+  totalSteps: number;
+  createdAt: string;
+  completedAt: string | null;
+  canApprove: boolean;
+  tasks: ApprovalTaskView[];
+}
+
+export function fetchApprovalPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  bizType?: string;
+  status?: string;
+}) {
+  return request<PageResult<ApprovalInstanceView>>({ url: '/approvals', method: 'get', params });
+}
+
+export function fetchApproval(id: string) {
+  return request<ApprovalInstanceView>({ url: `/approvals/${id}`, method: 'get' });
+}
+
+export function approveApproval(id: string, comment?: string | null) {
+  return request<void>({ url: `/approvals/${id}/approve`, method: 'post', data: { comment } });
+}
+
+export function rejectApproval(id: string, comment?: string | null) {
+  return request<void>({ url: `/approvals/${id}/reject`, method: 'post', data: { comment } });
+}
+
+export interface PaymentResult {
+  status: string;
+  approvalId: string | null;
 }

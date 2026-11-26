@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.approval.entity.SysApprovalInstance;
+import com.huagong.erp.platform.approval.mapper.SysApprovalInstanceMapper;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
 import com.huagong.erp.platform.inventory.batch.mapper.InvStockBatchMapper;
@@ -51,6 +53,7 @@ public class NotificationService {
     public static final String TYPE_BATCH_EXPIRING = "BATCH_EXPIRING";
     public static final String TYPE_LOW_STOCK = "LOW_STOCK";
     public static final String TYPE_PURCHASE_PENDING = "PURCHASE_PENDING_RECEIPT";
+    public static final String TYPE_APPROVAL_PENDING = "APPROVAL_PENDING";
 
     private final SysNotificationMapper notificationMapper;
     private final SalPaymentPlanMapper planMapper;
@@ -62,6 +65,7 @@ public class NotificationService {
     private final InvInventoryMapper inventoryMapper;
     private final PurOrderMapper purchaseOrderMapper;
     private final PurSupplierMapper supplierMapper;
+    private final SysApprovalInstanceMapper approvalInstanceMapper;
 
     @Transactional
     public PageResult<NotificationView> page(NotificationQuery query) {
@@ -116,6 +120,7 @@ public class NotificationService {
         refreshBatchExpiring(today);
         refreshLowStock();
         refreshPurchasePending(today);
+        refreshApprovalPending();
     }
 
     private void refreshReceivableOverdue(LocalDate today) {
@@ -264,6 +269,20 @@ public class NotificationService {
                     + "，预计到货 " + order.getExpectedDate()
                     + "，金额 " + money(order.getTotalAmount()) + " 元，尚未入库";
             upsert(TYPE_PURCHASE_PENDING, order.getId(), "PURCHASE", title, content, "WARNING");
+        }
+    }
+
+    private void refreshApprovalPending() {
+        List<SysApprovalInstance> instances = approvalInstanceMapper.selectList(
+                Wrappers.<SysApprovalInstance>lambdaQuery()
+                        .eq(SysApprovalInstance::getStatus, "PENDING")
+                        .orderByDesc(SysApprovalInstance::getCreatedAt)
+                        .last("limit 200"));
+        for (SysApprovalInstance instance : instances) {
+            String content = "金额 " + money(instance.getAmount()) + " 元，第 "
+                    + instance.getCurrentStep() + "/" + instance.getTotalSteps() + " 步待审批";
+            upsert(TYPE_APPROVAL_PENDING, instance.getId(), "APPROVAL",
+                    "待审批：" + instance.getTitle(), content, "WARNING");
         }
     }
 

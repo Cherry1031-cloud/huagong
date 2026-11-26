@@ -8,6 +8,7 @@ import com.huagong.erp.platform.finance.payable.dto.PayableQuery;
 import com.huagong.erp.platform.finance.payable.dto.PayableView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRecordView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRequest;
+import com.huagong.erp.platform.finance.payable.dto.PaymentResult;
 import com.huagong.erp.platform.finance.payable.service.PayableService;
 import com.huagong.erp.platform.export.service.ExportService;
 import jakarta.validation.Valid;
@@ -52,8 +53,7 @@ public class PayableController {
     @PostMapping("/{id}/payments")
     @AuditLog(module = "payable", action = "pay")
     @RequiresPermission("fin:payable:pay")
-    public Result<Void> pay(@PathVariable Long id, @Valid @RequestBody PaymentRequest request) {
-        payableService.pay(id, request);
-        return Result.success();
+    public Result<PaymentResult> pay(@PathVariable Long id, @Valid @RequestBody PaymentRequest request) {
+        return Result.success(payableService.pay(id, request));
     }
 }

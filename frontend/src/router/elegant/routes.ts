@@ -85,6 +85,35 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'approval',
+    path: '/approval',
+    component: 'layout.base',
+    meta: {
+      title: 'approval',
+      i18nKey: 'route.approval'
+    },
+    children: [
+      {
+        name: 'approval_center',
+        path: '/approval/center',
+        component: 'view.approval_center',
+        meta: {
+          title: 'approval_center',
+          i18nKey: 'route.approval_center'
+        }
+      },
+      {
+        name: 'approval_flow',
+        path: '/approval/flow',
+        component: 'view.approval_flow',
+        meta: {
+          title: 'approval_flow',
+          i18nKey: 'route.approval_flow'
+        }
+      }
+    ]
+  },
+  {
     name: 'crm',
     path: '/crm',
     component: 'layout.base',

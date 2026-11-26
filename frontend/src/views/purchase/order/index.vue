@@ -38,6 +38,7 @@ function openPrint(row: OrderView) {
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
   CONFIRMED: '已确认',
+  PENDING_APPROVAL: '待审批',
   RECEIVED: '已入库',
   CANCELLED: '已取消'
 };
@@ -45,6 +46,7 @@ const statusLabels: Record<string, string> = {
 const statusTypes: Record<string, 'default' | 'warning' | 'success' | 'error'> = {
   DRAFT: 'default',
   CONFIRMED: 'warning',
+  PENDING_APPROVAL: 'warning',
   RECEIVED: 'success',
   CANCELLED: 'error'
 };

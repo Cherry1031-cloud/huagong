@@ -31,7 +31,8 @@ const routeMap: Record<string, string> = {
   RECEIVABLE: '/finance/receivable',
   BATCH: '/inventory/batch',
   PRODUCT: '/inventory/stock',
-  PURCHASE: '/purchase/order'
+  PURCHASE: '/purchase/order',
+  APPROVAL: '/approval/center'
 };
 
 function levelType(level: string) {

@@ -1,0 +1,162 @@
+package com.huagong.erp.platform.approval.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageParam;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.approval.dto.FlowRequest;
+import com.huagong.erp.platform.approval.dto.FlowStepRequest;
+import com.huagong.erp.platform.approval.dto.FlowStepView;
+import com.huagong.erp.platform.approval.dto.FlowView;
+import com.huagong.erp.platform.approval.entity.SysApprovalFlow;
+import com.huagong.erp.platform.approval.entity.SysApprovalFlowStep;
+import com.huagong.erp.platform.approval.mapper.SysApprovalFlowMapper;
+import com.huagong.erp.platform.approval.mapper.SysApprovalFlowStepMapper;
+import com.huagong.erp.platform.role.entity.SysRole;
+import com.huagong.erp.platform.role.mapper.SysRoleMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ApprovalFlowService {
+
+    private static final Set<String> BIZ_TYPES = Set.of("PURCHASE_ORDER", "PAYABLE_PAYMENT");
+
+    private final SysApprovalFlowMapper flowMapper;
+    private final SysApprovalFlowStepMapper stepMapper;
+    private final SysRoleMapper roleMapper;
+
+    public PageResult<FlowView> page(PageParam query) {
+        var wrapper = Wrappers.<SysApprovalFlow>lambdaQuery().orderByDesc(SysApprovalFlow::getCreatedAt);
+        Page<SysApprovalFlow> page = flowMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public FlowView get(Long id) {
+        return toView(require(id));
+    }
+
+    @Transactional
+    public Long create(FlowRequest request) {
+        validate(request);
+        SysApprovalFlow flow = new SysApprovalFlow();
+        apply(flow, request);
+        flowMapper.insert(flow);
+        saveSteps(flow.getId(), request.steps());
+        return flow.getId();
+    }
+
+    @Transactional
+    public void update(Long id, FlowRequest request) {
+        SysApprovalFlow flow = require(id);
+        validate(request);
+        apply(flow, request);
+        flowMapper.updateById(flow);
+        stepMapper.delete(Wrappers.<SysApprovalFlowStep>lambdaQuery()
+                .eq(SysApprovalFlowStep::getFlowId, id));
+        saveSteps(id, request.steps());
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        require(id);
+        flowMapper.deleteById(id);
+        stepMapper.delete(Wrappers.<SysApprovalFlowStep>lambdaQuery()
+                .eq(SysApprovalFlowStep::getFlowId, id));
+    }
+
+    private void validate(FlowRequest request) {
+        if (!BIZ_TYPES.contains(request.bizType())) {
+            throw BizException.badRequest("不支持的业务类型");
+        }
+        for (FlowStepRequest step : request.steps()) {
+            Long count = roleMapper.selectCount(Wrappers.<SysRole>lambdaQuery()
+                    .eq(SysRole::getCode, step.roleCode()));
+            if (count == null || count == 0) {
+                throw BizException.badRequest("审批角色不存在：" + step.roleCode());
+            }
+        }
+    }
+
+    private SysApprovalFlow require(Long id) {
+        SysApprovalFlow flow = flowMapper.selectById(id);
+        if (flow == null) {
+            throw BizException.notFound("审批流程不存在");
+        }
+        return flow;
+    }
+
+    private void apply(SysApprovalFlow flow, FlowRequest request) {
+        flow.setBizType(request.bizType());
+        flow.setName(request.name());
+        flow.setMinAmount(request.minAmount() == null ? BigDecimal.ZERO : request.minAmount());
+        flow.setEnabled(request.enabled() == null ? 1 : request.enabled());
+        flow.setRemark(request.remark());
+    }
+
+    private void saveSteps(Long flowId, List<FlowStepRequest> steps) {
+        int stepNo = 1;
+        for (FlowStepRequest request : steps) {
+            SysApprovalFlowStep step = new SysApprovalFlowStep();
+            step.setFlowId(flowId);
+            step.setStepNo(stepNo++);
+            step.setRoleCode(request.roleCode());
+            stepMapper.insert(step);
+        }
+    }
+
+    private List<FlowView> toViews(List<SysApprovalFlow> flows) {
+        if (flows.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> flowIds = flows.stream().map(SysApprovalFlow::getId).collect(Collectors.toSet());
+        List<SysApprovalFlowStep> steps = stepMapper.selectList(Wrappers.<SysApprovalFlowStep>lambdaQuery()
+                .in(SysApprovalFlowStep::getFlowId, flowIds)
+                .orderByAsc(SysApprovalFlowStep::getStepNo));
+        Map<Long, List<SysApprovalFlowStep>> byFlow = steps.stream()
+                .collect(Collectors.groupingBy(SysApprovalFlowStep::getFlowId));
+        Map<String, String> roleNames = roleNames(steps.stream().map(SysApprovalFlowStep::getRoleCode).toList());
+        return flows.stream().map(flow -> {
+            List<FlowStepView> views = new ArrayList<>();
+            for (SysApprovalFlowStep step : byFlow.getOrDefault(flow.getId(), List.of())) {
+                views.add(new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
+                        roleNames.get(step.getRoleCode())));
+            }
+            return new FlowView(flow.getId(), flow.getBizType(), flow.getName(), flow.getMinAmount(),
+                    flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
+        }).toList();
+    }
+
+    private FlowView toView(SysApprovalFlow flow) {
+        List<SysApprovalFlowStep> steps = stepMapper.selectList(Wrappers.<SysApprovalFlowStep>lambdaQuery()
+                .eq(SysApprovalFlowStep::getFlowId, flow.getId())
+                .orderByAsc(SysApprovalFlowStep::getStepNo));
+        Map<String, String> roleNames = roleNames(steps.stream().map(SysApprovalFlowStep::getRoleCode).toList());
+        List<FlowStepView> views = steps.stream()
+                .map(step -> new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
+                        roleNames.get(step.getRoleCode())))
+                .toList();
+        return new FlowView(flow.getId(), flow.getBizType(), flow.getName(), flow.getMinAmount(),
+                flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
+    }
+
+    private Map<String, String> roleNames(List<String> roleCodes) {
+        Set<String> codes = roleCodes.stream().filter(Objects::nonNull).collect(Collectors.toSet());
+        if (codes.isEmpty()) {
+            return Map.of();
+        }
+        return roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().in(SysRole::getCode, codes))
+                .stream().collect(Collectors.toMap(SysRole::getCode, SysRole::getName));
+    }
+}

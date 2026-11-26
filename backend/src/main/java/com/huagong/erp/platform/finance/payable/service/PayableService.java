@@ -3,7 +3,12 @@ package com.huagong.erp.platform.finance.payable.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
+import com.huagong.erp.platform.finance.payable.dto.PaymentResult;
 import com.huagong.erp.platform.finance.payable.dto.PayableQuery;
 import com.huagong.erp.platform.finance.payable.dto.PayableView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRecordView;
@@ -16,6 +21,7 @@ import com.huagong.erp.platform.purchase.order.entity.PurOrder;
 import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -42,6 +48,8 @@ public class PayableService {
     private final FinPayableMapper payableMapper;
     private final FinPaymentRecordMapper recordMapper;
     private final PurSupplierMapper supplierMapper;
+    private final ApprovalService approvalService;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public void createForOrder(PurOrder order) {
@@ -108,8 +116,43 @@ public class PayableService {
     }
 
     @Transactional
-    public void pay(Long id, PaymentRequest request) {
+    public PaymentResult pay(Long id, PaymentRequest request) {
         FinPayable payable = require(id);
+        validatePayment(payable, request);
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(request);
+        } catch (JsonProcessingException e) {
+            throw BizException.badRequest("付款参数序列化失败");
+        }
+        Long approvalId = approvalService.start("PAYABLE_PAYMENT", payable.getId(), payable.getOrderCode(),
+                "付款审批：" + payable.getOrderCode(), request.amount(), payload);
+        if (approvalId != null) {
+            return new PaymentResult("PENDING_APPROVAL", approvalId);
+        }
+        executePay(payable, request);
+        return new PaymentResult("PAID", null);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"PAYABLE_PAYMENT".equals(event.bizType()) || !event.approved()) {
+            return;
+        }
+        FinPayable payable = payableMapper.selectById(event.bizId());
+        if (payable == null) {
+            throw BizException.notFound("应付账款不存在");
+        }
+        PaymentRequest request;
+        try {
+            request = objectMapper.readValue(event.payload(), PaymentRequest.class);
+        } catch (JsonProcessingException e) {
+            throw BizException.badRequest("审批付款参数解析失败");
+        }
+        executePay(payable, request);
+    }
+
+    private void validatePayment(FinPayable payable, PaymentRequest request) {
         if (PAID.equals(payable.getStatus())) {
             throw BizException.conflict("该应付账款已付清");
         }
@@ -119,9 +162,15 @@ public class PayableService {
         if (request.amount().compareTo(outstanding) > 0) {
             throw BizException.badRequest("付款金额超过未付金额");
         }
+    }
+
+    private void executePay(FinPayable payable, PaymentRequest request) {
+        validatePayment(payable, request);
+        BigDecimal total = payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount();
+        BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
 
         FinPaymentRecord record = new FinPaymentRecord();
-        record.setPayableId(id);
+        record.setPayableId(payable.getId());
         record.setAmount(request.amount());
         record.setPayDate(request.payDate() == null ? LocalDate.now() : request.payDate());
         record.setMethod(StringUtils.hasText(request.method()) ? request.method() : "BANK");
