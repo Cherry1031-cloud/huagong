@@ -1012,6 +1012,24 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'sales_price-policy',
+        path: '/sales/price-policy',
+        component: 'view.sales_price-policy',
+        meta: {
+          title: 'sales_price-policy',
+          i18nKey: 'route.sales_price-policy'
+        }
+      },
+      {
+        name: 'sales_quotation',
+        path: '/sales/quotation',
+        component: 'view.sales_quotation',
+        meta: {
+          title: 'sales_quotation',
+          i18nKey: 'route.sales_quotation'
+        }
+      },
+      {
         name: 'sales_return',
         path: '/sales/return',
         component: 'view.sales_return',

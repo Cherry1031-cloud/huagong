@@ -2037,3 +2037,190 @@ export function deleteSalesReturn(id: string) {
 export function confirmSalesReturn(id: string) {
   return request<void>({ url: `/sales/returns/${id}/confirm`, method: 'post' });
 }
+
+export interface QuotationItemPayload {
+  productId?: string | null;
+  productName: string;
+  spec?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unitPrice: number;
+  taxRate?: number;
+  discountRate?: number;
+  costPrice?: number;
+  remark?: string | null;
+}
+
+export interface QuotationPayload {
+  customerId: string;
+  title: string;
+  validUntil?: string | null;
+  currency?: string;
+  taxRate?: number;
+  discountAmount?: number;
+  freightAmount?: number;
+  paymentTerms?: string | null;
+  deliveryAddress?: string | null;
+  remark?: string | null;
+  items: QuotationItemPayload[];
+}
+
+export interface QuotationItemView {
+  id: string;
+  lineNo: number;
+  productId: string | null;
+  productName: string;
+  spec: string | null;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  discountRate: number;
+  amountInclTax: number;
+  amountExclTax: number;
+  taxAmount: number;
+  costPrice: number;
+  costAmount: number;
+  remark: string | null;
+}
+
+export interface QuotationView {
+  id: string;
+  code: string;
+  customerId: string;
+  customerName: string | null;
+  title: string;
+  status: string;
+  validUntil: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  currency: string;
+  taxRate: number;
+  amountExclTax: number;
+  taxAmount: number;
+  amountInclTax: number;
+  discountAmount: number;
+  freightAmount: number;
+  totalAmount: number;
+  costAmount: number;
+  grossProfit: number;
+  paymentTerms: string | null;
+  deliveryAddress: string | null;
+  remark: string | null;
+  contractId: string | null;
+  contractCode: string | null;
+  convertedAt: string | null;
+  createdAt: string;
+  items: QuotationItemView[];
+}
+
+export function fetchQuotationPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  status?: string;
+  customerId?: string;
+}) {
+  return request<PageResult<QuotationView>>({ url: '/sales/quotations', method: 'get', params });
+}
+
+export function fetchQuotation(id: string) {
+  return request<QuotationView>({ url: `/sales/quotations/${id}`, method: 'get' });
+}
+
+export function createQuotation(data: QuotationPayload) {
+  return request<string>({ url: '/sales/quotations', method: 'post', data });
+}
+
+export function updateQuotation(id: string, data: QuotationPayload) {
+  return request<void>({ url: `/sales/quotations/${id}`, method: 'put', data });
+}
+
+export function deleteQuotation(id: string) {
+  return request<void>({ url: `/sales/quotations/${id}`, method: 'delete' });
+}
+
+export function sendQuotation(id: string) {
+  return request<void>({ url: `/sales/quotations/${id}/send`, method: 'post' });
+}
+
+export function acceptQuotation(id: string) {
+  return request<void>({ url: `/sales/quotations/${id}/accept`, method: 'post' });
+}
+
+export function rejectQuotation(id: string) {
+  return request<void>({ url: `/sales/quotations/${id}/reject`, method: 'post' });
+}
+
+export function convertQuotation(id: string) {
+  return request<string>({ url: `/sales/quotations/${id}/convert`, method: 'post' });
+}
+
+export interface PricePolicyPayload {
+  name: string;
+  customerId?: string | null;
+  productId?: string | null;
+  discountRate: number;
+  minQuantity?: number;
+  priority?: number;
+  startDate?: string | null;
+  endDate?: string | null;
+  status?: number;
+  remark?: string | null;
+}
+
+export interface PricePolicyView {
+  id: string;
+  name: string;
+  customerId: string | null;
+  customerName: string | null;
+  productId: string | null;
+  productName: string | null;
+  discountRate: number;
+  minQuantity: number;
+  priority: number;
+  startDate: string | null;
+  endDate: string | null;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface PriceMatchView {
+  policyId: string | null;
+  policyName: string | null;
+  productId: string;
+  productName: string;
+  listPrice: number;
+  discountRate: number;
+  finalPrice: number;
+}
+
+export function fetchPricePolicyPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  status?: number | null;
+  customerId?: string;
+  productId?: string;
+}) {
+  return request<PageResult<PricePolicyView>>({ url: '/sales/price-policies', method: 'get', params });
+}
+
+export function createPricePolicy(data: PricePolicyPayload) {
+  return request<string>({ url: '/sales/price-policies', method: 'post', data });
+}
+
+export function updatePricePolicy(id: string, data: PricePolicyPayload) {
+  return request<void>({ url: `/sales/price-policies/${id}`, method: 'put', data });
+}
+
+export function deletePricePolicy(id: string) {
+  return request<void>({ url: `/sales/price-policies/${id}`, method: 'delete' });
+}
+
+export function matchPricePolicy(params: { customerId?: string; productId: string; quantity?: number }) {
+  return request<PriceMatchView>({ url: '/sales/price-policies/match', method: 'get', params });
+}

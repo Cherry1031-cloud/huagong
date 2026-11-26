@@ -274,6 +274,8 @@ const local: App.I18n.Schema = {
     sales: '销售管理',
     sales_contract: '合同列表',
     sales_return: '销售退货',
+    sales_quotation: '销售报价',
+    'sales_price-policy': '价格策略',
     approval: '审批中心',
     approval_center: '待办审批',
     approval_flow: '审批流程',

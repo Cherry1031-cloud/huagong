@@ -89,6 +89,8 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   purchase_return: () => import("@/views/purchase/return/index.vue"),
   purchase_supplier: () => import("@/views/purchase/supplier/index.vue"),
   sales_contract: () => import("@/views/sales/contract/index.vue"),
+  "sales_price-policy": () => import("@/views/sales/price-policy/index.vue"),
+  sales_quotation: () => import("@/views/sales/quotation/index.vue"),
   sales_return: () => import("@/views/sales/return/index.vue"),
   "user-center": () => import("@/views/user-center/index.vue"),
 };

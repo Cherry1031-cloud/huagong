@@ -278,6 +278,8 @@ const local: App.I18n.Schema = {
     sales: 'Sales',
     sales_contract: 'Contracts',
     sales_return: 'Sales Returns',
+    sales_quotation: 'Quotations',
+    'sales_price-policy': 'Price Policies',
     approval: 'Approvals',
     approval_center: 'Approval Inbox',
     approval_flow: 'Approval Flows',
