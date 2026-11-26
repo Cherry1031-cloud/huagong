@@ -301,6 +301,24 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'inventory_stocktake',
+        path: '/inventory/stocktake',
+        component: 'view.inventory_stocktake',
+        meta: {
+          title: 'inventory_stocktake',
+          i18nKey: 'route.inventory_stocktake'
+        }
+      },
+      {
+        name: 'inventory_transfer',
+        path: '/inventory/transfer',
+        component: 'view.inventory_transfer',
+        meta: {
+          title: 'inventory_transfer',
+          i18nKey: 'route.inventory_transfer'
+        }
+      },
+      {
         name: 'inventory_warehouse',
         path: '/inventory/warehouse',
         component: 'view.inventory_warehouse',

@@ -35,6 +35,19 @@ public interface InvInventoryMapper extends BaseMapper<InvInventory> {
                  @Param("warehouseId") Long warehouseId,
                  @Param("quantity") BigDecimal quantity);
 
+    @Update("""
+            update inv_inventory
+            set quantity = quantity + #{delta}
+            where tenant_id = 1
+              and product_id = #{productId}
+              and warehouse_id = #{warehouseId}
+              and quantity = #{bookQty}
+            """)
+    int adjust(@Param("productId") Long productId,
+               @Param("warehouseId") Long warehouseId,
+               @Param("delta") BigDecimal delta,
+               @Param("bookQty") BigDecimal bookQty);
+
     @Select("""
             select * from inv_inventory
             where tenant_id = 1 and product_id = #{productId} and warehouse_id = #{warehouseId}

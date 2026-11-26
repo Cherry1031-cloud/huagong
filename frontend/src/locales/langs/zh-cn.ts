@@ -278,6 +278,8 @@ const local: App.I18n.Schema = {
     inventory_stockin: '入库单',
     inventory_stockout: '出库单',
     inventory_stock: '库存查询',
+    inventory_transfer: '调拨单',
+    inventory_stocktake: '盘点单',
     inventory_warehouse: '仓库管理',
     'multi-menu': '多级菜单',
     'multi-menu_first': '菜单一',

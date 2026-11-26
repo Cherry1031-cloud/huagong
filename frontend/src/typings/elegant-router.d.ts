@@ -59,6 +59,8 @@ declare module "@elegant-router/types" {
     "inventory_stock": "/inventory/stock";
     "inventory_stockin": "/inventory/stockin";
     "inventory_stockout": "/inventory/stockout";
+    "inventory_stocktake": "/inventory/stocktake";
+    "inventory_transfer": "/inventory/transfer";
     "inventory_warehouse": "/inventory/warehouse";
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?";
     "manage": "/manage";
@@ -214,6 +216,8 @@ declare module "@elegant-router/types" {
     | "inventory_stock"
     | "inventory_stockin"
     | "inventory_stockout"
+    | "inventory_stocktake"
+    | "inventory_transfer"
     | "inventory_warehouse"
     | "manage_audit"
     | "manage_dept"

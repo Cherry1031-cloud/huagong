@@ -282,6 +282,8 @@ const local: App.I18n.Schema = {
     inventory_stockin: 'Stock In',
     inventory_stockout: 'Stock Out',
     inventory_stock: 'Stock Balance',
+    inventory_transfer: 'Transfers',
+    inventory_stocktake: 'Stocktakes',
     inventory_warehouse: 'Warehouses',
     'multi-menu': 'Multi Menu',
     'multi-menu_first': 'Menu One',

@@ -40,6 +40,28 @@ public class StockLedgerService {
         record(productId, warehouseId, bizType, bizId, bizNo, "OUT", quantity, before, after, unitPrice);
     }
 
+    /**
+     * 盘点调整：仅当当前库存仍等于账面数量时生效，否则视为库存已变化。
+     */
+    public void adjust(Long productId, Long warehouseId, BigDecimal delta, BigDecimal unitPrice,
+                       String bizType, Long bizId, String bizNo, BigDecimal bookQty) {
+        if (delta == null || delta.signum() == 0) {
+            return;
+        }
+        int updated = inventoryMapper.adjust(productId, warehouseId, delta, bookQty);
+        if (updated == 0) {
+            InvInventory existing = inventoryMapper.selectByProductWarehouse(productId, warehouseId);
+            if (existing == null && bookQty.signum() == 0 && delta.signum() > 0) {
+                inventoryMapper.increase(IdWorker.getId(), productId, warehouseId, delta);
+            } else {
+                throw BizException.conflict("库存已发生变化，请重新盘点");
+            }
+        }
+        BigDecimal after = bookQty.add(delta);
+        record(productId, warehouseId, bizType, bizId, bizNo,
+                delta.signum() > 0 ? "IN" : "OUT", delta.abs(), bookQty, after, unitPrice);
+    }
+
     private void record(Long productId, Long warehouseId, String bizType, Long bizId, String bizNo,
                         String direction, BigDecimal quantity, BigDecimal before, BigDecimal after,
                         BigDecimal unitPrice) {

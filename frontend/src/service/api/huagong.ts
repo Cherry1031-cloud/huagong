@@ -970,3 +970,148 @@ export function fetchInventoryPage(params: InventoryQueryParams) {
 export function fetchInventoryTransactions(params: InventoryQueryParams) {
   return request<PageResult<InventoryTransactionView>>({ url: '/inventory/transactions', method: 'get', params });
 }
+
+export interface TransferItemPayload {
+  productId: string;
+  quantity: number;
+  unitPrice?: number | null;
+  remark?: string | null;
+}
+
+export interface TransferPayload {
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  bizDate?: string | null;
+  remark?: string | null;
+  items: TransferItemPayload[];
+}
+
+export interface TransferItemView {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  remark: string | null;
+}
+
+export interface TransferView {
+  id: string;
+  code: string;
+  fromWarehouseId: string;
+  fromWarehouseName: string | null;
+  toWarehouseId: string;
+  toWarehouseName: string | null;
+  bizDate: string | null;
+  status: string;
+  totalQuantity: number;
+  totalAmount: number;
+  remark: string | null;
+  createdAt: string;
+  items: TransferItemView[];
+}
+
+export interface TransferQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  warehouseId?: string;
+  status?: string;
+}
+
+export function fetchTransferPage(params: TransferQueryParams) {
+  return request<PageResult<TransferView>>({ url: '/inventory/transfers', method: 'get', params });
+}
+
+export function fetchTransfer(id: string) {
+  return request<TransferView>({ url: `/inventory/transfers/${id}`, method: 'get' });
+}
+
+export function createTransfer(data: TransferPayload) {
+  return request<string>({ url: '/inventory/transfers', method: 'post', data });
+}
+
+export function updateTransfer(id: string, data: TransferPayload) {
+  return request<void>({ url: `/inventory/transfers/${id}`, method: 'put', data });
+}
+
+export function deleteTransfer(id: string) {
+  return request<void>({ url: `/inventory/transfers/${id}`, method: 'delete' });
+}
+
+export function confirmTransfer(id: string) {
+  return request<void>({ url: `/inventory/transfers/${id}/confirm`, method: 'post' });
+}
+
+export interface StocktakeItemPayload {
+  productId: string;
+  actualQty: number;
+  remark?: string | null;
+}
+
+export interface StocktakePayload {
+  warehouseId: string;
+  bizDate?: string | null;
+  remark?: string | null;
+  items?: StocktakeItemPayload[];
+}
+
+export interface StocktakeItemView {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string | null;
+  bookQty: number;
+  actualQty: number;
+  diffQty: number;
+  unitPrice: number;
+  remark: string | null;
+}
+
+export interface StocktakeView {
+  id: string;
+  code: string;
+  warehouseId: string;
+  warehouseName: string | null;
+  bizDate: string | null;
+  status: string;
+  totalQuantity: number;
+  diffQuantity: number;
+  remark: string | null;
+  createdAt: string;
+  items: StocktakeItemView[];
+}
+
+export interface StocktakeQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  warehouseId?: string;
+  status?: string;
+}
+
+export function fetchStocktakePage(params: StocktakeQueryParams) {
+  return request<PageResult<StocktakeView>>({ url: '/inventory/stocktakes', method: 'get', params });
+}
+
+export function fetchStocktake(id: string) {
+  return request<StocktakeView>({ url: `/inventory/stocktakes/${id}`, method: 'get' });
+}
+
+export function createStocktake(data: StocktakePayload) {
+  return request<string>({ url: '/inventory/stocktakes', method: 'post', data });
+}
+
+export function updateStocktake(id: string, data: StocktakePayload) {
+  return request<void>({ url: `/inventory/stocktakes/${id}`, method: 'put', data });
+}
+
+export function deleteStocktake(id: string) {
+  return request<void>({ url: `/inventory/stocktakes/${id}`, method: 'delete' });
+}
+
+export function confirmStocktake(id: string) {
+  return request<void>({ url: `/inventory/stocktakes/${id}/confirm`, method: 'post' });
+}
