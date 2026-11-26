@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -17,6 +18,12 @@ public class InvStockInItem extends BaseEntity {
     private Long productId;
 
     private String productName;
+
+    private String batchNo;
+
+    private LocalDate productionDate;
+
+    private LocalDate expiryDate;
 
     private String unit;
 

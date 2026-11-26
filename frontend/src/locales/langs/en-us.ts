@@ -278,6 +278,7 @@ const local: App.I18n.Schema = {
     sales: 'Sales',
     sales_contract: 'Contracts',
     inventory: 'Inventory',
+    inventory_batch: 'Batches',
     inventory_product: 'Products',
     inventory_stockin: 'Stock In',
     inventory_stockout: 'Stock Out',

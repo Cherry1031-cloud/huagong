@@ -10,6 +10,7 @@ import {
   createStockOut,
   deleteStockIn,
   deleteStockOut,
+  fetchBatchPage,
   fetchProductPage,
   fetchStockIn,
   fetchStockInPage,
@@ -179,6 +180,8 @@ const columns: DataTableColumns<StockDocumentView> = [
 
 const detailItemColumns: DataTableColumns<StockItemView> = [
   { title: '产品名称', key: 'productName', minWidth: 180 },
+  { title: '批号', key: 'batchNo', width: 120, render: row => row.batchNo || '-' },
+  { title: '到期日期', key: 'expiryDate', width: 120, render: row => row.expiryDate || '-' },
   { title: '单位', key: 'unit', width: 80 },
   { title: '数量', key: 'quantity', width: 110, render: row => quantity(row.quantity) },
   { title: '单价', key: 'unitPrice', width: 110, render: row => money(row.unitPrice) },
@@ -190,6 +193,11 @@ interface ItemForm {
   productId: string | null;
   quantity: number | null;
   unitPrice: number | null;
+  batchNo: string;
+  productionDate: number | null;
+  expiryDate: number | null;
+  batchOptions: { label: string; value: string }[];
+  batchHint: string;
   remark: string;
 }
 
@@ -202,7 +210,17 @@ interface DocForm {
 }
 
 function emptyItem(): ItemForm {
-  return { productId: null, quantity: 1, unitPrice: null, remark: '' };
+  return {
+    productId: null,
+    quantity: 1,
+    unitPrice: null,
+    batchNo: '',
+    productionDate: null,
+    expiryDate: null,
+    batchOptions: [],
+    batchHint: '',
+    remark: ''
+  };
 }
 
 function emptyForm(): DocForm {
@@ -284,10 +302,36 @@ function removeItem(index: number) {
   form.items.splice(index, 1);
 }
 
-function onProductChange(item: ItemForm) {
+async function onProductChange(item: ItemForm) {
   const product = item.productId ? productMap.value.get(item.productId) : null;
   if (!product) return;
   item.unitPrice = isIn.value ? product.purchasePrice : product.salePrice;
+  await loadBatches(item);
+}
+
+async function loadBatches(item: ItemForm) {
+  item.batchOptions = [];
+  item.batchHint = '';
+  if (isIn.value || !form.warehouseId || !item.productId) return;
+  const { data, error } = await fetchBatchPage({
+    current: 1,
+    size: 200,
+    productId: item.productId,
+    warehouseId: form.warehouseId
+  });
+  if (error || !data) return;
+  const available = data.records.filter(batch => Number(batch.quantity) > 0);
+  item.batchOptions = available.map(batch => ({
+    label: `${batch.batchNo}（到期 ${batch.expiryDate || '无'}，可用 ${quantity(batch.quantity)}）`,
+    value: batch.batchNo
+  }));
+  item.batchHint = available.length ? `建议按到期日优先：${available[0].batchNo}` : '该产品在仓库无批次库存';
+  if (!item.batchNo && item.batchOptions.length) item.batchNo = item.batchOptions[0].value;
+}
+
+async function reloadBatches() {
+  if (isIn.value) return;
+  await Promise.all(form.items.map(item => loadBatches(item)));
 }
 
 function openCreate() {
@@ -309,10 +353,16 @@ async function openEdit(row: StockDocumentView) {
       productId: item.productId,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
+      batchNo: item.batchNo || '',
+      productionDate: item.productionDate ? dayjs(item.productionDate).valueOf() : null,
+      expiryDate: item.expiryDate ? dayjs(item.expiryDate).valueOf() : null,
+      batchOptions: [],
+      batchHint: '',
       remark: item.remark || ''
     }))
   });
   if (!form.items.length) form.items.push(emptyItem());
+  if (!isIn.value) await Promise.all(form.items.map(item => loadBatches(item)));
   editing.value = true;
   showModal.value = true;
 }
@@ -335,6 +385,9 @@ async function submit() {
       productId: item.productId as string,
       quantity: Number(item.quantity),
       unitPrice: item.unitPrice,
+      batchNo: item.batchNo || null,
+      productionDate: isIn.value ? dateString(item.productionDate) : null,
+      expiryDate: isIn.value ? dateString(item.expiryDate) : null,
       remark: item.remark || null
     }))
   };
@@ -433,7 +486,12 @@ onMounted(async () => {
         <NGrid :cols="3" :x-gap="16">
           <NGi>
             <NFormItem label="仓库" required>
-              <NSelect v-model:value="form.warehouseId" :options="warehouseOptions" placeholder="选择仓库" />
+              <NSelect
+                v-model:value="form.warehouseId"
+                :options="warehouseOptions"
+                placeholder="选择仓库"
+                @update:value="reloadBatches"
+              />
             </NFormItem>
           </NGi>
           <NGi>
@@ -453,35 +511,54 @@ onMounted(async () => {
           <NButton size="small" type="primary" ghost @click="addItem">添加明细</NButton>
         </div>
 
-        <div v-for="(item, index) in form.items" :key="index" class="mb-8px flex items-center gap-8px">
-          <div class="min-w-260px flex-1">
-            <NSelect
-              v-model:value="item.productId"
-              class="w-full"
-              :options="productOptions"
-              placeholder="选择产品"
-              filterable
-              @update:value="onProductChange(item)"
+        <div v-for="(item, index) in form.items" :key="index" class="mb-10px rounded-6px border border-#eee p-10px">
+          <div class="flex items-center gap-8px">
+            <div class="min-w-240px flex-1">
+              <NSelect
+                v-model:value="item.productId"
+                class="w-full"
+                :options="productOptions"
+                placeholder="选择产品"
+                filterable
+                @update:value="onProductChange(item)"
+              />
+            </div>
+            <NInputNumber
+              v-model:value="item.quantity"
+              class="w-120px flex-none"
+              :min="0"
+              :precision="4"
+              placeholder="数量"
             />
+            <NInputNumber
+              v-model:value="item.unitPrice"
+              class="w-130px flex-none"
+              :min="0"
+              :precision="4"
+              :placeholder="`${priceLabel}（默认）`"
+            />
+            <div class="w-180px flex-none">
+              <NInput v-model:value="item.remark" class="w-full" placeholder="明细备注" />
+            </div>
+            <NButton text type="error" :disabled="form.items.length === 1" @click="removeItem(index)">删除</NButton>
           </div>
-          <NInputNumber
-            v-model:value="item.quantity"
-            class="w-120px flex-none"
-            :min="0"
-            :precision="4"
-            placeholder="数量"
-          />
-          <NInputNumber
-            v-model:value="item.unitPrice"
-            class="w-130px flex-none"
-            :min="0"
-            :precision="4"
-            :placeholder="`${priceLabel}（默认）`"
-          />
-          <div class="w-180px flex-none">
-            <NInput v-model:value="item.remark" class="w-full" placeholder="明细备注" />
+          <div v-if="isIn" class="mt-8px flex items-center gap-8px">
+            <NInput v-model:value="item.batchNo" class="w-200px" placeholder="批号（可选）" />
+            <NDatePicker v-model:value="item.productionDate" type="date" class="w-150px" placeholder="生产日期" />
+            <NDatePicker v-model:value="item.expiryDate" type="date" class="w-150px" placeholder="到期日期" />
+            <span class="text-12px text-#888">填写批号后按批次核算库存</span>
           </div>
-          <NButton text type="error" :disabled="form.items.length === 1" @click="removeItem(index)">删除</NButton>
+          <div v-else class="mt-8px flex items-center gap-8px">
+            <div class="w-400px">
+              <NSelect
+                v-model:value="item.batchNo"
+                :options="item.batchOptions"
+                placeholder="批次（按到期日优先）"
+                clearable
+              />
+            </div>
+            <span class="text-12px text-#888">{{ item.batchHint }}</span>
+          </div>
         </div>
 
         <div class="mt-12px flex justify-end gap-24px text-14px">

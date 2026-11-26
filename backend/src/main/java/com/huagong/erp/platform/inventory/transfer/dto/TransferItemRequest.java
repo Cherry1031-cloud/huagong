@@ -13,6 +13,7 @@ public record TransferItemRequest(
         BigDecimal quantity,
         @DecimalMin(value = "0.0000", message = "单价不能为负")
         BigDecimal unitPrice,
+        @Size(max = 50) String batchNo,
         @Size(max = 255) String remark
 ) {
 }

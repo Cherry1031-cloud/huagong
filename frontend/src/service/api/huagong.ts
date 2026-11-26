@@ -835,6 +835,9 @@ export interface StockItemPayload {
   productId: string;
   quantity: number;
   unitPrice?: number | null;
+  batchNo?: string | null;
+  productionDate?: string | null;
+  expiryDate?: string | null;
   remark?: string | null;
 }
 
@@ -849,6 +852,9 @@ export interface StockItemView {
   id: string;
   productId: string;
   productName: string;
+  batchNo: string | null;
+  productionDate: string | null;
+  expiryDate: string | null;
   unit: string | null;
   quantity: number;
   unitPrice: number;
@@ -943,6 +949,8 @@ export interface InventoryTransactionView {
   id: string;
   bizType: string;
   bizNo: string | null;
+  batchNo: string | null;
+  expiryDate: string | null;
   direction: string;
   productId: string;
   productName: string | null;
@@ -975,6 +983,7 @@ export interface TransferItemPayload {
   productId: string;
   quantity: number;
   unitPrice?: number | null;
+  batchNo?: string | null;
   remark?: string | null;
 }
 
@@ -990,6 +999,7 @@ export interface TransferItemView {
   id: string;
   productId: string;
   productName: string;
+  batchNo: string | null;
   unit: string | null;
   quantity: number;
   unitPrice: number;
@@ -1114,4 +1124,32 @@ export function deleteStocktake(id: string) {
 
 export function confirmStocktake(id: string) {
   return request<void>({ url: `/inventory/stocktakes/${id}/confirm`, method: 'post' });
+}
+
+export interface BatchView {
+  id: string;
+  productId: string;
+  productCode: string | null;
+  productName: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  batchNo: string;
+  productionDate: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  daysToExpiry: number | null;
+  status: string;
+}
+
+export interface BatchQueryParams {
+  current: number;
+  size: number;
+  keyword?: string;
+  productId?: string;
+  warehouseId?: string;
+  expiryStatus?: string;
+}
+
+export function fetchBatchPage(params: BatchQueryParams) {
+  return request<PageResult<BatchView>>({ url: '/inventory/batches', method: 'get', params });
 }

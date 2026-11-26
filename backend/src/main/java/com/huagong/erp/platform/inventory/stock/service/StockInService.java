@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
@@ -42,6 +43,7 @@ public class StockInService {
     private final InvWarehouseMapper warehouseMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final StockBatchService batchService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
         var wrapper = Wrappers.<InvStockIn>lambdaQuery();
@@ -118,8 +120,13 @@ public class StockInService {
             throw BizException.conflict("单据已确认");
         }
         for (InvStockInItem item : loadItems(id)) {
+            if (StringUtils.hasText(item.getBatchNo())) {
+                batchService.increase(item.getProductId(), doc.getWarehouseId(), item.getBatchNo(),
+                        item.getProductionDate(), item.getExpiryDate(), item.getQuantity());
+            }
             ledgerService.increase(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "STOCK_IN", doc.getId(), doc.getCode());
+                    item.getUnitPrice(), "STOCK_IN", doc.getId(), doc.getCode(),
+                    item.getBatchNo(), item.getExpiryDate());
         }
         doc.setStatus(CONFIRMED);
         stockInMapper.updateById(doc);
@@ -141,9 +148,17 @@ public class StockInService {
             }
             BigDecimal amount = quantity.multiply(unitPrice).setScale(4, RoundingMode.HALF_UP);
 
+            if ((itemRequest.productionDate() != null || itemRequest.expiryDate() != null)
+                    && !StringUtils.hasText(itemRequest.batchNo())) {
+                throw BizException.badRequest("填写生产日期或到期日期时必须填写批号");
+            }
+
             InvStockInItem item = new InvStockInItem();
             item.setProductId(product.getId());
             item.setProductName(product.getName());
+            item.setBatchNo(StringUtils.hasText(itemRequest.batchNo()) ? itemRequest.batchNo().trim() : null);
+            item.setProductionDate(itemRequest.productionDate());
+            item.setExpiryDate(itemRequest.expiryDate());
             item.setUnit(product.getUnit());
             item.setQuantity(quantity);
             item.setUnitPrice(unitPrice);
@@ -199,7 +214,8 @@ public class StockInService {
     }
 
     private StockItemView toItemView(InvStockInItem item) {
-        return new StockItemView(item.getId(), item.getProductId(), item.getProductName(), item.getUnit(),
+        return new StockItemView(item.getId(), item.getProductId(), item.getProductName(),
+                item.getBatchNo(), item.getProductionDate(), item.getExpiryDate(), item.getUnit(),
                 item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
     }
 

@@ -265,6 +265,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'inventory_batch',
+        path: '/inventory/batch',
+        component: 'view.inventory_batch',
+        meta: {
+          title: 'inventory_batch',
+          i18nKey: 'route.inventory_batch'
+        }
+      },
+      {
         name: 'inventory_product',
         path: '/inventory/product',
         component: 'view.inventory_product',

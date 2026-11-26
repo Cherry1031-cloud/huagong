@@ -80,6 +80,7 @@ const transactionColumns: DataTableColumns<InventoryTransactionView> = [
     render: row => bizLabels[row.bizType] || row.bizType
   },
   { title: '单据编号', key: 'bizNo', width: 140, render: row => row.bizNo || '-' },
+  { title: '批号', key: 'batchNo', width: 120, render: row => row.batchNo || '-' },
   {
     title: '方向',
     key: 'direction',
@@ -242,7 +243,7 @@ onMounted(async () => {
           :loading="transactionLoading"
           :row-key="row => row.id"
           :pagination="false"
-          :scroll-x="920"
+          :scroll-x="1040"
         />
         <div class="mt-16px flex justify-end">
           <NPagination

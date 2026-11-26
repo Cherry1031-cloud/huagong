@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.inventory.stock.entity.InvInventory;
@@ -47,6 +48,7 @@ public class StocktakeService {
     private final InvWarehouseMapper warehouseMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final StockBatchService batchService;
 
     public PageResult<StocktakeView> page(StocktakeQuery query) {
         var wrapper = Wrappers.<InvStocktake>lambdaQuery();
@@ -132,6 +134,11 @@ public class StocktakeService {
             }
             ledgerService.adjust(item.getProductId(), doc.getWarehouseId(), item.getDiffQty(),
                     item.getUnitPrice(), "STOCKTAKE", doc.getId(), doc.getCode(), item.getBookQty());
+            if (item.getDiffQty().signum() < 0) {
+                batchService.consumeFefo(item.getProductId(), doc.getWarehouseId(), item.getDiffQty().abs());
+            } else if (batchService.hasAnyBatch(item.getProductId(), doc.getWarehouseId())) {
+                batchService.addAdjustment(item.getProductId(), doc.getWarehouseId(), item.getDiffQty());
+            }
         }
         doc.setStatus(CONFIRMED);
         stocktakeMapper.updateById(doc);

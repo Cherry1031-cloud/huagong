@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
@@ -28,6 +29,10 @@ public class InvInventoryTransaction {
     private Long bizId;
 
     private String bizNo;
+
+    private String batchNo;
+
+    private LocalDate expiryDate;
 
     private String direction;
 

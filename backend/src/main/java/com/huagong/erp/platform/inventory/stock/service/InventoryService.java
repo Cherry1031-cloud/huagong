@@ -90,7 +90,8 @@ public class InventoryService {
             InvProduct product = products.get(record.getProductId());
             InvWarehouse warehouse = warehouses.get(record.getWarehouseId());
             return new InventoryTransactionView(
-                    record.getId(), record.getBizType(), record.getBizNo(), record.getDirection(),
+                    record.getId(), record.getBizType(), record.getBizNo(),
+                    record.getBatchNo(), record.getExpiryDate(), record.getDirection(),
                     record.getProductId(), product == null ? null : product.getName(),
                     record.getWarehouseId(), warehouse == null ? null : warehouse.getName(),
                     record.getQuantity(), record.getBeforeQty(), record.getAfterQty(),

@@ -34,6 +34,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   function_tab: () => import("@/views/function/tab/index.vue"),
   "function_toggle-auth": () => import("@/views/function/toggle-auth/index.vue"),
   home: () => import("@/views/home/index.vue"),
+  inventory_batch: () => import("@/views/inventory/batch/index.vue"),
   inventory_product: () => import("@/views/inventory/product/index.vue"),
   inventory_stock: () => import("@/views/inventory/stock/index.vue"),
   inventory_stockin: () => import("@/views/inventory/stockin/index.vue"),

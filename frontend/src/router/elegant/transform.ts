@@ -201,6 +201,7 @@ const routeMap: RouteMap = {
   "home": "/home",
   "iframe-page": "/iframe-page/:url",
   "inventory": "/inventory",
+  "inventory_batch": "/inventory/batch",
   "inventory_product": "/inventory/product",
   "inventory_stock": "/inventory/stock",
   "inventory_stockin": "/inventory/stockin",

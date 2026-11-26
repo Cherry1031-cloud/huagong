@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
+import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.inventory.stock.service.StockLedgerService;
@@ -43,6 +45,7 @@ public class TransferService {
     private final InvWarehouseMapper warehouseMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final StockBatchService batchService;
 
     public PageResult<TransferView> page(TransferQuery query) {
         var wrapper = Wrappers.<InvTransfer>lambdaQuery();
@@ -121,10 +124,29 @@ public class TransferService {
             throw BizException.conflict("单据已确认");
         }
         for (InvTransferItem item : loadItems(id)) {
+            String batchNo = StringUtils.hasText(item.getBatchNo()) ? item.getBatchNo() : null;
+            LocalDate productionDate = null;
+            LocalDate expiryDate = null;
+            if (batchNo != null) {
+                InvStockBatch batch = batchService.find(item.getProductId(), doc.getFromWarehouseId(), batchNo);
+                if (batch == null) {
+                    throw BizException.badRequest("批次不存在");
+                }
+                if (batch.getQuantity().compareTo(item.getQuantity()) < 0) {
+                    throw BizException.conflict("批次库存不足，无法调拨");
+                }
+                productionDate = batch.getProductionDate();
+                expiryDate = batch.getExpiryDate();
+                batchService.decrease(item.getProductId(), doc.getFromWarehouseId(), batchNo, item.getQuantity());
+                batchService.increase(item.getProductId(), doc.getToWarehouseId(), batchNo,
+                        productionDate, expiryDate, item.getQuantity());
+            } else if (batchService.hasStock(item.getProductId(), doc.getFromWarehouseId())) {
+                throw BizException.conflict("该产品存在批次库存，请选择批次后再调拨");
+            }
             ledgerService.decrease(item.getProductId(), doc.getFromWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode());
+                    item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode(), batchNo, expiryDate);
             ledgerService.increase(item.getProductId(), doc.getToWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode());
+                    item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode(), batchNo, expiryDate);
         }
         doc.setStatus(CONFIRMED);
         transferMapper.updateById(doc);
@@ -161,6 +183,7 @@ public class TransferService {
             InvTransferItem item = new InvTransferItem();
             item.setProductId(product.getId());
             item.setProductName(product.getName());
+            item.setBatchNo(StringUtils.hasText(itemRequest.batchNo()) ? itemRequest.batchNo().trim() : null);
             item.setUnit(product.getUnit());
             item.setQuantity(quantity);
             item.setUnitPrice(unitPrice);
@@ -210,7 +233,8 @@ public class TransferService {
     }
 
     private TransferItemView toItemView(InvTransferItem item) {
-        return new TransferItemView(item.getId(), item.getProductId(), item.getProductName(), item.getUnit(),
+        return new TransferItemView(item.getId(), item.getProductId(), item.getProductName(),
+                item.getBatchNo(), item.getUnit(),
                 item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
     }
 

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Service
@@ -21,15 +22,26 @@ public class StockLedgerService {
 
     public void increase(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
                          String bizType, Long bizId, String bizNo) {
+        increase(productId, warehouseId, quantity, unitPrice, bizType, bizId, bizNo, null, null);
+    }
+
+    public void increase(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
+                         String bizType, Long bizId, String bizNo, String batchNo, LocalDate expiryDate) {
         inventoryMapper.increase(IdWorker.getId(), productId, warehouseId, quantity);
         InvInventory inventory = inventoryMapper.selectByProductWarehouse(productId, warehouseId);
         BigDecimal after = inventory == null ? quantity : inventory.getQuantity();
         BigDecimal before = after.subtract(quantity);
-        record(productId, warehouseId, bizType, bizId, bizNo, "IN", quantity, before, after, unitPrice);
+        record(productId, warehouseId, bizType, bizId, bizNo, "IN", quantity, before, after,
+                unitPrice, batchNo, expiryDate);
     }
 
     public void decrease(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
                          String bizType, Long bizId, String bizNo) {
+        decrease(productId, warehouseId, quantity, unitPrice, bizType, bizId, bizNo, null, null);
+    }
+
+    public void decrease(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
+                         String bizType, Long bizId, String bizNo, String batchNo, LocalDate expiryDate) {
         int updated = inventoryMapper.decrease(productId, warehouseId, quantity);
         if (updated == 0) {
             throw BizException.conflict("库存不足，无法出库");
@@ -37,7 +49,8 @@ public class StockLedgerService {
         InvInventory inventory = inventoryMapper.selectByProductWarehouse(productId, warehouseId);
         BigDecimal after = inventory == null ? BigDecimal.ZERO : inventory.getQuantity();
         BigDecimal before = after.add(quantity);
-        record(productId, warehouseId, bizType, bizId, bizNo, "OUT", quantity, before, after, unitPrice);
+        record(productId, warehouseId, bizType, bizId, bizNo, "OUT", quantity, before, after,
+                unitPrice, batchNo, expiryDate);
     }
 
     /**
@@ -59,12 +72,12 @@ public class StockLedgerService {
         }
         BigDecimal after = bookQty.add(delta);
         record(productId, warehouseId, bizType, bizId, bizNo,
-                delta.signum() > 0 ? "IN" : "OUT", delta.abs(), bookQty, after, unitPrice);
+                delta.signum() > 0 ? "IN" : "OUT", delta.abs(), bookQty, after, unitPrice, null, null);
     }
 
     private void record(Long productId, Long warehouseId, String bizType, Long bizId, String bizNo,
                         String direction, BigDecimal quantity, BigDecimal before, BigDecimal after,
-                        BigDecimal unitPrice) {
+                        BigDecimal unitPrice, String batchNo, LocalDate expiryDate) {
         InvInventoryTransaction transaction = new InvInventoryTransaction();
         transaction.setTenantId(1L);
         transaction.setProductId(productId);
@@ -72,6 +85,8 @@ public class StockLedgerService {
         transaction.setBizType(bizType);
         transaction.setBizId(bizId);
         transaction.setBizNo(bizNo);
+        transaction.setBatchNo(batchNo);
+        transaction.setExpiryDate(expiryDate);
         transaction.setDirection(direction);
         transaction.setQuantity(quantity);
         transaction.setBeforeQty(before);

@@ -9,6 +9,7 @@ public record TransferItemView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
         @JsonSerialize(using = ToStringSerializer.class) Long productId,
         String productName,
+        String batchNo,
         String unit,
         BigDecimal quantity,
         BigDecimal unitPrice,
