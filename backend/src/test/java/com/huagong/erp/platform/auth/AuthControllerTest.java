@@ -123,6 +123,6 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andExpect(jsonPath("$.data.roles[0]").value("R_SALES"))
-                .andExpect(jsonPath("$.data.buttons").isEmpty());
+                .andExpect(jsonPath("$.data.buttons").isNotEmpty());
     }
 }

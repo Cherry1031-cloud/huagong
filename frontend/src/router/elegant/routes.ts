@@ -85,6 +85,26 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'crm',
+    path: '/crm',
+    component: 'layout.base',
+    meta: {
+      title: 'crm',
+      i18nKey: 'route.crm'
+    },
+    children: [
+      {
+        name: 'crm_customer',
+        path: '/crm/customer',
+        component: 'view.crm_customer',
+        meta: {
+          title: 'crm_customer',
+          i18nKey: 'route.crm_customer'
+        }
+      }
+    ]
+  },
+  {
     name: 'function',
     path: '/function',
     component: 'layout.base',

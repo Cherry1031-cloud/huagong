@@ -1,0 +1,90 @@
+package com.huagong.erp.platform.crm.customer.controller;
+
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.crm.customer.dto.ContactRequest;
+import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
+import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
+import com.huagong.erp.platform.crm.customer.dto.CustomerView;
+import com.huagong.erp.platform.crm.customer.entity.CrmContact;
+import com.huagong.erp.platform.crm.customer.service.CustomerService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/crm/customers")
+@RequiredArgsConstructor
+public class CustomerController {
+
+    private final CustomerService customerService;
+
+    @GetMapping
+    @RequiresPermission("crm:customer:query")
+    public Result<PageResult<CustomerView>> page(@Valid CustomerQuery query) {
+        return Result.success(customerService.page(query));
+    }
+
+    @GetMapping("/{id}")
+    @RequiresPermission("crm:customer:query")
+    public Result<CustomerView> view(@PathVariable Long id) {
+        return Result.success(customerService.view(id));
+    }
+
+    @PostMapping
+    @RequiresPermission("crm:customer:create")
+    public Result<String> create(@Valid @RequestBody CustomerRequest request) {
+        return Result.success(String.valueOf(customerService.create(request)));
+    }
+
+    @PutMapping("/{id}")
+    @RequiresPermission("crm:customer:update")
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody CustomerRequest request) {
+        customerService.update(id, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}")
+    @RequiresPermission("crm:customer:delete")
+    public Result<Void> delete(@PathVariable Long id) {
+        customerService.delete(id);
+        return Result.success();
+    }
+
+    @GetMapping("/{id}/contacts")
+    @RequiresPermission("crm:customer:query")
+    public Result<List<CrmContact>> contacts(@PathVariable Long id) {
+        return Result.success(customerService.contacts(id));
+    }
+
+    @PostMapping("/{id}/contacts")
+    @RequiresPermission("crm:contact:create")
+    public Result<String> addContact(@PathVariable Long id, @Valid @RequestBody ContactRequest request) {
+        return Result.success(String.valueOf(customerService.addContact(id, request)));
+    }
+
+    @PutMapping("/{id}/contacts/{contactId}")
+    @RequiresPermission("crm:contact:update")
+    public Result<Void> updateContact(@PathVariable Long id, @PathVariable Long contactId,
+                                      @Valid @RequestBody ContactRequest request) {
+        customerService.updateContact(id, contactId, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}/contacts/{contactId}")
+    @RequiresPermission("crm:contact:delete")
+    public Result<Void> deleteContact(@PathVariable Long id, @PathVariable Long contactId) {
+        customerService.deleteContact(id, contactId);
+        return Result.success();
+    }
+}

@@ -1,0 +1,50 @@
+package com.huagong.erp.platform.crm.customer.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.huagong.erp.common.mybatis.BaseEntity;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+
+@Getter
+@Setter
+@TableName("crm_customer")
+public class CrmCustomer extends BaseEntity {
+
+    private String code;
+
+    private String name;
+
+    private String shortName;
+
+    private String type;
+
+    private String category;
+
+    private String level;
+
+    private String source;
+
+    private String industry;
+
+    private String region;
+
+    private Long ownerId;
+
+    private Long deptId;
+
+    private String phone;
+
+    private String email;
+
+    private String taxNo;
+
+    private String address;
+
+    private BigDecimal creditLimit;
+
+    private Integer status;
+
+    private String remark;
+}

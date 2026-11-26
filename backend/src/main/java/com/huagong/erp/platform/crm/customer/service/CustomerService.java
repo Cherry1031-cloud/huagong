@@ -1,0 +1,250 @@
+package com.huagong.erp.platform.crm.customer.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.auth.security.DataScopeService;
+import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.crm.customer.dto.ContactRequest;
+import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
+import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
+import com.huagong.erp.platform.crm.customer.dto.CustomerView;
+import com.huagong.erp.platform.crm.customer.entity.CrmContact;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmContactMapper;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.dept.entity.SysDept;
+import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.dept.service.DeptScopeService;
+import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class CustomerService {
+
+    private final CrmCustomerMapper customerMapper;
+    private final CrmContactMapper contactMapper;
+    private final NumberRuleService numberRuleService;
+    private final DataScopeService dataScopeService;
+    private final DeptScopeService deptScopeService;
+    private final SysUserMapper userMapper;
+    private final SysDeptMapper deptMapper;
+
+    public PageResult<CustomerView> page(CustomerQuery query) {
+        var wrapper = Wrappers.<CrmCustomer>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(CrmCustomer::getName, keyword)
+                    .or().like(CrmCustomer::getCode, keyword)
+                    .or().like(CrmCustomer::getPhone, keyword));
+        }
+        if (StringUtils.hasText(query.getType())) {
+            wrapper.eq(CrmCustomer::getType, query.getType());
+        }
+        if (StringUtils.hasText(query.getLevel())) {
+            wrapper.eq(CrmCustomer::getLevel, query.getLevel());
+        }
+        if (query.getStatus() != null) {
+            wrapper.eq(CrmCustomer::getStatus, query.getStatus());
+        }
+        if (query.getOwnerId() != null) {
+            wrapper.eq(CrmCustomer::getOwnerId, query.getOwnerId());
+        }
+        if (query.getDeptId() != null) {
+            Set<Long> deptIds = deptScopeService.descendantIds(query.getDeptId());
+            if (deptIds.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(CrmCustomer::getDeptId, deptIds);
+            }
+        }
+        dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
+        wrapper.orderByDesc(CrmCustomer::getCreatedAt).orderByDesc(CrmCustomer::getId);
+
+        Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public CustomerView view(Long id) {
+        return toViews(List.of(requireVisible(id))).get(0);
+    }
+
+    @Transactional
+    public Long create(CustomerRequest request) {
+        LoginUser owner = CurrentUser.require();
+        String code = numberRuleService.next("CUSTOMER");
+
+        CrmCustomer customer = new CrmCustomer();
+        customer.setCode(code);
+        customer.setName(request.name());
+        apply(customer, request);
+        customer.setOwnerId(owner.id());
+        customer.setDeptId(owner.deptId());
+        customerMapper.insert(customer);
+        return customer.getId();
+    }
+
+    @Transactional
+    public void update(Long id, CustomerRequest request) {
+        CrmCustomer customer = requireVisible(id);
+        customer.setName(request.name());
+        apply(customer, request);
+        customerMapper.updateById(customer);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        requireVisible(id);
+        customerMapper.deleteById(id);
+        contactMapper.delete(Wrappers.<CrmContact>lambdaQuery().eq(CrmContact::getCustomerId, id));
+    }
+
+    public List<CrmContact> contacts(Long customerId) {
+        requireVisible(customerId);
+        return contactMapper.selectList(Wrappers.<CrmContact>lambdaQuery()
+                .eq(CrmContact::getCustomerId, customerId)
+                .orderByDesc(CrmContact::getIsPrimary)
+                .orderByAsc(CrmContact::getId));
+    }
+
+    @Transactional
+    public Long addContact(Long customerId, ContactRequest request) {
+        requireVisible(customerId);
+        if (Integer.valueOf(1).equals(request.isPrimary())) {
+            clearPrimary(customerId, null);
+        }
+        CrmContact contact = new CrmContact();
+        contact.setCustomerId(customerId);
+        applyContact(contact, request);
+        contactMapper.insert(contact);
+        return contact.getId();
+    }
+
+    @Transactional
+    public void updateContact(Long customerId, Long contactId, ContactRequest request) {
+        requireVisible(customerId);
+        CrmContact contact = contactMapper.selectOne(Wrappers.<CrmContact>lambdaQuery()
+                .eq(CrmContact::getId, contactId)
+                .eq(CrmContact::getCustomerId, customerId));
+        if (contact == null) {
+            throw BizException.notFound("联系人不存在");
+        }
+        if (Integer.valueOf(1).equals(request.isPrimary())) {
+            clearPrimary(customerId, contactId);
+        }
+        applyContact(contact, request);
+        contactMapper.updateById(contact);
+    }
+
+    @Transactional
+    public void deleteContact(Long customerId, Long contactId) {
+        requireVisible(customerId);
+        contactMapper.delete(Wrappers.<CrmContact>lambdaQuery()
+                .eq(CrmContact::getId, contactId)
+                .eq(CrmContact::getCustomerId, customerId));
+    }
+
+    private CrmCustomer requireVisible(Long id) {
+        var wrapper = Wrappers.<CrmCustomer>lambdaQuery().eq(CrmCustomer::getId, id);
+        dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
+        CrmCustomer customer = customerMapper.selectOne(wrapper);
+        if (customer == null) {
+            throw BizException.notFound("客户不存在或无权访问");
+        }
+        return customer;
+    }
+
+    private void clearPrimary(Long customerId, Long excludeId) {
+        contactMapper.update(null, Wrappers.<CrmContact>lambdaUpdate()
+                .eq(CrmContact::getCustomerId, customerId)
+                .ne(excludeId != null, CrmContact::getId, excludeId)
+                .set(CrmContact::getIsPrimary, 0));
+    }
+
+    private void apply(CrmCustomer customer, CustomerRequest request) {
+        customer.setShortName(request.shortName());
+        customer.setType(StringUtils.hasText(request.type()) ? request.type() : "COMPANY");
+        customer.setCategory(request.category());
+        customer.setLevel(request.level());
+        customer.setSource(request.source());
+        customer.setIndustry(request.industry());
+        customer.setRegion(request.region());
+        customer.setPhone(request.phone());
+        customer.setEmail(request.email());
+        customer.setTaxNo(request.taxNo());
+        customer.setAddress(request.address());
+        customer.setCreditLimit(request.creditLimit() == null ? BigDecimal.ZERO : request.creditLimit());
+        customer.setStatus(request.status() == null ? 1 : request.status());
+        customer.setRemark(request.remark());
+    }
+
+    private void applyContact(CrmContact contact, ContactRequest request) {
+        contact.setName(request.name());
+        contact.setGender(request.gender());
+        contact.setTitle(request.title());
+        contact.setPhone(request.phone());
+        contact.setMobile(request.mobile());
+        contact.setEmail(request.email());
+        contact.setWechat(request.wechat());
+        contact.setIsPrimary(request.isPrimary() == null ? 0 : request.isPrimary());
+        contact.setRemark(request.remark());
+    }
+
+    private List<CustomerView> toViews(List<CrmCustomer> customers) {
+        if (customers.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ownerIds = customers.stream().map(CrmCustomer::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> ownerNames = ownerIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(ownerIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName()) ? user.getRealName() : user.getUsername()));
+        Set<Long> deptIds = customers.stream().map(CrmCustomer::getDeptId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> deptNames = deptIds.isEmpty()
+                ? Map.of()
+                : deptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getId, SysDept::getName));
+
+        return customers.stream().map(customer -> new CustomerView(
+                customer.getId(),
+                customer.getCode(),
+                customer.getName(),
+                customer.getShortName(),
+                customer.getType(),
+                customer.getCategory(),
+                customer.getLevel(),
+                customer.getSource(),
+                customer.getIndustry(),
+                customer.getRegion(),
+                customer.getOwnerId(),
+                customer.getOwnerId() == null ? null : ownerNames.get(customer.getOwnerId()),
+                customer.getDeptId(),
+                customer.getDeptId() == null ? null : deptNames.get(customer.getDeptId()),
+                customer.getPhone(),
+                customer.getEmail(),
+                customer.getTaxNo(),
+                customer.getAddress(),
+                customer.getCreditLimit(),
+                customer.getStatus(),
+                customer.getRemark(),
+                customer.getCreatedAt())).toList();
+    }
+}

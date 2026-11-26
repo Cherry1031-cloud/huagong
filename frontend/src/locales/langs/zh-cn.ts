@@ -268,6 +268,8 @@ const local: App.I18n.Schema = {
     manage_dept: '部门管理',
     manage_dict: '字典管理',
     manage_audit: '审计日志',
+    crm: '客户管理',
+    crm_customer: '客户列表',
     'multi-menu': '多级菜单',
     'multi-menu_first': '菜单一',
     'multi-menu_first_child': '菜单一子菜单',

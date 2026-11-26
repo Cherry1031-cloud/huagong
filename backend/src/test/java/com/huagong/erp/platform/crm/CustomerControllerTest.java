@@ -1,0 +1,204 @@
+package com.huagong.erp.platform.crm;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class CustomerControllerTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private String adminToken;
+
+    @BeforeEach
+    void loginAsAdmin() throws Exception {
+        adminToken = login("admin", "Admin@123");
+    }
+
+    @Test
+    void managesCustomerAndContacts() throws Exception {
+        String name = "客户_" + suffix();
+        String id = createCustomer(adminToken, name, "A", "PHONE");
+
+        JsonNode detail = getJson("/api/v1/crm/customers/" + id, adminToken).path("data");
+        assertThat(detail.path("code").asText()).startsWith("KH");
+        assertThat(detail.path("name").asText()).isEqualTo(name);
+        assertThat(detail.path("ownerName").asText()).isEqualTo("系统管理员");
+        assertThat(detail.path("deptName").asText()).isEqualTo("总经办");
+
+        JsonNode page = customerPage(name, adminToken);
+        assertThat(page.path("total").asInt()).isEqualTo(1);
+        assertThat(page.path("records").get(0).path("id").asText()).isEqualTo(id);
+
+        String firstContact = createContact(adminToken, id, "张三", 1);
+        String secondContact = createContact(adminToken, id, "李四", 0);
+
+        JsonNode contacts = getJson("/api/v1/crm/customers/" + id + "/contacts", adminToken).path("data");
+        assertThat(contacts.size()).isEqualTo(2);
+        assertThat(contacts.get(0).path("name").asText()).isEqualTo("张三");
+        assertThat(contacts.get(0).path("isPrimary").asInt()).isEqualTo(1);
+
+        mvc.perform(put("/api/v1/crm/customers/" + id + "/contacts/" + secondContact)
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "李四", "isPrimary", 1))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        contacts = getJson("/api/v1/crm/customers/" + id + "/contacts", adminToken).path("data");
+        assertThat(contacts.get(0).path("name").asText()).isEqualTo("李四");
+        assertThat(contacts.get(0).path("isPrimary").asInt()).isEqualTo(1);
+
+        mvc.perform(delete("/api/v1/crm/customers/" + id + "/contacts/" + firstContact)
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(getJson("/api/v1/crm/customers/" + id + "/contacts", adminToken)
+                .path("data").size()).isEqualTo(1);
+
+        mvc.perform(put("/api/v1/crm/customers/" + id)
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", name + "-改", "level", "B", "status", 1))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(getJson("/api/v1/crm/customers/" + id, adminToken)
+                .path("data").path("name").asText()).isEqualTo(name + "-改");
+
+        mvc.perform(delete("/api/v1/crm/customers/" + id).header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(customerPage(name, adminToken).path("total").asInt()).isZero();
+    }
+
+    @Test
+    void appliesOwnerAndDepartmentDataScope() throws Exception {
+        String prefix = "SC_" + suffix();
+        String adminCustomer = prefix + "_A";
+        String salesCustomer = prefix + "_B";
+
+        createCustomer(adminToken, adminCustomer, "A", "PHONE");
+
+        String salesToken = login("sales01", "Admin@123");
+        createCustomer(salesToken, salesCustomer, "B", "WEB");
+
+        List<String> salesVisible = customerNames(prefix, salesToken);
+        assertThat(salesVisible).containsExactly(salesCustomer);
+
+        String managerToken = login("sales_mgr", "Admin@123");
+        List<String> managerVisible = customerNames(prefix, managerToken);
+        assertThat(managerVisible).containsExactly(salesCustomer);
+
+        List<String> adminVisible = customerNames(prefix, adminToken);
+        assertThat(adminVisible).containsExactlyInAnyOrder(adminCustomer, salesCustomer);
+    }
+
+    private JsonNode customerPage(String keyword, String token) throws Exception {
+        String response = mvc.perform(get("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + token)
+                        .param("keyword", keyword))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).path("data");
+    }
+
+    private List<String> customerNames(String keyword, String token) throws Exception {
+        JsonNode records = customerPage(keyword, token).path("records");
+        List<String> names = new ArrayList<>();
+        records.forEach(record -> names.add(record.path("name").asText()));
+        return names;
+    }
+
+    private String createCustomer(String token, String name, String level, String source) throws Exception {
+        String response = mvc.perform(post("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", name,
+                                "type", "COMPANY",
+                                "level", level,
+                                "source", source,
+                                "phone", "13800009999",
+                                "status", 1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private String createContact(String token, String customerId, String name, int primary) throws Exception {
+        String response = mvc.perform(post("/api/v1/crm/customers/" + customerId + "/contacts")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", name,
+                                "mobile", "13900000000",
+                                "isPrimary", primary))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private String login(String username, String password) throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", password))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    private JsonNode getJson(String url, String token) throws Exception {
+        String response = mvc.perform(get(url).header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private static String suffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    }
+}

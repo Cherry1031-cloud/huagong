@@ -272,6 +272,8 @@ const local: App.I18n.Schema = {
     manage_dept: 'Department Manage',
     manage_dict: 'Dictionary Manage',
     manage_audit: 'Audit Logs',
+    crm: 'CRM',
+    crm_customer: 'Customer List',
     'multi-menu': 'Multi Menu',
     'multi-menu_first': 'Menu One',
     'multi-menu_first_child': 'Menu One Child',

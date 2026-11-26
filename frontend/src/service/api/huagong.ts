@@ -388,3 +388,115 @@ export function fetchProfile() {
 export function changePassword(oldPassword: string, newPassword: string) {
   return request<void>({ url: '/auth/password', method: 'put', data: { oldPassword, newPassword } });
 }
+
+export interface CustomerView {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string | null;
+  type: string;
+  category: string | null;
+  level: string | null;
+  source: string | null;
+  industry: string | null;
+  region: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  phone: string | null;
+  email: string | null;
+  taxNo: string | null;
+  address: string | null;
+  creditLimit: number;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface CustomerPayload {
+  name: string;
+  shortName?: string | null;
+  type?: string;
+  category?: string | null;
+  level?: string | null;
+  source?: string | null;
+  industry?: string | null;
+  region?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  taxNo?: string | null;
+  address?: string | null;
+  creditLimit?: number;
+  status?: number;
+  remark?: string | null;
+}
+
+export function fetchCustomerPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  level?: string;
+  status?: number;
+}) {
+  return request<PageResult<CustomerView>>({ url: '/crm/customers', method: 'get', params });
+}
+
+export function fetchCustomer(id: string) {
+  return request<CustomerView>({ url: `/crm/customers/${id}` });
+}
+
+export function createCustomer(data: CustomerPayload) {
+  return request<string>({ url: '/crm/customers', method: 'post', data });
+}
+
+export function updateCustomer(id: string, data: CustomerPayload) {
+  return request<void>({ url: `/crm/customers/${id}`, method: 'put', data });
+}
+
+export function deleteCustomer(id: string) {
+  return request<void>({ url: `/crm/customers/${id}`, method: 'delete' });
+}
+
+export interface Contact {
+  id: string;
+  customerId: string;
+  name: string;
+  gender: string | null;
+  title: string | null;
+  phone: string | null;
+  mobile: string | null;
+  email: string | null;
+  wechat: string | null;
+  isPrimary: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface ContactPayload {
+  name: string;
+  gender?: string | null;
+  title?: string | null;
+  phone?: string | null;
+  mobile?: string | null;
+  email?: string | null;
+  wechat?: string | null;
+  isPrimary?: number;
+  remark?: string | null;
+}
+
+export function fetchContacts(customerId: string) {
+  return request<Contact[]>({ url: `/crm/customers/${customerId}/contacts` });
+}
+
+export function createContact(customerId: string, data: ContactPayload) {
+  return request<string>({ url: `/crm/customers/${customerId}/contacts`, method: 'post', data });
+}
+
+export function updateContact(customerId: string, contactId: string, data: ContactPayload) {
+  return request<void>({ url: `/crm/customers/${customerId}/contacts/${contactId}`, method: 'put', data });
+}
+
+export function deleteContact(customerId: string, contactId: string) {
+  return request<void>({ url: `/crm/customers/${customerId}/contacts/${contactId}`, method: 'delete' });
+}

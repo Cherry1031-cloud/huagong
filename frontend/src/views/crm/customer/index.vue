@@ -1,0 +1,617 @@
+<script setup lang="ts">
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns, SelectOption } from 'naive-ui';
+import {
+  createContact,
+  createCustomer,
+  deleteContact,
+  deleteCustomer,
+  fetchContacts,
+  fetchCustomerPage,
+  updateContact,
+  updateCustomer
+} from '@/service/api';
+import type { Contact, ContactPayload, CustomerPayload, CustomerView } from '@/service/api';
+
+defineOptions({
+  name: 'CrmCustomer'
+});
+
+const message = useMessage();
+
+const loading = ref(false);
+const rows = ref<CustomerView[]>([]);
+const total = ref(0);
+const query = reactive({
+  current: 1,
+  size: 10,
+  keyword: '',
+  level: null as string | null,
+  status: null as number | null
+});
+
+const typeLabels: Record<string, string> = { COMPANY: '单位', PERSON: '个人' };
+const levelLabels: Record<string, string> = { A: '重点', B: '普通', C: '潜在' };
+const sourceLabels: Record<string, string> = {
+  PHONE: '电话',
+  VISIT: '拜访',
+  REFERRAL: '转介绍',
+  WEB: '网络',
+  OTHER: '其他'
+};
+
+const typeOptions: SelectOption[] = Object.entries(typeLabels).map(([value, label]) => ({ label, value }));
+const levelOptions: SelectOption[] = Object.entries(levelLabels).map(([value, label]) => ({ label, value }));
+const sourceOptions: SelectOption[] = Object.entries(sourceLabels).map(([value, label]) => ({ label, value }));
+const statusOptions: SelectOption[] = [
+  { label: '正常', value: 1 },
+  { label: '停用', value: 0 }
+];
+const genderOptions: SelectOption[] = [
+  { label: '男', value: 'M' },
+  { label: '女', value: 'F' },
+  { label: '未知', value: 'U' }
+];
+const primaryOptions: SelectOption[] = [
+  { label: '是', value: 1 },
+  { label: '否', value: 0 }
+];
+
+function formatTime(value: string | null) {
+  return value ? value.replace('T', ' ').slice(0, 19) : '-';
+}
+
+const columns: DataTableColumns<CustomerView> = [
+  { title: '客户编号', key: 'code', width: 150 },
+  { title: '客户名称', key: 'name', minWidth: 200 },
+  {
+    title: '等级',
+    key: 'level',
+    width: 90,
+    render: row => {
+      const level = row.level;
+      if (!level) return '-';
+      return h(
+        NTag,
+        { size: 'small', type: level === 'A' ? 'error' : level === 'B' ? 'warning' : 'default' },
+        { default: () => levelLabels[level] || level }
+      );
+    }
+  },
+  {
+    title: '来源',
+    key: 'source',
+    width: 100,
+    render: row => (row.source ? sourceLabels[row.source] || row.source : '-')
+  },
+  { title: '负责人', key: 'ownerName', width: 110 },
+  { title: '部门', key: 'deptName', width: 110 },
+  { title: '电话', key: 'phone', width: 130 },
+  {
+    title: '状态',
+    key: 'status',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.status === 1 ? 'success' : 'error' },
+        { default: () => (row.status === 1 ? '正常' : '停用') }
+      )
+  },
+  { title: '创建时间', key: 'createdAt', width: 170, render: row => formatTime(row.createdAt) },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 200,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
+              { default: () => '详情' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              { default: () => '编辑' }
+            ),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => remove(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                default: () => '确认删除该客户？'
+              }
+            )
+          ]
+        }
+      )
+  }
+];
+
+interface CustomerForm {
+  id: string;
+  name: string;
+  shortName: string;
+  type: string;
+  level: string;
+  source: string;
+  industry: string;
+  region: string;
+  phone: string;
+  email: string;
+  taxNo: string;
+  address: string;
+  creditLimit: number;
+  status: number;
+  remark: string;
+}
+
+function emptyForm(): CustomerForm {
+  return {
+    id: '',
+    name: '',
+    shortName: '',
+    type: 'COMPANY',
+    level: 'B',
+    source: 'PHONE',
+    industry: '',
+    region: '',
+    phone: '',
+    email: '',
+    taxNo: '',
+    address: '',
+    creditLimit: 0,
+    status: 1,
+    remark: ''
+  };
+}
+
+const showModal = ref(false);
+const editing = ref(false);
+const saving = ref(false);
+const form = reactive<CustomerForm>(emptyForm());
+
+const drawerVisible = ref(false);
+const currentCustomer = ref<CustomerView | null>(null);
+const contacts = ref<Contact[]>([]);
+const contactLoading = ref(false);
+
+const contactModal = ref(false);
+const editingContact = ref(false);
+const contactSaving = ref(false);
+const contactForm = reactive({
+  id: '',
+  name: '',
+  gender: 'M',
+  title: '',
+  phone: '',
+  mobile: '',
+  email: '',
+  wechat: '',
+  isPrimary: 0,
+  remark: ''
+});
+
+const customerTitle = computed(() => currentCustomer.value?.name || '客户详情');
+
+const contactColumns: DataTableColumns<Contact> = [
+  { title: '姓名', key: 'name', width: 110 },
+  {
+    title: '主联系人',
+    key: 'isPrimary',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.isPrimary === 1 ? 'success' : 'default' },
+        { default: () => (row.isPrimary === 1 ? '是' : '否') }
+      )
+  },
+  { title: '职务', key: 'title', width: 110 },
+  { title: '手机', key: 'mobile', width: 130 },
+  { title: '电话', key: 'phone', width: 130 },
+  { title: '邮箱', key: 'email', minWidth: 160 },
+  { title: '微信', key: 'wechat', width: 120 },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 150,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'primary', ghost: true, onClick: () => openEditContact(row) },
+              { default: () => '编辑' }
+            ),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => removeContact(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                default: () => '确认删除该联系人？'
+              }
+            )
+          ]
+        }
+      )
+  }
+];
+
+async function load() {
+  loading.value = true;
+  const params: { current: number; size: number; keyword?: string; level?: string; status?: number } = {
+    current: query.current,
+    size: query.size
+  };
+  if (query.keyword) params.keyword = query.keyword;
+  if (query.level) params.level = query.level;
+  if (query.status !== null) params.status = query.status;
+  const { data, error } = await fetchCustomerPage(params);
+  if (!error && data) {
+    rows.value = data.records;
+    total.value = data.total;
+  }
+  loading.value = false;
+}
+
+function search() {
+  query.current = 1;
+  load();
+}
+
+function resetQuery() {
+  query.keyword = '';
+  query.level = null;
+  query.status = null;
+  query.current = 1;
+  load();
+}
+
+function onPageChange(page: number) {
+  query.current = page;
+  load();
+}
+
+function onPageSizeChange(size: number) {
+  query.size = size;
+  query.current = 1;
+  load();
+}
+
+function openCreate() {
+  Object.assign(form, emptyForm());
+  editing.value = false;
+  showModal.value = true;
+}
+
+function openEdit(row: CustomerView) {
+  Object.assign(form, {
+    id: row.id,
+    name: row.name,
+    shortName: row.shortName || '',
+    type: row.type || 'COMPANY',
+    level: row.level || 'B',
+    source: row.source || 'PHONE',
+    industry: row.industry || '',
+    region: row.region || '',
+    phone: row.phone || '',
+    email: row.email || '',
+    taxNo: row.taxNo || '',
+    address: row.address || '',
+    creditLimit: row.creditLimit || 0,
+    status: row.status,
+    remark: row.remark || ''
+  });
+  editing.value = true;
+  showModal.value = true;
+}
+
+async function submit() {
+  if (!form.name) {
+    message.error('客户名称必填');
+    return;
+  }
+  saving.value = true;
+  const payload: CustomerPayload = {
+    name: form.name,
+    shortName: form.shortName || null,
+    type: form.type,
+    level: form.level || null,
+    source: form.source || null,
+    industry: form.industry || null,
+    region: form.region || null,
+    phone: form.phone || null,
+    email: form.email || null,
+    taxNo: form.taxNo || null,
+    address: form.address || null,
+    creditLimit: form.creditLimit,
+    status: form.status,
+    remark: form.remark || null
+  };
+  const res = editing.value ? await updateCustomer(form.id, payload) : await createCustomer(payload);
+  saving.value = false;
+  if (res.error) return;
+  message.success('保存成功');
+  showModal.value = false;
+  await load();
+}
+
+async function remove(row: CustomerView) {
+  const res = await deleteCustomer(row.id);
+  if (!res.error) {
+    message.success('已删除');
+    await load();
+  }
+}
+
+async function openDetail(row: CustomerView) {
+  currentCustomer.value = row;
+  drawerVisible.value = true;
+  await loadContacts(row.id);
+}
+
+async function loadContacts(customerId: string) {
+  contactLoading.value = true;
+  const { data, error } = await fetchContacts(customerId);
+  if (!error && data) {
+    contacts.value = data;
+  }
+  contactLoading.value = false;
+}
+
+function openCreateContact() {
+  Object.assign(contactForm, {
+    id: '',
+    name: '',
+    gender: 'M',
+    title: '',
+    phone: '',
+    mobile: '',
+    email: '',
+    wechat: '',
+    isPrimary: 0,
+    remark: ''
+  });
+  editingContact.value = false;
+  contactModal.value = true;
+}
+
+function openEditContact(row: Contact) {
+  Object.assign(contactForm, {
+    id: row.id,
+    name: row.name,
+    gender: row.gender || 'M',
+    title: row.title || '',
+    phone: row.phone || '',
+    mobile: row.mobile || '',
+    email: row.email || '',
+    wechat: row.wechat || '',
+    isPrimary: row.isPrimary,
+    remark: row.remark || ''
+  });
+  editingContact.value = true;
+  contactModal.value = true;
+}
+
+async function submitContact() {
+  if (!currentCustomer.value || !contactForm.name) {
+    message.error('联系人姓名必填');
+    return;
+  }
+  contactSaving.value = true;
+  const payload: ContactPayload = {
+    name: contactForm.name,
+    gender: contactForm.gender || null,
+    title: contactForm.title || null,
+    phone: contactForm.phone || null,
+    mobile: contactForm.mobile || null,
+    email: contactForm.email || null,
+    wechat: contactForm.wechat || null,
+    isPrimary: contactForm.isPrimary,
+    remark: contactForm.remark || null
+  };
+  const res = editingContact.value
+    ? await updateContact(currentCustomer.value.id, contactForm.id, payload)
+    : await createContact(currentCustomer.value.id, payload);
+  contactSaving.value = false;
+  if (res.error) return;
+  message.success('保存成功');
+  contactModal.value = false;
+  await loadContacts(currentCustomer.value.id);
+}
+
+async function removeContact(row: Contact) {
+  if (!currentCustomer.value) return;
+  const res = await deleteContact(currentCustomer.value.id, row.id);
+  if (!res.error) {
+    message.success('已删除');
+    await loadContacts(currentCustomer.value.id);
+  }
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper">
+      <div class="mb-16px flex flex-wrap items-center gap-12px">
+        <NInput
+          v-model:value="query.keyword"
+          class="w-240px"
+          placeholder="客户名称 / 编号 / 电话"
+          clearable
+          @keyup.enter="search"
+        />
+        <NSelect v-model:value="query.level" class="w-120px" :options="levelOptions" placeholder="等级" clearable />
+        <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
+        <NButton type="primary" @click="search">查询</NButton>
+        <NButton @click="resetQuery">重置</NButton>
+        <div class="flex-1"></div>
+        <NButton type="primary" @click="openCreate">新增客户</NButton>
+      </div>
+
+      <NDataTable
+        :columns="columns"
+        :data="rows"
+        :loading="loading"
+        :row-key="row => row.id"
+        :pagination="false"
+        :scroll-x="1350"
+      />
+
+      <div class="mt-16px flex justify-end">
+        <NPagination
+          :page="query.current"
+          :page-size="query.size"
+          :item-count="total"
+          :page-sizes="[10, 20, 50]"
+          show-size-picker
+          @update:page="onPageChange"
+          @update:page-size="onPageSizeChange"
+        />
+      </div>
+    </NCard>
+
+    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑客户' : '新增客户'" style="width: 720px">
+      <NForm label-placement="left" label-width="90">
+        <NGrid :cols="2" :x-gap="16">
+          <NGi>
+            <NFormItem label="客户名称" required><NInput v-model:value="form.name" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="简称"><NInput v-model:value="form.shortName" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="类型"><NSelect v-model:value="form.type" :options="typeOptions" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="等级"><NSelect v-model:value="form.level" :options="levelOptions" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="来源"><NSelect v-model:value="form.source" :options="sourceOptions" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="行业"><NInput v-model:value="form.industry" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="区域"><NInput v-model:value="form.region" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="电话"><NInput v-model:value="form.phone" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="邮箱"><NInput v-model:value="form.email" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="税号"><NInput v-model:value="form.taxNo" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="信用额度">
+              <NInputNumber v-model:value="form.creditLimit" :min="0" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="状态"><NSelect v-model:value="form.status" :options="statusOptions" /></NFormItem>
+          </NGi>
+        </NGrid>
+        <NFormItem label="地址"><NInput v-model:value="form.address" /></NFormItem>
+        <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="showModal = false">取消</NButton>
+          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NDrawer v-model:show="drawerVisible" :width="760">
+      <NDrawerContent :title="customerTitle" closable>
+        <NDescriptions v-if="currentCustomer" :column="2" label-placement="left" bordered>
+          <NDescriptionsItem label="客户编号">{{ currentCustomer.code }}</NDescriptionsItem>
+          <NDescriptionsItem label="等级">{{ levelLabels[currentCustomer.level || ''] || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="类型">
+            {{ typeLabels[currentCustomer.type] || currentCustomer.type }}
+          </NDescriptionsItem>
+          <NDescriptionsItem label="来源">
+            {{ sourceLabels[currentCustomer.source || ''] || '-' }}
+          </NDescriptionsItem>
+          <NDescriptionsItem label="负责人">{{ currentCustomer.ownerName || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="部门">{{ currentCustomer.deptName || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="电话">{{ currentCustomer.phone || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="邮箱">{{ currentCustomer.email || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="地址" :span="2">{{ currentCustomer.address || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="备注" :span="2">{{ currentCustomer.remark || '-' }}</NDescriptionsItem>
+        </NDescriptions>
+
+        <div class="mb-12px mt-20px flex items-center justify-between">
+          <div class="text-16px font-500">联系人</div>
+          <NButton type="primary" size="small" @click="openCreateContact">新增联系人</NButton>
+        </div>
+        <NDataTable
+          :columns="contactColumns"
+          :data="contacts"
+          :loading="contactLoading"
+          :row-key="row => row.id"
+          :pagination="false"
+        />
+      </NDrawerContent>
+    </NDrawer>
+
+    <NModal
+      v-model:show="contactModal"
+      preset="card"
+      :title="editingContact ? '编辑联系人' : '新增联系人'"
+      style="width: 560px"
+    >
+      <NForm label-placement="left" label-width="90">
+        <NGrid :cols="2" :x-gap="16">
+          <NGi>
+            <NFormItem label="姓名" required><NInput v-model:value="contactForm.name" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="性别"><NSelect v-model:value="contactForm.gender" :options="genderOptions" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="职务"><NInput v-model:value="contactForm.title" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="主联系人">
+              <NSelect v-model:value="contactForm.isPrimary" :options="primaryOptions" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="手机"><NInput v-model:value="contactForm.mobile" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="电话"><NInput v-model:value="contactForm.phone" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="邮箱"><NInput v-model:value="contactForm.email" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="微信"><NInput v-model:value="contactForm.wechat" /></NFormItem>
+          </NGi>
+        </NGrid>
+        <NFormItem label="备注"><NInput v-model:value="contactForm.remark" type="textarea" :rows="2" /></NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="contactModal = false">取消</NButton>
+          <NButton type="primary" :loading="contactSaving" @click="submitContact">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+  </div>
+</template>
