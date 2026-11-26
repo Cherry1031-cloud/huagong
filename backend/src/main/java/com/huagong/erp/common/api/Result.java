@@ -9,7 +9,8 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * Uniform API envelope. {@code code} is "0000" on success.
+ * Uniform API envelope, matching Soybean Admin: { code, msg, data }.
+ * The HTTP status is always 200; business outcome is carried by {@code code}.
  */
 @Getter
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -21,13 +22,13 @@ public class Result<T> implements Serializable {
     private static final String TRACE_ID = "traceId";
 
     private final String code;
-    private final String message;
+    private final String msg;
     private final T data;
     private final String traceId;
 
-    private Result(String code, String message, T data) {
+    private Result(String code, String msg, T data) {
         this.code = code;
-        this.message = message;
+        this.msg = msg;
         this.data = data;
         this.traceId = MDC.get(TRACE_ID);
     }
@@ -44,11 +45,11 @@ public class Result<T> implements Serializable {
         return new Result<>(errorCode.getCode(), errorCode.getMessage(), null);
     }
 
-    public static <T> Result<T> fail(ErrorCode errorCode, String message) {
-        return new Result<>(errorCode.getCode(), message, null);
+    public static <T> Result<T> fail(ErrorCode errorCode, String msg) {
+        return new Result<>(errorCode.getCode(), msg, null);
     }
 
-    public static <T> Result<T> fail(String code, String message) {
-        return new Result<>(code, message, null);
+    public static <T> Result<T> fail(String code, String msg) {
+        return new Result<>(code, msg, null);
     }
 }

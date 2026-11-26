@@ -20,17 +20,17 @@ class GlobalExceptionHandlerTest {
     @Test
     void mapsBusinessExceptionToItsStatusAndCode() throws Exception {
         mvc.perform(get("/test/conflict"))
-                .andExpect(status().isConflict())
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("A0409"))
-                .andExpect(jsonPath("$.message").value("客户编号已存在"));
+                .andExpect(jsonPath("$.msg").value("客户编号已存在"));
     }
 
     @Test
     void hidesUnexpectedExceptionDetails() throws Exception {
         mvc.perform(get("/test/boom"))
-                .andExpect(status().isInternalServerError())
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("B0500"))
-                .andExpect(jsonPath("$.message").value("系统繁忙，请稍后重试"));
+                .andExpect(jsonPath("$.msg").value("系统繁忙，请稍后重试"));
     }
 
     @RestController

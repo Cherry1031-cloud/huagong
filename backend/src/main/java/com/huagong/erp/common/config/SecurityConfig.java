@@ -3,16 +3,26 @@ package com.huagong.erp.common.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.platform.auth.security.JwtAuthenticationFilter;
+import com.huagong.erp.platform.auth.security.JwtService;
+import com.huagong.erp.platform.auth.security.TokenBlacklistService;
+import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
+import com.huagong.erp.platform.role.mapper.SysRoleMapper;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -21,16 +31,33 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * Baseline security. JWT authentication is added in M0-04; until then every
- * non-public endpoint returns the uniform 401 envelope.
- */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public JwtAuthenticationFilter jwtAuthenticationFilter(
+            JwtService jwtService,
+            TokenBlacklistService blacklistService,
+            SysUserMapper userMapper,
+            SysRoleMapper roleMapper,
+            SysMenuMapper menuMapper,
+            ObjectMapper objectMapper) {
+        return new JwtAuthenticationFilter(
+                jwtService, blacklistService, userMapper, roleMapper, menuMapper, objectMapper);
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ObjectMapper objectMapper,
+            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -45,22 +72,23 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                "/webjars/**"
+                                "/webjars/**",
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refreshToken"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((request, response, ex) ->
-                                writeJson(response, objectMapper, HttpServletResponse.SC_UNAUTHORIZED,
-                                        Result.fail(ErrorCode.UNAUTHORIZED)))
+                                writeJson(response, objectMapper, Result.fail(ErrorCode.LOGOUT)))
                         .accessDeniedHandler((request, response, ex) ->
-                                writeJson(response, objectMapper, HttpServletResponse.SC_FORBIDDEN,
-                                        Result.fail(ErrorCode.FORBIDDEN))));
+                                writeJson(response, objectMapper, Result.fail(ErrorCode.FORBIDDEN))))
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
-    private static void writeJson(HttpServletResponse response, ObjectMapper objectMapper, int status, Result<?> body)
+    private static void writeJson(HttpServletResponse response, ObjectMapper objectMapper, Result<?> body)
             throws IOException {
-        response.setStatus(status);
+        response.setStatus(HttpServletResponse.SC_OK);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getWriter(), body);

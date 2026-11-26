@@ -3,7 +3,6 @@ package com.huagong.erp.common.exception;
 import com.huagong.erp.common.api.Result;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -16,83 +15,77 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+/**
+ * Every handler returns HTTP 200 with a business code. The frontend request
+ * wrapper treats "0000" as success and reacts to 8888/9999 for logout/refresh.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BizException.class)
-    public ResponseEntity<Result<Void>> handleBiz(BizException ex) {
-        log.warn("business error: code={}, message={}", ex.getCode(), ex.getMessage());
-        return ResponseEntity.status(ex.getHttpStatus()).body(Result.fail(ex.getCode(), ex.getMessage()));
+    public Result<Void> handleBiz(BizException ex) {
+        log.warn("business error: code={}, msg={}", ex.getCode(), ex.getMessage());
+        return Result.fail(ex.getCode(), ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Result<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
+    public Result<Void> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
+        String msg = ex.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .orElse(ErrorCode.BAD_REQUEST.getMessage());
-        return badRequest(message);
+        return Result.fail(ErrorCode.BAD_REQUEST, msg);
     }
 
     @ExceptionHandler(BindException.class)
-    public ResponseEntity<Result<Void>> handleBind(BindException ex) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
+    public Result<Void> handleBind(BindException ex) {
+        String msg = ex.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .orElse(ErrorCode.BAD_REQUEST.getMessage());
-        return badRequest(message);
+        return Result.fail(ErrorCode.BAD_REQUEST, msg);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Result<Void>> handleConstraintViolation(ConstraintViolationException ex) {
-        String message = ex.getConstraintViolations().stream()
+    public Result<Void> handleConstraintViolation(ConstraintViolationException ex) {
+        String msg = ex.getConstraintViolations().stream()
                 .findFirst()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .orElse(ErrorCode.BAD_REQUEST.getMessage());
-        return badRequest(message);
+        return Result.fail(ErrorCode.BAD_REQUEST, msg);
     }
 
     @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,
             HttpMessageNotReadableException.class})
-    public ResponseEntity<Result<Void>> handleBadRequest(Exception ex) {
+    public Result<Void> handleBadRequest(Exception ex) {
         log.warn("bad request: {}", ex.getMessage());
-        return badRequest(ErrorCode.BAD_REQUEST.getMessage());
+        return Result.fail(ErrorCode.BAD_REQUEST);
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<Result<Void>> handleAuthentication(AuthenticationException ex) {
-        return ResponseEntity.status(ErrorCode.UNAUTHORIZED.getHttpStatus())
-                .body(Result.fail(ErrorCode.UNAUTHORIZED));
+    public Result<Void> handleAuthentication(AuthenticationException ex) {
+        return Result.fail(ErrorCode.UNAUTHORIZED);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException ex) {
-        return ResponseEntity.status(ErrorCode.FORBIDDEN.getHttpStatus())
-                .body(Result.fail(ErrorCode.FORBIDDEN));
+    public Result<Void> handleAccessDenied(AccessDeniedException ex) {
+        return Result.fail(ErrorCode.FORBIDDEN);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Result<Void>> handleNotFound(NoResourceFoundException ex) {
-        return ResponseEntity.status(ErrorCode.NOT_FOUND.getHttpStatus())
-                .body(Result.fail(ErrorCode.NOT_FOUND));
+    public Result<Void> handleNotFound(NoResourceFoundException ex) {
+        return Result.fail(ErrorCode.NOT_FOUND);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<Result<Void>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
-        return ResponseEntity.status(ErrorCode.METHOD_NOT_ALLOWED.getHttpStatus())
-                .body(Result.fail(ErrorCode.METHOD_NOT_ALLOWED));
+    public Result<Void> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return Result.fail(ErrorCode.METHOD_NOT_ALLOWED);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Result<Void>> handleUnexpected(Exception ex) {
+    public Result<Void> handleUnexpected(Exception ex) {
         log.error("unexpected error", ex);
-        return ResponseEntity.status(ErrorCode.INTERNAL_ERROR.getHttpStatus())
-                .body(Result.fail(ErrorCode.INTERNAL_ERROR));
-    }
-
-    private ResponseEntity<Result<Void>> badRequest(String message) {
-        return ResponseEntity.status(ErrorCode.BAD_REQUEST.getHttpStatus())
-                .body(Result.fail(ErrorCode.BAD_REQUEST, message));
+        return Result.fail(ErrorCode.INTERNAL_ERROR);
     }
 }

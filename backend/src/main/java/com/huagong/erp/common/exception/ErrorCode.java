@@ -11,8 +11,9 @@ public enum ErrorCode {
 
     SUCCESS("0000", "成功", 200),
     BAD_REQUEST("A0400", "请求参数不合法", 400),
-    UNAUTHORIZED("A0401", "未登录或登录已过期", 401),
+    UNAUTHORIZED("A0401", "用户名或密码错误", 401),
     TOKEN_EXPIRED("9999", "登录已过期", 401),
+    LOGOUT("8888", "登录状态已失效，请重新登录", 401),
     FORBIDDEN("A0403", "没有权限", 403),
     NOT_FOUND("A0404", "资源不存在", 404),
     METHOD_NOT_ALLOWED("A0405", "请求方法不支持", 405),

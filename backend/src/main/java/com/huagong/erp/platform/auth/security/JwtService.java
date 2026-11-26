@@ -1,0 +1,65 @@
+package com.huagong.erp.platform.auth.security;
+
+import com.huagong.erp.platform.auth.config.JwtProperties;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.UUID;
+
+@Service
+public class JwtService {
+
+    public static final String TYPE_ACCESS = "access";
+    public static final String TYPE_REFRESH = "refresh";
+
+    private final JwtProperties properties;
+    private final SecretKey key;
+
+    public JwtService(JwtProperties properties) {
+        this.properties = properties;
+        byte[] secret = properties.getSecret().getBytes(StandardCharsets.UTF_8);
+        if (secret.length < 32) {
+            throw new IllegalStateException("app.jwt.secret must be at least 32 bytes");
+        }
+        this.key = Keys.hmacShaKeyFor(secret);
+    }
+
+    public String createAccessToken(LoginUser user) {
+        return createToken(user, TYPE_ACCESS, properties.getAccessTtl());
+    }
+
+    public String createRefreshToken(LoginUser user) {
+        return createToken(user, TYPE_REFRESH, properties.getRefreshTtl());
+    }
+
+    public Claims parse(String token) {
+        return Jwts.parser()
+                .verifyWith(key)
+                .requireIssuer(properties.getIssuer())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    private String createToken(LoginUser user, String type, java.time.Duration ttl) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .issuer(properties.getIssuer())
+                .subject(String.valueOf(user.id()))
+                .claim("username", user.username())
+                .claim("roles", user.roles())
+                .claim("type", type)
+                .id(UUID.randomUUID().toString())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(ttl.toMillis(), ChronoUnit.MILLIS)))
+                .signWith(key)
+                .compact();
+    }
+}

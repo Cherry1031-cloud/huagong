@@ -12,7 +12,7 @@ class ResultTest {
         Result<String> result = Result.success("ok");
 
         assertThat(result.getCode()).isEqualTo("0000");
-        assertThat(result.getMessage()).isEqualTo("成功");
+        assertThat(result.getMsg()).isEqualTo("成功");
         assertThat(result.getData()).isEqualTo("ok");
     }
 
@@ -21,7 +21,7 @@ class ResultTest {
         Result<Void> result = Result.fail(ErrorCode.NOT_FOUND);
 
         assertThat(result.getCode()).isEqualTo("A0404");
-        assertThat(result.getMessage()).isEqualTo("资源不存在");
+        assertThat(result.getMsg()).isEqualTo("资源不存在");
         assertThat(result.getData()).isNull();
     }
 }

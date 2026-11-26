@@ -60,7 +60,8 @@ huagong/
 | 部署 | docker-compose：mysql + redis + backend + nginx(frontend) |
 
 **约定**
-- API 前缀 `/api/v1`；统一响应 `{ code, message, data, traceId }`
+- API 前缀 `/api/v1`；统一响应 `{ code, msg, data, traceId }`，HTTP 恒为 200
+- 业务码：`0000` 成功、`8888` 登录失效（前端登出）、`9999` token 过期（前端刷新）
 - 所有表带 `tenant_id`（当前固定 1，为未来多租户预留）、`created_at/updated_at/deleted_at/version`
 - 金额 `DECIMAL(18,4)`；数量 `DECIMAL(18,4)`；税率 `DECIMAL(8,4)`
 - 软删除 + 乐观锁；审计日志记录 before/after（敏感字段脱敏）
@@ -213,7 +214,7 @@ CRUD   /api/v1/sales/contracts/{id}/payment-plans
 | M0-01 | 初始化 monorepo、前后端工程与本地环境 | — |
 | M0-02 | 后端基座：统一响应/异常/日志/配置/OpenAPI | M0-01 |
 | M0-03 | 数据库基座与 Flyway 迁移（sys_*） | M0-02 |
-| M0-04 | 认证登录与 JWT（登录/刷新/登出/me） | M0-03 |
+| M0-04 | 认证登录与 JWT（登录/刷新/登出/getUserInfo） | M0-03 |
 | M0-05 | RBAC 权限与数据范围 | M0-04 |
 | M0-06 | 组织/用户/角色/菜单管理 | M0-05 |
 | M0-07 | 字典/编号/附件/审计日志 | M0-03 |

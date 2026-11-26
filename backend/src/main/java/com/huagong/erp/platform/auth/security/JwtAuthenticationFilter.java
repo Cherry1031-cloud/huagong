@@ -1,0 +1,98 @@
+package com.huagong.erp.platform.auth.security;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.huagong.erp.common.api.Result;
+import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
+import com.huagong.erp.platform.role.entity.SysRole;
+import com.huagong.erp.platform.role.mapper.SysRoleMapper;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+@RequiredArgsConstructor
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final String BEARER = "Bearer ";
+
+    private final JwtService jwtService;
+    private final TokenBlacklistService blacklistService;
+    private final SysUserMapper userMapper;
+    private final SysRoleMapper roleMapper;
+    private final SysMenuMapper menuMapper;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(BEARER)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        Claims claims;
+        try {
+            claims = jwtService.parse(header.substring(BEARER.length()));
+        } catch (ExpiredJwtException ex) {
+            writeJson(response, Result.fail(ErrorCode.TOKEN_EXPIRED));
+            return;
+        } catch (JwtException | IllegalArgumentException ex) {
+            writeJson(response, Result.fail(ErrorCode.LOGOUT));
+            return;
+        }
+
+        if (!JwtService.TYPE_ACCESS.equals(claims.get("type", String.class))
+                || blacklistService.isBlacklisted(claims.getId())) {
+            writeJson(response, Result.fail(ErrorCode.LOGOUT));
+            return;
+        }
+
+        Long userId = Long.valueOf(claims.getSubject());
+        SysUser user = userMapper.selectById(userId);
+        if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+            writeJson(response, Result.fail(ErrorCode.LOGOUT));
+            return;
+        }
+
+        List<String> roles = roleMapper.selectByUserId(userId).stream()
+                .map(SysRole::getCode)
+                .toList();
+        List<SimpleGrantedAuthority> authorities = menuMapper.selectPermissionsByUserId(userId).stream()
+                .map(SimpleGrantedAuthority::new)
+                .toList();
+
+        LoginUser principal = new LoginUser(userId, user.getUsername(), roles);
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(principal, null, authorities);
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        chain.doFilter(request, response);
+    }
+
+    private void writeJson(HttpServletResponse response, Result<?> body) throws IOException {
+        response.setStatus(HttpServletResponse.SC_OK);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(response.getWriter(), body);
+    }
+}

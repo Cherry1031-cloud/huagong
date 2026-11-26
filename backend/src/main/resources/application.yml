@@ -34,3 +34,14 @@ mybatis-plus:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+app:
+  jwt:
+    # Change in production via the JWT_SECRET env var (minimum 32 bytes).
+    secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}
+    issuer: huagong-erp
+    access-ttl: 2h
+    refresh-ttl: 7d
+  security:
+    max-login-failures: 5
+    lock-minutes: 15
