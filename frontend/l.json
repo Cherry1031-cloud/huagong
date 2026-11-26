@@ -1,0 +1,9 @@
+{
+  "code": "0000",
+  "msg": "成功",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodWFnb25nLWVycCIsInN1YiI6IjEwMDAiLCJ1c2VybmFtZSI6ImFkbWluIiwicm9sZXMiOlsiUl9TVVBFUiJdLCJ0eXBlIjoiYWNjZXNzIiwianRpIjoiYmE1Y2I1YzQtN2IxOC00ZjBiLWEyMjktMjExM2QwNDAxZGZhIiwiaWF0IjoxNzk1NzAxMTk5LCJleHAiOjE3OTU3MDgzOTl9.nhmEu1QUvAhqej_cximCbravh3dyAQEfzgCuLjseXaU",
+    "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodWFnb25nLWVycCIsInN1YiI6IjEwMDAiLCJ1c2VybmFtZSI6ImFkbWluIiwicm9sZXMiOlsiUl9TVVBFUiJdLCJ0eXBlIjoicmVmcmVzaCIsImp0aSI6IjUyMjc2ZTllLTUyY2YtNGE0Zi05MmUyLWNlM2NkNGYxNzJjNyIsImlhdCI6MTc5NTcwMTE5OSwiZXhwIjoxNzk2MzA1OTk5fQ.aOT1NuOcd2kBpMB45VusSpZ7rbekVFWv21K-DgVYnJo"
+  },
+  "traceId": "9e0e0d0df2214659b3aecd6aefba9cff"
+}

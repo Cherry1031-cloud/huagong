@@ -1,0 +1,584 @@
+<script setup lang="ts">
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns, SelectOption } from 'naive-ui';
+import dayjs from 'dayjs';
+import {
+  activateContract,
+  closeContract,
+  completeContract,
+  createContract,
+  deleteContract,
+  fetchContract,
+  fetchContractPage,
+  fetchCustomerPage,
+  submitContract,
+  updateContract
+} from '@/service/api';
+import type { ContractItemView, ContractPayload, ContractView } from '@/service/api';
+
+defineOptions({
+  name: 'SalesContract'
+});
+
+const message = useMessage();
+
+const statusLabels: Record<string, string> = {
+  DRAFT: '草稿',
+  PENDING: '待生效',
+  ACTIVE: '生效执行',
+  COMPLETED: '已完成',
+  CLOSED: '已关闭'
+};
+
+const statusTypes: Record<string, 'default' | 'warning' | 'success' | 'info' | 'error'> = {
+  DRAFT: 'default',
+  PENDING: 'warning',
+  ACTIVE: 'success',
+  COMPLETED: 'info',
+  CLOSED: 'error'
+};
+
+const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, label]) => ({ label, value }));
+const typeOptions: SelectOption[] = [
+  { label: '产品销售', value: 'PRODUCT' },
+  { label: '服务', value: 'SERVICE' }
+];
+
+const loading = ref(false);
+const rows = ref<ContractView[]>([]);
+const total = ref(0);
+const query = reactive({
+  current: 1,
+  size: 10,
+  keyword: '',
+  status: null as string | null
+});
+
+const customers = ref<{ id: string; name: string }[]>([]);
+const customerOptions = computed<SelectOption[]>(() =>
+  customers.value.map(item => ({ label: item.name, value: item.id }))
+);
+
+function money(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
+const columns: DataTableColumns<ContractView> = [
+  { title: '合同编号', key: 'code', width: 150 },
+  { title: '合同主题', key: 'title', minWidth: 200 },
+  { title: '客户', key: 'customerName', minWidth: 160 },
+  {
+    title: '状态',
+    key: 'status',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: statusTypes[row.status] || 'default' },
+        { default: () => statusLabels[row.status] || row.status }
+      )
+  },
+  { title: '合同总额', key: 'totalAmount', width: 130, render: row => money(row.totalAmount) },
+  { title: '毛利', key: 'grossProfit', width: 120, render: row => money(row.grossProfit) },
+  { title: '负责人', key: 'ownerName', width: 110 },
+  { title: '签订日期', key: 'signDate', width: 120, render: row => row.signDate || '-' },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 220,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () =>
+            [
+              h(
+                NButton,
+                { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
+                { default: () => '详情' }
+              ),
+              row.status === 'DRAFT'
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    { default: () => '编辑' }
+                  )
+                : null,
+              row.status === 'DRAFT'
+                ? h(
+                    NPopconfirm,
+                    { onPositiveClick: () => remove(row) },
+                    {
+                      trigger: () =>
+                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                      default: () => '确认删除该合同？'
+                    }
+                  )
+                : null
+            ].filter(Boolean)
+        }
+      )
+  }
+];
+
+interface ItemForm {
+  key: number;
+  productName: string;
+  spec: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  discountRate: number;
+  costPrice: number;
+}
+
+interface ContractForm {
+  id: string;
+  customerId: string | null;
+  title: string;
+  type: string;
+  signDate: number | null;
+  startDate: number | null;
+  endDate: number | null;
+  taxRate: number;
+  discountAmount: number;
+  freightAmount: number;
+  paymentTerms: string;
+  deliveryAddress: string;
+  deliveryDate: number | null;
+  remark: string;
+  items: ItemForm[];
+}
+
+let itemKey = 1;
+
+function newItem(): ItemForm {
+  return {
+    key: itemKey++,
+    productName: '',
+    spec: '',
+    unit: '',
+    quantity: 1,
+    unitPrice: 0,
+    taxRate: 0.13,
+    discountRate: 0,
+    costPrice: 0
+  };
+}
+
+function emptyForm(): ContractForm {
+  return {
+    id: '',
+    customerId: null,
+    title: '',
+    type: 'PRODUCT',
+    signDate: Date.now(),
+    startDate: null,
+    endDate: null,
+    taxRate: 0.13,
+    discountAmount: 0,
+    freightAmount: 0,
+    paymentTerms: '',
+    deliveryAddress: '',
+    deliveryDate: null,
+    remark: '',
+    items: [newItem()]
+  };
+}
+
+const showModal = ref(false);
+const editing = ref(false);
+const saving = ref(false);
+const form = reactive<ContractForm>(emptyForm());
+
+const detailVisible = ref(false);
+const detailLoading = ref(false);
+const detail = ref<ContractView | null>(null);
+
+const previewTotals = computed(() => {
+  let incl = 0;
+  let cost = 0;
+  for (const item of form.items) {
+    const amount = Number(item.quantity || 0) * Number(item.unitPrice || 0) * (1 - Number(item.discountRate || 0));
+    incl += amount;
+    cost += Number(item.quantity || 0) * Number(item.costPrice || 0);
+  }
+  const totalAmount = incl - Number(form.discountAmount || 0) + Number(form.freightAmount || 0);
+  const excl = totalAmount / (1 + Number(form.taxRate || 0));
+  return { totalAmount, excl, tax: totalAmount - excl, cost, gross: excl - cost };
+});
+
+async function load() {
+  loading.value = true;
+  const params: { current: number; size: number; keyword?: string; status?: string } = {
+    current: query.current,
+    size: query.size
+  };
+  if (query.keyword) params.keyword = query.keyword;
+  if (query.status) params.status = query.status;
+  const { data, error } = await fetchContractPage(params);
+  if (!error && data) {
+    rows.value = data.records;
+    total.value = data.total;
+  }
+  loading.value = false;
+}
+
+function search() {
+  query.current = 1;
+  load();
+}
+
+function resetQuery() {
+  query.keyword = '';
+  query.status = null;
+  query.current = 1;
+  load();
+}
+
+function onPageChange(page: number) {
+  query.current = page;
+  load();
+}
+
+function onPageSizeChange(size: number) {
+  query.size = size;
+  query.current = 1;
+  load();
+}
+
+function openCreate() {
+  Object.assign(form, emptyForm());
+  editing.value = false;
+  showModal.value = true;
+}
+
+async function openEdit(row: ContractView) {
+  const { data, error } = await fetchContract(row.id);
+  if (error || !data) return;
+  Object.assign(form, {
+    id: data.id,
+    customerId: data.customerId,
+    title: data.title,
+    type: data.type,
+    signDate: data.signDate ? dayjs(data.signDate).valueOf() : null,
+    startDate: data.startDate ? dayjs(data.startDate).valueOf() : null,
+    endDate: data.endDate ? dayjs(data.endDate).valueOf() : null,
+    taxRate: data.taxRate,
+    discountAmount: data.discountAmount,
+    freightAmount: data.freightAmount,
+    paymentTerms: data.paymentTerms || '',
+    deliveryAddress: data.deliveryAddress || '',
+    deliveryDate: data.deliveryDate ? dayjs(data.deliveryDate).valueOf() : null,
+    remark: data.remark || '',
+    items: data.items.map(item => ({
+      key: itemKey++,
+      productName: item.productName,
+      spec: item.spec || '',
+      unit: item.unit || '',
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      taxRate: item.taxRate,
+      discountRate: item.discountRate,
+      costPrice: item.costPrice
+    }))
+  });
+  editing.value = true;
+  showModal.value = true;
+}
+
+function addItem() {
+  form.items.push(newItem());
+}
+
+function removeItem(index: number) {
+  form.items.splice(index, 1);
+  if (!form.items.length) form.items.push(newItem());
+}
+
+function dateString(value: number | null) {
+  return value ? dayjs(value).format('YYYY-MM-DD') : null;
+}
+
+async function submit() {
+  if (!form.customerId || !form.title) {
+    message.error('客户和合同主题必填');
+    return;
+  }
+  if (!form.items.length || form.items.some(item => !item.productName)) {
+    message.error('请填写合同明细的产品名称');
+    return;
+  }
+  saving.value = true;
+  const payload: ContractPayload = {
+    customerId: form.customerId,
+    title: form.title,
+    type: form.type,
+    signDate: dateString(form.signDate),
+    startDate: dateString(form.startDate),
+    endDate: dateString(form.endDate),
+    taxRate: form.taxRate,
+    discountAmount: form.discountAmount,
+    freightAmount: form.freightAmount,
+    paymentTerms: form.paymentTerms || null,
+    deliveryAddress: form.deliveryAddress || null,
+    deliveryDate: dateString(form.deliveryDate),
+    remark: form.remark || null,
+    items: form.items.map(item => ({
+      productName: item.productName,
+      spec: item.spec || null,
+      unit: item.unit || null,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      taxRate: item.taxRate,
+      discountRate: item.discountRate,
+      costPrice: item.costPrice
+    }))
+  };
+  const res = editing.value ? await updateContract(form.id, payload) : await createContract(payload);
+  saving.value = false;
+  if (res.error) return;
+  message.success('保存成功');
+  showModal.value = false;
+  await load();
+}
+
+async function remove(row: ContractView) {
+  const res = await deleteContract(row.id);
+  if (!res.error) {
+    message.success('已删除');
+    await load();
+  }
+}
+
+async function openDetail(row: ContractView) {
+  detailVisible.value = true;
+  detailLoading.value = true;
+  const { data, error } = await fetchContract(row.id);
+  if (!error && data) {
+    detail.value = data;
+  }
+  detailLoading.value = false;
+}
+
+async function runStatus(action: 'submit' | 'activate' | 'complete' | 'close') {
+  if (!detail.value) return;
+  const api = {
+    submit: submitContract,
+    activate: activateContract,
+    complete: completeContract,
+    close: closeContract
+  }[action];
+  const res = await api(detail.value.id);
+  if (res.error) return;
+  message.success('状态已更新');
+  await openDetail(detail.value);
+  await load();
+}
+
+const detailItemColumns: DataTableColumns<ContractItemView> = [
+  { title: '产品', key: 'productName', minWidth: 160 },
+  { title: '规格', key: 'spec', width: 100 },
+  { title: '单位', key: 'unit', width: 80 },
+  { title: '数量', key: 'quantity', width: 100, render: row => money(row.quantity) },
+  { title: '含税单价', key: 'unitPrice', width: 120, render: row => money(row.unitPrice) },
+  { title: '税率', key: 'taxRate', width: 90, render: row => `${(Number(row.taxRate) * 100).toFixed(0)}%` },
+  { title: '含税金额', key: 'amountInclTax', width: 130, render: row => money(row.amountInclTax) },
+  { title: '成本金额', key: 'costAmount', width: 130, render: row => money(row.costAmount) }
+];
+
+onMounted(async () => {
+  const { data, error } = await fetchCustomerPage({ current: 1, size: 200 });
+  if (!error && data) {
+    customers.value = data.records.map(item => ({ id: item.id, name: item.name }));
+  }
+  await load();
+});
+</script>
+
+<template>
+  <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper">
+      <div class="mb-16px flex flex-wrap items-center gap-12px">
+        <NInput
+          v-model:value="query.keyword"
+          class="w-240px"
+          placeholder="合同编号 / 主题"
+          clearable
+          @keyup.enter="search"
+        />
+        <NSelect v-model:value="query.status" class="w-140px" :options="statusOptions" placeholder="状态" clearable />
+        <NButton type="primary" @click="search">查询</NButton>
+        <NButton @click="resetQuery">重置</NButton>
+        <div class="flex-1"></div>
+        <NButton type="primary" @click="openCreate">新增合同</NButton>
+      </div>
+
+      <NDataTable
+        :columns="columns"
+        :data="rows"
+        :loading="loading"
+        :row-key="row => row.id"
+        :pagination="false"
+        :scroll-x="1350"
+      />
+
+      <div class="mt-16px flex justify-end">
+        <NPagination
+          :page="query.current"
+          :page-size="query.size"
+          :item-count="total"
+          :page-sizes="[10, 20, 50]"
+          show-size-picker
+          @update:page="onPageChange"
+          @update:page-size="onPageSizeChange"
+        />
+      </div>
+    </NCard>
+
+    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑合同' : '新增合同'" style="width: 980px">
+      <NForm label-placement="left" label-width="90">
+        <NGrid :cols="3" :x-gap="16">
+          <NGi>
+            <NFormItem label="客户" required>
+              <NSelect v-model:value="form.customerId" :options="customerOptions" filterable placeholder="选择客户" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="合同主题" required><NInput v-model:value="form.title" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="合同类型"><NSelect v-model:value="form.type" :options="typeOptions" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="签订日期">
+              <NDatePicker v-model:value="form.signDate" type="date" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="开始日期">
+              <NDatePicker v-model:value="form.startDate" type="date" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="结束日期">
+              <NDatePicker v-model:value="form.endDate" type="date" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="税率">
+              <NInputNumber v-model:value="form.taxRate" :min="0" :max="1" :step="0.01" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="优惠金额">
+              <NInputNumber v-model:value="form.discountAmount" :min="0" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="运费">
+              <NInputNumber v-model:value="form.freightAmount" :min="0" class="w-full" />
+            </NFormItem>
+          </NGi>
+        </NGrid>
+        <NGrid :cols="2" :x-gap="16">
+          <NGi>
+            <NFormItem label="付款条款"><NInput v-model:value="form.paymentTerms" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="交货地址"><NInput v-model:value="form.deliveryAddress" /></NFormItem>
+          </NGi>
+        </NGrid>
+        <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
+
+        <div class="mb-12px flex items-center justify-between">
+          <div class="text-15px font-500">合同明细</div>
+          <NButton size="small" type="primary" @click="addItem">添加明细</NButton>
+        </div>
+
+        <div v-for="(item, index) in form.items" :key="item.key" class="mb-12px rounded-6px bg-#f7f8fa p-12px">
+          <div class="flex flex-wrap items-center gap-8px">
+            <NInput v-model:value="item.productName" class="w-200px" placeholder="产品名称" />
+            <NInput v-model:value="item.spec" class="w-110px" placeholder="规格" />
+            <NInput v-model:value="item.unit" class="w-80px" placeholder="单位" />
+            <NInputNumber v-model:value="item.quantity" class="w-110px" :min="0" placeholder="数量" />
+            <NInputNumber v-model:value="item.unitPrice" class="w-120px" :min="0" placeholder="含税单价" />
+            <NInputNumber
+              v-model:value="item.taxRate"
+              class="w-100px"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              placeholder="税率"
+            />
+            <NInputNumber
+              v-model:value="item.discountRate"
+              class="w-100px"
+              :min="0"
+              :max="1"
+              :step="0.01"
+              placeholder="折扣率"
+            />
+            <NInputNumber v-model:value="item.costPrice" class="w-120px" :min="0" placeholder="成本价" />
+            <NButton text type="error" @click="removeItem(index)">删除</NButton>
+          </div>
+        </div>
+
+        <div class="mt-12px flex justify-end gap-24px text-14px">
+          <span>含税总额：{{ money(previewTotals.totalAmount) }}</span>
+          <span>未税：{{ money(previewTotals.excl) }}</span>
+          <span>税额：{{ money(previewTotals.tax) }}</span>
+          <span>成本：{{ money(previewTotals.cost) }}</span>
+          <span>毛利：{{ money(previewTotals.gross) }}</span>
+        </div>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="showModal = false">取消</NButton>
+          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NDrawer v-model:show="detailVisible" :width="800">
+      <NDrawerContent :title="detail?.code || '合同详情'" closable>
+        <NSpin :show="detailLoading">
+          <template v-if="detail">
+            <NDescriptions :column="2" label-placement="left" bordered>
+              <NDescriptionsItem label="合同主题">{{ detail.title }}</NDescriptionsItem>
+              <NDescriptionsItem label="客户">{{ detail.customerName || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="状态">{{ statusLabels[detail.status] || detail.status }}</NDescriptionsItem>
+              <NDescriptionsItem label="负责人">{{ detail.ownerName || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="签订日期">{{ detail.signDate || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="合同总额">{{ money(detail.totalAmount) }}</NDescriptionsItem>
+              <NDescriptionsItem label="未税金额">{{ money(detail.amountExclTax) }}</NDescriptionsItem>
+              <NDescriptionsItem label="税额">{{ money(detail.taxAmount) }}</NDescriptionsItem>
+              <NDescriptionsItem label="成本">{{ money(detail.costAmount) }}</NDescriptionsItem>
+              <NDescriptionsItem label="毛利">{{ money(detail.grossProfit) }}</NDescriptionsItem>
+              <NDescriptionsItem label="交货地址" :span="2">{{ detail.deliveryAddress || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="备注" :span="2">{{ detail.remark || '-' }}</NDescriptionsItem>
+            </NDescriptions>
+
+            <div class="mb-12px mt-20px text-16px font-500">合同明细</div>
+            <NDataTable
+              :columns="detailItemColumns"
+              :data="detail.items"
+              :row-key="row => row.id"
+              :pagination="false"
+            />
+
+            <div class="mt-20px flex justify-end gap-12px">
+              <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>
+              <NButton v-if="detail.status === 'PENDING'" type="primary" @click="runStatus('activate')">生效</NButton>
+              <NButton v-if="detail.status === 'ACTIVE'" type="primary" @click="runStatus('complete')">完成</NButton>
+              <NButton v-if="detail.status !== 'CLOSED'" type="error" ghost @click="runStatus('close')">关闭</NButton>
+            </div>
+          </template>
+        </NSpin>
+      </NDrawerContent>
+    </NDrawer>
+  </div>
+</template>

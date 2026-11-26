@@ -748,6 +748,26 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'sales',
+    path: '/sales',
+    component: 'layout.base',
+    meta: {
+      title: 'sales',
+      i18nKey: 'route.sales'
+    },
+    children: [
+      {
+        name: 'sales_contract',
+        path: '/sales/contract',
+        component: 'view.sales_contract',
+        meta: {
+          title: 'sales_contract',
+          i18nKey: 'route.sales_contract'
+        }
+      }
+    ]
+  },
+  {
     name: 'user-center',
     path: '/user-center',
     component: 'layout.base$view.user-center',

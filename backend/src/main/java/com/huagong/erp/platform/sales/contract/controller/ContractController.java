@@ -1,0 +1,95 @@
+package com.huagong.erp.platform.sales.contract.controller;
+
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.audit.AuditLog;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.sales.contract.dto.ContractQuery;
+import com.huagong.erp.platform.sales.contract.dto.ContractRequest;
+import com.huagong.erp.platform.sales.contract.dto.ContractView;
+import com.huagong.erp.platform.sales.contract.service.ContractService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/sales/contracts")
+@RequiredArgsConstructor
+public class ContractController {
+
+    private final ContractService contractService;
+
+    @GetMapping
+    @RequiresPermission("sal:contract:query")
+    public Result<PageResult<ContractView>> page(@Valid ContractQuery query) {
+        return Result.success(contractService.page(query));
+    }
+
+    @GetMapping("/{id}")
+    @RequiresPermission("sal:contract:query")
+    public Result<ContractView> view(@PathVariable Long id) {
+        return Result.success(contractService.view(id));
+    }
+
+    @PostMapping
+    @AuditLog(module = "contract", action = "create")
+    @RequiresPermission("sal:contract:create")
+    public Result<String> create(@Valid @RequestBody ContractRequest request) {
+        return Result.success(String.valueOf(contractService.create(request)));
+    }
+
+    @PutMapping("/{id}")
+    @AuditLog(module = "contract", action = "update")
+    @RequiresPermission("sal:contract:update")
+    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody ContractRequest request) {
+        contractService.update(id, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}")
+    @AuditLog(module = "contract", action = "delete")
+    @RequiresPermission("sal:contract:delete")
+    public Result<Void> delete(@PathVariable Long id) {
+        contractService.delete(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/submit")
+    @AuditLog(module = "contract", action = "submit")
+    @RequiresPermission("sal:contract:status")
+    public Result<Void> submit(@PathVariable Long id) {
+        contractService.submit(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/activate")
+    @AuditLog(module = "contract", action = "activate")
+    @RequiresPermission("sal:contract:status")
+    public Result<Void> activate(@PathVariable Long id) {
+        contractService.activate(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/complete")
+    @AuditLog(module = "contract", action = "complete")
+    @RequiresPermission("sal:contract:status")
+    public Result<Void> complete(@PathVariable Long id) {
+        contractService.complete(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/close")
+    @AuditLog(module = "contract", action = "close")
+    @RequiresPermission("sal:contract:status")
+    public Result<Void> close(@PathVariable Long id) {
+        contractService.close(id);
+        return Result.success();
+    }
+}

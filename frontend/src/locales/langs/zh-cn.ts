@@ -271,6 +271,8 @@ const local: App.I18n.Schema = {
     crm: '客户管理',
     crm_customer: '客户列表',
     crm_followup: '跟进记录',
+    sales: '销售管理',
+    sales_contract: '合同列表',
     'multi-menu': '多级菜单',
     'multi-menu_first': '菜单一',
     'multi-menu_first_child': '菜单一子菜单',

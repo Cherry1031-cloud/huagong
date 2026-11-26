@@ -1,0 +1,361 @@
+package com.huagong.erp.platform.sales.contract.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.auth.security.DataScopeService;
+import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.crm.customer.service.CustomerService;
+import com.huagong.erp.platform.dept.entity.SysDept;
+import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.sales.contract.dto.ContractItemRequest;
+import com.huagong.erp.platform.sales.contract.dto.ContractItemView;
+import com.huagong.erp.platform.sales.contract.dto.ContractQuery;
+import com.huagong.erp.platform.sales.contract.dto.ContractRequest;
+import com.huagong.erp.platform.sales.contract.dto.ContractView;
+import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.contract.entity.SalContractItem;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractItemMapper;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ContractService {
+
+    public static final String DRAFT = "DRAFT";
+    public static final String PENDING = "PENDING";
+    public static final String ACTIVE = "ACTIVE";
+    public static final String COMPLETED = "COMPLETED";
+    public static final String CLOSED = "CLOSED";
+
+    private static final BigDecimal ZERO = new BigDecimal("0.0000");
+    private static final BigDecimal ONE = BigDecimal.ONE;
+
+    private final SalContractMapper contractMapper;
+    private final SalContractItemMapper itemMapper;
+    private final CustomerService customerService;
+    private final CrmCustomerMapper customerMapper;
+    private final SysUserMapper userMapper;
+    private final SysDeptMapper deptMapper;
+    private final NumberRuleService numberRuleService;
+    private final DataScopeService dataScopeService;
+
+    public PageResult<ContractView> page(ContractQuery query) {
+        var wrapper = Wrappers.<SalContract>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(SalContract::getCode, keyword).or().like(SalContract::getTitle, keyword));
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(SalContract::getStatus, query.getStatus());
+        }
+        if (query.getCustomerId() != null) {
+            wrapper.eq(SalContract::getCustomerId, query.getCustomerId());
+        }
+        if (query.getOwnerId() != null) {
+            wrapper.eq(SalContract::getOwnerId, query.getOwnerId());
+        }
+        dataScopeService.apply(wrapper, SalContract::getDeptId, SalContract::getOwnerId);
+        wrapper.orderByDesc(SalContract::getCreatedAt).orderByDesc(SalContract::getId);
+
+        Page<SalContract> page = contractMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords(), false), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public ContractView view(Long id) {
+        return toViews(List.of(requireVisible(id)), true).get(0);
+    }
+
+    @Transactional
+    public Long create(ContractRequest request) {
+        customerService.assertVisible(request.customerId());
+        LoginUser owner = CurrentUser.require();
+        Calculated calculated = calculate(request);
+
+        SalContract contract = new SalContract();
+        contract.setCode(numberRuleService.next("CONTRACT"));
+        contract.setStatus(DRAFT);
+        contract.setOwnerId(owner.id());
+        contract.setDeptId(owner.deptId());
+        apply(contract, request, calculated);
+        contractMapper.insert(contract);
+        saveItems(contract.getId(), calculated.items());
+        return contract.getId();
+    }
+
+    @Transactional
+    public void update(Long id, ContractRequest request) {
+        SalContract contract = requireVisible(id);
+        if (!DRAFT.equals(contract.getStatus())) {
+            throw BizException.conflict("只有草稿合同可以修改");
+        }
+        customerService.assertVisible(request.customerId());
+        Calculated calculated = calculate(request);
+        apply(contract, request, calculated);
+        contractMapper.updateById(contract);
+
+        itemMapper.delete(Wrappers.<SalContractItem>lambdaQuery().eq(SalContractItem::getContractId, id));
+        saveItems(id, calculated.items());
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        SalContract contract = requireVisible(id);
+        if (!DRAFT.equals(contract.getStatus())) {
+            throw BizException.conflict("只有草稿合同可以删除");
+        }
+        contractMapper.deleteById(id);
+        itemMapper.delete(Wrappers.<SalContractItem>lambdaQuery().eq(SalContractItem::getContractId, id));
+    }
+
+    @Transactional
+    public void submit(Long id) {
+        transition(id, DRAFT, PENDING);
+    }
+
+    @Transactional
+    public void activate(Long id) {
+        transition(id, PENDING, ACTIVE);
+    }
+
+    @Transactional
+    public void complete(Long id) {
+        transition(id, ACTIVE, COMPLETED);
+    }
+
+    @Transactional
+    public void close(Long id) {
+        SalContract contract = requireVisible(id);
+        if (CLOSED.equals(contract.getStatus())) {
+            throw BizException.conflict("合同已关闭");
+        }
+        contract.setStatus(CLOSED);
+        contractMapper.updateById(contract);
+    }
+
+    private void transition(Long id, String from, String to) {
+        SalContract contract = requireVisible(id);
+        if (!from.equals(contract.getStatus())) {
+            throw BizException.conflict("当前状态不允许该操作");
+        }
+        contract.setStatus(to);
+        contractMapper.updateById(contract);
+    }
+
+    private SalContract requireVisible(Long id) {
+        var wrapper = Wrappers.<SalContract>lambdaQuery().eq(SalContract::getId, id);
+        dataScopeService.apply(wrapper, SalContract::getDeptId, SalContract::getOwnerId);
+        SalContract contract = contractMapper.selectOne(wrapper);
+        if (contract == null) {
+            throw BizException.notFound("合同不存在或无权访问");
+        }
+        return contract;
+    }
+
+    private void apply(SalContract contract, ContractRequest request, Calculated calculated) {
+        contract.setCustomerId(request.customerId());
+        contract.setTitle(request.title());
+        contract.setType(StringUtils.hasText(request.type()) ? request.type() : "PRODUCT");
+        contract.setSignDate(request.signDate());
+        contract.setStartDate(request.startDate());
+        contract.setEndDate(request.endDate());
+        contract.setCurrency(StringUtils.hasText(request.currency()) ? request.currency() : "CNY");
+        contract.setTaxRate(nz(request.taxRate()));
+        contract.setDiscountAmount(nz(request.discountAmount()));
+        contract.setFreightAmount(nz(request.freightAmount()));
+        contract.setPaymentTerms(request.paymentTerms());
+        contract.setDeliveryAddress(request.deliveryAddress());
+        contract.setDeliveryDate(request.deliveryDate());
+        contract.setRemark(request.remark());
+        contract.setAmountInclTax(calculated.totalAmount());
+        contract.setAmountExclTax(calculated.amountExclTax());
+        contract.setTaxAmount(calculated.taxAmount());
+        contract.setTotalAmount(calculated.totalAmount());
+        contract.setCostAmount(calculated.costAmount());
+        contract.setGrossProfit(calculated.grossProfit());
+    }
+
+    private void saveItems(Long contractId, List<SalContractItem> items) {
+        for (SalContractItem item : items) {
+            item.setContractId(contractId);
+            itemMapper.insert(item);
+        }
+    }
+
+    private Calculated calculate(ContractRequest request) {
+        BigDecimal contractTax = nz(request.taxRate());
+        List<SalContractItem> items = new ArrayList<>();
+        BigDecimal itemsIncl = ZERO;
+        BigDecimal costTotal = ZERO;
+
+        List<ContractItemRequest> requests = request.items() == null ? List.of() : request.items();
+        int line = 1;
+        for (ContractItemRequest itemRequest : requests) {
+            BigDecimal quantity = nz(itemRequest.quantity());
+            BigDecimal unitPrice = nz(itemRequest.unitPrice());
+            BigDecimal discountRate = nz(itemRequest.discountRate());
+            BigDecimal taxRate = itemRequest.taxRate() == null ? contractTax : nz(itemRequest.taxRate());
+
+            BigDecimal amountIncl = quantity.multiply(unitPrice)
+                    .multiply(ONE.subtract(discountRate))
+                    .setScale(4, RoundingMode.HALF_UP);
+            BigDecimal amountExcl = amountIncl.divide(ONE.add(taxRate), 4, RoundingMode.HALF_UP);
+            BigDecimal taxAmount = amountIncl.subtract(amountExcl);
+            BigDecimal costPrice = nz(itemRequest.costPrice());
+            BigDecimal costAmount = quantity.multiply(costPrice).setScale(4, RoundingMode.HALF_UP);
+
+            SalContractItem item = new SalContractItem();
+            item.setLineNo(line++);
+            item.setProductId(itemRequest.productId());
+            item.setProductName(itemRequest.productName());
+            item.setSpec(itemRequest.spec());
+            item.setUnit(itemRequest.unit());
+            item.setQuantity(quantity);
+            item.setUnitPrice(unitPrice);
+            item.setTaxRate(taxRate);
+            item.setDiscountRate(discountRate);
+            item.setAmountInclTax(amountIncl);
+            item.setAmountExclTax(amountExcl);
+            item.setTaxAmount(taxAmount);
+            item.setCostPrice(costPrice);
+            item.setCostAmount(costAmount);
+            item.setDeliveryDate(itemRequest.deliveryDate());
+            item.setRemark(itemRequest.remark());
+            items.add(item);
+
+            itemsIncl = itemsIncl.add(amountIncl);
+            costTotal = costTotal.add(costAmount);
+        }
+
+        BigDecimal total = itemsIncl.subtract(nz(request.discountAmount())).add(nz(request.freightAmount()))
+                .setScale(4, RoundingMode.HALF_UP);
+        BigDecimal amountExcl = total.divide(ONE.add(contractTax), 4, RoundingMode.HALF_UP);
+        BigDecimal taxAmount = total.subtract(amountExcl);
+        BigDecimal grossProfit = amountExcl.subtract(costTotal).setScale(4, RoundingMode.HALF_UP);
+        return new Calculated(items, amountExcl, taxAmount, total, costTotal, grossProfit);
+    }
+
+    private List<ContractView> toViews(List<SalContract> contracts, boolean includeItems) {
+        if (contracts.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> customerIds = contracts.stream().map(SalContract::getCustomerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> customerNames = customerIds.isEmpty()
+                ? Map.of()
+                : customerMapper.selectBatchIds(customerIds).stream()
+                        .collect(Collectors.toMap(CrmCustomer::getId, CrmCustomer::getName));
+        Set<Long> ownerIds = contracts.stream().map(SalContract::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> ownerNames = ownerIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(ownerIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName()) ? user.getRealName() : user.getUsername()));
+        Set<Long> deptIds = contracts.stream().map(SalContract::getDeptId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> deptNames = deptIds.isEmpty()
+                ? Map.of()
+                : deptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getId, SysDept::getName));
+
+        return contracts.stream().map(contract -> {
+            List<ContractItemView> items = includeItems
+                    ? loadItems(contract.getId()).stream().map(this::toItemView).toList()
+                    : List.of();
+            return new ContractView(
+                    contract.getId(),
+                    contract.getCode(),
+                    contract.getCustomerId(),
+                    customerNames.get(contract.getCustomerId()),
+                    contract.getTitle(),
+                    contract.getType(),
+                    contract.getStatus(),
+                    contract.getSignDate(),
+                    contract.getStartDate(),
+                    contract.getEndDate(),
+                    contract.getOwnerId(),
+                    contract.getOwnerId() == null ? null : ownerNames.get(contract.getOwnerId()),
+                    contract.getDeptId(),
+                    contract.getDeptId() == null ? null : deptNames.get(contract.getDeptId()),
+                    contract.getCurrency(),
+                    contract.getTaxRate(),
+                    contract.getAmountExclTax(),
+                    contract.getTaxAmount(),
+                    contract.getAmountInclTax(),
+                    contract.getDiscountAmount(),
+                    contract.getFreightAmount(),
+                    contract.getTotalAmount(),
+                    contract.getCostAmount(),
+                    contract.getGrossProfit(),
+                    contract.getPaymentTerms(),
+                    contract.getDeliveryAddress(),
+                    contract.getDeliveryDate(),
+                    contract.getRemark(),
+                    contract.getCreatedAt(),
+                    items);
+        }).toList();
+    }
+
+    private List<SalContractItem> loadItems(Long contractId) {
+        return itemMapper.selectList(Wrappers.<SalContractItem>lambdaQuery()
+                .eq(SalContractItem::getContractId, contractId)
+                .orderByAsc(SalContractItem::getLineNo)
+                .orderByAsc(SalContractItem::getId));
+    }
+
+    private ContractItemView toItemView(SalContractItem item) {
+        return new ContractItemView(
+                item.getId(),
+                item.getLineNo(),
+                item.getProductId(),
+                item.getProductName(),
+                item.getSpec(),
+                item.getUnit(),
+                item.getQuantity(),
+                item.getUnitPrice(),
+                item.getTaxRate(),
+                item.getDiscountRate(),
+                item.getAmountInclTax(),
+                item.getAmountExclTax(),
+                item.getTaxAmount(),
+                item.getCostPrice(),
+                item.getCostAmount(),
+                item.getDeliveryDate(),
+                item.getRemark());
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? ZERO : value;
+    }
+
+    private record Calculated(
+            List<SalContractItem> items,
+            BigDecimal amountExclTax,
+            BigDecimal taxAmount,
+            BigDecimal totalAmount,
+            BigDecimal costAmount,
+            BigDecimal grossProfit
+    ) {
+    }
+}

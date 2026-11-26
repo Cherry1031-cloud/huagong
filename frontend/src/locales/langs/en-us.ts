@@ -275,6 +275,8 @@ const local: App.I18n.Schema = {
     crm: 'CRM',
     crm_customer: 'Customer List',
     crm_followup: 'Follow-up Records',
+    sales: 'Sales',
+    sales_contract: 'Contracts',
     'multi-menu': 'Multi Menu',
     'multi-menu_first': 'Menu One',
     'multi-menu_first_child': 'Menu One Child',

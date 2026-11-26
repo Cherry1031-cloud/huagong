@@ -552,3 +552,130 @@ export function updateFollowUp(id: string, data: FollowUpPayload) {
 export function deleteFollowUp(id: string) {
   return request<void>({ url: `/crm/follow-ups/${id}`, method: 'delete' });
 }
+
+export interface ContractItemView {
+  id: string;
+  lineNo: number;
+  productId: string | null;
+  productName: string;
+  spec: string | null;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  discountRate: number;
+  amountInclTax: number;
+  amountExclTax: number;
+  taxAmount: number;
+  costPrice: number;
+  costAmount: number;
+  deliveryDate: string | null;
+  remark: string | null;
+}
+
+export interface ContractView {
+  id: string;
+  code: string;
+  customerId: string;
+  customerName: string | null;
+  title: string;
+  type: string;
+  status: string;
+  signDate: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  currency: string;
+  taxRate: number;
+  amountExclTax: number;
+  taxAmount: number;
+  amountInclTax: number;
+  discountAmount: number;
+  freightAmount: number;
+  totalAmount: number;
+  costAmount: number;
+  grossProfit: number;
+  paymentTerms: string | null;
+  deliveryAddress: string | null;
+  deliveryDate: string | null;
+  remark: string | null;
+  createdAt: string;
+  items: ContractItemView[];
+}
+
+export interface ContractItemPayload {
+  productId?: string | null;
+  productName: string;
+  spec?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unitPrice: number;
+  taxRate?: number;
+  discountRate?: number;
+  costPrice?: number;
+  deliveryDate?: string | null;
+  remark?: string | null;
+}
+
+export interface ContractPayload {
+  customerId: string;
+  title: string;
+  type?: string;
+  signDate?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  currency?: string;
+  taxRate?: number;
+  discountAmount?: number;
+  freightAmount?: number;
+  paymentTerms?: string | null;
+  deliveryAddress?: string | null;
+  deliveryDate?: string | null;
+  remark?: string | null;
+  items: ContractItemPayload[];
+}
+
+export function fetchContractPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  status?: string;
+  customerId?: string;
+}) {
+  return request<PageResult<ContractView>>({ url: '/sales/contracts', method: 'get', params });
+}
+
+export function fetchContract(id: string) {
+  return request<ContractView>({ url: `/sales/contracts/${id}` });
+}
+
+export function createContract(data: ContractPayload) {
+  return request<string>({ url: '/sales/contracts', method: 'post', data });
+}
+
+export function updateContract(id: string, data: ContractPayload) {
+  return request<void>({ url: `/sales/contracts/${id}`, method: 'put', data });
+}
+
+export function deleteContract(id: string) {
+  return request<void>({ url: `/sales/contracts/${id}`, method: 'delete' });
+}
+
+export function submitContract(id: string) {
+  return request<void>({ url: `/sales/contracts/${id}/submit`, method: 'post' });
+}
+
+export function activateContract(id: string) {
+  return request<void>({ url: `/sales/contracts/${id}/activate`, method: 'post' });
+}
+
+export function completeContract(id: string) {
+  return request<void>({ url: `/sales/contracts/${id}/complete`, method: 'post' });
+}
+
+export function closeContract(id: string) {
+  return request<void>({ url: `/sales/contracts/${id}/close`, method: 'post' });
+}
