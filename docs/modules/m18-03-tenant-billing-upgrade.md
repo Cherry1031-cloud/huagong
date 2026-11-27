@@ -44,6 +44,8 @@
   - `generic`：通用 HTTP 网关，向 `PAYMENT_GATEWAY_URL` POST `{merchantId, orderNo, amount, subject, notifyUrl}`，期望返回 `{payUrl}`
 - 租户管理员调用 `POST /api/v1/billing/bills/{billId}/payment-order` 获取本租户支付地址
 - 平台超级管理员也可为任意租户的未支付账单生成支付链接，前端在账单行点击“支付链接”并复制给客户
+- 租户超级管理员拥有独立“账单中心”（`/billing/my`）：查看本租户账单、在线支付、复制支付链接并刷新结果
+- 账单中心菜单 `billing_my` / 路由名 `billing-my` 由 `V65`、`V66` 迁移创建；新租户开通时自动复制，存量租户执行一次菜单同步即可获得
 - 渠道回调 `POST /api/v1/public/payment/callback/{channel}`，请求头 `X-Payment-Signature` 为
   `HMAC-SHA256(PAYMENT_SECRET, "orderNo|tradeNo|amount")`
 - 回调校验渠道、签名、订单金额；成功后订单与账单置为已支付并顺延租户到期日；重复回调幂等
@@ -60,6 +62,7 @@
 | POST | `/system/tenants/bills/{billId}/void` | `system:tenant:update` | 作废未支付账单 |
 | GET | `/system/tenants/{id}/dunning` | `system:tenant:query` | 催缴发件箱分页（可按 `billId` 过滤） |
 | POST | `/system/tenants/dunning/{messageId}/retry` | `system:tenant:update` | 失败/终止消息重新入队 |
+| GET | `/billing/my/bills` | 租户超级管理员（`billing:self:query`） | 本租户账单分页 |
 | POST | `/billing/bills/{billId}/payment-order` | 租户管理员 / 平台超管 | 创建在线支付订单并返回支付地址 |
 
 ## 存量租户升级
@@ -88,11 +91,13 @@
 `TenantPaymentTest`：
 
 - 平台超管与租户管理员均可为账单创建支付订单，支付地址包含订单号
+- 租户管理员通过 `/billing/my/bills` 只能看到本租户账单
 - 正确签名的回调将账单置为已支付，重复回调幂等，错误签名被拒
 
 `e2e/tests/billing.spec.ts`：
 
 - 平台账号在租户页生成账单 → 看到催缴记录入口 → 打开支付链接弹窗并复制地址 → 手工收款
+- 租户管理员登录后进入“账单中心”，看到未支付账单并打开支付链接
 
 `TenantUpgradeTest`：
 

@@ -66,6 +66,11 @@ class TenantPaymentTest {
                 .andExpect(jsonPath("$.code").value("0000"));
 
         String tenantToken = login(code, "admin", "Admin@123");
+        JsonNode mine = getJson("/api/v1/billing/my/bills", tenantToken);
+        assertThat(mine.path("total").asInt()).isEqualTo(1);
+        assertThat(mine.path("records").get(0).path("id").asText()).isEqualTo(billId);
+        assertThat(mine.path("records").get(0).path("status").asText()).isEqualTo("UNPAID");
+
         String orderResponse = mvc.perform(post("/api/v1/billing/bills/" + billId + "/payment-order")
                         .header(AUTH, "Bearer " + tenantToken))
                 .andExpect(status().isOk())

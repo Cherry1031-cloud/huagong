@@ -188,6 +188,8 @@ const routeMap: RouteMap = {
   "approval": "/approval",
   "approval_center": "/approval/center",
   "approval_flow": "/approval/flow",
+  "billing": "/billing",
+  "billing_my": "/billing/my",
   "crm": "/crm",
   "crm_customer": "/crm/customer",
   "crm_followup": "/crm/followup",

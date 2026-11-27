@@ -42,6 +42,8 @@ declare module "@elegant-router/types" {
     "approval": "/approval";
     "approval_center": "/approval/center";
     "approval_flow": "/approval/flow";
+    "billing": "/billing";
+    "billing_my": "/billing/my";
     "crm": "/crm";
     "crm_customer": "/crm/customer";
     "crm_followup": "/crm/followup";
@@ -213,6 +215,7 @@ declare module "@elegant-router/types" {
     | "about"
     | "alova"
     | "approval"
+    | "billing"
     | "crm"
     | "finance"
     | "function"
@@ -258,6 +261,7 @@ declare module "@elegant-router/types" {
     | "alova_scenes"
     | "approval_center"
     | "approval_flow"
+    | "billing_my"
     | "crm_customer"
     | "crm_followup"
     | "finance_accounts"

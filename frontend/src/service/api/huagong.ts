@@ -3305,6 +3305,10 @@ export function createTenantBill(
   return request<string>({ url: `/system/tenants/${id}/bills`, method: 'post', data });
 }
 
+export function fetchMyTenantBills(params: { current: number; size: number }) {
+  return request<PageResult<TenantBill>>({ url: '/billing/my/bills', method: 'get', params });
+}
+
 export interface TenantPaymentOrder {
   id: string;
   billId: string;

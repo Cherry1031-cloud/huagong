@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.notification.service.NotificationService;
 import com.huagong.erp.platform.tenant.dto.TenantBillRequest;
 import com.huagong.erp.platform.tenant.dto.TenantBillView;
@@ -56,6 +59,23 @@ public class TenantBillingService {
         Page<SysTenantBill> page = billMapper.selectPage(query.toPage(),
                 Wrappers.<SysTenantBill>lambdaQuery()
                         .eq(SysTenantBill::getTenantId, tenantId)
+                        .orderByDesc(SysTenantBill::getPeriodStart)
+                        .orderByDesc(SysTenantBill::getId));
+        return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * Bills of the caller's own tenant, for the tenant administrator's
+     * self-service billing page.
+     */
+    public PageResult<TenantBillView> myBills(PageParam query) {
+        if (!CurrentUser.require().roles().contains("R_SUPER")) {
+            throw new BizException(ErrorCode.FORBIDDEN, "只有租户管理员可以查看账单");
+        }
+        Page<SysTenantBill> page = billMapper.selectPage(query.toPage(),
+                Wrappers.<SysTenantBill>lambdaQuery()
+                        .eq(SysTenantBill::getTenantId, TenantContext.getOrDefault())
                         .orderByDesc(SysTenantBill::getPeriodStart)
                         .orderByDesc(SysTenantBill::getId));
         return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),

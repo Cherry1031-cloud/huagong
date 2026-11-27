@@ -114,6 +114,26 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'billing',
+    path: '/billing',
+    component: 'layout.base',
+    meta: {
+      title: 'billing',
+      i18nKey: 'route.billing'
+    },
+    children: [
+      {
+        name: 'billing_my',
+        path: '/billing/my',
+        component: 'view.billing_my',
+        meta: {
+          title: 'billing_my',
+          i18nKey: 'route.billing_my'
+        }
+      }
+    ]
+  },
+  {
     name: 'crm',
     path: '/crm',
     component: 'layout.base',
