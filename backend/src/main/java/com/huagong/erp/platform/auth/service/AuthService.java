@@ -66,7 +66,7 @@ public class AuthService {
     public LoginResponse login(LoginRequest request, String ip, String ua) {
         String username = request.userName().trim();
         String tenantCode = StringUtils.hasText(request.tenantCode())
-                ? request.tenantCode().trim() : "default";
+                ? request.tenantCode().trim().toLowerCase() : "default";
         SysTenant tenant = tenantMapper.selectOne(Wrappers.<SysTenant>lambdaQuery()
                 .eq(SysTenant::getCode, tenantCode)
                 .last("limit 1"));

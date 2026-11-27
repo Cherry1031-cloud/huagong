@@ -43,6 +43,9 @@ const mfaStep = ref(false);
 const mfaCode = ref('');
 const passkeyLoading = ref(false);
 const rememberMe = ref(true);
+const passkeyAvailable = computed(
+  () => typeof window !== 'undefined' && window.isSecureContext && 'PublicKeyCredential' in window
+);
 
 const storedServerUrl = (() => {
   try {
@@ -108,8 +111,8 @@ async function handleVerify() {
 }
 
 async function handlePasskeyLogin() {
-  if (!window.PublicKeyCredential) {
-    window.$message?.warning('当前浏览器不支持 Passkey');
+  if (!window.isSecureContext || !window.PublicKeyCredential) {
+    window.$message?.warning('Passkey 需要 HTTPS 或 localhost 环境');
     return;
   }
   if (!model.userName.trim()) {
@@ -192,7 +195,9 @@ function backToCredentials() {
         <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleSubmit">
           {{ $t('common.confirm') }}
         </NButton>
-        <NButton block :loading="passkeyLoading" @click="handlePasskeyLogin">使用 Passkey 登录</NButton>
+        <NButton v-if="passkeyAvailable" block :loading="passkeyLoading" @click="handlePasskeyLogin">
+          使用 Passkey 登录
+        </NButton>
       </NSpace>
     </NForm>
 

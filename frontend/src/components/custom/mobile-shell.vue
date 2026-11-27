@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useBrandingStore } from '@/store/modules/branding';
+import { useAuth } from '@/hooks/business/auth';
 
 defineProps<{
   title: string;
@@ -10,14 +11,17 @@ defineProps<{
 const router = useRouter();
 const route = useRoute();
 const branding = useBrandingStore();
+const { hasAuth } = useAuth();
 
 const tabs = [
-  { label: '首页', path: '/m/home', icon: 'carbon:home' },
-  { label: '审批', path: '/m/approvals', icon: 'carbon:task-approved' },
-  { label: '跟进', path: '/m/followups', icon: 'carbon:chat' },
-  { label: '应收', path: '/m/receivables', icon: 'carbon:receipt' },
-  { label: '我的', path: '/m/me', icon: 'carbon:user-avatar' }
+  { label: '首页', path: '/m/home', icon: 'carbon:home', auth: '' },
+  { label: '审批', path: '/m/approvals', icon: 'carbon:task-approved', auth: 'approval:query' },
+  { label: '跟进', path: '/m/followups', icon: 'carbon:chat', auth: 'crm:followup:query' },
+  { label: '应收', path: '/m/receivables', icon: 'carbon:receipt', auth: 'fin:receivable:query' },
+  { label: '我的', path: '/m/me', icon: 'carbon:user-avatar', auth: '' }
 ];
+
+const visibleTabs = computed(() => tabs.filter(tab => !tab.auth || hasAuth(tab.auth)));
 
 const activePath = computed(() => route.path);
 
@@ -46,7 +50,7 @@ function toDesktop() {
 
     <nav class="fixed bottom-0 left-0 right-0 z-10 flex border-t border-gray-200 bg-white">
       <button
-        v-for="tab in tabs"
+        v-for="tab in visibleTabs"
         :key="tab.path"
         class="flex flex-1 flex-col items-center gap-2px py-10px text-12px"
         :class="activePath === tab.path ? 'text-primary' : 'text-gray-500'"
