@@ -20,7 +20,7 @@ public class HuagongAppPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func getWifiInfo(_ call: CAPPluginCall) {
         NEHotspotNetwork.fetchCurrent { network in
-            let result = JSObject()
+            var result = JSObject()
             if let network = network {
                 if !network.ssid.isEmpty {
                     result["ssid"] = network.ssid
