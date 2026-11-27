@@ -57,6 +57,95 @@ jobs:
           chmod +x mvnw
           ./mvnw -q test
 
+  e2e:
+    name: E2E smoke tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: huagong_erp
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      DB_URL: "jdbc:mysql://127.0.0.1:3306/huagong_erp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      JWT_SECRET: ci-test-secret-at-least-32-bytes-long
+      FLYWAY_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Enable corepack
+        run: corepack enable
+      - name: Start backend
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          nohup ./mvnw -q spring-boot:run > ../backend-e2e.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "backend failed to start"; tail -100 ../backend-e2e.log; exit 1
+      - name: Install and build frontend
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Build frontend
+        working-directory: frontend
+        run: pnpm build
+      - name: Serve frontend
+        working-directory: frontend
+        run: |
+          nohup pnpm preview --port 9527 --host 127.0.0.1 > ../frontend-e2e.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9527/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "frontend failed to start"; cat ../frontend-e2e.log; exit 1
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Run E2E smoke tests
+        working-directory: e2e
+        run: pnpm test
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            e2e/test-results
+            backend-e2e.log
+            frontend-e2e.log
+          if-no-files-found: ignore
+
   frontend:
     name: Frontend typecheck and build
     runs-on: ubuntu-latest
