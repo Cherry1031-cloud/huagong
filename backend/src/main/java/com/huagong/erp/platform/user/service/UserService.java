@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.auth.security.PasswordPolicy;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.dept.service.DeptScopeService;
@@ -19,6 +21,8 @@ import com.huagong.erp.platform.user.dto.UserQuery;
 import com.huagong.erp.platform.user.dto.UserUpdateRequest;
 import com.huagong.erp.platform.user.dto.UserView;
 import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.tenant.entity.SysTenant;
+import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import com.huagong.erp.platform.user.mapper.SysUserRoleMapper;
 import com.huagong.erp.platform.user.mapper.UserRoleRow;
@@ -39,6 +43,7 @@ import java.util.stream.Collectors;
 public class UserService {
 
     private final SysUserMapper userMapper;
+    private final SysTenantMapper tenantMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
     private final SysDeptMapper deptMapper;
@@ -83,6 +88,14 @@ public class UserService {
             throw BizException.conflict("用户名已存在");
         }
 
+        PasswordPolicy.validate(request.password());
+        SysTenant tenant = tenantMapper.selectById(TenantContext.getOrDefault());
+        if (tenant != null && tenant.getMaxUsers() != null && tenant.getMaxUsers() > 0) {
+            Long users = userMapper.selectCount(Wrappers.<SysUser>lambdaQuery());
+            if (users != null && users >= tenant.getMaxUsers()) {
+                throw BizException.conflict("租户用户数已达上限：" + tenant.getMaxUsers());
+            }
+        }
         SysUser user = new SysUser();
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
@@ -145,6 +158,7 @@ public class UserService {
 
     @Transactional
     public void resetPassword(Long id, ResetPasswordRequest request) {
+        PasswordPolicy.validate(request.password());
         SysUser user = requireUser(id);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         userMapper.updateById(user);

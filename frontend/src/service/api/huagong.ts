@@ -3126,6 +3126,10 @@ export function syncBankChannel(id: string) {
 export interface TenantPayload {
   code: string;
   name: string;
+  plan?: string;
+  maxUsers?: number;
+  logoUrl?: string | null;
+  domain?: string | null;
   status?: number;
   expireAt?: string | null;
   adminUsername?: string | null;
@@ -3137,6 +3141,10 @@ export interface TenantView {
   id: string;
   code: string;
   name: string;
+  plan: string;
+  maxUsers: number;
+  logoUrl: string | null;
+  domain: string | null;
   status: number;
   expireAt: string | null;
   remark: string | null;

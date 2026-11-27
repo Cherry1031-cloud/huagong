@@ -53,6 +53,10 @@ public class TenantService {
         tenant.setId(IdWorker.getId());
         tenant.setCode(code);
         tenant.setName(request.name().trim());
+        tenant.setPlan(StringUtils.hasText(request.plan()) ? request.plan() : "STANDARD");
+        tenant.setMaxUsers(request.maxUsers() == null ? 50 : request.maxUsers());
+        tenant.setLogoUrl(request.logoUrl());
+        tenant.setDomain(request.domain());
         tenant.setStatus(request.status() == null ? 1 : request.status());
         tenant.setExpireAt(request.expireAt());
         tenant.setRemark(request.remark());
@@ -75,6 +79,10 @@ public class TenantService {
             throw BizException.notFound("租户不存在");
         }
         tenant.setName(request.name().trim());
+        tenant.setPlan(StringUtils.hasText(request.plan()) ? request.plan() : tenant.getPlan());
+        tenant.setMaxUsers(request.maxUsers() == null ? tenant.getMaxUsers() : request.maxUsers());
+        tenant.setLogoUrl(request.logoUrl());
+        tenant.setDomain(request.domain());
         tenant.setStatus(request.status() == null ? tenant.getStatus() : request.status());
         tenant.setExpireAt(request.expireAt());
         tenant.setRemark(request.remark());
@@ -92,7 +100,8 @@ public class TenantService {
     }
 
     private TenantView toView(SysTenant tenant) {
-        return new TenantView(tenant.getId(), tenant.getCode(), tenant.getName(), tenant.getStatus(),
+        return new TenantView(tenant.getId(), tenant.getCode(), tenant.getName(), tenant.getPlan(),
+                tenant.getMaxUsers(), tenant.getLogoUrl(), tenant.getDomain(), tenant.getStatus(),
                 tenant.getExpireAt(), tenant.getRemark(), tenant.getCreatedAt());
     }
 }

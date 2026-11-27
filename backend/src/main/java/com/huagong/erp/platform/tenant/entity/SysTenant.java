@@ -21,6 +21,14 @@ public class SysTenant {
 
     private String name;
 
+    private String plan;
+
+    private Integer maxUsers;
+
+    private String logoUrl;
+
+    private String domain;
+
     private Integer status;
 
     private LocalDate expireAt;

@@ -27,7 +27,10 @@ function time(value: string | null | undefined) {
 
 const columns: DataTableColumns<TenantView> = [
   { title: '租户编码', key: 'code', width: 140 },
-  { title: '租户名称', key: 'name', minWidth: 180 },
+  { title: '租户名称', key: 'name', minWidth: 160 },
+  { title: '套餐', key: 'plan', width: 110 },
+  { title: '用户上限', key: 'maxUsers', width: 100, render: row => row.maxUsers ?? '-' },
+  { title: '独立域名', key: 'domain', width: 180, render: row => row.domain || '-' },
   {
     title: '状态',
     key: 'status',
@@ -61,6 +64,10 @@ interface Form {
   id: string;
   code: string;
   name: string;
+  plan: string;
+  maxUsers: number;
+  logoUrl: string;
+  domain: string;
   status: number;
   expireAt: number | null;
   adminUsername: string;
@@ -73,6 +80,10 @@ function emptyForm(): Form {
     id: '',
     code: '',
     name: '',
+    plan: 'STANDARD',
+    maxUsers: 50,
+    logoUrl: '',
+    domain: '',
     status: 1,
     expireAt: null,
     adminUsername: 'admin',
@@ -117,6 +128,10 @@ function openEdit(row: TenantView) {
     id: row.id,
     code: row.code,
     name: row.name,
+    plan: row.plan || 'STANDARD',
+    maxUsers: row.maxUsers || 50,
+    logoUrl: row.logoUrl || '',
+    domain: row.domain || '',
     status: row.status,
     expireAt: row.expireAt ? dayjs(row.expireAt).valueOf() : null,
     adminUsername: '',
@@ -135,6 +150,10 @@ async function submit() {
   const payload: TenantPayload = {
     code: form.code,
     name: form.name,
+    plan: form.plan,
+    maxUsers: Number(form.maxUsers || 0),
+    logoUrl: form.logoUrl || null,
+    domain: form.domain || null,
     status: form.status,
     expireAt: form.expireAt ? dayjs(form.expireAt).format('YYYY-MM-DD') : null,
     adminUsername: editing.value ? null : form.adminUsername || null,
@@ -211,6 +230,27 @@ onMounted(load);
           <NInput v-model:value="form.code" :disabled="editing" placeholder="小写字母/数字/下划线" />
         </NFormItem>
         <NFormItem label="租户名称" required><NInput v-model:value="form.name" /></NFormItem>
+        <NGrid :cols="2" :x-gap="12">
+          <NGi>
+            <NFormItem label="套餐">
+              <NSelect
+                v-model:value="form.plan"
+                :options="[
+                  { label: '基础版', value: 'BASIC' },
+                  { label: '标准版', value: 'STANDARD' },
+                  { label: '专业版', value: 'PRO' }
+                ]"
+              />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="用户上限">
+              <NInputNumber v-model:value="form.maxUsers" class="w-full" :min="1" :precision="0" />
+            </NFormItem>
+          </NGi>
+        </NGrid>
+        <NFormItem label="Logo 地址"><NInput v-model:value="form.logoUrl" /></NFormItem>
+        <NFormItem label="独立域名"><NInput v-model:value="form.domain" placeholder="erp.example.com" /></NFormItem>
         <NFormItem label="状态"><NSelect v-model:value="form.status" :options="statusOptions" /></NFormItem>
         <NFormItem label="到期日">
           <NDatePicker v-model:value="form.expireAt" type="date" class="w-full" clearable />

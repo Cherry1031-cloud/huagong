@@ -18,6 +18,7 @@ import com.huagong.erp.platform.auth.security.LoginAttemptService;
 import com.huagong.erp.platform.auth.security.LoginRateLimitService;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.auth.security.LoginUserService;
+import com.huagong.erp.platform.auth.security.PasswordPolicy;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
 import com.huagong.erp.platform.auth.security.TokenBlacklistService;
@@ -190,6 +191,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
             throw BizException.badRequest("原密码不正确");
         }
+        PasswordPolicy.validate(request.newPassword());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userMapper.updateById(user);
         blacklist(accessToken);
