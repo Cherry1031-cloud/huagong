@@ -51,6 +51,10 @@ management:
       probes:
         enabled: true
       show-details: never
+  health:
+    # SMTP is optional; never mark the service down when it is not configured.
+    mail:
+      enabled: false
 
 mybatis-plus:
   configuration:
