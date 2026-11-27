@@ -119,6 +119,7 @@ declare module "@elegant-router/types" {
     "performance_attendance": "/performance/attendance";
     "performance_commission": "/performance/commission";
     "performance_commission_rule": "/performance/commission/rule";
+    "performance_leave": "/performance/leave";
     "performance_payroll": "/performance/payroll";
     "performance_salary": "/performance/salary";
     "plugin": "/plugin";
@@ -326,6 +327,7 @@ declare module "@elegant-router/types" {
     | "performance_attendance"
     | "performance_commission"
     | "performance_commission_rule"
+    | "performance_leave"
     | "performance_payroll"
     | "performance_salary"
     | "plugin_barcode"

@@ -32,6 +32,8 @@ public class HrLeaveRequest extends BaseEntity {
 
     private BigDecimal days;
 
+    private String halfDay;
+
     private String reason;
 
     private String status;

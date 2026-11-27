@@ -17,6 +17,7 @@ import com.huagong.erp.platform.performance.attendance.dto.ClockStatusView;
 import com.huagong.erp.platform.performance.attendance.dto.ClockView;
 import com.huagong.erp.platform.performance.attendance.dto.HolidayRequest;
 import com.huagong.erp.platform.performance.attendance.dto.HolidayView;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceAggregateService;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceClockService;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceService;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceSettingService;
@@ -45,6 +46,7 @@ public class AttendanceController {
     private final AttendanceService attendanceService;
     private final AttendanceSettingService settingService;
     private final AttendanceClockService clockService;
+    private final AttendanceAggregateService aggregateService;
 
     @GetMapping
     @RequiresPermission("hr:attendance:query")
@@ -108,6 +110,14 @@ public class AttendanceController {
     public Result<Void> deleteHoliday(@PathVariable Long id) {
         settingService.deleteHoliday(id);
         return Result.success();
+    }
+
+    @PostMapping("/aggregate")
+    @AuditLog(module = "attendance", action = "aggregate")
+    @RequiresPermission("hr:attendance:update")
+    public Result<Integer> aggregate(@RequestParam String period,
+                                     @RequestParam(required = false) Long userId) {
+        return Result.success(aggregateService.aggregate(period, userId));
     }
 
     @GetMapping("/clock/status")

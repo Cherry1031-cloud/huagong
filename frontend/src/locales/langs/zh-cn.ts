@@ -295,6 +295,7 @@ const local: App.I18n.Schema = {
     performance_salary: '员工薪资',
     performance_payroll: '工资单',
     performance_attendance: '考勤管理',
+    performance_leave: '请假台账',
     mobile: '移动端',
     mobile_home: '移动工作台',
     mobile_approvals: '待办审批',

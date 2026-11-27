@@ -4,6 +4,7 @@ import { NButton, NPopconfirm, NSpace, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import {
+  aggregateAttendance,
   createAttendance,
   createHoliday,
   deleteAttendance,
@@ -282,6 +283,14 @@ async function removeHoliday(id: string) {
   if (!res.error) await loadHolidays();
 }
 
+async function aggregate() {
+  const period = query.period || dayjs().format('YYYY-MM');
+  const res = await aggregateAttendance(period);
+  if (res.error) return;
+  message.success(`已汇总 ${res.data || 0} 人的 ${period} 考勤`);
+  await load();
+}
+
 onMounted(async () => {
   await Promise.all([load(), loadUsers(), loadSetting(), loadHolidays()]);
 });
@@ -414,6 +423,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <NButton secondary type="primary" @click="aggregate">按打卡汇总</NButton>
         <NButton type="primary" @click="openCreate">新增考勤</NButton>
       </div>
 

@@ -73,15 +73,17 @@
 - App 壳通过 `window.HuagongApp.getWifiInfo()` 提供 SSID/BSSID；H5 浏览器降级为办公网出口 IP 判断
 - 后台可配置上班/下班时间、弹性分钟、办公网 IP/CIDR、允许的 SSID/BSSID，以及节假日/调休工作日
 - 打卡结果区分正常/迟到/早退/外勤，移动端可查看本月记录
+- 管理端“按打卡汇总”把当月打卡与已批准请假汇总到 `hr_attendance`；工资生成读取该月考勤天数/迟到次数
 
 客户端壳方案见 `app-shell/README.md`（iOS/Android Capacitor + HarmonyOS ArkTS）。
 
 ### 请假
 
 - 请假类型：年假（默认 5 天）、病假、事假、调休；按年统计已用和剩余额度
-- 选择日期区间和理由提交，按工作日计算天数
+- 选择日期区间和理由提交，按工作日计算天数；同一天可选上午/下午半天（0.5 天）
 - 已配置请假审批流时进入审批中心；否则直接通过
-- “我的申请”展示审批中/已通过/已驳回
+- “我的申请”展示审批中/已通过/已驳回，可撤销审批中的申请或对已通过请假“销假”
+- 管理端新增“请假台账”（`/performance/leave`），可按状态/月份/关键字筛选
 
 ### 长期登录
 
@@ -100,9 +102,12 @@
 | GET | `/api/v1/hr/attendance/clock/status` | 登录即可 |
 | POST | `/api/v1/hr/attendance/clock` | 登录即可 |
 | GET | `/api/v1/hr/attendance/clocks/mine` | 登录即可 |
+| POST | `/api/v1/hr/attendance/aggregate` | `hr:attendance:update` |
 | GET | `/api/v1/hr/leave/types` | 登录即可 |
 | GET | `/api/v1/hr/leave/requests/my` | 登录即可 |
 | POST | `/api/v1/hr/leave/requests` | 登录即可 |
+| POST | `/api/v1/hr/leave/requests/{id}/cancel` | 登录即可（仅本人） |
+| GET | `/api/v1/hr/leave/requests` | `hr:leave:query`（请假台账） |
 
 ## 验证
 
@@ -112,7 +117,7 @@
   - 点击“通过”并二次确认后，待办归零，费用报销状态变为 `APPROVED`
   - 应收页显示 2 条逾期记录与未收金额
   - 跟进页今日/逾期切换、新增跟进弹窗正常
-- 后端全量 **175 个测试通过**；前端 `vue-tsc`、`pnpm build` 通过
+- 后端全量 **177 个测试通过**；前端 `vue-tsc`、`pnpm build` 通过
 - 新增移动端 E2E：登录 → 工作台快捷查询 → 我的/工资条 → 客户/合同/库存 → 考勤/请假
 - `AttendanceMobileTest`：公司网络打卡、重复打卡、外勤理由必填、节假日、请假与重叠校验
 

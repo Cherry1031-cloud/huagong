@@ -10,11 +10,15 @@ import java.time.LocalDateTime;
 public record LeaveRequestView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
         String code,
+        @JsonSerialize(using = ToStringSerializer.class) Long userId,
+        String username,
+        String realName,
         @JsonSerialize(using = ToStringSerializer.class) Long typeId,
         String typeName,
         LocalDate startDate,
         LocalDate endDate,
         BigDecimal days,
+        String halfDay,
         String reason,
         String status,
         LocalDateTime createdAt

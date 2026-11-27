@@ -17,19 +17,22 @@ const bizLabels: Record<string, string> = {
   PAYABLE_PAYMENT: '付款审批',
   RECEIVABLE_RECEIVE: '收款审批',
   CONTRACT_DISCOUNT: '合同折扣审批',
-  EXPENSE_REIMBURSEMENT: '费用报销审批'
+  EXPENSE_REIMBURSEMENT: '费用报销审批',
+  LEAVE_REQUEST: '请假申请'
 };
 
 const statusLabels: Record<string, string> = {
   PENDING: '审批中',
   APPROVED: '已通过',
-  REJECTED: '已驳回'
+  REJECTED: '已驳回',
+  CANCELLED: '已撤销'
 };
 
-const statusTypes: Record<string, 'warning' | 'success' | 'error'> = {
+const statusTypes: Record<string, 'warning' | 'success' | 'error' | 'default'> = {
   PENDING: 'warning',
   APPROVED: 'success',
-  REJECTED: 'error'
+  REJECTED: 'error',
+  CANCELLED: 'default'
 };
 
 const bizOptions: SelectOption[] = Object.entries(bizLabels).map(([value, label]) => ({ label, value }));

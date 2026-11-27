@@ -78,11 +78,48 @@ HarmonyOS 壳在 DevEco Studio 中单独创建工程，Web 资源指向 `fronten
 
 ## 原生插件参考
 
-- [android/WifiPlugin.kt](android/WifiPlugin.kt)
-- [ios/WifiPlugin.swift](ios/WifiPlugin.swift)
-- [harmony/WifiBridge.ets](harmony/WifiBridge.ets)
+- [native-refs/android/WifiPlugin.kt](native-refs/android/WifiPlugin.kt)
+- [native-refs/ios/WifiPlugin.swift](native-refs/ios/WifiPlugin.swift)
+- [native-refs/harmony/WifiBridge.ets](native-refs/harmony/WifiBridge.ets)
 
-这些文件是插件实现参考，需在对应平台的工程中注册后再构建。
+Android/iOS 的 Capacitor 工程已生成，插件已注册到对应工程；HarmonyOS 工程需在 DevEco Studio 中创建后参考 `native-refs/harmony` 接入。
+
+## 构建产物与上架
+
+### Android
+
+```bash
+cd app-shell/android
+./gradlew assembleDebug        # 调试 APK
+./gradlew bundleRelease        # 上架 AAB（需签名配置）
+```
+
+- 发布签名：在 `android/app/build.gradle` 配置 `signingConfigs.release`，keystore 与密码放 CI Secrets
+- 国内分发：华为应用市场、小米/OPPO/vivo 应用商店、应用宝；海外 Google Play
+- 需要开发者账号、隐私政策、应用截图、权限用途说明
+
+### iOS
+
+- 使用 Xcode 打开 `app-shell/ios/App/App.xcworkspace`
+- 在 Signing & Capabilities 选择 Team，确认 Access WiFi Information capability
+- Archive 后在 App Store Connect 创建版本，TestFlight 内测，再提交审核
+- 需要 Apple Developer Program、证书、Provisioning Profile、隐私说明（Wi-Fi/定位用途）
+- 企业内部可使用 Apple Developer Enterprise 或 MDM 分发
+
+### HarmonyOS
+
+- 用 DevEco Studio 创建 HarmonyOS NEXT 工程，Web 组件加载 `frontend/dist`（app 模式）
+- 注册 `harmony/WifiBridge.ets` 为 `javaScriptProxy`，申请 Wi-Fi/定位权限
+- 在 AppGallery Connect 创建应用、配置签名证书与隐私声明，提交华为应用市场审核
+
+### CI
+
+`.github/workflows/mobile.yml`（手动触发）会构建：
+
+- Android debug APK
+- iOS 模拟器 `.app`（未签名）
+
+iOS IPA、Android release AAB 和 HarmonyOS 安装包的签名需要各自的开发者账号与证书，无法在本仓库内自动完成。
 
 ## 安全与合规
 

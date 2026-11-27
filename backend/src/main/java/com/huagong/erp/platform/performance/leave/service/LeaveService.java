@@ -8,6 +8,7 @@ import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceSettingService;
+import com.huagong.erp.platform.performance.leave.dto.LeaveQuery;
 import com.huagong.erp.platform.performance.leave.dto.LeaveRequestPayload;
 import com.huagong.erp.platform.performance.leave.dto.LeaveRequestView;
 import com.huagong.erp.platform.performance.leave.dto.LeaveTypeView;
@@ -15,6 +16,8 @@ import com.huagong.erp.platform.performance.leave.entity.HrLeaveRequest;
 import com.huagong.erp.platform.performance.leave.entity.HrLeaveType;
 import com.huagong.erp.platform.performance.leave.mapper.HrLeaveRequestMapper;
 import com.huagong.erp.platform.performance.leave.mapper.HrLeaveTypeMapper;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,7 @@ public class LeaveService {
     private final HrLeaveRequestMapper requestMapper;
     private final AttendanceSettingService settingService;
     private final ApprovalService approvalService;
+    private final SysUserMapper userMapper;
 
     public List<LeaveTypeView> types(Long userId) {
         ensureDefaultTypes();
@@ -58,13 +62,49 @@ public class LeaveService {
     }
 
     public PageResult<LeaveRequestView> myRequests(Long userId, PageParam query) {
+        SysUser user = userMapper.selectById(userId);
         Page<HrLeaveRequest> page = requestMapper.selectPage(query.toPage(),
                 Wrappers.<HrLeaveRequest>lambdaQuery()
                         .eq(HrLeaveRequest::getUserId, userId)
                         .orderByDesc(HrLeaveRequest::getCreatedAt)
                         .orderByDesc(HrLeaveRequest::getId));
-        return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),
+        return new PageResult<>(page.getRecords().stream()
+                .map(item -> toView(item, user)).toList(),
                 page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public PageResult<LeaveRequestView> adminPage(LeaveQuery query) {
+        var wrapper = Wrappers.<HrLeaveRequest>lambdaQuery();
+        if (query.getUserId() != null) {
+            wrapper.eq(HrLeaveRequest::getUserId, query.getUserId());
+        }
+        if (org.springframework.util.StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(HrLeaveRequest::getStatus, query.getStatus());
+        }
+        if (org.springframework.util.StringUtils.hasText(query.getMonth())) {
+            java.time.YearMonth month;
+            try {
+                month = java.time.YearMonth.parse(query.getMonth());
+            } catch (Exception ex) {
+                throw BizException.badRequest("月份格式应为 YYYY-MM");
+            }
+            wrapper.le(HrLeaveRequest::getStartDate, month.atEndOfMonth())
+                    .ge(HrLeaveRequest::getEndDate, month.atDay(1));
+        }
+        if (org.springframework.util.StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(HrLeaveRequest::getTypeName, keyword)
+                    .or().like(HrLeaveRequest::getReason, keyword)
+                    .or().like(HrLeaveRequest::getCode, keyword));
+        }
+        wrapper.orderByDesc(HrLeaveRequest::getCreatedAt).orderByDesc(HrLeaveRequest::getId);
+        Page<HrLeaveRequest> page = requestMapper.selectPage(query.toPage(), wrapper);
+        java.util.Map<Long, SysUser> users = new java.util.HashMap<>();
+        return new PageResult<>(page.getRecords().stream().map(item -> {
+            SysUser user = item.getUserId() == null ? null
+                    : users.computeIfAbsent(item.getUserId(), userMapper::selectById);
+            return toView(item, user);
+        }).toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     @Transactional
@@ -76,7 +116,18 @@ public class LeaveService {
         if (type == null || !Integer.valueOf(1).equals(type.getStatus())) {
             throw BizException.badRequest("请假类型不可用");
         }
-        BigDecimal days = workdays(payload.startDate(), payload.endDate());
+        BigDecimal days;
+        if (org.springframework.util.StringUtils.hasText(payload.halfDay())) {
+            if (!payload.startDate().equals(payload.endDate())) {
+                throw BizException.badRequest("半天假只能选择同一天");
+            }
+            if (!settingService.isWorkday(payload.startDate())) {
+                throw BizException.badRequest("所选日期不是工作日");
+            }
+            days = new BigDecimal("0.5");
+        } else {
+            days = workdays(payload.startDate(), payload.endDate());
+        }
         if (days.compareTo(BigDecimal.ZERO) <= 0) {
             throw BizException.badRequest("请假区间内没有工作日");
         }
@@ -105,6 +156,7 @@ public class LeaveService {
         request.setStartDate(payload.startDate());
         request.setEndDate(payload.endDate());
         request.setDays(days);
+        request.setHalfDay(payload.halfDay());
         request.setReason(payload.reason().trim());
         request.setStatus(HrLeaveRequest.PENDING);
         requestMapper.insert(request);
@@ -118,7 +170,7 @@ public class LeaveService {
             request.setApprovalInstanceId(approvalId);
         }
         requestMapper.updateById(request);
-        return toView(request);
+        return toView(request, userMapper.selectById(userId));
     }
 
     @EventListener
@@ -132,6 +184,47 @@ public class LeaveService {
         }
         request.setStatus(event.approved() ? HrLeaveRequest.APPROVED : HrLeaveRequest.REJECTED);
         requestMapper.updateById(request);
+    }
+
+    @Transactional
+    public void cancel(Long userId, Long id) {
+        HrLeaveRequest request = requestMapper.selectById(id);
+        if (request == null || !userId.equals(request.getUserId())) {
+            throw BizException.notFound("请假申请不存在");
+        }
+        if (!HrLeaveRequest.PENDING.equals(request.getStatus())
+                && !HrLeaveRequest.APPROVED.equals(request.getStatus())) {
+            throw BizException.conflict("当前状态不可撤销");
+        }
+        request.setStatus(HrLeaveRequest.CANCELLED);
+        requestMapper.updateById(request);
+        approvalService.cancel(BIZ_TYPE, id);
+    }
+
+    /**
+     * Approved leave workdays overlapping the given month, used by the
+     * attendance aggregator.
+     */
+    public BigDecimal approvedDaysInMonth(Long userId, int year, int month) {
+        LocalDate monthStart = LocalDate.of(year, month, 1);
+        LocalDate monthEnd = monthStart.withDayOfMonth(monthStart.lengthOfMonth());
+        List<HrLeaveRequest> requests = requestMapper.selectList(
+                Wrappers.<HrLeaveRequest>lambdaQuery()
+                        .eq(HrLeaveRequest::getUserId, userId)
+                        .eq(HrLeaveRequest::getStatus, HrLeaveRequest.APPROVED)
+                        .le(HrLeaveRequest::getStartDate, monthEnd)
+                        .ge(HrLeaveRequest::getEndDate, monthStart));
+        BigDecimal total = ZERO;
+        for (HrLeaveRequest request : requests) {
+            if (org.springframework.util.StringUtils.hasText(request.getHalfDay())) {
+                total = total.add(new BigDecimal("0.5"));
+                continue;
+            }
+            LocalDate start = request.getStartDate().isBefore(monthStart) ? monthStart : request.getStartDate();
+            LocalDate end = request.getEndDate().isAfter(monthEnd) ? monthEnd : request.getEndDate();
+            total = total.add(workdays(start, end));
+        }
+        return total;
     }
 
     private BigDecimal workdays(LocalDate start, LocalDate end) {
@@ -184,9 +277,12 @@ public class LeaveService {
                 + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
     }
 
-    private LeaveRequestView toView(HrLeaveRequest request) {
-        return new LeaveRequestView(request.getId(), request.getCode(), request.getTypeId(),
-                request.getTypeName(), request.getStartDate(), request.getEndDate(),
-                request.getDays(), request.getReason(), request.getStatus(), request.getCreatedAt());
+    private LeaveRequestView toView(HrLeaveRequest request, SysUser user) {
+        return new LeaveRequestView(request.getId(), request.getCode(), request.getUserId(),
+                user == null ? null : user.getUsername(),
+                user == null ? null : user.getRealName(),
+                request.getTypeId(), request.getTypeName(), request.getStartDate(),
+                request.getEndDate(), request.getDays(), request.getHalfDay(), request.getReason(),
+                request.getStatus(), request.getCreatedAt());
     }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import dayjs from 'dayjs';
-import { fetchLeaveTypes, fetchMyLeaveRequests, submitLeaveRequest } from '@/service/api';
+import { cancelLeaveRequest, fetchLeaveTypes, fetchMyLeaveRequests, submitLeaveRequest } from '@/service/api';
 import type { LeaveRequestView, LeaveType } from '@/service/api';
 import MobileShell from '@/components/custom/mobile-shell.vue';
 
@@ -18,8 +18,13 @@ const submitting = ref(false);
 const form = reactive({
   typeId: null as string | null,
   range: null as [number, number] | null,
+  halfDay: null as string | null,
   reason: ''
 });
+
+const sameDay = computed(
+  () => Boolean(form.range) && dayjs(form.range![0]).format('YYYY-MM-DD') === dayjs(form.range![1]).format('YYYY-MM-DD')
+);
 
 const typeOptions = computed(() =>
   types.value.map(item => ({
@@ -62,11 +67,16 @@ async function submit() {
     window.$message?.warning('请填写请假理由');
     return;
   }
+  if (form.halfDay && !sameDay.value) {
+    window.$message?.warning('半天假只能选择同一天');
+    return;
+  }
   submitting.value = true;
   const res = await submitLeaveRequest({
     typeId: form.typeId,
     startDate: dayjs(form.range[0]).format('YYYY-MM-DD'),
     endDate: dayjs(form.range[1]).format('YYYY-MM-DD'),
+    halfDay: form.halfDay,
     reason: form.reason.trim()
   });
   submitting.value = false;
@@ -74,6 +84,14 @@ async function submit() {
   window.$message?.success('请假申请已提交');
   form.reason = '';
   form.range = null;
+  form.halfDay = null;
+  await load();
+}
+
+async function cancel(item: LeaveRequestView) {
+  const res = await cancelLeaveRequest(item.id);
+  if (res.error) return;
+  window.$message?.success('已撤销');
   await load();
 }
 
@@ -94,6 +112,18 @@ onMounted(load);
         start-placeholder="开始日期"
         end-placeholder="结束日期"
       />
+      <NSelect
+        v-model:value="form.halfDay"
+        class="mt-10px"
+        clearable
+        placeholder="全天（可选半天）"
+        :options="[
+          { label: '上午半天', value: 'AM' },
+          { label: '下午半天', value: 'PM' }
+        ]"
+        :disabled="Boolean(form.range) && !sameDay"
+      />
+      <p v-if="form.range && !sameDay" class="mb-0 mt-4px text-11px text-gray-400">半天假仅支持同一天</p>
       <NInput
         v-model:value="form.reason"
         class="mt-10px"
@@ -120,8 +150,16 @@ onMounted(load);
               {{ statusLabels[item.status] || item.status }}
             </NTag>
           </div>
-          <div class="mt-6px text-12px text-gray-500">{{ item.startDate }} ~ {{ item.endDate }}</div>
+          <div class="mt-6px text-12px text-gray-500">
+            {{ item.startDate }} ~ {{ item.endDate }}
+            <span v-if="item.halfDay">· {{ item.halfDay === 'AM' ? '上午' : '下午' }}</span>
+          </div>
           <div class="mt-4px text-12px text-gray-400">{{ item.reason }}</div>
+          <div v-if="item.status === 'PENDING' || item.status === 'APPROVED'" class="mt-8px flex justify-end">
+            <NButton size="tiny" tertiary type="error" @click="cancel(item)">
+              {{ item.status === 'APPROVED' ? '销假' : '撤销' }}
+            </NButton>
+          </div>
         </div>
       </div>
       <div v-else class="rounded-10px bg-white p-20px text-center text-13px text-gray-400">暂无请假申请</div>

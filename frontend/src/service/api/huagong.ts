@@ -2648,11 +2648,15 @@ export interface LeaveType {
 export interface LeaveRequestView {
   id: string;
   code: string;
+  userId: string;
+  username: string | null;
+  realName: string | null;
   typeId: string;
   typeName: string;
   startDate: string;
   endDate: string;
   days: number;
+  halfDay: string | null;
   reason: string;
   status: string;
   createdAt: string;
@@ -2666,8 +2670,37 @@ export function fetchMyLeaveRequests(params: { current: number; size: number }) 
   return request<PageResult<LeaveRequestView>>({ url: '/hr/leave/requests/my', method: 'get', params });
 }
 
-export function submitLeaveRequest(data: { typeId: string; startDate: string; endDate: string; reason: string }) {
+export function submitLeaveRequest(data: {
+  typeId: string;
+  startDate: string;
+  endDate: string;
+  halfDay?: string | null;
+  reason: string;
+}) {
   return request<LeaveRequestView>({ url: '/hr/leave/requests', method: 'post', data });
+}
+
+export function cancelLeaveRequest(id: string) {
+  return request<void>({ url: `/hr/leave/requests/${id}/cancel`, method: 'post' });
+}
+
+export function fetchLeaveAdminPage(params: {
+  current: number;
+  size: number;
+  status?: string;
+  userId?: string;
+  month?: string;
+  keyword?: string;
+}) {
+  return request<PageResult<LeaveRequestView>>({ url: '/hr/leave/requests', method: 'get', params });
+}
+
+export function aggregateAttendance(period: string, userId?: string) {
+  return request<number>({
+    url: '/hr/attendance/aggregate',
+    method: 'post',
+    params: { period, userId }
+  });
 }
 
 export interface AccountPayload {

@@ -888,6 +888,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         ]
       },
       {
+        name: 'performance_leave',
+        path: '/performance/leave',
+        component: 'view.performance_leave',
+        meta: {
+          title: 'performance_leave',
+          i18nKey: 'route.performance_leave'
+        }
+      },
+      {
         name: 'performance_payroll',
         path: '/performance/payroll',
         component: 'view.performance_payroll',

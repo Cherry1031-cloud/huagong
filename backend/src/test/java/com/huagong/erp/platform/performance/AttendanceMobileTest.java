@@ -89,6 +89,17 @@ class AttendanceMobileTest {
                                 {"clockType":"IN","wifiSsid":"CompanyWiFi"}
                                 """))
                 .andExpect(jsonPath("$.code").value("A0409"));
+
+        String period = java.time.YearMonth.now().toString();
+        mvc.perform(post("/api/v1/hr/attendance/aggregate")
+                        .header(AUTH, "Bearer " + token)
+                        .param("period", period))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data").value(1));
+
+        JsonNode attendance = getJson("/api/v1/hr/attendance?period=" + period + "&keyword=admin");
+        assertThat(attendance.path("data").path("records").get(0)
+                .path("attendanceDays").decimalValue()).isEqualByComparingTo("1");
     }
 
     @Test
@@ -163,6 +174,57 @@ class AttendanceMobileTest {
 
         JsonNode mine = getJson("/api/v1/hr/leave/requests/my?current=1&size=10");
         assertThat(mine.path("data").path("total").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void halfDayLeaveCanBeCancelledAndListedForAdmin() throws Exception {
+        LocalDate day = LocalDate.now().plusWeeks(3).with(DayOfWeek.MONDAY);
+        JsonNode types = getJson("/api/v1/hr/leave/types");
+        String annualId = types.path("data").get(0).path("id").asText();
+
+        String response = mvc.perform(post("/api/v1/hr/leave/requests")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeId", Long.valueOf(annualId),
+                                "startDate", day.toString(),
+                                "endDate", day.toString(),
+                                "halfDay", "PM",
+                                "reason", "下午办事"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.days").value(0.5))
+                .andExpect(jsonPath("$.data.halfDay").value("PM"))
+                .andReturn().getResponse().getContentAsString();
+        String leaveId = objectMapper.readTree(response).path("data").path("id").asText();
+
+        mvc.perform(post("/api/v1/hr/leave/requests/" + leaveId + "/cancel")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode mine = getJson("/api/v1/hr/leave/requests/my?current=1&size=10");
+        assertThat(mine.path("data").path("records").get(0).path("status").asText()).isEqualTo("CANCELLED");
+
+        JsonNode admin = getJson("/api/v1/hr/leave/requests?current=1&size=10");
+        assertThat(admin.path("data").path("total").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(admin.path("data").path("records").get(0).path("username").asText()).isEqualTo("admin");
+    }
+
+    @Test
+    void halfDayRejectsMultiDayRange() throws Exception {
+        LocalDate start = LocalDate.now().plusWeeks(4).with(DayOfWeek.MONDAY);
+        JsonNode types = getJson("/api/v1/hr/leave/types");
+        String annualId = types.path("data").get(0).path("id").asText();
+
+        mvc.perform(post("/api/v1/hr/leave/requests")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "typeId", Long.valueOf(annualId),
+                                "startDate", start.toString(),
+                                "endDate", start.plusDays(1).toString(),
+                                "halfDay", "AM",
+                                "reason", "非法半天"))))
+                .andExpect(jsonPath("$.code").value("A0400"));
     }
 
     private void configure(String ipCidrs, String ssid) throws Exception {

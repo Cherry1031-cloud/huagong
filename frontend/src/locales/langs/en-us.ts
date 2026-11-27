@@ -299,6 +299,7 @@ const local: App.I18n.Schema = {
     performance_salary: 'Employee Salaries',
     performance_payroll: 'Payroll',
     performance_attendance: 'Attendance',
+    performance_leave: 'Leave ledger',
     mobile: 'Mobile',
     mobile_home: 'Mobile Workbench',
     mobile_approvals: 'Approvals',

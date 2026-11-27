@@ -9,7 +9,8 @@
 - 客户端：H5 复用现有 Vue 页面，iOS/Android 用 Capacitor 壳，HarmonyOS NEXT 用 ArkTS Web 壳，原生桥 `getWifiInfo()` 返回 SSID/BSSID
 - 校验：App 上报 BSSID/SSID → 办公网出口 IP → 都未命中时转为外勤打卡并强制填写理由
 - 打卡：法定工作日才可打卡；节假日/休息日显示不可打卡；后台可调上班/下班时间和弹性分钟
-- 请假：新增请假类型、额度、申请、审批和移动端“我的申请”
+- 请假：新增请假类型、额度、半天假、申请、审批、撤销/销假、管理员台账
+- 汇总：管理端“按打卡汇总”生成月度 `hr_attendance`，工资生成读取汇总结果
 - 限制：普通 H5 浏览器读不到 SSID/BSSID，只能用 IP；原生壳需要 iOS entitlement、Android 定位权限、HarmonyOS 单独签名上架
 
 ## 1. 现状

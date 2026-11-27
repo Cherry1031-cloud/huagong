@@ -44,6 +44,7 @@ public class ApprovalService {
     public static final String PENDING = "PENDING";
     public static final String APPROVED = "APPROVED";
     public static final String REJECTED = "REJECTED";
+    public static final String CANCELLED = "CANCELLED";
 
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;
@@ -147,6 +148,30 @@ public class ApprovalService {
             decide(id, approved, comment);
         }
         return ids.size();
+    }
+
+    /**
+     * Cancels a pending approval instance for a business document that was
+     * withdrawn by its owner. Already completed instances are left untouched.
+     */
+    @Transactional
+    public void cancel(String bizType, Long bizId) {
+        SysApprovalInstance instance = instanceMapper.selectOne(
+                Wrappers.<SysApprovalInstance>lambdaQuery()
+                        .eq(SysApprovalInstance::getBizType, bizType)
+                        .eq(SysApprovalInstance::getBizId, bizId)
+                        .eq(SysApprovalInstance::getStatus, PENDING)
+                        .last("limit 1"));
+        if (instance == null) {
+            return;
+        }
+        instance.setStatus(CANCELLED);
+        instance.setCompletedAt(LocalDateTime.now());
+        instanceMapper.updateById(instance);
+        taskMapper.update(null, Wrappers.<SysApprovalTask>lambdaUpdate()
+                .eq(SysApprovalTask::getInstanceId, instance.getId())
+                .eq(SysApprovalTask::getStatus, PENDING)
+                .set(SysApprovalTask::getStatus, CANCELLED));
     }
 
     private void decide(Long id, boolean approved, String comment) {

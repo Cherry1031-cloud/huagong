@@ -51,3 +51,13 @@ e2e/playwright-report/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# App shell generated assets
+app-shell/www/
+app-shell/node_modules/
+app-shell/android/.gradle/
+app-shell/android/app/build/
+app-shell/ios/App/Pods/
+app-shell/ios/App/build/
+app-shell/android/app/src/main/assets/public/
+app-shell/ios/App/App/public/

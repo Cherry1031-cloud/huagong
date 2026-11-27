@@ -1,0 +1,95 @@
+name: Mobile builds
+
+on:
+  workflow_dispatch:
+
+env:
+  # Set repository variable APP_API_BASE_URL to your production HTTPS API.
+  VITE_SERVICE_BASE_URL: ${{ vars.APP_API_BASE_URL || 'https://erp.example.com/api/v1' }}
+
+jobs:
+  android:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Build H5 for app
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vp build --mode app
+      - name: Prepare Capacitor shell
+        working-directory: app-shell
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: app-shell/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: huagong-android-debug-apk
+          path: app-shell/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS simulator build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Build H5 for app
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vp build --mode app
+      - name: Prepare Capacitor shell
+        working-directory: app-shell
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync ios
+      - name: Pod install
+        working-directory: app-shell/ios/App
+        run: pod install
+      - name: Build simulator app (unsigned)
+        working-directory: app-shell/ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -sdk iphonesimulator -configuration Debug \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Zip simulator app
+        working-directory: app-shell/ios/App
+        run: |
+          cd build/Build/Products/Debug-iphonesimulator
+          zip -r "$GITHUB_WORKSPACE/huagong-ios-simulator.zip" App.app
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: huagong-ios-simulator
+          path: huagong-ios-simulator.zip
+          if-no-files-found: error

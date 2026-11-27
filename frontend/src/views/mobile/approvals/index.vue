@@ -20,7 +20,8 @@ const bizLabels: Record<string, string> = {
   PAYABLE_PAYMENT: '付款审批',
   RECEIVABLE_RECEIVE: '收款审批',
   CONTRACT_DISCOUNT: '合同折扣',
-  EXPENSE_REIMBURSEMENT: '费用报销'
+  EXPENSE_REIMBURSEMENT: '费用报销',
+  LEAVE_REQUEST: '请假申请'
 };
 
 function money(value: number | null | undefined) {

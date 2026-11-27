@@ -265,6 +265,7 @@ const routeMap: RouteMap = {
   "performance_attendance": "/performance/attendance",
   "performance_commission": "/performance/commission",
   "performance_commission_rule": "/performance/commission/rule",
+  "performance_leave": "/performance/leave",
   "performance_payroll": "/performance/payroll",
   "performance_salary": "/performance/salary",
   "plugin": "/plugin",
