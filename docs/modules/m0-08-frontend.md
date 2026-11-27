@@ -25,7 +25,7 @@
 
 - `.env`：`VITE_AUTH_ROUTE_MODE=dynamic`、`VITE_SERVICE_BASE_URL=http://localhost:8080/api/v1`
 - 登录页：默认 `admin / Admin@123`，移除 Soybean 演示账号
-- 品牌：登录标题、侧边栏 logo、页脚改为华工 ERP
+- 品牌：登录标题、侧边栏 logo、页脚改为厘果 CRM
 - 密码规则：8-64 位，至少字母 + 数字（支持 `@` 等特殊字符）
 - Token 存储：`SOY_token` / `SOY_refreshToken`，401 自动刷新（9999）与登出（8888）
 

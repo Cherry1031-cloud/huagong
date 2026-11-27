@@ -47,7 +47,7 @@ public class TenantBrandingService {
                     .last("limit 1"));
         }
         if (tenant == null) {
-            return new TenantBrandingView(DEFAULT_CODE, "华工 ERP", null, null, null);
+            return new TenantBrandingView(DEFAULT_CODE, "厘果 CRM", null, null, null);
         }
         return new TenantBrandingView(tenant.getCode(), tenant.getName(), tenant.getLogoUrl(),
                 tenant.getThemeColor(), tenant.getDomain());

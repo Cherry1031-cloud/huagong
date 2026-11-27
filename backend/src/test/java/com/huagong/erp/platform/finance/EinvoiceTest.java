@@ -64,7 +64,7 @@ class EinvoiceTest {
                 "invoiceId", invoiceId,
                 "buyerName", "电票客户",
                 "buyerTaxNo", "91310000TEST",
-                "sellerName", "华工测试公司",
+                "sellerName", "厘果测试公司",
                 "sellerTaxNo", "91310000SELLER"));
         JsonNode detail = getJson("/api/v1/finance/einvoices/" + einvoiceId).path("data");
         assertThat(detail.path("einvoiceNo").asText()).startsWith("EI");
@@ -79,7 +79,7 @@ class EinvoiceTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "invoiceId", invoiceId,
                                 "buyerName", "电票客户",
-                                "sellerName", "华工测试公司"))))
+                                "sellerName", "厘果测试公司"))))
                 .andExpect(jsonPath("$.code").value("A0409"));
 
         mvc.perform(post("/api/v1/finance/einvoices/" + einvoiceId + "/void")
@@ -91,7 +91,7 @@ class EinvoiceTest {
         postForId("/api/v1/finance/einvoices/issue", Map.of(
                 "invoiceId", invoiceId,
                 "buyerName", "电票客户",
-                "sellerName", "华工测试公司"));
+                "sellerName", "厘果测试公司"));
     }
 
     @Test

@@ -68,7 +68,7 @@ app:
     mfa-secret-key: ${MFA_SECRET_KEY:huagong-erp-dev-mfa-key-change-me}
     # Comma-separated rotation list; the first key encrypts new secrets, all decrypt.
     mfa-secret-keys: ${MFA_SECRET_KEYS:}
-    mfa-issuer: ${MFA_ISSUER:华工ERP}
+    mfa-issuer: ${MFA_ISSUER:厘果CRM}
     max-login-failures: 5
     lock-minutes: 15
     ip-failure-limit: 30

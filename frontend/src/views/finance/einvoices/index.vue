@@ -96,7 +96,7 @@ function emptyForm(): Form {
     invoiceId: null,
     buyerName: '',
     buyerTaxNo: '',
-    sellerName: branding.name || '华工 ERP',
+    sellerName: branding.name || '厘果 CRM',
     sellerTaxNo: '',
     remark: ''
   };

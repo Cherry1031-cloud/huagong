@@ -7,7 +7,7 @@ const branding = useBrandingStore();
 <template>
   <div class="app-logo flex-center overflow-hidden rounded-8px" :class="branding.logoUrl ? '' : 'bg-primary'">
     <img v-if="branding.logoUrl" :src="branding.logoUrl" alt="logo" class="h-full w-full object-contain" />
-    <span v-else class="text-white font-700 leading-none" style="font-size: 52%">华</span>
+    <span v-else class="text-white font-700 leading-none" style="font-size: 52%">厘</span>
   </div>
 </template>
 

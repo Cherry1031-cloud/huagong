@@ -7,7 +7,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "华工 ERP 后端不可用"
+          summary: "厘果 CRM 后端不可用"
           description: "后端实例 {{ $labels.instance }} 已连续 2 分钟不可达。"
 
       - alert: High5xxRate

@@ -14,7 +14,7 @@ defineOptions({
 
 const message = useMessage();
 const branding = useBrandingStore();
-const brandName = computed(() => branding.name || '华工 ERP');
+const brandName = computed(() => branding.name || '厘果 CRM');
 
 const type = ref<'customer' | 'supplier'>('customer');
 const typeOptions: SelectOption[] = [

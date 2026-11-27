@@ -12,7 +12,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 const brandingStore = useBrandingStore();
 
-const brandName = computed(() => brandingStore.name || '华工 ERP');
+const brandName = computed(() => brandingStore.name || '厘果 CRM');
 const userName = computed(() => authStore.userInfo.userName || '用户');
 const summary = ref<DashboardSummary | null>(null);
 const insights = ref<DashboardInsights | null>(null);

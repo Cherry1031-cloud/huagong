@@ -92,8 +92,8 @@ public class WebhookService {
     public void test(Long id) {
         SysWebhook webhook = require(id);
         try {
-            send(webhook, "TEST", "华工 ERP 测试消息",
-                    "这是一条来自华工 ERP 的测试通知，收到即表示 Webhook 配置成功。");
+            send(webhook, "TEST", "厘果 CRM 测试消息",
+                    "这是一条来自厘果 CRM 的测试通知，收到即表示 Webhook 配置成功。");
         } catch (Exception e) {
             throw BizException.badRequest("Webhook 发送失败：" + e.getMessage());
         }

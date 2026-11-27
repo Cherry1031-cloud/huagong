@@ -27,7 +27,7 @@
   "invoiceId": 123,
   "buyerName": "某某公司",
   "buyerTaxNo": "91310000XXXX",
-  "sellerName": "华工测试公司",
+  "sellerName": "厘果测试公司",
   "sellerTaxNo": "91310000YYYY",
   "remark": ""
 }
