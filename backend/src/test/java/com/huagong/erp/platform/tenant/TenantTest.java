@@ -69,6 +69,9 @@ class TenantTest {
         assertThat(routes.path("routes").size()).isGreaterThan(0);
         assertThat(routes.toString()).doesNotContain("system_tenant");
         assertThat(routes.toString()).doesNotContain("system_open_api");
+        assertThat(routes.toString()).doesNotContain("system_menu");
+        assertThat(routes.toString()).doesNotContain("system_dict");
+        assertThat(routes.toString()).doesNotContain("system_audit");
 
         mvc.perform(get("/api/v1/system/api-keys")
                         .header(AUTH, "Bearer " + tenantToken))
