@@ -44,6 +44,8 @@ jobs:
       REDIS_PORT: 6379
       JWT_SECRET: ci-test-secret-at-least-32-bytes-long
       FLYWAY_ENABLED: "true"
+      PAYMENT_CHANNEL: mock
+      PAYMENT_SECRET: e2e-payment-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -90,6 +92,8 @@ jobs:
       REDIS_PORT: 6379
       JWT_SECRET: ci-test-secret-at-least-32-bytes-long
       FLYWAY_ENABLED: "true"
+      PAYMENT_CHANNEL: mock
+      PAYMENT_SECRET: e2e-payment-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

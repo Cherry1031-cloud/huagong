@@ -54,6 +54,13 @@ test('tenant bill can be generated and paid from the UI', async ({ page, request
   await page.getByRole('button', { name: '生成账单' }).click();
   await expect(page.getByText('未支付')).toBeVisible();
   await expect(page.getByText('199.00').first()).toBeVisible();
+  await expect(page.getByText(/催缴记录（\d+）/)).toBeVisible();
+
+  await page.getByRole('button', { name: '支付链接' }).click();
+  await expect(page.getByText('在线支付')).toBeVisible();
+  await expect(page.getByText(/^PAY\d+/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '复制链接' })).toBeVisible();
+  await page.getByRole('button', { name: '关闭' }).click();
 
   await page.getByRole('button', { name: '收款' }).click();
   await page.locator('.n-popconfirm').getByRole('button', { name: '确认' }).click();
