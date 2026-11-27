@@ -61,3 +61,6 @@ app-shell/ios/App/Pods/
 app-shell/ios/App/build/
 app-shell/android/app/src/main/assets/public/
 app-shell/ios/App/App/public/
+
+# Local signing material (never commit)
+.secrets/

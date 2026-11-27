@@ -1,5 +1,16 @@
 import json5 from 'json5';
 
+/** Runtime server address configured by the native App shell on first launch. */
+export const APP_API_BASE_URL_KEY = 'HUAGONG_APP_API_BASE_URL';
+
+function runtimeBaseURL() {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(APP_API_BASE_URL_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Create service config by current env
  *
@@ -17,7 +28,7 @@ export function createServiceConfig(env: Env.ImportMeta) {
   }
 
   const httpConfig: App.Service.SimpleServiceConfig = {
-    baseURL: VITE_SERVICE_BASE_URL,
+    baseURL: runtimeBaseURL() || VITE_SERVICE_BASE_URL,
     other
   };
 

@@ -9,8 +9,10 @@ env:
 
 jobs:
   android:
-    name: Android debug APK
+    name: Android builds
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -41,11 +43,33 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: huagong-android-debug-apk
           path: app-shell/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Build self-signed release APK/AAB
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: app-shell/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/huagong-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+      - name: Upload self-signed release
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: huagong-android-release
+          path: |
+            app-shell/android/app/build/outputs/apk/release/app-release.apk
+            app-shell/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
   ios:

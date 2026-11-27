@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { isNativeApp } from '@/utils/native-app';
+import { APP_API_BASE_URL_KEY } from '@/utils/service';
 import { prepareRequestOptions, serializeAssertionCredential } from '@/utils/webauthn';
 import { fetchWebAuthnLoginOptions, verifyWebAuthnLogin } from '@/service/api';
 import { $t } from '@/locales';
@@ -41,6 +43,27 @@ const mfaStep = ref(false);
 const mfaCode = ref('');
 const passkeyLoading = ref(false);
 const rememberMe = ref(true);
+
+const storedServerUrl = (() => {
+  try {
+    return localStorage.getItem(APP_API_BASE_URL_KEY) || '';
+  } catch {
+    return '';
+  }
+})();
+const needServer = ref(isNativeApp() && !storedServerUrl);
+const serverUrlInput = ref(storedServerUrl);
+
+function saveServer() {
+  const raw = serverUrlInput.value.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\/.+/.test(raw)) {
+    window.$message?.warning('请输入 http:// 或 https:// 开头的服务器地址');
+    return;
+  }
+  const normalized = raw.endsWith('/api/v1') ? raw : `${raw}/api/v1`;
+  localStorage.setItem(APP_API_BASE_URL_KEY, normalized);
+  window.location.reload();
+}
 
 onMounted(() => {
   brandingStore.load();
@@ -117,8 +140,21 @@ function backToCredentials() {
 </script>
 
 <template>
+  <div v-if="needServer" class="mb-16px">
+    <NAlert type="info" :bordered="false" class="mb-12px">
+      首次使用请填写服务器地址，保存后 App 会记住，下次直接进入登录。
+    </NAlert>
+    <NInput
+      v-model:value="serverUrlInput"
+      size="large"
+      placeholder="例如 https://erp.example.com 或 http://192.168.1.10:8080"
+      @keyup.enter="saveServer"
+    />
+    <NButton class="mt-12px" type="primary" size="large" round block @click="saveServer">保存并进入</NButton>
+  </div>
+
   <NForm
-    v-if="!mfaStep"
+    v-if="!mfaStep && !needServer"
     ref="formRef"
     :model="model"
     :rules="rules"
@@ -156,7 +192,7 @@ function backToCredentials() {
     </NSpace>
   </NForm>
 
-  <div v-else>
+  <div v-else-if="!needServer">
     <NAlert type="info" :bordered="false" class="mb-16px">
       该账号已启用两步验证，请输入身份验证器中的 6 位动态码，或使用一次性的恢复码。
     </NAlert>

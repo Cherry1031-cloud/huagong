@@ -7,14 +7,26 @@ interface HuagongAppBridge {
   getWifiInfo?: () => Promise<NativeWifiInfo | string> | NativeWifiInfo | string;
 }
 
+interface CapacitorGlobal {
+  isNativePlatform?: () => boolean;
+  Plugins?: Record<string, HuagongAppBridge | undefined>;
+}
+
 declare global {
   interface Window {
     HuagongApp?: HuagongAppBridge;
+    Capacitor?: CapacitorGlobal;
   }
 }
 
+function bridge(): HuagongAppBridge | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return window.HuagongApp || window.Capacitor?.Plugins?.HuagongApp;
+}
+
 export function isNativeApp() {
-  return typeof window !== 'undefined' && Boolean(window.HuagongApp);
+  if (typeof window === 'undefined') return false;
+  return Boolean(window.HuagongApp || window.Capacitor?.isNativePlatform?.() || bridge());
 }
 
 /**
@@ -23,12 +35,13 @@ export function isNativeApp() {
  * to the office network IP allowlist.
  */
 export async function getNativeWifiInfo(timeoutMs = 2500): Promise<NativeWifiInfo | null> {
-  if (!isNativeApp() || !window.HuagongApp?.getWifiInfo) {
+  const native = bridge();
+  if (!native?.getWifiInfo) {
     return null;
   }
   try {
     const result = await Promise.race([
-      Promise.resolve(window.HuagongApp.getWifiInfo()),
+      Promise.resolve(native.getWifiInfo()),
       new Promise<null>(resolve => setTimeout(() => resolve(null), timeoutMs))
     ]);
     if (!result) return null;
