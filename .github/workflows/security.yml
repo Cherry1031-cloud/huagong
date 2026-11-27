@@ -25,6 +25,7 @@ jobs:
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: "1"
           format: table
       - name: Generate SBOM
@@ -56,6 +57,7 @@ jobs:
           image-ref: huagong-backend:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: "1"
           format: table
       - name: Scan frontend image
@@ -64,5 +66,6 @@ jobs:
           image-ref: huagong-frontend:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: "1"
           format: table

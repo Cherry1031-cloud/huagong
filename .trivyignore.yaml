@@ -8,6 +8,7 @@ vulnerabilities:
     expired_at: 2027-03-31
   - id: CVE-2026-47884
     statement: >-
-      Spring Framework 6.2 SSE rendering issue. No SSE endpoint is exposed. The fix
-      only exists in Spring 7, so it is deferred to the Spring Boot 4 migration.
+      Spring Framework 6.2 XSLT view path limitation (RCE). This application only
+      exposes JSON REST controllers and does not configure XSLT views. The fix only
+      exists in Spring 7, so it is deferred to the Spring Boot 4 migration.
     expired_at: 2027-03-31
