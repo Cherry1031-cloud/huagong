@@ -3208,6 +3208,70 @@ export function updateTenant(id: string, data: TenantPayload) {
   return request<void>({ url: `/system/tenants/${id}`, method: 'put', data });
 }
 
+export interface TenantPlan {
+  code: string;
+  name: string;
+  monthlyPrice: number;
+  includedUsers: number;
+  extraSeatPrice: number;
+}
+
+export interface TenantBill {
+  id: string;
+  tenantId: string;
+  billNo: string;
+  plan: string;
+  seats: number;
+  periodStart: string;
+  periodEnd: string;
+  amount: number;
+  status: string;
+  paidAt: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface TenantSyncResult {
+  menusAdded: number;
+  roleMenusAdded: number;
+  accountsAdded: number;
+  dictTypesAdded: number;
+  dictItemsAdded: number;
+  configsAdded: number;
+  numberRulesAdded: number;
+}
+
+export function fetchTenantPlans() {
+  return request<TenantPlan[]>({ url: '/system/tenants/plans' });
+}
+
+export function fetchTenantBills(id: string, params: { current: number; size: number }) {
+  return request<PageResult<TenantBill>>({ url: `/system/tenants/${id}/bills`, method: 'get', params });
+}
+
+export function createTenantBill(
+  id: string,
+  data: { periodStart: string; periodEnd: string; plan?: string; seats?: number; remark?: string | null }
+) {
+  return request<string>({ url: `/system/tenants/${id}/bills`, method: 'post', data });
+}
+
+export function payTenantBill(billId: string) {
+  return request<void>({ url: `/system/tenants/bills/${billId}/pay`, method: 'post' });
+}
+
+export function voidTenantBill(billId: string) {
+  return request<void>({ url: `/system/tenants/bills/${billId}/void`, method: 'post' });
+}
+
+export function syncTenant(id: string) {
+  return request<TenantSyncResult>({ url: `/system/tenants/${id}/sync`, method: 'post' });
+}
+
+export function syncAllTenants() {
+  return request<TenantSyncResult>({ url: '/system/tenants/sync', method: 'post' });
+}
+
 export interface DeliveryItemPayload {
   contractItemId: string;
   quantity: number;

@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
-import { NButton, NTag, useMessage } from 'naive-ui';
-import type { DataTableColumns } from 'naive-ui';
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { createTenant, fetchTenantPage, updateTenant } from '@/service/api';
-import type { TenantPayload, TenantView } from '@/service/api';
+import {
+  createTenant,
+  createTenantBill,
+  fetchTenantBills,
+  fetchTenantPage,
+  fetchTenantPlans,
+  payTenantBill,
+  syncAllTenants,
+  syncTenant,
+  updateTenant,
+  voidTenantBill
+} from '@/service/api';
+import type { TenantBill, TenantPayload, TenantPlan, TenantView } from '@/service/api';
 
 defineOptions({
   name: 'SystemTenant'
@@ -48,13 +59,28 @@ const columns: DataTableColumns<TenantView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 100,
+    width: 240,
     render: row =>
       h(
-        NButton,
-        { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+        NSpace,
+        { size: 4 },
         {
-          default: () => '编辑'
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              { default: () => '编辑' }
+            ),
+            h(NButton, { size: 'small', onClick: () => openBills(row) }, { default: () => '账单' }),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => syncOne(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '同步' }),
+                default: () => '将平台新增的菜单、科目、字典、参数与编号规则同步到该租户？'
+              }
+            )
+          ]
         }
       )
   }
@@ -169,6 +195,192 @@ async function submit() {
   await load();
 }
 
+const syncing = ref(false);
+
+async function syncOne(row: TenantView) {
+  const res = await syncTenant(row.id);
+  if (!res.error && res.data) {
+    const d = res.data;
+    message.success(
+      `同步完成：菜单 ${d.menusAdded}、角色授权 ${d.roleMenusAdded}、科目 ${d.accountsAdded}、字典 ${d.dictTypesAdded + d.dictItemsAdded}`
+    );
+  }
+}
+
+async function syncAll() {
+  syncing.value = true;
+  const res = await syncAllTenants();
+  syncing.value = false;
+  if (!res.error && res.data) {
+    const d = res.data;
+    message.success(`全部租户同步完成：新增菜单 ${d.menusAdded} 项、角色授权 ${d.roleMenusAdded} 项`);
+  }
+}
+
+const plans = ref<TenantPlan[]>([]);
+const planOptions = computed<SelectOption[]>(() =>
+  plans.value.map(item => ({
+    label: `${item.name}（¥${item.monthlyPrice}/月，含 ${item.includedUsers} 人）`,
+    value: item.code
+  }))
+);
+
+const billVisible = ref(false);
+const billTenant = ref<TenantView | null>(null);
+const bills = ref<TenantBill[]>([]);
+const billsLoading = ref(false);
+const billTotal = ref(0);
+const billQuery = reactive({ current: 1, size: 10 });
+const billSaving = ref(false);
+const billForm = reactive({
+  range: null as [number, number] | null,
+  plan: 'STANDARD',
+  seats: 50,
+  remark: ''
+});
+
+const billStatusLabels: Record<string, string> = { UNPAID: '未支付', PAID: '已支付', VOID: '已作废' };
+const billStatusTypes: Record<string, 'warning' | 'success' | 'default'> = {
+  UNPAID: 'warning',
+  PAID: 'success',
+  VOID: 'default'
+};
+
+function money(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
+const billColumns: DataTableColumns<TenantBill> = [
+  { title: '账单号', key: 'billNo', width: 160 },
+  { title: '套餐', key: 'plan', width: 100 },
+  { title: '用户数', key: 'seats', width: 80, align: 'center' },
+  {
+    title: '账期',
+    key: 'period',
+    width: 200,
+    render: row => `${row.periodStart} ~ ${row.periodEnd}`
+  },
+  { title: '金额', key: 'amount', width: 110, align: 'right', render: row => money(row.amount) },
+  {
+    title: '状态',
+    key: 'status',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: billStatusTypes[row.status] || 'default' },
+        { default: () => billStatusLabels[row.status] || row.status }
+      )
+  },
+  { title: '支付时间', key: 'paidAt', width: 160, render: row => time(row.paidAt) },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 150,
+    render: row =>
+      row.status === 'UNPAID'
+        ? h(
+            NSpace,
+            { size: 4 },
+            {
+              default: () => [
+                h(
+                  NPopconfirm,
+                  { onPositiveClick: () => payBill(row) },
+                  {
+                    trigger: () =>
+                      h(NButton, { size: 'small', type: 'primary', ghost: true }, { default: () => '收款' }),
+                    default: () => '确认收款？租户到期日将顺延至账期结束。'
+                  }
+                ),
+                h(
+                  NPopconfirm,
+                  { onPositiveClick: () => voidBill(row) },
+                  {
+                    trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '作废' }),
+                    default: () => '确认作废该账单？'
+                  }
+                )
+              ]
+            }
+          )
+        : '-'
+  }
+];
+
+async function loadBills() {
+  if (!billTenant.value) {
+    return;
+  }
+  billsLoading.value = true;
+  const res = await fetchTenantBills(billTenant.value.id, {
+    current: billQuery.current,
+    size: billQuery.size
+  });
+  billsLoading.value = false;
+  if (!res.error && res.data) {
+    bills.value = res.data.records;
+    billTotal.value = res.data.total;
+  }
+}
+
+async function openBills(row: TenantView) {
+  billTenant.value = row;
+  billVisible.value = true;
+  billQuery.current = 1;
+  const start = dayjs().add(1, 'month').startOf('month');
+  billForm.range = [start.valueOf(), start.endOf('month').valueOf()];
+  billForm.plan = row.plan || 'STANDARD';
+  billForm.seats = row.maxUsers || 50;
+  billForm.remark = '';
+  if (!plans.value.length) {
+    const res = await fetchTenantPlans();
+    if (!res.error && res.data) {
+      plans.value = res.data;
+    }
+  }
+  await loadBills();
+}
+
+async function generateBill() {
+  if (!billTenant.value || !billForm.range) {
+    message.warning('请选择账期');
+    return;
+  }
+  billSaving.value = true;
+  const res = await createTenantBill(billTenant.value.id, {
+    periodStart: dayjs(billForm.range[0]).format('YYYY-MM-DD'),
+    periodEnd: dayjs(billForm.range[1]).format('YYYY-MM-DD'),
+    plan: billForm.plan,
+    seats: Number(billForm.seats || 0),
+    remark: billForm.remark || null
+  });
+  billSaving.value = false;
+  if (res.error) {
+    return;
+  }
+  message.success('账单已生成');
+  await loadBills();
+  await load();
+}
+
+async function payBill(row: TenantBill) {
+  const res = await payTenantBill(row.id);
+  if (!res.error) {
+    message.success('已收款，租户到期日已顺延');
+    await loadBills();
+    await load();
+  }
+}
+
+async function voidBill(row: TenantBill) {
+  const res = await voidTenantBill(row.id);
+  if (!res.error) {
+    message.success('账单已作废');
+    await loadBills();
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -192,6 +404,7 @@ onMounted(load);
         />
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
+        <NButton :loading="syncing" @click="syncAll">同步全部租户</NButton>
         <NButton type="primary" @click="openCreate">新增租户</NButton>
       </div>
 
@@ -267,6 +480,71 @@ onMounted(load);
           <NButton type="primary" :loading="saving" @click="submit">{{ editing ? '保存' : '创建租户' }}</NButton>
         </div>
       </template>
+    </NModal>
+
+    <NModal
+      v-model:show="billVisible"
+      preset="card"
+      :title="`租户账单 - ${billTenant?.name || ''}`"
+      style="width: 900px"
+    >
+      <div class="mb-12px text-13px text-#666">
+        当前套餐：{{ billTenant?.plan || '-' }}，用户上限：{{ billTenant?.maxUsers ?? '-' }}，到期日：{{
+          billTenant?.expireAt || '长期'
+        }}。收款后到期日自动顺延至账期结束。
+      </div>
+
+      <NDataTable
+        :columns="billColumns"
+        :data="bills"
+        :loading="billsLoading"
+        :row-key="row => row.id"
+        :pagination="false"
+        size="small"
+      />
+
+      <div class="mt-12px flex justify-end">
+        <NPagination
+          :page="billQuery.current"
+          :page-size="billQuery.size"
+          :item-count="billTotal"
+          @update:page="
+            billQuery.current = $event;
+            loadBills();
+          "
+        />
+      </div>
+
+      <NDivider />
+
+      <h4 class="mb-12px mt-0 text-15px">生成账单</h4>
+      <NForm label-placement="left" label-width="90">
+        <NGrid :cols="2" :x-gap="12">
+          <NGi>
+            <NFormItem label="账期" required>
+              <NDatePicker v-model:value="billForm.range" type="daterange" class="w-full" clearable />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="套餐">
+              <NSelect v-model:value="billForm.plan" :options="planOptions" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="用户数">
+              <NInputNumber v-model:value="billForm.seats" class="w-full" :min="1" :precision="0" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="备注">
+              <NInput v-model:value="billForm.remark" placeholder="续费/新购" />
+            </NFormItem>
+          </NGi>
+        </NGrid>
+      </NForm>
+      <div class="flex justify-end">
+        <NButton type="primary" :loading="billSaving" @click="generateBill">生成账单</NButton>
+      </div>
     </NModal>
   </div>
 </template>

@@ -1,0 +1,138 @@
+package com.huagong.erp.platform.tenant;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class TenantBillingTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private String platformToken;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        platformToken = login(null, "admin", "Admin@123");
+    }
+
+    @Test
+    void payingBillExtendsExpiredTenant() throws Exception {
+        String code = "p" + suffix();
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "计费租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Tenant@123",
+                "status", 1,
+                "expireAt", LocalDate.now().minusDays(1).toString()));
+
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", "admin", "password", "Tenant@123", "tenantCode", code))))
+                .andExpect(jsonPath("$.code").value("A0403"));
+
+        LocalDate start = LocalDate.now().plusMonths(1).withDayOfMonth(1);
+        LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+        String billId = postForId("/api/v1/system/tenants/" + tenantId + "/bills", Map.of(
+                "periodStart", start.toString(),
+                "periodEnd", end.toString(),
+                "plan", "BASIC",
+                "seats", 12,
+                "remark", "续费"));
+
+        mvc.perform(post("/api/v1/system/tenants/" + tenantId + "/bills")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "periodStart", start.toString(),
+                                "periodEnd", end.toString(),
+                                "plan", "BASIC",
+                                "seats", 12))))
+                .andExpect(jsonPath("$.code").value("A0409"));
+
+        mvc.perform(post("/api/v1/system/tenants/bills/" + billId + "/pay")
+                        .header(AUTH, "Bearer " + platformToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(post("/api/v1/system/tenants/bills/" + billId + "/void")
+                        .header(AUTH, "Bearer " + platformToken))
+                .andExpect(jsonPath("$.code").value("A0409"));
+
+        JsonNode bills = getJson("/api/v1/system/tenants/" + tenantId + "/bills").path("data");
+        assertThat(bills.path("total").asInt()).isEqualTo(1);
+        JsonNode bill = bills.path("records").get(0);
+        assertThat(bill.path("amount").decimalValue()).isEqualByComparingTo("119");
+        assertThat(bill.path("status").asText()).isEqualTo("PAID");
+        assertThat(bill.path("paidAt").isNull()).isFalse();
+
+        String tenantToken = login(code, "admin", "Tenant@123");
+        assertThat(tenantToken).isNotBlank();
+
+        JsonNode plans = getJson("/api/v1/system/tenants/plans").path("data");
+        assertThat(plans.size()).isEqualTo(3);
+    }
+
+    private String login(String tenantCode, String username, String password) throws Exception {
+        Map<String, Object> body = tenantCode == null
+                ? Map.of("userName", username, "password", password)
+                : Map.of("userName", username, "password", password, "tenantCode", tenantCode);
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    private String postForId(String url, Map<String, Object> body) throws Exception {
+        String response = mvc.perform(post(url)
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private JsonNode getJson(String url) throws Exception {
+        String response = mvc.perform(get(url).header(AUTH, "Bearer " + platformToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private static String suffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    }
+}
