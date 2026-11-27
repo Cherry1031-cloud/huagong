@@ -21,6 +21,7 @@ public class MultiTenantHandler implements TenantLineHandler {
         return "sys_tenant".equalsIgnoreCase(tableName)
                 || "sys_tenant_bill".equalsIgnoreCase(tableName)
                 || "sys_dunning_message".equalsIgnoreCase(tableName)
+                || "sys_tenant_payment_order".equalsIgnoreCase(tableName)
                 || tableName.toLowerCase().startsWith("flyway_");
     }
 }

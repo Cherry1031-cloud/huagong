@@ -35,6 +35,18 @@
 - 租户管理表单新增“账单邮箱 / 账单手机”
 - 配置：`DUNNING_CRON`、`DUNNING_MAX_ATTEMPTS`、`DUNNING_INITIAL_DELAY_SECONDS`、`DUNNING_BATCH_SIZE`
 
+## 在线支付
+
+- `sys_tenant_payment_order`：账单、订单号、渠道、金额、状态、支付地址、渠道交易号、回调原文
+- 渠道通过 `PAYMENT_CHANNEL` 选择：
+  - `mock`：开发/测试，返回模拟支付页地址，回调使用 `PAYMENT_SECRET` 签名
+  - `generic`：通用 HTTP 网关，向 `PAYMENT_GATEWAY_URL` POST `{merchantId, orderNo, amount, subject, notifyUrl}`，期望返回 `{payUrl}`
+- 租户管理员调用 `POST /api/v1/billing/bills/{billId}/payment-order` 获取支付地址
+- 渠道回调 `POST /api/v1/public/payment/callback/{channel}`，请求头 `X-Payment-Signature` 为
+  `HMAC-SHA256(PAYMENT_SECRET, "orderNo|tradeNo|amount")`
+- 回调校验渠道、签名、订单金额；成功后订单与账单置为已支付并顺延租户到期日；重复回调幂等
+- 真实支付宝/微信等渠道需要按厂商协议实现适配器，目前提供的是通用 HTTP 适配器与 mock 渠道
+
 ## 接口
 
 | 方法 | 路径 | 权限 | 说明 |
@@ -76,8 +88,9 @@
 
 ## 已知限制
 
-- 无在线支付/发票开具，收款为平台管理员手工确认
-- 自动续费只生成账单，不自动扣款
+- 在线支付已提供 mock/通用 HTTP 适配器，支付宝/微信等真实渠道需按厂商协议补充
+- 未实现自动扣款（需要渠道侧的签约/代扣授权与支付令牌）
+- 发票开具仍不在线
 - 邮件无真实送达回执；短信回执依赖外部网关回调
 - `DEAD` 消息只记录状态，未提供人工重发界面
 - 无滞纳金

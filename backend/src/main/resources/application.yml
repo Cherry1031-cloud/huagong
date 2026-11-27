@@ -79,6 +79,14 @@ app:
     dunning-max-attempts: ${DUNNING_MAX_ATTEMPTS:5}
     dunning-initial-delay-seconds: ${DUNNING_INITIAL_DELAY_SECONDS:60}
     dunning-batch-size: ${DUNNING_BATCH_SIZE:50}
+  payment:
+    # none | mock | generic
+    channel: ${PAYMENT_CHANNEL:none}
+    secret: ${PAYMENT_SECRET:}
+    mock-pay-url: ${PAYMENT_MOCK_URL:http://localhost:9527/pay/mock}
+    gateway-url: ${PAYMENT_GATEWAY_URL:}
+    merchant-id: ${PAYMENT_MERCHANT_ID:}
+    notify-base-url: ${PAYMENT_NOTIFY_BASE_URL:}
   jwt:
     # Change in production via the JWT_SECRET env var (minimum 32 bytes).
     secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}
