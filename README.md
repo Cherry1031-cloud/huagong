@@ -25,7 +25,7 @@
 | 层 | 选型 |
 |---|---|
 | 前端 | Vue 3 + TypeScript + Vite + Pinia + Naive UI（Soybean Admin `example` 分支） |
-| 后端 | Java 17 + Spring Boot 3.5 + Spring Security + MyBatis-Plus |
+| 后端 | Java 17 + Spring Boot 4.2 + Spring Security + MyBatis-Plus |
 | 数据库 | MySQL 8.0（Flyway 迁移） |
 | 缓存 | Redis 7（Token 黑名单、登录锁定） |
 | 部署 | Docker Compose + Nginx（见 docs/ops/deployment.md） |
@@ -64,7 +64,7 @@ export JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.20.1"   # JDK 17+，本机用这
 ./mvnw spring-boot:run
 ```
 
-> 本机已装 JDK 17.0.20.1（`C:/Users/Lenovo/.jdks/ms-17.0.20.1`），Spring Boot 3.5 支持 17+。
+> 本机已装 JDK 17.0.20.1（`C:/Users/Lenovo/.jdks/ms-17.0.20.1`），Spring Boot 4.2 支持 17+。
 
 - API：<http://localhost:8080>
 - 健康检查：<http://localhost:8080/actuator/health>

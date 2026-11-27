@@ -5,7 +5,7 @@
 ## Tech stack
 
 - Frontend: Vue 3 + TypeScript + Vite + Vue Router + Pinia + Element Plus + vxe-table + ECharts
-- Backend: Java 21 + Spring Boot 3.4（模块化单体 / Spring Modulith）
+- Backend: Java 17 + Spring Boot 4.2（模块化单体 / Spring Modulith）
 - Database: MySQL 8.0
 
 ## Agent skills
