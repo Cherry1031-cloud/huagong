@@ -45,7 +45,7 @@
 - 租户管理员调用 `POST /api/v1/billing/bills/{billId}/payment-order` 获取本租户支付地址
 - 平台超级管理员也可为任意租户的未支付账单生成支付链接，前端在账单行点击“支付链接”并复制给客户
 - 租户超级管理员拥有独立“账单中心”（`/billing/my`）：查看本租户账单、在线支付、复制支付链接并刷新结果
-- 账单中心菜单 `billing_my` / 路由名 `billing-my` 由 `V65`、`V66` 迁移创建；新租户开通时自动复制，存量租户执行一次菜单同步即可获得
+- 账单中心菜单（视图 `billing_my`、路由名 `billing-my`）由 `V65` 创建、`V66` 修正路由名；新租户开通时自动复制，存量租户执行一次菜单同步即可获得
 - 渠道回调 `POST /api/v1/public/payment/callback/{channel}`，请求头 `X-Payment-Signature` 为
   `HMAC-SHA256(PAYMENT_SECRET, "orderNo|tradeNo|amount")`
 - 回调校验渠道、签名、订单金额；成功后订单与账单置为已支付并顺延租户到期日；重复回调幂等
