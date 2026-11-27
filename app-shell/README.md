@@ -57,6 +57,12 @@ window.HuagongApp.getWifiInfo()
 - 通过 `javaScriptProxy` 注入 `HuagongApp.getWifiInfo`
 - 需要 DevEco Studio 与华为 AGC 签名/上架
 
+## 首次启动配置服务器
+
+App 首次打开时会要求填写服务器地址（例如 `https://erp.example.com` 或
+`http://192.168.1.10:8080`），保存后写入本地存储，后续直接进入登录页。
+地址会自动补全 `/api/v1`，因此不需要重新打包就能切换服务器。
+
 ## 构建步骤（iOS/Android）
 
 ```bash
@@ -91,10 +97,33 @@ Android/iOS 的 Capacitor 工程已生成，插件已注册到对应工程；Har
 ```bash
 cd app-shell/android
 ./gradlew assembleDebug        # 调试 APK
+./gradlew assembleRelease      # 自签名 release APK
 ./gradlew bundleRelease        # 上架 AAB（需签名配置）
 ```
 
-- 发布签名：在 `android/app/build.gradle` 配置 `signingConfigs.release`，keystore 与密码放 CI Secrets
+发布签名使用环境变量（未设置时回退 debug 签名，仅供内部测试）：
+
+| 变量 | 说明 |
+|---|---|
+| `ANDROID_KEYSTORE_PATH` | keystore 文件路径 |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key 密码 |
+
+GitHub Actions 使用同名 Secrets：`ANDROID_KEYSTORE_BASE64`（keystore 的 base64）、
+`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。
+
+本地自签名 keystore 生成：
+
+```bash
+keytool -genkeypair -v -keystore huagong-release.jks -alias huagong \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Huagong CRM, O=Huagong, C=CN"
+```
+
+> keystore 和密码不要提交到仓库；丢失后新包无法覆盖安装旧包。当前开发环境已生成
+> `.secrets/huagong-release.jks`（已被 `.gitignore` 忽略），请自行备份。
+
 - 国内分发：华为应用市场、小米/OPPO/vivo 应用商店、应用宝；海外 Google Play
 - 需要开发者账号、隐私政策、应用截图、权限用途说明
 
