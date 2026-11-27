@@ -1,7 +1,7 @@
 package com.huagong.erp.platform.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.platform.approval.entity.SysApprovalFlow;
 import com.huagong.erp.platform.approval.entity.SysApprovalFlowStep;
 import com.huagong.erp.platform.approval.mapper.SysApprovalFlowMapper;

@@ -2,8 +2,8 @@ package com.huagong.erp.platform.finance.bank.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;

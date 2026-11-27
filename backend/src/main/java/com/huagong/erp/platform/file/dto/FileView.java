@@ -1,7 +1,7 @@
 package com.huagong.erp.platform.file.dto;
 
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.ToStringSerializer;
 
 public record FileView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,

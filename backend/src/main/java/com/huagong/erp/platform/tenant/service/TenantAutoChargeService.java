@@ -117,7 +117,9 @@ public class TenantAutoChargeService {
         SysTenantPaymentOrder order = latestAutoOrder(bill.getId());
         if (order != null) {
             int attempts = order.getAttempts() == null ? 0 : order.getAttempts();
-            if (attempts >= Math.max(1, maxAttempts)
+            if (SysTenantPaymentOrder.STATUS_PAID.equals(order.getStatus())
+                    || SysTenantPaymentOrder.STATUS_CANCELLED.equals(order.getStatus())
+                    || attempts >= Math.max(1, maxAttempts)
                     || SysTenantPaymentOrder.STATUS_FAILED.equals(order.getStatus())
                     || (order.getNextAttemptAt() != null && order.getNextAttemptAt().isAfter(now))) {
                 return false;

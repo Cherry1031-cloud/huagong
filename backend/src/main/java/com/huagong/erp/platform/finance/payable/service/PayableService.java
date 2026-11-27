@@ -3,8 +3,8 @@ package com.huagong.erp.platform.finance.payable.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
@@ -134,7 +134,7 @@ public class PayableService {
         String payload;
         try {
             payload = objectMapper.writeValueAsString(request);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw BizException.badRequest("付款参数序列化失败");
         }
         Long approvalId = approvalService.start("PAYABLE_PAYMENT", payable.getId(), payable.getOrderCode(),
@@ -158,7 +158,7 @@ public class PayableService {
         PaymentRequest request;
         try {
             request = objectMapper.readValue(event.payload(), PaymentRequest.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw BizException.badRequest("审批付款参数解析失败");
         }
         executePay(payable, request);

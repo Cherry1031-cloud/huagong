@@ -2,7 +2,7 @@ package com.huagong.erp.platform.integration.webhook.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.integration.webhook.dto.WebhookQuery;

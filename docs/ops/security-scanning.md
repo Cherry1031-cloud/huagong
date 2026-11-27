@@ -46,6 +46,7 @@ docker run --rm -v "$PWD:/repo" aquasec/trivy:latest fs \
 - 同时把 `vite-plus`、`typescript-native-bridge` 从 `latest` 固定为当前版本，避免每次安装漂移。
 - `osv-scanner 2.7.1` 扫描后端 Maven 依赖：修复前 8 critical / 7 high；已在 `pom.xml` 覆盖 Tomcat 10.1.59、Jackson 2.21.7、Netty 4.1.137.Final、log4j 2.25.5、commons-lang3 3.18.0、POI 5.4.0、commons-compress 1.27.1，复扫后仅剩 2 个 Spring Framework 6.2 SSE 漏洞（6.x 无修复版本）。
 - 后端已升级 **Spring Boot 4.2 / Spring Framework 7.1 / Tomcat 11**，OSV 与 Trivy 复扫为 0 个高危漏洞，原 `.trivyignore.yaml` 例外已删除。
+- 已完成 Jackson 3 迁移（ADR 0002），移除 `spring-boot-jackson2`；JJWT 与 WebAuthn4J 内部仍携带 Jackson 2.21.8 传递依赖，不参与 Spring MVC 序列化。
 - 前端 OSV 扫描的 5 个 high 均来自构建/测试开发依赖；生产依赖 `pnpm audit --prod` 为 0 high / 0 critical。
 - Trivy 本地执行因漏洞库 OCI 源在当前网络被拒绝而未能完成；CI 中由 GitHub 托管网络下载漏洞库后执行。
 - CI 增加 CycloneDX SBOM 产物上传，以及后端/前端最终镜像的 Trivy image 扫描任务。

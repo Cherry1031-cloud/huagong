@@ -1,7 +1,7 @@
 package com.huagong.erp.platform.tenant;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -154,6 +154,32 @@ class TenantPaymentTest {
                                 Long.valueOf(billId)));
         assertThat(orders).anyMatch(order -> Integer.valueOf(1).equals(order.getAutoCharge())
                 && "PAID".equals(order.getStatus()));
+    }
+
+    @Test
+    void autoChargeSkipsTenantsThatDidNotOptIn() throws Exception {
+        String platformToken = login(null, "admin", "Admin@123");
+        String code = "n" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "未开启扣款_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Admin@123",
+                "autoRenew", true,
+                "status", 1), platformToken);
+
+        LocalDate start = LocalDate.now().plusMonths(3).withDayOfMonth(1);
+        LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+        postForId("/api/v1/system/tenants/" + tenantId + "/bills", Map.of(
+                "periodStart", start.toString(),
+                "periodEnd", end.toString(),
+                "plan", "BASIC",
+                "seats", 10), platformToken);
+
+        assertThat(autoChargeService.chargeDue()).isZero();
+
+        JsonNode bills = getJson("/api/v1/system/tenants/" + tenantId + "/bills", platformToken);
+        assertThat(bills.path("records").get(0).path("status").asText()).isEqualTo("UNPAID");
     }
 
     @Test

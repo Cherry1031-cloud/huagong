@@ -1,7 +1,7 @@
 package com.huagong.erp.platform.finance;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.platform.finance.invoice.entity.FinInvoice;
 import com.huagong.erp.platform.finance.invoice.mapper.FinInvoiceMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;

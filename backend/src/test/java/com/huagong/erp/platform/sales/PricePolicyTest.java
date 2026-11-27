@@ -1,8 +1,8 @@
 package com.huagong.erp.platform.sales;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.platform.sales.price.entity.SalPricePolicy;
 import com.huagong.erp.platform.sales.price.mapper.SalPricePolicyMapper;
 import org.junit.jupiter.api.BeforeEach;

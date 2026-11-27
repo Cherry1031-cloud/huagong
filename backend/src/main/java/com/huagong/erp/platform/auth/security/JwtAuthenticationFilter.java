@@ -1,7 +1,7 @@
 package com.huagong.erp.platform.auth.security;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.common.tenant.TenantContext;

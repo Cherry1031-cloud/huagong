@@ -1,8 +1,8 @@
 package com.huagong.erp.platform.system;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.platform.number.entity.SysNumberRule;
 import com.huagong.erp.platform.number.mapper.SysNumberRuleMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;

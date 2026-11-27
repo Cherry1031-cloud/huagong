@@ -13,9 +13,8 @@ Spring Boot 3.5.16 使用 Spring Framework 6.2.19。Spring 6.2 已进入停止�
 - 使用 `spring-boot-starter-aspectj` 替代 Boot 4 中已重命名的 `spring-boot-starter-aop`
 - MyBatis-Plus 使用 `mybatis-plus-spring-boot4-starter`
 - Springdoc 升级到 3.x（Boot 4 兼容）
-- 引入 `spring-boot-jackson2` 兼容模块，并设置
-  `spring.http.converters.preferred-json-mapper=jackson2`，继续使用 Jackson 2 的
-  `@JsonSerialize(ToStringSerializer)`（Long ID 字符串化）与现有 `ObjectMapper` 注入
+- 迁移初期临时引入 `spring-boot-jackson2` 兼容模块以缩短升级路径；该临时措施已在
+  ADR 0002 中移除，最终使用 Boot 4 默认的 Jackson 3
 - 更新 Boot 4 迁移后的包名：`UserDetailsServiceAutoConfiguration`、`Jackson2ObjectMapperBuilderCustomizer`、测试用 `AutoConfigureMockMvc`
 
 ## 结果
@@ -27,6 +26,5 @@ Spring Boot 3.5.16 使用 Spring Framework 6.2.19。Spring 6.2 已进入停止�
 
 ## 后续
 
-- `preferred-json-mapper=jackson2` 在 Boot 4 中已标记 deprecated；后续可逐步把
-  `com.fasterxml.jackson` 注解/注入迁移到 Jackson 3，再移除该兼容配置
+- Jackson 2 兼容层已在 ADR 0002 中移除；后续随 JJWT/WebAuthn4J 升级可清理剩余 Jackson 2 传递依赖
 - Boot 4 升级后需重新执行一轮 staging 压测与外部集成回归（支付/短信/SMTP）

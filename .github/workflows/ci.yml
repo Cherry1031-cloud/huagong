@@ -58,6 +58,17 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw -q test
+      - name: Guard against Jackson 2 databind
+        working-directory: backend
+        run: |
+          if grep -rn "com\.fasterxml\.jackson\.\(databind\|core\)" src; then
+            echo "Jackson 2 databind imports are not allowed; use tools.jackson.*"
+            exit 1
+          fi
+          if grep -q "spring-boot-jackson2" pom.xml; then
+            echo "spring-boot-jackson2 compatibility module must not be re-added"
+            exit 1
+          fi
 
   e2e:
     name: E2E smoke tests

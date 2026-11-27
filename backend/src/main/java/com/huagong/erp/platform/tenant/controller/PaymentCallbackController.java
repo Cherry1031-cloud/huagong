@@ -5,6 +5,7 @@ import com.huagong.erp.platform.tenant.dto.PaymentCallbackRequest;
 import com.huagong.erp.platform.tenant.service.TenantPaymentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,16 +19,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaymentCallbackController {
 
     private final TenantPaymentService paymentService;
+    private final ObjectMapper objectMapper;
 
     @PostMapping("/callback/{channel}")
     public Result<Void> callback(
             @PathVariable String channel,
             @Valid @RequestBody PaymentCallbackRequest request,
-            @RequestHeader(value = "X-Payment-Signature", required = false) String signature)
-            throws com.fasterxml.jackson.core.JsonProcessingException {
+            @RequestHeader(value = "X-Payment-Signature", required = false) String signature) {
         paymentService.handleCallback(channel, request.orderNo(), request.tradeNo(),
-                request.amount(), signature,
-                new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(request));
+                request.amount(), signature, objectMapper.writeValueAsString(request));
         return Result.success();
     }
 }

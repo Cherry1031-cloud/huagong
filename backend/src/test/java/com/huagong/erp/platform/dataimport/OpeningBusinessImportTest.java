@@ -1,8 +1,8 @@
 package com.huagong.erp.platform.dataimport;
 
 import com.alibaba.excel.EasyExcel;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.platform.dataimport.dto.OpeningPayableImportRow;
 import com.huagong.erp.platform.dataimport.dto.OpeningReceivableImportRow;
 import org.junit.jupiter.api.BeforeEach;

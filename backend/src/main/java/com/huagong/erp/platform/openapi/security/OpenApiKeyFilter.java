@@ -1,6 +1,6 @@
 package com.huagong.erp.platform.openapi.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.exception.ErrorCode;

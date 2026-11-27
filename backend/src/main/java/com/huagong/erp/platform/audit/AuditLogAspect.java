@@ -1,9 +1,9 @@
 package com.huagong.erp.platform.audit;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.huagong.erp.platform.audit.service.AuditLogService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.LoginUser;
@@ -131,8 +131,7 @@ public class AuditLogAspect {
 
     private void mask(JsonNode node) {
         if (node instanceof ObjectNode object) {
-            List<String> names = new ArrayList<>();
-            object.fieldNames().forEachRemaining(names::add);
+            List<String> names = new ArrayList<>(object.propertyNames());
             for (String name : names) {
                 String lower = name.toLowerCase(Locale.ROOT);
                 if (lower.contains("password") || lower.contains("token") || lower.contains("secret")) {

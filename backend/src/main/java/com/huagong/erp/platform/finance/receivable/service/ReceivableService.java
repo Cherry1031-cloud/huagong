@@ -1,8 +1,8 @@
 package com.huagong.erp.platform.finance.receivable.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
@@ -113,7 +113,7 @@ public class ReceivableService {
         String payload;
         try {
             payload = objectMapper.writeValueAsString(request);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw com.huagong.erp.common.exception.BizException.badRequest("收款参数序列化失败");
         }
         Long approvalId = approvalService.start("RECEIVABLE_RECEIVE", plan.getId(), reference,
@@ -133,7 +133,7 @@ public class ReceivableService {
         ReceiveRequest request;
         try {
             request = objectMapper.readValue(event.payload(), ReceiveRequest.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw com.huagong.erp.common.exception.BizException.badRequest("审批收款参数解析失败");
         }
         paymentPlanService.receive(event.bizId(), request);
