@@ -34,6 +34,27 @@ services:
     expose:
       - "8081"
 
+  loki:
+    image: grafana/loki:3.2.1
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ./monitoring/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.2.1
+    restart: unless-stopped
+    command: ["-config.file=/etc/promtail/promtail-config.yml"]
+    volumes:
+      - ./monitoring/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - backend-logs:/var/log/huagong:ro
+      - promtail-positions:/positions
+    depends_on:
+      - loki
+
   grafana:
     image: grafana/grafana:11.3.0
     restart: unless-stopped
@@ -46,11 +67,17 @@ services:
       - "3000:3000"
     depends_on:
       - prometheus
+      - loki
 
 volumes:
   prometheus-data:
   grafana-data:
   alertmanager-data:
+  loki-data:
+  promtail-positions:
+  backend-logs:
+    external: true
+    name: huagong-erp_backend-logs
 
 networks:
   default:

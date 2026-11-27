@@ -59,5 +59,5 @@ k6 run -e BASE_URL=http://localhost:8080 ops/k6-smoke.js
 ## 仍待补
 
 - 真实负载均衡、滚动重启、数据库主从切换与数百 VU 瞬时尖峰（本机已完成 10 万凭证 soak、0→40 VU 突增与双实例并行，见 `docs/ops/load-test-soak-2026-11-27.md`、`docs/ops/multi-instance-load-2026-11-27.md`）
-- 日志集中采集；Alertmanager 已做 webhook 投递演练，真实邮件/企业微信/钉钉渠道需凭证接入
+- 链路追踪（日志已接入 Loki + Promtail）；Alertmanager 已做 webhook 投递演练，真实值班渠道按要求不接入
 - 生产数据分布下的连接池/JVM 参数调优

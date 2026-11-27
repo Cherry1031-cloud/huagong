@@ -61,12 +61,21 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend \
 
 ```bash
 cd deploy
+# 监控栈读取生产后端的日志卷，需先启动生产栈（或手动创建卷）
+docker volume create huagong-erp_backend-logs
 docker compose -f docker-compose.monitoring.yml up -d
 ```
 
 - Prometheus：`http://服务器IP:9090`
 - Alertmanager：`http://服务器IP:9093`
-- Grafana：`http://服务器IP:3000`（默认 admin/admin，请修改）
+- Loki：`http://服务器IP:3100`
+- Grafana：`http://服务器IP:3000`（默认 admin/admin，请修改；已预置 Prometheus 与 Loki 数据源）
+
+Promtail 从 `huagong-erp_backend-logs` 卷读取后端 `erp.log`，保留 31 天。Grafana Explore 查询示例：
+
+```logql
+{job="huagong-backend"} |= "traceId"
+```
 
 内置告警：服务健康、HTTP 5xx、JVM 内存、数据库连接池。Alertmanager 默认投递到演练用
 `alert-sink`，生产请把 `deploy/monitoring/alertmanager.yml` 的 receiver 换成邮件/企业微信/钉钉。
@@ -117,7 +126,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f frontend
 ## 当前运维限制
 
 - 单机 Docker Compose，无 Kubernetes/多副本编排
-- 无集中日志与链路追踪；指标告警与投递演练已内置，但未接入真实值班通知渠道
+- 已内置 Loki + Promtail 集中日志；链路追踪仍未接入，指标告警未接入真实值班通知渠道
 - 无自动备份校验与异地容灾
 - 未内置接口限流/WAF；如需公网暴露建议前置网关
 - 数据库为单实例，未做主从/读写分离
