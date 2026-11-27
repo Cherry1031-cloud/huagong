@@ -272,6 +272,8 @@ const local: App.I18n.Schema = {
     manage_dept: 'Department Manage',
     manage_dict: 'Dictionary Manage',
     manage_audit: 'Audit Logs',
+    system_webhook: 'Webhook Integrations',
+    system: 'System',
     crm: 'CRM',
     crm_customer: 'Customer List',
     crm_followup: 'Follow-up Records',

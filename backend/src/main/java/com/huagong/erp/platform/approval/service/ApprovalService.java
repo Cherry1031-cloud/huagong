@@ -19,6 +19,7 @@ import com.huagong.erp.platform.approval.mapper.SysApprovalInstanceMapper;
 import com.huagong.erp.platform.approval.mapper.SysApprovalTaskMapper;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.integration.webhook.service.WebhookService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,7 @@ public class ApprovalService {
     private final SysApprovalInstanceMapper instanceMapper;
     private final SysApprovalTaskMapper taskMapper;
     private final SysUserMapper userMapper;
+    private final WebhookService webhookService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Value("${app.approval.enabled:true}")
@@ -98,6 +100,8 @@ public class ApprovalService {
         instance.setTotalSteps(steps.size());
         instanceMapper.insert(instance);
         createTask(instance.getId(), 1, steps.get(0).getRoleCode());
+        webhookService.notify("APPROVAL_PENDING", "待审批：" + title,
+                "单号 " + bizNo + "，金额 " + value.stripTrailingZeros().toPlainString());
         return instance.getId();
     }
 

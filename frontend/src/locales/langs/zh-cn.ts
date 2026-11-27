@@ -268,6 +268,8 @@ const local: App.I18n.Schema = {
     manage_dept: '部门管理',
     manage_dict: '字典管理',
     manage_audit: '审计日志',
+    system_webhook: '通知集成',
+    system: '系统管理',
     crm: '客户管理',
     crm_customer: '客户列表',
     crm_followup: '跟进记录',

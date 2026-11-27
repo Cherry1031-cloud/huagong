@@ -104,5 +104,6 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   "sales_price-policy": () => import("@/views/sales/price-policy/index.vue"),
   sales_quotation: () => import("@/views/sales/quotation/index.vue"),
   sales_return: () => import("@/views/sales/return/index.vue"),
+  system_webhook: () => import("@/views/system/webhook/index.vue"),
   "user-center": () => import("@/views/user-center/index.vue"),
 };

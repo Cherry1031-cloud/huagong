@@ -2725,3 +2725,45 @@ export function autoMatchBankStatements(bankAccountId: string) {
 export function fetchBankSummary(params: { bankAccountId: string; to?: string }) {
   return request<BankSummaryView>({ url: '/finance/bank-recon/summary', method: 'get', params });
 }
+
+export interface WebhookPayload {
+  name: string;
+  channel: string;
+  webhookUrl: string;
+  secret?: string | null;
+  events?: string;
+  enabled?: number;
+  remark?: string | null;
+}
+
+export interface WebhookView {
+  id: string;
+  name: string;
+  channel: string;
+  webhookUrl: string;
+  hasSecret: boolean;
+  events: string;
+  enabled: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchWebhookPage(params: { current: number; size: number; keyword?: string; enabled?: number | null }) {
+  return request<PageResult<WebhookView>>({ url: '/system/webhooks', method: 'get', params });
+}
+
+export function createWebhook(data: WebhookPayload) {
+  return request<string>({ url: '/system/webhooks', method: 'post', data });
+}
+
+export function updateWebhook(id: string, data: WebhookPayload) {
+  return request<void>({ url: `/system/webhooks/${id}`, method: 'put', data });
+}
+
+export function deleteWebhook(id: string) {
+  return request<void>({ url: `/system/webhooks/${id}`, method: 'delete' });
+}
+
+export function testWebhook(id: string) {
+  return request<void>({ url: `/system/webhooks/${id}/test`, method: 'post' });
+}

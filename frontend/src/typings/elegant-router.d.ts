@@ -147,6 +147,8 @@ declare module "@elegant-router/types" {
     "sales_price-policy": "/sales/price-policy";
     "sales_quotation": "/sales/quotation";
     "sales_return": "/sales/return";
+    "system": "/system";
+    "system_webhook": "/system/webhook";
     "user-center": "/user-center";
   };
 
@@ -215,6 +217,7 @@ declare module "@elegant-router/types" {
     | "pro-naive"
     | "purchase"
     | "sales"
+    | "system"
     | "user-center"
   >;
 
@@ -323,6 +326,7 @@ declare module "@elegant-router/types" {
     | "sales_price-policy"
     | "sales_quotation"
     | "sales_return"
+    | "system_webhook"
     | "user-center"
   >;
 

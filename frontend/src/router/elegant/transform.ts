@@ -293,6 +293,8 @@ const routeMap: RouteMap = {
   "sales_price-policy": "/sales/price-policy",
   "sales_quotation": "/sales/quotation",
   "sales_return": "/sales/return",
+  "system": "/system",
+  "system_webhook": "/system/webhook",
   "user-center": "/user-center"
 };
 
