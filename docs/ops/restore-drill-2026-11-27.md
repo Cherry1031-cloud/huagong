@@ -39,12 +39,24 @@ gunzip -c restore-drill.sql.gz | docker exec -i huagong-mysql mysql -uroot -p"$M
 - 恢复过程无报错，演练库已删除。
 - `docker-compose.monitoring.yml` 与 `alerts.yml` 通过配置校验（BackendDown、5xx、JVM 堆、连接池四条规则）。
 
+## 上传文件恢复
+
+```bash
+tar -czf files-backup.tar.gz -C backend/data files
+mkdir -p files-restore && tar -xzf files-backup.tar.gz -C files-restore
+diff <(cd backend/data/files && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
+     <(cd files-restore/files && find . -type f -print0 | sort -z | xargs -0 sha256sum)
+```
+
+结果：12 个文件全部恢复，源/恢复目录 SHA-256 列表完全一致，备份包 4 KB。
+
 ## 未覆盖
 
 - 未执行生产 `.env.prod` 的 `backup.sh`（需要生产环境变量）
-- 未恢复上传文件目录与 Redis
+- 未恢复 Redis
 - 未记录 RTO/RPO；未在恢复库启动后端做端到端登录验证
-- 告警规则仅校验语法，未触发实际告警
+- Prometheus 告警已用 `promtool` 对 4 条规则做合成序列触发测试（`SUCCESS`），但未在真实 Prometheus 实例上对接 Alertmanager 演练
+- Docker Desktop 容器无法回连宿主机，k6 改用 Windows 二进制在宿主机执行，结果见 `docs/ops/load-test-2026-11-27.md`
 
 ## 后续
 

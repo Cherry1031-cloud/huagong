@@ -42,6 +42,17 @@ jobs:
           path: trivy-sbom.cdx.json
           if-no-files-found: warn
 
+  alert-rules:
+    name: Alert rule firing tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run promtool rule tests
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/deploy/monitoring:/m:ro" \
+            prom/prometheus:v2.55.1 test rules /m/alerts_test.yml
+
   image-scan:
     name: Final image scan
     runs-on: ubuntu-latest

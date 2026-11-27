@@ -1,0 +1,68 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="huagong-backend",instance="backend:8080"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: BackendDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: huagong-backend
+              instance: backend:8080
+            exp_annotations:
+              summary: "厘果 CRM 后端不可用"
+              description: "后端实例 backend:8080 已连续 2 分钟不可达。"
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{status="500"}'
+        values: '0+1x12'
+      - series: 'http_server_requests_seconds_count{status="200"}'
+        values: '0+1x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: High5xxRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "后端 5xx 比例超过 5%"
+              description: "过去 5 分钟 5xx 请求占比 50%。"
+
+  - interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_active'
+        values: '10x10'
+      - series: 'hikaricp_connections_max'
+        values: '10x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: DbPoolSaturated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "数据库连接池使用率超过 90%"
+              description: "连接池接近耗尽，请检查慢查询或调大连接数。"
+
+  - interval: 1m
+    input_series:
+      - series: 'jvm_memory_used_bytes{area="heap"}'
+        values: '950x15'
+      - series: 'jvm_memory_max_bytes{area="heap"}'
+        values: '1000x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: JvmHeapHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "JVM 堆内存使用率超过 90%"
+              description: "当前堆使用率 95%，请检查内存泄漏或调大堆。"

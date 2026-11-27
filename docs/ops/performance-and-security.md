@@ -49,8 +49,15 @@ k6 run -e BASE_URL=http://localhost:8080 ops/k6-smoke.js
 6. 记录恢复耗时（RTO）与可接受丢失窗口（RPO）
 7. 恢复生产连接并解除维护
 
+## 已完成
+
+- MFA、密钥外置与多版本轮换、依赖漏洞扫描（Trivy/OSV）、上传类型/魔数/ClamAV 检测
+- 数据库与上传文件恢复演练，Prometheus 4 条告警规则用 promtool 合成序列验证触发
+- CI 已接入后端测试、前端构建、Playwright E2E、Trivy/SBOM/镜像扫描
+- 本机 k6 基线：读接口 10 VUs 下 85 req/s、p95 27ms；含 BCrypt 登录 42 req/s、p95 130ms，0 失败。详见 `docs/ops/load-test-2026-11-27.md`
+
 ## 仍待补
 
-- MFA、密钥托管、依赖漏洞扫描、上传文件检测
-- 日志集中采集与告警演练
+- staging/生产规模数据（10 万凭证）下的 k6 压测、soak 与峰值突增
+- 日志集中采集与 Alertmanager 实际发送演练
 - 大批量数据下的连接池/JVM 参数调优
