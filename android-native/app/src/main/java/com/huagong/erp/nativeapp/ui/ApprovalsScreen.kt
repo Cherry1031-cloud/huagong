@@ -161,8 +161,9 @@ fun ApprovalsScreen() {
                     Text("申请人：${viewed.applicantName ?: "-"}")
                     Text("金额：${money(viewed.amount)}")
                     Text("状态：${approvalStatusText(viewed.status)}")
-                    if (viewed.totalSteps != null && viewed.totalSteps > 0) {
-                        Text("进度：${viewed.currentStep ?: 0}/${viewed.totalSteps}")
+                    val totalSteps = viewed.totalSteps ?: 0
+                    if (totalSteps > 0) {
+                        Text("进度：${viewed.currentStep ?: 0}/$totalSteps")
                     }
                     if (viewed.tasks.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))

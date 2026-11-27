@@ -18,6 +18,8 @@ class SessionStore(context: Context) {
         private set
     var userName by mutableStateOf(prefs.getString(KEY_USER_NAME, "").orEmpty())
         private set
+    var tenantCode by mutableStateOf(prefs.getString(KEY_TENANT_CODE, "").orEmpty())
+        private set
     var roles by mutableStateOf<Set<String>>(emptySet())
         private set
     var permissions by mutableStateOf<Set<String>?>(null)
@@ -44,6 +46,11 @@ class SessionStore(context: Context) {
         }
         serverUrl = base
         prefs.edit().putString(KEY_SERVER, base).apply()
+    }
+
+    fun setTenantCode(value: String) {
+        tenantCode = value.trim()
+        prefs.edit().putString(KEY_TENANT_CODE, tenantCode).apply()
     }
 
     fun saveLogin(result: LoginResult, fallbackUserName: String? = null) {
@@ -87,5 +94,6 @@ class SessionStore(context: Context) {
         const val KEY_TOKEN = "access_token"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_USER_NAME = "user_name"
+        const val KEY_TENANT_CODE = "tenant_code"
     }
 }

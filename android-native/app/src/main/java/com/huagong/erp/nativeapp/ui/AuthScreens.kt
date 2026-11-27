@@ -117,7 +117,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
 
     var userName by rememberSaveable { mutableStateOf(session.userName) }
     var password by remember { mutableStateOf("") }
-    var tenantCode by rememberSaveable { mutableStateOf("") }
+    var tenantCode by rememberSaveable { mutableStateOf(session.tenantCode) }
     var mfaCode by remember { mutableStateOf("") }
     var mfaToken by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -194,8 +194,10 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                 when {
                                     result.mfaRequired == true && !result.mfaToken.isNullOrBlank() ->
                                         mfaToken = result.mfaToken
-                                    !result.token.isNullOrBlank() ->
+                                    !result.token.isNullOrBlank() -> {
+                                        session.setTenantCode(tenantCode)
                                         session.saveLogin(result, userName.trim())
+                                    }
                                     else -> error = "登录失败，请重试"
                                 }
                             } catch (e: Exception) {
@@ -243,6 +245,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         scope.launch {
                             try {
                                 val result = api.verifyMfa(mfaToken!!, mfaCode)
+                                session.setTenantCode(tenantCode)
                                 session.saveLogin(result, userName.trim())
                             } catch (e: Exception) {
                                 error = friendlyError(e)
