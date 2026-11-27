@@ -19,6 +19,7 @@ import type {
   StocktakeView,
   TransferView
 } from '@/service/api';
+import { useBrandingStore } from '@/store/modules/branding';
 import printCss from './document-print.css?inline';
 
 defineOptions({
@@ -38,6 +39,8 @@ const emit = defineEmits<{
 }>();
 
 const message = useMessage();
+const branding = useBrandingStore();
+const brandName = computed(() => branding.name || '华工 ERP');
 const loading = ref(false);
 
 const contract = ref<ContractView | null>(null);
@@ -166,7 +169,7 @@ function print() {
       <div class="print-area">
         <div class="print-header">
           <div>
-            <div class="print-company">华工 ERP</div>
+            <div class="print-company">{{ brandName }}</div>
             <div class="print-sub">企业管理系统</div>
           </div>
           <div class="text-right">
@@ -518,7 +521,7 @@ function print() {
           </div>
         </template>
 
-        <div class="print-footer">打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm') }}　华工 ERP</div>
+        <div class="print-footer">打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm') }}　{{ brandName }}</div>
       </div>
     </NSpin>
 

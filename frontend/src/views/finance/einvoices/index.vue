@@ -5,12 +5,14 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { fetchEinvoice, fetchEinvoicePage, fetchInvoicePage, issueEinvoice, voidEinvoice } from '@/service/api';
 import type { EinvoicePayload, EinvoiceView, InvoiceView } from '@/service/api';
+import { useBrandingStore } from '@/store/modules/branding';
 
 defineOptions({
   name: 'FinanceEinvoices'
 });
 
 const message = useMessage();
+const branding = useBrandingStore();
 
 const statusLabels: Record<string, string> = { ISSUED: '已开具', VOID: '已作废' };
 const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, label]) => ({ label, value }));
@@ -94,7 +96,7 @@ function emptyForm(): Form {
     invoiceId: null,
     buyerName: '',
     buyerTaxNo: '',
-    sellerName: '华工 ERP',
+    sellerName: branding.name || '华工 ERP',
     sellerTaxNo: '',
     remark: ''
   };

@@ -5,6 +5,7 @@ import { getPaletteColorByNumber, mixColor } from '@sa/color';
 import { loginModuleRecord } from '@/constants/app';
 import { $t } from '@/locales';
 import { useAppStore } from '@/store/modules/app';
+import { useBrandingStore } from '@/store/modules/branding';
 import { useThemeStore } from '@/store/modules/theme';
 import BindWechat from './modules/bind-wechat.vue';
 import CodeLogin from './modules/code-login.vue';
@@ -20,6 +21,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const appStore = useAppStore();
+const brandingStore = useBrandingStore();
 const themeStore = useThemeStore();
 
 interface LoginModule {
@@ -57,7 +59,9 @@ const bgColor = computed(() => {
       <div class="w-400px lt-sm:w-300px">
         <header class="flex-y-center justify-between">
           <SystemLogo class="size-64px lt-sm:size-48px" />
-          <h3 class="text-28px text-primary font-500 lt-sm:text-22px">{{ $t('system.title') }}</h3>
+          <h3 class="text-28px text-primary font-500 lt-sm:text-22px">
+            {{ brandingStore.name || $t('system.title') }}
+          </h3>
           <div class="i-flex-col">
             <ThemeSchemaSwitch
               :theme-schema="themeStore.themeScheme"

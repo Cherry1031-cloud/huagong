@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useTitle } from '@vueuse/core';
 import { NConfigProvider, darkTheme } from 'naive-ui';
 import type { WatermarkProps } from 'naive-ui';
+import { $t } from './locales';
 import { naiveDateLocales, naiveLocales } from './locales/naive';
 import { useAppStore } from './store/modules/app';
+import { useBrandingStore } from './store/modules/branding';
 import { useThemeStore } from './store/modules/theme';
 
 defineOptions({
@@ -11,7 +15,21 @@ defineOptions({
 });
 
 const appStore = useAppStore();
+const brandingStore = useBrandingStore();
 const themeStore = useThemeStore();
+const route = useRoute();
+
+function applyDocumentTitle() {
+  const { i18nKey, title } = route.meta;
+  const documentTitle = i18nKey ? $t(i18nKey) : title;
+  useTitle(brandingStore.name ? `${documentTitle} - ${brandingStore.name}` : documentTitle);
+}
+
+watch(() => brandingStore.name, applyDocumentTitle);
+
+onMounted(() => {
+  brandingStore.load();
+});
 
 const naiveDarkTheme = computed(() => (themeStore.darkMode ? darkTheme : undefined));
 

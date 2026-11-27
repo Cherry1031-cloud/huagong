@@ -7,6 +7,7 @@ import { $t, setLocale } from '@/locales';
 import { setDayjsLocale } from '@/locales/dayjs';
 import { router } from '@/router';
 import { SetupStoreId } from '@/enum';
+import { useBrandingStore } from '../branding';
 import { useRouteStore } from '../route';
 import { useTabStore } from '../tab';
 import { useThemeStore } from '../theme';
@@ -73,8 +74,9 @@ export const useAppStore = defineStore(SetupStoreId.App, () => {
     const { i18nKey, title } = router.currentRoute.value.meta;
 
     const documentTitle = i18nKey ? $t(i18nKey) : title;
+    const brand = useBrandingStore().name;
 
-    useTitle(documentTitle);
+    useTitle(brand ? `${documentTitle} - ${brand}` : documentTitle);
   }
 
   function init() {

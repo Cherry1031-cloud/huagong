@@ -1,0 +1,32 @@
+import { ref } from 'vue';
+import { defineStore } from 'pinia';
+import { fetchTenantBranding } from '@/service/api';
+import { SetupStoreId } from '@/enum';
+
+/**
+ * Tenant white-label branding. Resolved by tenant code or request host before
+ * login; empty values fall back to the built-in 华工 ERP branding.
+ */
+export const useBrandingStore = defineStore(SetupStoreId.Branding, () => {
+  const tenantCode = ref('');
+  const name = ref('');
+  const logoUrl = ref('');
+
+  async function load(code?: string) {
+    const { data, error } = await fetchTenantBranding(code);
+    if (error || !data) {
+      return;
+    }
+    tenantCode.value = data.code || '';
+    // The platform tenant keeps the built-in 华工 ERP branding.
+    name.value = data.code === 'default' ? '' : data.name || '';
+    logoUrl.value = data.code === 'default' ? '' : data.logoUrl || '';
+  }
+
+  return {
+    tenantCode,
+    name,
+    logoUrl,
+    load
+  };
+});

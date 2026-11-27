@@ -93,6 +93,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/mfa/verify",
                                 "/api/v1/auth/refreshToken",
                                 "/api/v1/route/getConstantRoutes",
+                                "/api/v1/public/**",
                                 "/api/open/**"
                         ).permitAll()
                         .anyRequest().authenticated())

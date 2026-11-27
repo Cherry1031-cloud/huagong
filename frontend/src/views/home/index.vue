@@ -4,12 +4,15 @@ import { useRouter } from 'vue-router';
 import { fetchDashboardInsights, fetchDashboardSummary } from '@/service/api';
 import type { DashboardInsights, DashboardSummary } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
+import { useBrandingStore } from '@/store/modules/branding';
 import { useEcharts } from '@/hooks/common/echarts';
 import type { ECOption } from '@/hooks/common/echarts';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const brandingStore = useBrandingStore();
 
+const brandName = computed(() => brandingStore.name || '华工 ERP');
 const userName = computed(() => authStore.userInfo.userName || '用户');
 const summary = ref<DashboardSummary | null>(null);
 const insights = ref<DashboardInsights | null>(null);
@@ -163,7 +166,7 @@ onMounted(async () => {
     <NCard :bordered="false" class="card-wrapper">
       <div class="flex flex-wrap items-center justify-between gap-16px">
         <div>
-          <h2 class="m-0 text-22px">华工 ERP 工作台</h2>
+          <h2 class="m-0 text-22px">{{ brandName }} 工作台</h2>
           <p class="mt-8px mb-0 text-14px text-#888">
             你好，{{ userName }}。客户、合同、库存、采购、财务与绩效已打通，数据实时来自后端。
           </p>

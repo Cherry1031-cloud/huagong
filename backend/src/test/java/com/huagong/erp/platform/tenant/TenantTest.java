@@ -107,6 +107,44 @@ class TenantTest {
     }
 
     @Test
+    void resolvesPublicBrandingByDomainAndCode() throws Exception {
+        String code = "b" + suffix();
+        String name = "白标租户_" + suffix();
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", name,
+                "adminUsername", "admin",
+                "adminPassword", "Admin@123",
+                "status", 1));
+        String domain = "erp-" + code + ".example.com";
+        String logo = "https://cdn.example.com/" + code + ".png";
+        mvc.perform(put("/api/v1/system/tenants/" + tenantId)
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", code,
+                                "name", name,
+                                "logoUrl", logo,
+                                "domain", domain,
+                                "status", 1))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(get("/api/v1/public/tenant/branding").header("Host", domain))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.code").value(code))
+                .andExpect(jsonPath("$.data.name").value(name))
+                .andExpect(jsonPath("$.data.logoUrl").value(logo));
+
+        mvc.perform(get("/api/v1/public/tenant/branding").param("tenantCode", code))
+                .andExpect(jsonPath("$.data.code").value(code))
+                .andExpect(jsonPath("$.data.logoUrl").value(logo));
+
+        mvc.perform(get("/api/v1/public/tenant/branding").header("Host", "unknown.example.com"))
+                .andExpect(jsonPath("$.data.code").value("default"));
+    }
+
+    @Test
     void disabledTenantTokenIsRejected() throws Exception {
         String code = "x" + suffix();
         String tenantId = postForId("/api/v1/system/tenants", Map.of(

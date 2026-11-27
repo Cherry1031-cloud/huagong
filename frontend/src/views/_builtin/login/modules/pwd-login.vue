@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { $t } from '@/locales';
 import { useAuthStore } from '@/store/modules/auth';
+import { useBrandingStore } from '@/store/modules/branding';
 import { useFormRules, useNaiveForm } from '@/hooks/common/form';
 
 defineOptions({
@@ -9,6 +10,7 @@ defineOptions({
 });
 
 const authStore = useAuthStore();
+const brandingStore = useBrandingStore();
 const { formRef, validate } = useNaiveForm();
 
 interface FormModel {
@@ -36,8 +38,23 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 const mfaStep = ref(false);
 const mfaCode = ref('');
 
+onMounted(() => {
+  brandingStore.load();
+});
+
+let brandingTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  () => model.tenantCode,
+  value => {
+    clearTimeout(brandingTimer);
+    brandingTimer = setTimeout(() => brandingStore.load(value.trim() || undefined), 400);
+  }
+);
+
 async function handleSubmit() {
   await validate();
+  await brandingStore.load(model.tenantCode || undefined);
   const result = await authStore.login(model.userName, model.password, true, model.tenantCode || undefined);
   if (result === 'mfa') {
     mfaStep.value = true;
@@ -82,7 +99,11 @@ function backToCredentials() {
       />
     </NFormItem>
     <NFormItem path="tenantCode">
-      <NInput v-model:value="model.tenantCode" placeholder="租户编码（默认 default）" />
+      <NInput
+        v-model:value="model.tenantCode"
+        placeholder="租户编码（默认 default）"
+        @blur="brandingStore.load(model.tenantCode.trim() || undefined)"
+      />
     </NFormItem>
     <NSpace vertical :size="24">
       <div class="flex-y-center justify-between">

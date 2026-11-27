@@ -5,6 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { fetchCustomerPage, fetchCustomerStatement, fetchSupplierPage, fetchSupplierStatement } from '@/service/api';
 import type { CustomerStatementView, StatementLine, SupplierStatementView } from '@/service/api';
+import { useBrandingStore } from '@/store/modules/branding';
 import printCss from '@/components/custom/document-print.css?inline';
 
 defineOptions({
@@ -12,6 +13,8 @@ defineOptions({
 });
 
 const message = useMessage();
+const branding = useBrandingStore();
+const brandName = computed(() => branding.name || '华工 ERP');
 
 const type = ref<'customer' | 'supplier'>('customer');
 const typeOptions: SelectOption[] = [
@@ -154,13 +157,13 @@ function printStatement() {
     .join('');
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />
     <title>${title}</title><style>${printCss}</style></head><body><div class="print-area">
-    <div class="print-header"><div><div class="print-company">华工 ERP</div><div class="print-sub">企业管理系统</div></div>
+    <div class="print-header"><div><div class="print-company">${brandName.value}</div><div class="print-sub">企业管理系统</div></div>
     <div class="text-right"><div class="print-title">${title}</div><div class="print-code">${escapeHtml(partnerName.value)}</div></div></div>
     <table class="print-meta"><tbody><tr><td>往来单位：${escapeHtml(partnerName.value)}</td><td>期间：${period}</td><td>打印时间：${dayjs().format('YYYY-MM-DD HH:mm')}</td></tr></tbody></table>
     <table class="print-table"><thead><tr><th style="width:40px">序号</th><th>单号</th><th>项目</th><th style="width:100px">日期</th><th style="width:110px">${amountLabel}</th><th style="width:100px">${settledLabel}</th><th style="width:100px">未结</th><th style="width:90px">状态</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="print-totals"><div>${amountLabel}合计：${money(totals.amount)}</div><div>${settledLabel}合计：${money(totals.settled)}</div><div class="print-total">未结合计：${money(data.totalOutstanding)}</div></div>
     <div class="print-sign"><span>${isCustomer ? '客户' : '供应商'}确认：</span><span>日期：____年__月__日</span></div>
-    <div class="print-footer">华工 ERP · ${title}</div>
+    <div class="print-footer">${brandName.value} · ${title}</div>
     </div></body></html>`;
   const win = window.open('', '_blank', 'width=900,height=1200');
   if (!win) {

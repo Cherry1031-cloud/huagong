@@ -64,6 +64,22 @@ export function fetchMfaRegenerateRecoveryCodes(code: string) {
   });
 }
 
+export interface TenantBranding {
+  code: string;
+  name: string;
+  logoUrl: string | null;
+  domain: string | null;
+}
+
+/** Public tenant branding looked up by tenant code or request host */
+export function fetchTenantBranding(tenantCode?: string) {
+  return request<TenantBranding>({
+    url: '/public/tenant/branding',
+    method: 'get',
+    params: { tenantCode }
+  });
+}
+
 /** Get user info */
 export function fetchGetUserInfo() {
   return request<Api.Auth.UserInfo>({ url: '/auth/getUserInfo' });
