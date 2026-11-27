@@ -8,6 +8,7 @@ import com.huagong.erp.platform.auth.dto.ChangePasswordRequest;
 import com.huagong.erp.platform.auth.dto.LoginRequest;
 import com.huagong.erp.platform.auth.dto.LoginResponse;
 import com.huagong.erp.platform.auth.dto.ProfileResponse;
+import com.huagong.erp.platform.auth.dto.ProfileUpdateRequest;
 import com.huagong.erp.platform.auth.dto.UserInfoResponse;
 import com.huagong.erp.platform.auth.mfa.dto.MfaVerifyRequest;
 import com.huagong.erp.platform.auth.mfa.service.MfaService;
@@ -101,10 +102,11 @@ public class AuthService {
 
             loginAttemptService.onSuccess(loginKey);
             LoginUser loginUser = loginUserService.build(user);
+            boolean rememberMe = Boolean.TRUE.equals(request.rememberMe());
             if (mfaService.isEnabled(user.getId())) {
                 // Password is correct; issue a short-lived challenge token and
                 // defer the login log until the second factor is verified.
-                return LoginResponse.mfaChallenge(jwtService.createMfaToken(loginUser));
+                return LoginResponse.mfaChallenge(jwtService.createMfaToken(loginUser, rememberMe));
             }
             user.setLastLoginAt(LocalDateTime.now());
             user.setLastLoginIp(ip);
@@ -113,7 +115,7 @@ public class AuthService {
 
             boolean setupRequired = Integer.valueOf(1).equals(tenant.getRequireMfa());
             return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser), setupRequired);
+                    jwtService.createRefreshToken(loginUser, rememberMe), setupRequired);
         } finally {
             TenantContext.clear();
         }
@@ -164,8 +166,9 @@ public class AuthService {
             writeLoginLog(user.getUsername(), ip, ua, true, "登录成功");
 
             LoginUser loginUser = loginUserService.build(user);
+            boolean rememberMe = Boolean.TRUE.equals(claims.get("remember", Boolean.class));
             return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser));
+                    jwtService.createRefreshToken(loginUser, rememberMe));
         } finally {
             TenantContext.clear();
         }
@@ -175,14 +178,14 @@ public class AuthService {
      * Issues tokens after a successful WebAuthn assertion. The caller must set
      * TenantContext and load an active user.
      */
-    public LoginResponse passkeyLogin(SysUser user, String ip, String ua) {
+    public LoginResponse passkeyLogin(SysUser user, String ip, String ua, boolean rememberMe) {
         user.setLastLoginAt(LocalDateTime.now());
         user.setLastLoginIp(ip);
         userMapper.updateById(user);
         writeLoginLog(user.getUsername(), ip, ua, true, "Passkey 登录成功");
         LoginUser loginUser = loginUserService.build(user);
         return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                jwtService.createRefreshToken(loginUser));
+                jwtService.createRefreshToken(loginUser, rememberMe));
     }
 
     public LoginResponse refresh(String refreshToken) {
@@ -210,8 +213,9 @@ public class AuthService {
 
             blacklistService.blacklist(claims.getId(), claims.getExpiration());
             LoginUser loginUser = loginUserService.build(user);
+            boolean rememberMe = Boolean.TRUE.equals(claims.get("remember", Boolean.class));
             return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser));
+                    jwtService.createRefreshToken(loginUser, rememberMe));
         } finally {
             TenantContext.clear();
         }
@@ -251,10 +255,32 @@ public class AuthService {
                 user.getNickname(),
                 user.getPhone(),
                 user.getEmail(),
+                user.getAvatar(),
                 dept == null ? null : dept.getName(),
                 post == null ? null : post.getName(),
                 roles,
                 user.getCreatedAt());
+    }
+
+    @Transactional
+    public ProfileResponse updateProfile(Long userId, ProfileUpdateRequest request) {
+        SysUser user = userMapper.selectById(userId);
+        if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+        user.setRealName(trimToNull(request.realName()));
+        user.setNickname(trimToNull(request.nickname()));
+        user.setPhone(trimToNull(request.phone()));
+        user.setEmail(trimToNull(request.email()));
+        userMapper.updateById(user);
+        return profile(userId);
+    }
+
+    private static String trimToNull(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        return value.trim();
     }
 
     @Transactional

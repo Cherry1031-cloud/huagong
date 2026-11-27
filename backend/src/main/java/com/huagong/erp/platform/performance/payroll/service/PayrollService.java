@@ -2,6 +2,7 @@ package com.huagong.erp.platform.performance.payroll.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.performance.attendance.entity.HrAttendance;
@@ -83,6 +84,18 @@ public class PayrollService {
         HrPayroll payroll = require(id);
         SysUser user = payroll.getUserId() == null ? null : userMapper.selectById(payroll.getUserId());
         return toView(payroll, user);
+    }
+
+    public PageResult<PayrollView> myPage(Long userId, PageParam query) {
+        Page<HrPayroll> page = payrollMapper.selectPage(query.toPage(),
+                Wrappers.<HrPayroll>lambdaQuery()
+                        .eq(HrPayroll::getUserId, userId)
+                        .orderByDesc(HrPayroll::getPeriod)
+                        .orderByDesc(HrPayroll::getId));
+        SysUser user = userMapper.selectById(userId);
+        return new PageResult<>(page.getRecords().stream()
+                .map(payroll -> toView(payroll, user)).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     public PageResult<PayrollView> page(PayrollQuery query) {

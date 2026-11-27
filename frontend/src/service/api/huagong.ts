@@ -381,6 +381,7 @@ export interface Profile {
   nickname: string | null;
   phone: string | null;
   email: string | null;
+  avatar: string | null;
   deptName: string | null;
   postName: string | null;
   roles: ProfileRole[];
@@ -389,6 +390,15 @@ export interface Profile {
 
 export function fetchProfile() {
   return request<Profile>({ url: '/auth/profile' });
+}
+
+export function updateProfile(data: {
+  realName?: string | null;
+  nickname?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}) {
+  return request<Profile>({ url: '/auth/profile', method: 'put', data });
 }
 
 export function changePassword(oldPassword: string, newPassword: string) {
@@ -1536,6 +1546,10 @@ export function fetchPayrollPage(params: {
   return request<PageResult<PayrollView>>({ url: '/performance/payrolls', method: 'get', params });
 }
 
+export function fetchMyPayrolls(params: { current: number; size: number }) {
+  return request<PageResult<PayrollView>>({ url: '/performance/payrolls/my', method: 'get', params });
+}
+
 export function generatePayroll(period: string) {
   return request<number>({ url: '/performance/payrolls/generate', method: 'post', data: { period } });
 }
@@ -1841,6 +1855,14 @@ export function approveApproval(id: string, comment?: string | null) {
 
 export function rejectApproval(id: string, comment?: string | null) {
   return request<void>({ url: `/approvals/${id}/reject`, method: 'post', data: { comment } });
+}
+
+export function batchDecideApprovals(ids: string[], approve: boolean, comment?: string | null) {
+  return request<number>({
+    url: '/approvals/batch-decide',
+    method: 'post',
+    data: { ids, approve, comment }
+  });
 }
 
 export interface PaymentResult {

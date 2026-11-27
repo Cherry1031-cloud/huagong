@@ -705,6 +705,24 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'mobile_contracts',
+        path: '/mobile/contracts',
+        component: 'view.mobile_contracts',
+        meta: {
+          title: 'mobile_contracts',
+          i18nKey: 'route.mobile_contracts'
+        }
+      },
+      {
+        name: 'mobile_customers',
+        path: '/mobile/customers',
+        component: 'view.mobile_customers',
+        meta: {
+          title: 'mobile_customers',
+          i18nKey: 'route.mobile_customers'
+        }
+      },
+      {
         name: 'mobile_followups',
         path: '/mobile/followups',
         component: 'view.mobile_followups',
@@ -723,12 +741,30 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'mobile_me',
+        path: '/mobile/me',
+        component: 'view.mobile_me',
+        meta: {
+          title: 'mobile_me',
+          i18nKey: 'route.mobile_me'
+        }
+      },
+      {
         name: 'mobile_receivables',
         path: '/mobile/receivables',
         component: 'view.mobile_receivables',
         meta: {
           title: 'mobile_receivables',
           i18nKey: 'route.mobile_receivables'
+        }
+      },
+      {
+        name: 'mobile_stock',
+        path: '/mobile/stock',
+        component: 'view.mobile_stock',
+        meta: {
+          title: 'mobile_stock',
+          i18nKey: 'route.mobile_stock'
         }
       }
     ]

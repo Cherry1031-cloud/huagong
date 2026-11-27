@@ -3,7 +3,7 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { approveApproval, fetchApproval, fetchApprovalPage, rejectApproval } from '@/service/api';
+import { approveApproval, batchDecideApprovals, fetchApproval, fetchApprovalPage, rejectApproval } from '@/service/api';
 import type { ApprovalInstanceView, ApprovalTaskView } from '@/service/api';
 
 defineOptions({
@@ -55,6 +55,7 @@ function time(value: string | null | undefined) {
 }
 
 const columns: DataTableColumns<ApprovalInstanceView> = [
+  { type: 'selection', width: 44, disabled: row => !row.canApprove },
   { title: '审批标题', key: 'title', minWidth: 220 },
   {
     title: '业务类型',
@@ -149,6 +150,10 @@ const deciding = ref(false);
 const decideTarget = ref<ApprovalInstanceView | null>(null);
 const decideApproved = ref(true);
 const decideComment = ref('');
+const batchMode = ref(false);
+const checkedRowKeys = ref<string[]>([]);
+
+const batchCount = computed(() => checkedRowKeys.value.length);
 
 async function load() {
   loading.value = true;
@@ -205,22 +210,48 @@ async function openDetail(row: ApprovalInstanceView) {
 
 function openDecide(row: ApprovalInstanceView, approved: boolean) {
   decideTarget.value = row;
+  batchMode.value = false;
   decideApproved.value = approved;
   decideComment.value = '';
   decideVisible.value = true;
 }
 
-const decideTitle = computed(() => (decideApproved.value ? '审批通过' : '审批驳回'));
+function openBatch(approved: boolean) {
+  if (!checkedRowKeys.value.length) {
+    message.warning('请先选择可审批的单据');
+    return;
+  }
+  decideTarget.value = null;
+  batchMode.value = true;
+  decideApproved.value = approved;
+  decideComment.value = '';
+  decideVisible.value = true;
+}
+
+const decideTitle = computed(() => {
+  const action = decideApproved.value ? '审批通过' : '审批驳回';
+  return batchMode.value ? `批量${action}（${checkedRowKeys.value.length}）` : action;
+});
 
 async function submitDecide() {
-  if (!decideTarget.value) return;
   deciding.value = true;
-  const res = decideApproved.value
-    ? await approveApproval(decideTarget.value.id, decideComment.value || null)
-    : await rejectApproval(decideTarget.value.id, decideComment.value || null);
+  let failed = false;
+  if (batchMode.value) {
+    const res = await batchDecideApprovals(checkedRowKeys.value, decideApproved.value, decideComment.value || null);
+    failed = Boolean(res.error);
+    if (!failed) {
+      message.success(`已处理 ${res.data || checkedRowKeys.value.length} 条`);
+      checkedRowKeys.value = [];
+    }
+  } else if (decideTarget.value) {
+    const res = decideApproved.value
+      ? await approveApproval(decideTarget.value.id, decideComment.value || null)
+      : await rejectApproval(decideTarget.value.id, decideComment.value || null);
+    failed = Boolean(res.error);
+    if (!failed) message.success(decideApproved.value ? '已通过' : '已驳回');
+  }
   deciding.value = false;
-  if (res.error) return;
-  message.success(decideApproved.value ? '已通过' : '已驳回');
+  if (failed) return;
   decideVisible.value = false;
   detailVisible.value = false;
   await load();
@@ -244,15 +275,21 @@ onMounted(load);
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
+        <div class="ml-auto flex items-center gap-8px">
+          <span class="text-12px text-#999">已选 {{ batchCount }} 条</span>
+          <NButton type="success" ghost :disabled="!batchCount" @click="openBatch(true)">批量通过</NButton>
+          <NButton type="error" ghost :disabled="!batchCount" @click="openBatch(false)">批量驳回</NButton>
+        </div>
       </div>
 
       <NDataTable
+        v-model:checked-row-keys="checkedRowKeys"
         :columns="columns"
         :data="rows"
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1300"
+        :scroll-x="1340"
       />
 
       <div class="mt-16px flex justify-end">

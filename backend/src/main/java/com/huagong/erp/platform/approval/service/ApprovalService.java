@@ -137,6 +137,18 @@ public class ApprovalService {
         decide(id, false, comment);
     }
 
+    /**
+     * All-or-nothing batch decision. Any instance the caller cannot act on
+     * rolls the whole batch back.
+     */
+    @Transactional
+    public int batchDecide(List<Long> ids, boolean approved, String comment) {
+        for (Long id : ids) {
+            decide(id, approved, comment);
+        }
+        return ids.size();
+    }
+
     private void decide(Long id, boolean approved, String comment) {
         SysApprovalInstance instance = require(id);
         if (!PENDING.equals(instance.getStatus())) {

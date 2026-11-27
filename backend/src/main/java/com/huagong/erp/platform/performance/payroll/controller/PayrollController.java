@@ -1,8 +1,12 @@
 package com.huagong.erp.platform.performance.payroll.controller;
 
+import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.platform.audit.AuditLog;
+import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.performance.payroll.dto.GenerateRequest;
 import com.huagong.erp.platform.performance.payroll.dto.PayrollQuery;
@@ -13,6 +17,7 @@ import com.huagong.erp.platform.export.service.ExportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import java.io.IOException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +39,15 @@ public class PayrollController {
     @RequiresPermission("hr:payroll:query")
     public Result<PageResult<PayrollView>> page(@Valid PayrollQuery query) {
         return Result.success(payrollService.page(query));
+    }
+
+    @GetMapping("/my")
+    public Result<PageResult<PayrollView>> myPayrolls(
+            @Valid PageParam query, @AuthenticationPrincipal LoginUser user) {
+        if (user == null) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+        return Result.success(payrollService.myPage(user.id(), query));
     }
 
     @GetMapping("/export")

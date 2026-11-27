@@ -48,6 +48,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_REMEMBER_TTL: ${JWT_REMEMBER_TTL:-30d}
       MFA_SECRET_KEY: ${MFA_SECRET_KEY:?MFA_SECRET_KEY must be set}
       SPRING_PROFILES_ACTIVE: prod
       SMTP_HOST: ${SMTP_HOST:-}

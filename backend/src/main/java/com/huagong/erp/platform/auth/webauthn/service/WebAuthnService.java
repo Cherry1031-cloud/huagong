@@ -240,7 +240,7 @@ public class WebAuthnService {
             }
             entity.setLastUsedAt(LocalDateTime.now());
             credentialMapper.updateById(entity);
-            return authService.passkeyLogin(user, ip, ua);
+            return authService.passkeyLogin(user, ip, ua, Boolean.TRUE.equals(request.rememberMe()));
         } finally {
             TenantContext.clear();
         }

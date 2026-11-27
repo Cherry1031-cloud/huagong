@@ -15,7 +15,8 @@ const tabs = [
   { label: '首页', path: '/m/home', icon: 'carbon:home' },
   { label: '审批', path: '/m/approvals', icon: 'carbon:task-approved' },
   { label: '跟进', path: '/m/followups', icon: 'carbon:chat' },
-  { label: '应收', path: '/m/receivables', icon: 'carbon:receipt' }
+  { label: '应收', path: '/m/receivables', icon: 'carbon:receipt' },
+  { label: '我的', path: '/m/me', icon: 'carbon:user-avatar' }
 ];
 
 const activePath = computed(() => route.path);

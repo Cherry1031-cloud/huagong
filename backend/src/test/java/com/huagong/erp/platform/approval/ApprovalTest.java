@@ -113,6 +113,43 @@ class ApprovalTest {
     }
 
     @Test
+    void batchApprovalDecidesAllSelectedInstances() throws Exception {
+        createFlow("PURCHASE_ORDER", List.of("R_ADMIN"));
+        String productId = postForId("/api/v1/inventory/products", Map.of(
+                "name", "批量审批产品_" + suffix(), "unit", "袋",
+                "purchasePrice", new BigDecimal("10"), "status", 1));
+        String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(
+                "name", "批量审批供应商_" + suffix(), "status", 1));
+
+        String firstOrder = createOrder(supplierId, productId);
+        String secondOrder = createOrder(supplierId, productId);
+        mvc.perform(post("/api/v1/purchase/orders/" + firstOrder + "/confirm")
+                .header(AUTH, "Bearer " + token)).andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/purchase/orders/" + secondOrder + "/confirm")
+                .header(AUTH, "Bearer " + token)).andExpect(jsonPath("$.code").value("0000"));
+
+        String firstCode = getJson("/api/v1/purchase/orders/" + firstOrder).path("data").path("code").asText();
+        String secondCode = getJson("/api/v1/purchase/orders/" + secondOrder).path("data").path("code").asText();
+        String firstInstance = approvalByKeyword(firstCode).path("id").asText();
+        String secondInstance = approvalByKeyword(secondCode).path("id").asText();
+
+        mvc.perform(post("/api/v1/approvals/batch-decide")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "ids", List.of(Long.valueOf(firstInstance), Long.valueOf(secondInstance)),
+                                "approve", true,
+                                "comment", "批量通过"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data").value(2));
+
+        assertThat(getJson("/api/v1/purchase/orders/" + firstOrder).path("data").path("status").asText())
+                .isEqualTo("CONFIRMED");
+        assertThat(getJson("/api/v1/purchase/orders/" + secondOrder).path("data").path("status").asText())
+                .isEqualTo("CONFIRMED");
+    }
+
+    @Test
     void payablePaymentWaitsForApproval() throws Exception {
         createFlow("PAYABLE_PAYMENT", List.of("R_ADMIN"));
         String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(

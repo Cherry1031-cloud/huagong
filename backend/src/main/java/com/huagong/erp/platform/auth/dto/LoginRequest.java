@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 public record LoginRequest(
         @NotBlank(message = "用户名不能为空") String userName,
         @NotBlank(message = "密码不能为空") String password,
-        @Size(max = 50) String tenantCode
+        @Size(max = 50) String tenantCode,
+        Boolean rememberMe
 ) {
 }

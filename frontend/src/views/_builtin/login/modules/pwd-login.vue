@@ -40,6 +40,7 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 const mfaStep = ref(false);
 const mfaCode = ref('');
 const passkeyLoading = ref(false);
+const rememberMe = ref(true);
 
 onMounted(() => {
   brandingStore.load();
@@ -58,7 +59,13 @@ watch(
 async function handleSubmit() {
   await validate();
   await brandingStore.load(model.tenantCode || undefined);
-  const result = await authStore.login(model.userName, model.password, true, model.tenantCode || undefined);
+  const result = await authStore.login(
+    model.userName,
+    model.password,
+    true,
+    model.tenantCode || undefined,
+    rememberMe.value
+  );
   if (result === 'mfa') {
     mfaStep.value = true;
     mfaCode.value = '';
@@ -90,7 +97,8 @@ async function handlePasskeyLogin() {
     if (!credential) return;
     const result = await verifyWebAuthnLogin(
       data.challengeId,
-      serializeAssertionCredential(credential as PublicKeyCredential)
+      serializeAssertionCredential(credential as PublicKeyCredential),
+      rememberMe.value
     );
     if (result.error || !result.data) return;
     await authStore.finishLogin(result.data);
@@ -138,7 +146,7 @@ function backToCredentials() {
     </NFormItem>
     <NSpace vertical :size="24">
       <div class="flex-y-center justify-between">
-        <NCheckbox>{{ $t('page.login.pwdLogin.rememberMe') }}</NCheckbox>
+        <NCheckbox v-model:checked="rememberMe">{{ $t('page.login.pwdLogin.rememberMe') }}</NCheckbox>
       </div>
       <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleSubmit">
         {{ $t('common.confirm') }}

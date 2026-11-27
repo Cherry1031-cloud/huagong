@@ -104,11 +104,12 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     userName: string,
     password: string,
     redirect = true,
-    tenantCode?: string
+    tenantCode?: string,
+    rememberMe = true
   ): Promise<'ok' | 'mfa' | 'error'> {
     startLoading();
 
-    const { data: loginToken, error } = await fetchLogin(userName, password, tenantCode);
+    const { data: loginToken, error } = await fetchLogin(userName, password, tenantCode, rememberMe);
 
     let result: 'ok' | 'mfa' | 'error' = 'error';
 

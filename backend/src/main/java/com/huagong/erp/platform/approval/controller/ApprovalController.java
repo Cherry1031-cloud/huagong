@@ -5,6 +5,7 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.approval.dto.ApprovalInstanceView;
 import com.huagong.erp.platform.approval.dto.ApprovalQuery;
 import com.huagong.erp.platform.approval.dto.ApproveRequest;
+import com.huagong.erp.platform.approval.dto.BatchApproveRequest;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
@@ -50,5 +51,13 @@ public class ApprovalController {
     public Result<Void> reject(@PathVariable Long id, @Valid @RequestBody ApproveRequest request) {
         approvalService.reject(id, request.comment());
         return Result.success();
+    }
+
+    @PostMapping("/batch-decide")
+    @AuditLog(module = "approval", action = "batch-decide")
+    @RequiresPermission("approval:act")
+    public Result<Integer> batchDecide(@Valid @RequestBody BatchApproveRequest request) {
+        return Result.success(approvalService.batchDecide(
+                request.ids(), Boolean.TRUE.equals(request.approve()), request.comment()));
     }
 }

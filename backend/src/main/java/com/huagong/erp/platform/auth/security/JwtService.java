@@ -37,7 +37,13 @@ public class JwtService {
     }
 
     public String createRefreshToken(LoginUser user) {
-        return createToken(user, TYPE_REFRESH, properties.getRefreshTtl());
+        return createRefreshToken(user, false);
+    }
+
+    public String createRefreshToken(LoginUser user, boolean rememberMe) {
+        return createToken(user, TYPE_REFRESH,
+                rememberMe ? properties.getRememberTtl() : properties.getRefreshTtl(),
+                rememberMe);
     }
 
     /**
@@ -45,7 +51,11 @@ public class JwtService {
      * factor is verified. It is not accepted as an access token.
      */
     public String createMfaToken(LoginUser user) {
-        return createToken(user, TYPE_MFA, properties.getMfaTtl());
+        return createMfaToken(user, false);
+    }
+
+    public String createMfaToken(LoginUser user, boolean rememberMe) {
+        return createToken(user, TYPE_MFA, properties.getMfaTtl(), rememberMe);
     }
 
     public Claims parse(String token) {
@@ -58,8 +68,12 @@ public class JwtService {
     }
 
     private String createToken(LoginUser user, String type, java.time.Duration ttl) {
+        return createToken(user, type, ttl, null);
+    }
+
+    private String createToken(LoginUser user, String type, java.time.Duration ttl, Boolean rememberMe) {
         Instant now = Instant.now();
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .issuer(properties.getIssuer())
                 .subject(String.valueOf(user.id()))
                 .claim("username", user.username())
@@ -68,8 +82,10 @@ public class JwtService {
                 .claim("type", type)
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(ttl.toMillis(), ChronoUnit.MILLIS)))
-                .signWith(key)
-                .compact();
+                .expiration(Date.from(now.plus(ttl.toMillis(), ChronoUnit.MILLIS)));
+        if (rememberMe != null) {
+            builder.claim("remember", rememberMe);
+        }
+        return builder.signWith(key).compact();
     }
 }

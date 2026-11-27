@@ -9,9 +9,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -19,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 class AuthControllerTest {
 
     @Autowired
@@ -26,6 +30,9 @@ class AuthControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private com.huagong.erp.platform.auth.security.JwtService jwtService;
 
     @Test
     void loginThenLoadUserInfoAndRefresh() throws Exception {
@@ -72,6 +79,50 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("A0401"))
                 .andExpect(jsonPath("$.msg").value("用户名或密码错误"));
+    }
+
+    @Test
+    void rememberMeExtendsRefreshTokenLifetime() throws Exception {
+        String body = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userName":"admin","password":"Admin@123","rememberMe":true}
+                                """))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String refreshToken = objectMapper.readTree(body).path("data").path("refreshToken").asText();
+
+        var claims = jwtService.parse(refreshToken);
+        assertThat(claims.get("remember", Boolean.class)).isTrue();
+        long days = ChronoUnit.DAYS.between(
+                claims.getIssuedAt().toInstant(), claims.getExpiration().toInstant());
+        assertThat(days).isBetween(29L, 30L);
+    }
+
+    @Test
+    void updatesOwnProfile() throws Exception {
+        String body = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userName":"admin","password":"Admin@123"}
+                                """))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String token = objectMapper.readTree(body).path("data").path("token").asText();
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/auth/profile")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"realName":"系统管理员","nickname":"平台运维",
+                                 "phone":"13800000000","email":"admin@example.com"}
+                                """))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.realName").value("系统管理员"))
+                .andExpect(jsonPath("$.data.nickname").value("平台运维"))
+                .andExpect(jsonPath("$.data.phone").value("13800000000"))
+                .andExpect(jsonPath("$.data.email").value("admin@example.com"));
     }
 
     @Test

@@ -6,14 +6,15 @@ import { request } from '../request';
  * @param userName User name
  * @param password Password
  */
-export function fetchLogin(userName: string, password: string, tenantCode?: string) {
+export function fetchLogin(userName: string, password: string, tenantCode?: string, rememberMe = true) {
   return request<Api.Auth.LoginToken>({
     url: '/auth/login',
     method: 'post',
     data: {
       userName,
       password,
-      tenantCode: tenantCode || null
+      tenantCode: tenantCode || null,
+      rememberMe
     }
   });
 }
@@ -96,11 +97,11 @@ export function fetchWebAuthnLoginOptions(userName: string, tenantCode?: string)
   });
 }
 
-export function verifyWebAuthnLogin(challengeId: string, credential: unknown) {
+export function verifyWebAuthnLogin(challengeId: string, credential: unknown, rememberMe = true) {
   return request<Api.Auth.LoginToken>({
     url: '/auth/webauthn/login',
     method: 'post',
-    data: { challengeId, credential }
+    data: { challengeId, credential, rememberMe }
   });
 }
 

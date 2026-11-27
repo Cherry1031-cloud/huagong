@@ -26,6 +26,7 @@
 | GET | `/api/v1/approvals/{id}` | `approval:query` |
 | POST | `/api/v1/approvals/{id}/approve` | `approval:act` |
 | POST | `/api/v1/approvals/{id}/reject` | `approval:act` |
+| POST | `/api/v1/approvals/batch-decide` | `approval:act` |
 
 ## 规则
 
@@ -33,6 +34,7 @@
 - 无匹配流程时业务直接执行，保持原有行为
 - 同一业务存在待审批实例时，重复发起返回 `A0409`
 - 审批人：当前步骤角色成员；`R_SUPER` 可审批任意步骤
+- 审批中心支持勾选多条可审批单据批量通过/驳回，单次最多 50 条，任一失败整批回滚
 - 多步骤：任一步通过后生成下一步任务；最后一步通过实例转 `APPROVED`
 - 驳回：实例转 `REJECTED`，业务回退（采购订单回到草稿）
 - 审批完成通过 Spring 事件回调业务，审批与业务在同一事务内完成
@@ -72,7 +74,8 @@
   - 驳回采购订单回到 `DRAFT`
   - 付款审批：提交后付款状态 `PENDING_APPROVAL`、应付未变化；审批通过后已付 50、`PARTIAL`；
     审批期间重复付款 `A0409`
-- 后端全量测试 **85 个通过**
+- 批量审批：两条采购订单一次通过，均转为 `CONFIRMED`
+- 后端全量测试 **171 个通过**
 - 前端 `vue-tsc`、`pnpm build` 通过
 - 浏览器实测：CG000003 提交审批 → 审批中心通过 → 采购订单变“已确认”
 - 截图：`shots/approval-center.png`、`shots/approval-approved.png`、`shots/approval-flow.png`

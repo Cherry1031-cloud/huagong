@@ -133,6 +133,32 @@ class AttendancePayrollTest {
         assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("9710");
     }
 
+    @Test
+    void employeeSeesOnlyOwnPayslips() throws Exception {
+        String userId = createUser();
+        postForId("/api/v1/performance/salary-configs", Map.of(
+                "userId", userId,
+                "baseSalary", new BigDecimal("10000"),
+                "status", 1));
+        mvc.perform(post("/api/v1/performance/payrolls/generate")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("period", PERIOD))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String loginBody = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", "Passw0rd!"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String employeeToken = objectMapper.readTree(loginBody).path("data").path("token").asText();
+
+        JsonNode mine = getJsonWithToken("/api/v1/performance/payrolls/my", employeeToken).path("data");
+        assertThat(mine.path("total").asInt()).isEqualTo(1);
+        assertThat(mine.path("records").get(0).path("userId").asText()).isEqualTo(userId);
+    }
+
     private String createUser() throws Exception {
         return postForId("/api/v1/system/users", Map.of(
                 "username", username,
@@ -174,6 +200,16 @@ class AttendancePayrollTest {
             request = request.param(params[i], params[i + 1]);
         }
         String response = mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private JsonNode getJsonWithToken(String url, String bearer) throws Exception {
+        String response = mvc.perform(get(url).header(AUTH, "Bearer " + bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andReturn()

@@ -13,6 +13,7 @@ public record ProfileResponse(
         String nickname,
         String phone,
         String email,
+        String avatar,
         String deptName,
         String postName,
         List<RoleRef> roles,

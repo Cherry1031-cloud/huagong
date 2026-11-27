@@ -3,10 +3,12 @@ package com.huagong.erp.platform.auth.controller;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.dto.ChangePasswordRequest;
 import com.huagong.erp.platform.auth.dto.LoginRequest;
 import com.huagong.erp.platform.auth.dto.LoginResponse;
 import com.huagong.erp.platform.auth.dto.ProfileResponse;
+import com.huagong.erp.platform.auth.dto.ProfileUpdateRequest;
 import com.huagong.erp.platform.auth.dto.RefreshTokenRequest;
 import com.huagong.erp.platform.auth.dto.UserInfoResponse;
 import com.huagong.erp.platform.auth.mfa.dto.MfaCodeRequest;
@@ -116,6 +118,17 @@ public class AuthController {
             throw new BizException(ErrorCode.LOGOUT);
         }
         return Result.success(authService.profile(user.id()));
+    }
+
+    @PutMapping("/profile")
+    @AuditLog(module = "profile", action = "update")
+    public Result<ProfileResponse> updateProfile(
+            @Valid @RequestBody ProfileUpdateRequest request,
+            @AuthenticationPrincipal LoginUser user) {
+        if (user == null) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+        return Result.success(authService.updateProfile(user.id(), request));
     }
 
     @PutMapping("/password")

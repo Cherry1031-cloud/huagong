@@ -14,6 +14,7 @@ import {
   fetchWebAuthnCredentials,
   fetchWebAuthnRegisterOptions,
   deleteWebAuthnCredential,
+  updateProfile,
   verifyWebAuthnRegister
 } from '@/service/api';
 import type { Profile, WebAuthnCredential } from '@/service/api';
@@ -30,6 +31,14 @@ const authStore = useAuthStore();
 
 const loading = ref(true);
 const profile = ref<Profile | null>(null);
+const editVisible = ref(false);
+const profileSaving = ref(false);
+const profileForm = reactive({
+  realName: '',
+  nickname: '',
+  phone: '',
+  email: ''
+});
 
 const form = reactive({
   oldPassword: '',
@@ -68,6 +77,31 @@ async function load() {
     profile.value = data;
   }
   loading.value = false;
+}
+
+function openEditProfile() {
+  profileForm.realName = profile.value?.realName || '';
+  profileForm.nickname = profile.value?.nickname || '';
+  profileForm.phone = profile.value?.phone || '';
+  profileForm.email = profile.value?.email || '';
+  editVisible.value = true;
+}
+
+async function submitProfile() {
+  profileSaving.value = true;
+  const res = await updateProfile({
+    realName: profileForm.realName || null,
+    nickname: profileForm.nickname || null,
+    phone: profileForm.phone || null,
+    email: profileForm.email || null
+  });
+  profileSaving.value = false;
+  if (res.error || !res.data) {
+    return;
+  }
+  profile.value = res.data;
+  editVisible.value = false;
+  message.success('资料已更新');
 }
 
 async function loadMfa() {
@@ -244,10 +278,14 @@ onMounted(async () => {
     <NGrid :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
       <NGi span="24 m:14">
         <NCard title="个人中心" :bordered="false" class="card-wrapper">
+          <template #header-extra>
+            <NButton size="small" @click="openEditProfile">编辑资料</NButton>
+          </template>
           <NSpin :show="loading">
             <NDescriptions :column="2" label-placement="left" bordered>
               <NDescriptionsItem label="用户名">{{ profile?.username || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="姓名">{{ profile?.realName || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem label="昵称">{{ profile?.nickname || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="部门">{{ profile?.deptName || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="岗位">{{ profile?.postName || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="手机号">{{ profile?.phone || '-' }}</NDescriptionsItem>
@@ -460,6 +498,29 @@ onMounted(async () => {
         <NSpace justify="end">
           <NButton @click="regenVisible = false">取消</NButton>
           <NButton type="primary" :loading="regenSaving" @click="confirmRegenerate">生成</NButton>
+        </NSpace>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="editVisible" preset="card" title="编辑资料" class="w-420px max-w-92vw">
+      <NForm label-placement="top">
+        <NFormItem label="姓名">
+          <NInput v-model:value="profileForm.realName" maxlength="100" />
+        </NFormItem>
+        <NFormItem label="昵称">
+          <NInput v-model:value="profileForm.nickname" maxlength="100" />
+        </NFormItem>
+        <NFormItem label="手机号">
+          <NInput v-model:value="profileForm.phone" maxlength="32" />
+        </NFormItem>
+        <NFormItem label="邮箱">
+          <NInput v-model:value="profileForm.email" maxlength="128" placeholder="name@example.com" />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="editVisible = false">取消</NButton>
+          <NButton type="primary" :loading="profileSaving" @click="submitProfile">保存</NButton>
         </NSpace>
       </template>
     </NModal>

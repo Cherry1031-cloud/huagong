@@ -22,7 +22,13 @@ const cards = [
   { key: 'approval', label: '待办审批', icon: 'carbon:task-approved', color: '#2563eb', path: '/m/approvals' },
   { key: 'followup', label: '今日跟进', icon: 'carbon:chat', color: '#16a34a', path: '/m/followups' },
   { key: 'receivable', label: '逾期应收', icon: 'carbon:receipt', color: '#dc2626', path: '/m/receivables' },
-  { key: 'stock', label: '低库存', icon: 'carbon:warning-alt', color: '#d97706', path: '/m/home' }
+  { key: 'stock', label: '低库存', icon: 'carbon:warning-alt', color: '#d97706', path: '/m/stock' }
+];
+
+const shortcuts = [
+  { label: '客户查询', icon: 'carbon:user-multiple', path: '/m/customers' },
+  { label: '合同查询', icon: 'carbon:document', path: '/m/contracts' },
+  { label: '库存查询', icon: 'carbon:inventory-management', path: '/m/stock' }
 ];
 
 function countOf(key: string) {
@@ -76,6 +82,19 @@ onMounted(load);
           <span class="text-24px font-600" :style="{ color: card.color }">{{ countOf(card.key) }}</span>
         </div>
         <div class="mt-8px text-13px text-gray-600">{{ card.label }}</div>
+      </div>
+    </div>
+
+    <div class="mb-8px mt-18px text-15px font-500">快捷查询</div>
+    <div class="grid grid-cols-3 gap-8px">
+      <div
+        v-for="item in shortcuts"
+        :key="item.path"
+        class="flex flex-col items-center gap-6px rounded-10px bg-white py-14px shadow-sm active:opacity-70"
+        @click="go(item.path)"
+      >
+        <SvgIcon :icon="item.icon" class="text-22px text-blue-600" />
+        <span class="text-12px text-gray-600">{{ item.label }}</span>
       </div>
     </div>
 

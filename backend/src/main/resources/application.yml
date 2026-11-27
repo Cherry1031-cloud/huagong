@@ -102,6 +102,7 @@ app:
     issuer: huagong-erp
     access-ttl: 2h
     refresh-ttl: 7d
+    remember-ttl: ${JWT_REMEMBER_TTL:30d}
     mfa-ttl: 5m
   security:
     # Separate key used to encrypt TOTP secrets at rest. Must be set in production.
