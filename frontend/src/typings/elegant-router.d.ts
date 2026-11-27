@@ -158,6 +158,7 @@ declare module "@elegant-router/types" {
     "system": "/system";
     "system_open": "/system/open";
     "system_open_api": "/system/open/api";
+    "system_tenant": "/system/tenant";
     "system_webhook": "/system/webhook";
     "user-center": "/user-center";
   };
@@ -343,6 +344,7 @@ declare module "@elegant-router/types" {
     | "sales_quotation"
     | "sales_return"
     | "system_open_api"
+    | "system_tenant"
     | "system_webhook"
     | "user-center"
   >;

@@ -304,6 +304,7 @@ const routeMap: RouteMap = {
   "system": "/system",
   "system_open": "/system/open",
   "system_open_api": "/system/open/api",
+  "system_tenant": "/system/tenant",
   "system_webhook": "/system/webhook",
   "user-center": "/user-center"
 };

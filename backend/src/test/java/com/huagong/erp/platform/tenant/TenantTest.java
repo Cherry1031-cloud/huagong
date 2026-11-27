@@ -1,0 +1,136 @@
+package com.huagong.erp.platform.tenant;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class TenantTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private String platformToken;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        platformToken = login(null, "admin", "Admin@123");
+    }
+
+    @Test
+    void createsTenantAndIsolatesData() throws Exception {
+        String code = "t" + suffix();
+        mvc.perform(post("/api/v1/system/tenants")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", code,
+                                "name", "测试租户_" + suffix(),
+                                "adminUsername", "admin",
+                                "adminPassword", "Tenant@123",
+                                "status", 1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String tenantToken = login(code, "admin", "Tenant@123");
+        assertThat(tenantToken).isNotBlank();
+
+        JsonNode emptyCustomers = getJson("/api/v1/crm/customers", tenantToken,
+                "current", "1", "size", "10").path("data");
+        assertThat(emptyCustomers.path("total").asInt()).isZero();
+
+        JsonNode routes = getJson("/api/v1/route/getUserRoutes", tenantToken).path("data");
+        assertThat(routes.path("routes").isArray()).isTrue();
+        assertThat(routes.path("routes").size()).isGreaterThan(0);
+
+        String customerName = "租户客户_" + suffix();
+        mvc.perform(post("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", customerName, "status", 1))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode tenantCustomers = getJson("/api/v1/crm/customers", tenantToken,
+                "keyword", customerName).path("data");
+        assertThat(tenantCustomers.path("total").asInt()).isEqualTo(1);
+
+        JsonNode platformCustomers = getJson("/api/v1/crm/customers", platformToken,
+                "keyword", customerName).path("data");
+        assertThat(platformCustomers.path("total").asInt()).isZero();
+    }
+
+    @Test
+    void rejectsDuplicateTenantCode() throws Exception {
+        String code = "d" + suffix();
+        Map<String, Object> body = Map.of(
+                "code", code,
+                "name", "重复租户",
+                "adminUsername", "admin",
+                "adminPassword", "Tenant@123",
+                "status", 1);
+        mvc.perform(post("/api/v1/system/tenants")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/system/tenants")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(jsonPath("$.code").value("A0409"));
+    }
+
+    private String login(String tenantCode, String username, String password) throws Exception {
+        Map<String, Object> body = tenantCode == null
+                ? Map.of("userName", username, "password", password)
+                : Map.of("userName", username, "password", password, "tenantCode", tenantCode);
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    private JsonNode getJson(String url, String token, String... params) throws Exception {
+        var request = get(url).header(AUTH, "Bearer " + token);
+        for (int i = 0; i + 1 < params.length; i += 2) {
+            request = request.param(params[i], params[i + 1]);
+        }
+        String response = mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private static String suffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    }
+}

@@ -14,11 +14,13 @@ const { formRef, validate } = useNaiveForm();
 interface FormModel {
   userName: string;
   password: string;
+  tenantCode: string;
 }
 
 const model: FormModel = reactive({
   userName: 'admin',
-  password: 'Admin@123'
+  password: 'Admin@123',
+  tenantCode: ''
 });
 
 const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
@@ -26,13 +28,14 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 
   return {
     userName: formRules.userName,
-    password: formRules.pwd
+    password: formRules.pwd,
+    tenantCode: []
   };
 });
 
 async function handleSubmit() {
   await validate();
-  await authStore.login(model.userName, model.password);
+  await authStore.login(model.userName, model.password, true, model.tenantCode || undefined);
 }
 </script>
 
@@ -48,6 +51,9 @@ async function handleSubmit() {
         show-password-on="click"
         :placeholder="$t('page.login.common.passwordPlaceholder')"
       />
+    </NFormItem>
+    <NFormItem path="tenantCode">
+      <NInput v-model:value="model.tenantCode" placeholder="租户编码（默认 default）" />
     </NFormItem>
     <NSpace vertical :size="24">
       <div class="flex-y-center justify-between">

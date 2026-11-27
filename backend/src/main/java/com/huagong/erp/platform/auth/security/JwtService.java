@@ -55,6 +55,7 @@ public class JwtService {
                 .subject(String.valueOf(user.id()))
                 .claim("username", user.username())
                 .claim("roles", user.roles())
+                .claim("tenantId", user.tenantId())
                 .claim("type", type)
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))

@@ -3119,3 +3119,35 @@ export function deleteBankChannel(id: string) {
 export function syncBankChannel(id: string) {
   return request<BankSyncResult>({ url: `/finance/bank-channels/${id}/sync`, method: 'post' });
 }
+
+export interface TenantPayload {
+  code: string;
+  name: string;
+  status?: number;
+  expireAt?: string | null;
+  adminUsername?: string | null;
+  adminPassword?: string | null;
+  remark?: string | null;
+}
+
+export interface TenantView {
+  id: string;
+  code: string;
+  name: string;
+  status: number;
+  expireAt: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchTenantPage(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<TenantView>>({ url: '/system/tenants', method: 'get', params });
+}
+
+export function createTenant(data: TenantPayload) {
+  return request<string>({ url: '/system/tenants', method: 'post', data });
+}
+
+export function updateTenant(id: string, data: TenantPayload) {
+  return request<void>({ url: `/system/tenants/${id}`, method: 'put', data });
+}

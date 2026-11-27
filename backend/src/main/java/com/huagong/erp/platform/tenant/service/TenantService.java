@@ -1,0 +1,98 @@
+package com.huagong.erp.platform.tenant.service;
+
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageParam;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.tenant.dto.TenantRequest;
+import com.huagong.erp.platform.tenant.dto.TenantView;
+import com.huagong.erp.platform.tenant.entity.SysTenant;
+import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+
+@Service
+@RequiredArgsConstructor
+public class TenantService {
+
+    private final SysTenantMapper tenantMapper;
+    private final TenantProvisionService provisionService;
+
+    public PageResult<TenantView> page(PageParam query) {
+        assertPlatform();
+        var wrapper = Wrappers.<SysTenant>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(SysTenant::getCode, keyword).or().like(SysTenant::getName, keyword));
+        }
+        wrapper.orderByAsc(SysTenant::getId);
+        Page<SysTenant> page = tenantMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    @Transactional
+    public Long create(TenantRequest request) {
+        assertPlatform();
+        String code = request.code().trim().toLowerCase();
+        Long exists = tenantMapper.selectCount(Wrappers.<SysTenant>lambdaQuery()
+                .eq(SysTenant::getCode, code));
+        if (exists != null && exists > 0) {
+            throw BizException.conflict("租户编码已存在");
+        }
+        SysTenant tenant = new SysTenant();
+        tenant.setId(IdWorker.getId());
+        tenant.setCode(code);
+        tenant.setName(request.name().trim());
+        tenant.setStatus(request.status() == null ? 1 : request.status());
+        tenant.setExpireAt(request.expireAt());
+        tenant.setRemark(request.remark());
+        tenant.setCreatedAt(LocalDateTime.now());
+        tenant.setUpdatedAt(LocalDateTime.now());
+        tenantMapper.insert(tenant);
+        String adminUsername = StringUtils.hasText(request.adminUsername())
+                ? request.adminUsername().trim() : "admin";
+        String adminPassword = StringUtils.hasText(request.adminPassword())
+                ? request.adminPassword() : "Admin@123";
+        provisionService.provision(tenant.getId(), adminUsername, adminPassword);
+        return tenant.getId();
+    }
+
+    @Transactional
+    public void update(Long id, TenantRequest request) {
+        assertPlatform();
+        SysTenant tenant = tenantMapper.selectById(id);
+        if (tenant == null) {
+            throw BizException.notFound("租户不存在");
+        }
+        tenant.setName(request.name().trim());
+        tenant.setStatus(request.status() == null ? tenant.getStatus() : request.status());
+        tenant.setExpireAt(request.expireAt());
+        tenant.setRemark(request.remark());
+        tenant.setUpdatedAt(LocalDateTime.now());
+        tenantMapper.updateById(tenant);
+    }
+
+    private void assertPlatform() {
+        if (TenantContext.getOrDefault() != TenantContext.DEFAULT_TENANT_ID) {
+            throw new BizException(ErrorCode.FORBIDDEN, "只有平台租户可以管理租户");
+        }
+        if (!CurrentUser.require().roles().contains("R_SUPER")) {
+            throw new BizException(ErrorCode.FORBIDDEN, "只有平台超级管理员可以管理租户");
+        }
+    }
+
+    private TenantView toView(SysTenant tenant) {
+        return new TenantView(tenant.getId(), tenant.getCode(), tenant.getName(), tenant.getStatus(),
+                tenant.getExpireAt(), tenant.getRemark(), tenant.getCreatedAt());
+    }
+}

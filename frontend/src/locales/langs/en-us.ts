@@ -274,6 +274,7 @@ const local: App.I18n.Schema = {
     manage_audit: 'Audit Logs',
     system_webhook: 'Webhook Integrations',
     system_open_api: 'Open Platform',
+    system_tenant: 'Tenants',
     system_open: 'Open',
     system: 'System',
     crm: 'CRM',

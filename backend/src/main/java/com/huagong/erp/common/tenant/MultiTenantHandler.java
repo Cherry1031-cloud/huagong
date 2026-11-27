@@ -1,0 +1,24 @@
+package com.huagong.erp.common.tenant;
+
+import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.LongValue;
+
+public class MultiTenantHandler implements TenantLineHandler {
+
+    @Override
+    public Expression getTenantId() {
+        return new LongValue(TenantContext.getOrDefault());
+    }
+
+    @Override
+    public String getTenantIdColumn() {
+        return "tenant_id";
+    }
+
+    @Override
+    public boolean ignoreTable(String tableName) {
+        return "sys_tenant".equalsIgnoreCase(tableName)
+                || tableName.toLowerCase().startsWith("flyway_");
+    }
+}

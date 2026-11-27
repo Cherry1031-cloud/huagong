@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DataScopeConditionTest {
 
     private static LoginUser user(long id, Long deptId, DataScopeType scope, List<Long> customDeptIds) {
-        return new LoginUser(id, "u" + id, List.of(), deptId, scope, customDeptIds);
+        return new LoginUser(id, "u" + id, List.of(), deptId, scope, customDeptIds, 1L);
     }
 
     @Test

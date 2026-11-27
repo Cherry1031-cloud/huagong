@@ -11,6 +11,7 @@ public record LoginUser(
         List<String> roles,
         Long deptId,
         DataScopeType dataScope,
-        List<Long> customDeptIds
+        List<Long> customDeptIds,
+        Long tenantId
 ) {
 }

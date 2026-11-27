@@ -18,6 +18,8 @@ import com.huagong.erp.platform.auth.security.LoginAttemptService;
 import com.huagong.erp.platform.auth.security.LoginRateLimitService;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.auth.security.LoginUserService;
+import com.huagong.erp.platform.tenant.entity.SysTenant;
+import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
 import com.huagong.erp.platform.auth.security.TokenBlacklistService;
 import com.huagong.erp.platform.log.entity.SysLoginLog;
 import com.huagong.erp.platform.log.mapper.SysLoginLogMapper;
@@ -31,8 +33,10 @@ import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -49,43 +53,60 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginUserService loginUserService;
+    private final SysTenantMapper tenantMapper;
     private final TokenBlacklistService blacklistService;
     private final LoginAttemptService loginAttemptService;
     private final LoginRateLimitService loginRateLimitService;
 
     public LoginResponse login(LoginRequest request, String ip, String ua) {
         String username = request.userName().trim();
-        loginRateLimitService.assertAllowed(ip);
-        if (loginAttemptService.isLocked(username)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "登录失败次数过多，请稍后再试");
-        }
-
-        SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
-                .eq(SysUser::getUsername, username)
-                .eq(SysUser::getTenantId, TenantContext.DEFAULT_TENANT_ID)
+        String tenantCode = StringUtils.hasText(request.tenantCode())
+                ? request.tenantCode().trim() : "default";
+        SysTenant tenant = tenantMapper.selectOne(Wrappers.<SysTenant>lambdaQuery()
+                .eq(SysTenant::getCode, tenantCode)
                 .last("limit 1"));
-
-        if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            loginAttemptService.onFailure(username);
-            loginRateLimitService.recordFailure(ip);
-            writeLoginLog(username, ip, ua, false, "用户名或密码错误");
-            throw new BizException(ErrorCode.UNAUTHORIZED);
+        if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())
+                || (tenant.getExpireAt() != null && tenant.getExpireAt().isBefore(LocalDate.now()))) {
+            throw new BizException(ErrorCode.FORBIDDEN, "租户不存在、已停用或已到期");
         }
+        TenantContext.set(tenant.getId());
+        try {
+            loginRateLimitService.assertAllowed(ip);
+            String loginKey = tenant.getCode() + ":" + username;
+            if (loginAttemptService.isLocked(loginKey)) {
+                throw new BizException(ErrorCode.FORBIDDEN, "登录失败次数过多，请稍后再试");
+            }
 
-        if (!Integer.valueOf(1).equals(user.getStatus())) {
-            loginRateLimitService.recordFailure(ip);
-            writeLoginLog(username, ip, ua, false, "账号已停用");
-            throw new BizException(ErrorCode.FORBIDDEN, "账号已停用");
+            SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
+                    .eq(SysUser::getUsername, username)
+                    .eq(SysUser::getTenantId, tenant.getId())
+                    .last("limit 1"));
+
+            if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+                loginAttemptService.onFailure(loginKey);
+                loginRateLimitService.recordFailure(ip);
+                writeLoginLog(username, ip, ua, false, "用户名或密码错误");
+                throw new BizException(ErrorCode.UNAUTHORIZED);
+            }
+
+            if (!Integer.valueOf(1).equals(user.getStatus())) {
+                loginRateLimitService.recordFailure(ip);
+                writeLoginLog(username, ip, ua, false, "账号已停用");
+                throw new BizException(ErrorCode.FORBIDDEN, "账号已停用");
+            }
+
+            loginAttemptService.onSuccess(loginKey);
+            user.setLastLoginAt(LocalDateTime.now());
+            user.setLastLoginIp(ip);
+            userMapper.updateById(user);
+            writeLoginLog(username, ip, ua, true, "登录成功");
+
+            LoginUser loginUser = loginUserService.build(user);
+            return new LoginResponse(jwtService.createAccessToken(loginUser),
+                    jwtService.createRefreshToken(loginUser));
+        } finally {
+            TenantContext.clear();
         }
-
-        loginAttemptService.onSuccess(username);
-        user.setLastLoginAt(LocalDateTime.now());
-        user.setLastLoginIp(ip);
-        userMapper.updateById(user);
-        writeLoginLog(username, ip, ua, true, "登录成功");
-
-        LoginUser loginUser = loginUserService.build(user);
-        return new LoginResponse(jwtService.createAccessToken(loginUser), jwtService.createRefreshToken(loginUser));
     }
 
     public LoginResponse refresh(String refreshToken) {
@@ -101,15 +122,23 @@ public class AuthService {
             throw new BizException(ErrorCode.LOGOUT);
         }
 
-        Long userId = Long.valueOf(claims.getSubject());
-        SysUser user = userMapper.selectById(userId);
-        if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
-            throw new BizException(ErrorCode.LOGOUT);
-        }
+        Object tenantClaim = claims.get("tenantId");
+        TenantContext.set(tenantClaim instanceof Number number
+                ? number.longValue() : TenantContext.DEFAULT_TENANT_ID);
+        try {
+            Long userId = Long.valueOf(claims.getSubject());
+            SysUser user = userMapper.selectById(userId);
+            if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+                throw new BizException(ErrorCode.LOGOUT);
+            }
 
-        blacklistService.blacklist(claims.getId(), claims.getExpiration());
-        LoginUser loginUser = loginUserService.build(user);
-        return new LoginResponse(jwtService.createAccessToken(loginUser), jwtService.createRefreshToken(loginUser));
+            blacklistService.blacklist(claims.getId(), claims.getExpiration());
+            LoginUser loginUser = loginUserService.build(user);
+            return new LoginResponse(jwtService.createAccessToken(loginUser),
+                    jwtService.createRefreshToken(loginUser));
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     public void logout(String accessToken, String refreshToken) {
@@ -180,7 +209,7 @@ public class AuthService {
 
     private void writeLoginLog(String username, String ip, String ua, boolean success, String message) {
         SysLoginLog log = new SysLoginLog();
-        log.setTenantId(TenantContext.DEFAULT_TENANT_ID);
+        log.setTenantId(TenantContext.getOrDefault());
         log.setUsername(username);
         log.setIp(ip);
         log.setUa(truncate(ua, 500));

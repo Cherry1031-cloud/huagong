@@ -3,6 +3,7 @@ package com.huagong.erp.platform.auth.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
@@ -64,6 +65,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        Object tenantClaim = claims.get("tenantId");
+        TenantContext.set(tenantClaim instanceof Number number
+                ? number.longValue() : TenantContext.DEFAULT_TENANT_ID);
+        try {
         Long userId = Long.valueOf(claims.getSubject());
         SysUser user = userMapper.selectById(userId);
         if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
@@ -82,6 +87,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
         chain.doFilter(request, response);
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     private void writeJson(HttpServletResponse response, Result<?> body) throws IOException {

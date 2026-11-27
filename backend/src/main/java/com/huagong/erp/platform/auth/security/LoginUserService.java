@@ -21,6 +21,7 @@ public class LoginUserService {
         List<Long> customDeptIds = dataScope == DataScopeType.CUSTOM
                 ? roleMapper.selectCustomDeptIdsByUserId(user.getId())
                 : List.of();
-        return new LoginUser(user.getId(), user.getUsername(), roleCodes, user.getDeptId(), dataScope, customDeptIds);
+        return new LoginUser(user.getId(), user.getUsername(), roleCodes, user.getDeptId(),
+                dataScope, customDeptIds, user.getTenantId());
     }
 }
