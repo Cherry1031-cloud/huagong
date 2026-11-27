@@ -81,13 +81,13 @@ public class TenantProvisionService {
             Long oldId = ((Number) row.get("id")).longValue();
             Long parent = ((Number) row.get("parent_id")).longValue();
             jdbc.update("INSERT INTO sys_menu (id, tenant_id, parent_id, route_name, title, type, path, "
-                            + "component, redirect, permission, icon, sort, visible, keep_alive, constant, status) "
-                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            + "component, redirect, permission, icon, sort, visible, keep_alive, constant, status, "
+                            + "platform_managed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     idMap.get(oldId), tenantId, parent == 0 ? 0 : idMap.getOrDefault(parent, 0L),
                     row.get("route_name"), row.get("title"), row.get("type"), row.get("path"),
                     row.get("component"), row.get("redirect"), row.get("permission"), row.get("icon"),
                     row.get("sort"), row.get("visible"), row.get("keep_alive"), row.get("constant"),
-                    row.get("status"));
+                    row.get("status"), 1);
         }
         return idMap;
     }

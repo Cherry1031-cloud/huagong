@@ -18,6 +18,8 @@ public record TenantBillView(
         BigDecimal amount,
         String status,
         LocalDateTime paidAt,
+        LocalDateTime notifiedAt,
+        boolean overdue,
         String remark,
         LocalDateTime createdAt
 ) {

@@ -2,6 +2,8 @@ package com.huagong.erp.platform.tenant.dto;
 
 public record TenantSyncResult(
         int menusAdded,
+        int menusUpdated,
+        int menusDisabled,
         int roleMenusAdded,
         int accountsAdded,
         int dictTypesAdded,
@@ -12,6 +14,8 @@ public record TenantSyncResult(
     public TenantSyncResult plus(TenantSyncResult other) {
         return new TenantSyncResult(
                 menusAdded + other.menusAdded,
+                menusUpdated + other.menusUpdated,
+                menusDisabled + other.menusDisabled,
                 roleMenusAdded + other.roleMenusAdded,
                 accountsAdded + other.accountsAdded,
                 dictTypesAdded + other.dictTypesAdded,

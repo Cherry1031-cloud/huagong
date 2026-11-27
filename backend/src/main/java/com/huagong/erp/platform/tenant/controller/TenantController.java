@@ -98,10 +98,24 @@ public class TenantController {
         return Result.success(upgradeService.sync(id));
     }
 
+    @PostMapping("/{id}/sync/full")
+    @AuditLog(module = "tenant", action = "sync-full")
+    @RequiresPermission("system:tenant:update")
+    public Result<TenantSyncResult> syncFull(@PathVariable Long id) {
+        return Result.success(upgradeService.sync(id, true));
+    }
+
     @PostMapping("/sync")
     @AuditLog(module = "tenant", action = "sync-all")
     @RequiresPermission("system:tenant:update")
     public Result<TenantSyncResult> syncAll() {
         return Result.success(upgradeService.syncAll());
+    }
+
+    @PostMapping("/sync/full")
+    @AuditLog(module = "tenant", action = "sync-all-full")
+    @RequiresPermission("system:tenant:update")
+    public Result<TenantSyncResult> syncAllFull() {
+        return Result.success(upgradeService.syncAll(true));
     }
 }

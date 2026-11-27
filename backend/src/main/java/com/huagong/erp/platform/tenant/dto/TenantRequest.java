@@ -15,6 +15,8 @@ public record TenantRequest(
         Integer maxUsers,
         @Size(max = 500) String logoUrl,
         @Size(max = 200) String domain,
+        Boolean autoRenew,
+        Boolean requireMfa,
         Integer status,
         LocalDate expireAt,
         @Size(max = 64) String adminUsername,

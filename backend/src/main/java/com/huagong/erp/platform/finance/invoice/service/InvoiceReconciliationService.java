@@ -35,7 +35,13 @@ public class InvoiceReconciliationService {
     private final JdbcTemplate jdbc;
 
     public InvoiceReconView reconciliation(String keyword) {
+        return reconciliation(keyword, null, null);
+    }
+
+    public InvoiceReconView reconciliation(String keyword, java.time.LocalDate from, java.time.LocalDate to) {
         long tenant = TenantContext.getOrDefault();
+        boolean period = from != null || to != null;
+        List<Object> params = new ArrayList<>();
         StringBuilder sql = new StringBuilder("""
                 SELECT c.id AS contract_id, c.code AS contract_code, c.title AS contract_title,
                        cu.name AS customer_name,
@@ -52,17 +58,51 @@ public class InvoiceReconciliationService {
                     FROM fin_invoice
                     WHERE tenant_id = ? AND direction = 'SALES' AND status = 'NORMAL'
                       AND contract_id IS NOT NULL AND deleted_at IS NULL
+                """);
+        params.add(tenant);
+        if (from != null) {
+            sql.append(" AND invoice_date >= ?");
+            params.add(from);
+        }
+        if (to != null) {
+            sql.append(" AND invoice_date <= ?");
+            params.add(to);
+        }
+        sql.append("""
                     GROUP BY contract_id
                 ) inv ON inv.contract_id = c.id
                 LEFT JOIN (
+                """);
+        if (period) {
+            sql.append("""
+                    SELECT r.contract_id, SUM(r.amount) AS received_amount
+                    FROM sal_receipt_record r
+                    WHERE r.tenant_id = ? AND r.deleted_at IS NULL
+                    """);
+            params.add(tenant);
+            if (from != null) {
+                sql.append(" AND r.receive_date >= ?");
+                params.add(from);
+            }
+            if (to != null) {
+                sql.append(" AND r.receive_date <= ?");
+                params.add(to);
+            }
+            sql.append(" GROUP BY r.contract_id");
+        } else {
+            sql.append("""
                     SELECT contract_id, SUM(received_amount) AS received_amount
                     FROM sal_payment_plan
                     WHERE tenant_id = ? AND contract_id IS NOT NULL AND deleted_at IS NULL
                     GROUP BY contract_id
+                    """);
+            params.add(tenant);
+        }
+        sql.append("""
                 ) ar ON ar.contract_id = c.id
                 WHERE c.tenant_id = ? AND c.deleted_at IS NULL AND c.status <> 'DRAFT'
                 """);
-        List<Object> params = new ArrayList<>(List.of(tenant, tenant, tenant));
+        params.add(tenant);
         if (StringUtils.hasText(keyword)) {
             sql.append(" AND (c.code LIKE ? OR c.title LIKE ? OR cu.name LIKE ?)");
             String like = "%" + keyword.trim() + "%";
@@ -116,6 +156,14 @@ public class InvoiceReconciliationService {
                   AND contract_id IS NULL AND deleted_at IS NULL
                 """);
         List<Object> unlinkedParams = new ArrayList<>(List.of(tenant));
+        if (from != null) {
+            unlinkedSql.append(" AND invoice_date >= ?");
+            unlinkedParams.add(from);
+        }
+        if (to != null) {
+            unlinkedSql.append(" AND invoice_date <= ?");
+            unlinkedParams.add(to);
+        }
         if (StringUtils.hasText(keyword)) {
             unlinkedSql.append(" AND (partner_name LIKE ? OR invoice_no LIKE ?)");
             String like = "%" + keyword.trim() + "%";
@@ -129,6 +177,36 @@ public class InvoiceReconciliationService {
                 scale(totalUninvoiced), scale(totalOutstanding),
                 number(unlinked.get("cnt")).intValue(), scale(decimal(unlinked.get("amount"))));
         return new InvoiceReconView(rows, summary);
+    }
+
+    public List<com.huagong.erp.platform.finance.invoice.dto.InvoiceReconExportRow> exportRows(
+            String keyword, java.time.LocalDate from, java.time.LocalDate to) {
+        return reconciliation(keyword, from, to).rows().stream().map(row -> {
+            com.huagong.erp.platform.finance.invoice.dto.InvoiceReconExportRow export =
+                    new com.huagong.erp.platform.finance.invoice.dto.InvoiceReconExportRow();
+            export.setContractCode(row.contractCode());
+            export.setContractTitle(row.contractTitle());
+            export.setCustomerName(row.customerName());
+            export.setContractAmount(row.contractAmount());
+            export.setInvoicedAmount(row.invoicedAmount());
+            export.setUninvoicedAmount(row.uninvoicedAmount());
+            export.setReceivedAmount(row.receivedAmount());
+            export.setOutstandingAmount(row.outstandingAmount());
+            export.setInvoiceOutstandingAmount(row.invoiceOutstandingAmount());
+            export.setInvoiceCount(row.invoiceCount());
+            export.setStatusText(statusLabel(row.status()));
+            return export;
+        }).toList();
+    }
+
+    private static String statusLabel(String status) {
+        return switch (status) {
+            case OVER_INVOICED -> "超额开票";
+            case UNINVOICED -> "未开票";
+            case PARTIAL -> "部分开票";
+            case INVOICED -> "已开票";
+            default -> status;
+        };
     }
 
     private static String status(BigDecimal contractAmount, BigDecimal invoiced) {

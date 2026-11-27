@@ -35,6 +35,9 @@ class TenantBillingTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.huagong.erp.platform.tenant.service.TenantBillingService billingService;
+
     private String platformToken;
 
     @BeforeEach
@@ -99,6 +102,47 @@ class TenantBillingTest {
 
         JsonNode plans = getJson("/api/v1/system/tenants/plans").path("data");
         assertThat(plans.size()).isEqualTo(3);
+    }
+
+    @Test
+    void autoRenewAndOverdueAreIdempotent() throws Exception {
+        String code = "a" + suffix();
+        LocalDate expireAt = LocalDate.now().plusDays(5);
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "自动续费租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Tenant@123",
+                "status", 1,
+                "autoRenew", true,
+                "expireAt", expireAt.toString()));
+
+        assertThat(billingService.autoRenew(LocalDate.now())).isEqualTo(1);
+        assertThat(billingService.autoRenew(LocalDate.now())).isZero();
+
+        JsonNode bills = getJson("/api/v1/system/tenants/" + tenantId + "/bills").path("data");
+        JsonNode bill = bills.path("records").get(0);
+        assertThat(bill.path("periodStart").asText()).isEqualTo(expireAt.plusDays(1).toString());
+        assertThat(bill.path("remark").asText()).isEqualTo("自动续费");
+
+        String overdueBillId = postForId("/api/v1/system/tenants/" + tenantId + "/bills", Map.of(
+                "periodStart", LocalDate.now().minusMonths(2).withDayOfMonth(1).toString(),
+                "periodEnd", LocalDate.now().minusMonths(1).withDayOfMonth(1).minusDays(1).toString(),
+                "plan", "BASIC",
+                "seats", 5));
+
+        assertThat(billingService.markOverdue(LocalDate.now())).isGreaterThanOrEqualTo(1);
+
+        JsonNode all = getJson("/api/v1/system/tenants/" + tenantId + "/bills").path("data");
+        boolean overdueFound = false;
+        for (JsonNode row : all.path("records")) {
+            if (row.path("id").asText().equals(overdueBillId)) {
+                overdueFound = true;
+                assertThat(row.path("overdue").asBoolean()).isTrue();
+                assertThat(row.path("notifiedAt").isNull()).isFalse();
+            }
+        }
+        assertThat(overdueFound).isTrue();
     }
 
     private String login(String tenantCode, String username, String password) throws Exception {

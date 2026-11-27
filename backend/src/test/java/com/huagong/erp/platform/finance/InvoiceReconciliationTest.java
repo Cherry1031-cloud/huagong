@@ -137,6 +137,38 @@ class InvoiceReconciliationTest {
         assertThat(firstInvoice).isNotBlank();
     }
 
+    @Test
+    void filtersByDateAndExportsExcel() throws Exception {
+        postForId("/api/v1/finance/invoices", invoiceBody("1060", true));
+
+        JsonNode inPeriod = reconciliation("2026-11-01", "2026-11-30").path("rows").get(0);
+        assertThat(inPeriod.path("invoicedAmount").decimalValue()).isEqualByComparingTo("1060");
+        assertThat(inPeriod.path("receivedAmount").decimalValue()).isEqualByComparingTo("0");
+
+        JsonNode outOfPeriod = reconciliation("2025-01-01", "2025-12-31").path("rows").get(0);
+        assertThat(outOfPeriod.path("invoicedAmount").decimalValue()).isEqualByComparingTo("0");
+        assertThat(outOfPeriod.path("status").asText()).isEqualTo("UNINVOICED");
+
+        byte[] excel = mvc.perform(get("/api/v1/finance/invoices/reconciliation/export")
+                        .header(AUTH, "Bearer " + token)
+                        .param("keyword", customerName))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(excel.length).isGreaterThan(100);
+    }
+
+    private JsonNode reconciliation(String from, String to) throws Exception {
+        String response = mvc.perform(get("/api/v1/finance/invoices/reconciliation")
+                        .header(AUTH, "Bearer " + token)
+                        .param("keyword", customerName)
+                        .param("from", from)
+                        .param("to", to))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data");
+    }
+
     private JsonNode reconciliation() throws Exception {
         String response = mvc.perform(get("/api/v1/finance/invoices/reconciliation")
                         .header(AUTH, "Bearer " + token)

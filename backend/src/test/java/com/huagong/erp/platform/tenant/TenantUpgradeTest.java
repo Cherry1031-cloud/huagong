@@ -122,6 +122,32 @@ class TenantUpgradeTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(routes).contains("finance_upgrade_probe");
 
+        jdbc.update("UPDATE sys_menu SET title = '升级探针V2' WHERE tenant_id = 1 AND id = ?", menuId);
+        String fullResponse = mvc.perform(post("/api/v1/system/tenants/" + tenantId + "/sync/full")
+                        .header(AUTH, "Bearer " + platformToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        var full = objectMapper.readTree(fullResponse).path("data");
+        assertThat(full.path("menusUpdated").asInt()).isGreaterThanOrEqualTo(1);
+        var tenantMenu = jdbc.queryForMap(
+                "SELECT title, status FROM sys_menu WHERE tenant_id = ? AND route_name = 'finance_upgrade_probe'",
+                tenant);
+        assertThat(tenantMenu.get("title")).isEqualTo("升级探针V2");
+
+        jdbc.update("DELETE FROM sys_role_menu WHERE tenant_id = 1 AND menu_id = ?", menuId);
+        jdbc.update("DELETE FROM sys_menu WHERE tenant_id = 1 AND id = ?", menuId);
+        String disabledResponse = mvc.perform(post("/api/v1/system/tenants/" + tenantId + "/sync/full")
+                        .header(AUTH, "Bearer " + platformToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(objectMapper.readTree(disabledResponse).path("data").path("menusDisabled").asInt())
+                .isGreaterThanOrEqualTo(1);
+        var disabledMenu = jdbc.queryForMap(
+                "SELECT status FROM sys_menu WHERE tenant_id = ? AND route_name = 'finance_upgrade_probe'",
+                tenant);
+        assertThat(((Number) disabledMenu.get("status")).intValue()).isZero();
+
         mvc.perform(post("/api/v1/system/tenants/" + tenantId + "/sync")
                         .header(AUTH, "Bearer " + platformToken))
                 .andExpect(jsonPath("$.data.menusAdded").value(0))

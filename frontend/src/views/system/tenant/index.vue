@@ -11,7 +11,9 @@ import {
   fetchTenantPlans,
   payTenantBill,
   syncAllTenants,
+  syncAllTenantsFull,
   syncTenant,
+  syncTenantFull,
   updateTenant,
   voidTenantBill
 } from '@/service/api';
@@ -43,6 +45,28 @@ const columns: DataTableColumns<TenantView> = [
   { title: '用户上限', key: 'maxUsers', width: 100, render: row => row.maxUsers ?? '-' },
   { title: '独立域名', key: 'domain', width: 180, render: row => row.domain || '-' },
   {
+    title: '自动续费',
+    key: 'autoRenew',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.autoRenew ? 'success' : 'default' },
+        { default: () => (row.autoRenew ? '是' : '否') }
+      )
+  },
+  {
+    title: '强制2FA',
+    key: 'requireMfa',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.requireMfa ? 'warning' : 'default' },
+        { default: () => (row.requireMfa ? '是' : '否') }
+      )
+  },
+  {
     title: '状态',
     key: 'status',
     width: 90,
@@ -59,7 +83,7 @@ const columns: DataTableColumns<TenantView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 240,
+    width: 320,
     render: row =>
       h(
         NSpace,
@@ -79,6 +103,14 @@ const columns: DataTableColumns<TenantView> = [
                 trigger: () => h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '同步' }),
                 default: () => '将平台新增的菜单、科目、字典、参数与编号规则同步到该租户？'
               }
+            ),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => syncOneFull(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '全量' }),
+                default: () => '全量同步会用平台配置覆盖该租户的平台菜单，并停用平台已删除的菜单。确认继续？'
+              }
             )
           ]
         }
@@ -94,6 +126,8 @@ interface Form {
   maxUsers: number;
   logoUrl: string;
   domain: string;
+  autoRenew: boolean;
+  requireMfa: boolean;
   status: number;
   expireAt: number | null;
   adminUsername: string;
@@ -110,6 +144,8 @@ function emptyForm(): Form {
     maxUsers: 50,
     logoUrl: '',
     domain: '',
+    autoRenew: false,
+    requireMfa: false,
     status: 1,
     expireAt: null,
     adminUsername: 'admin',
@@ -158,6 +194,8 @@ function openEdit(row: TenantView) {
     maxUsers: row.maxUsers || 50,
     logoUrl: row.logoUrl || '',
     domain: row.domain || '',
+    autoRenew: Boolean(row.autoRenew),
+    requireMfa: Boolean(row.requireMfa),
     status: row.status,
     expireAt: row.expireAt ? dayjs(row.expireAt).valueOf() : null,
     adminUsername: '',
@@ -180,6 +218,8 @@ async function submit() {
     maxUsers: Number(form.maxUsers || 0),
     logoUrl: form.logoUrl || null,
     domain: form.domain || null,
+    autoRenew: form.autoRenew,
+    requireMfa: form.requireMfa,
     status: form.status,
     expireAt: form.expireAt ? dayjs(form.expireAt).format('YYYY-MM-DD') : null,
     adminUsername: editing.value ? null : form.adminUsername || null,
@@ -217,6 +257,24 @@ async function syncAll() {
   }
 }
 
+async function syncOneFull(row: TenantView) {
+  const res = await syncTenantFull(row.id);
+  if (!res.error && res.data) {
+    const d = res.data;
+    message.success(`全量同步完成：更新菜单 ${d.menusUpdated}、停用 ${d.menusDisabled}、新增 ${d.menusAdded}`);
+  }
+}
+
+async function syncAllFull() {
+  syncing.value = true;
+  const res = await syncAllTenantsFull();
+  syncing.value = false;
+  if (!res.error && res.data) {
+    const d = res.data;
+    message.success(`全部租户全量同步完成：更新 ${d.menusUpdated}、停用 ${d.menusDisabled}`);
+  }
+}
+
 const plans = ref<TenantPlan[]>([]);
 const planOptions = computed<SelectOption[]>(() =>
   plans.value.map(item => ({
@@ -240,7 +298,7 @@ const billForm = reactive({
 });
 
 const billStatusLabels: Record<string, string> = { UNPAID: '未支付', PAID: '已支付', VOID: '已作废' };
-const billStatusTypes: Record<string, 'warning' | 'success' | 'default'> = {
+const billStatusTypes: Record<string, 'warning' | 'success' | 'default' | 'error'> = {
   UNPAID: 'warning',
   PAID: 'success',
   VOID: 'default'
@@ -265,12 +323,14 @@ const billColumns: DataTableColumns<TenantBill> = [
     title: '状态',
     key: 'status',
     width: 90,
-    render: row =>
-      h(
+    render: row => {
+      const overdue = row.status === 'UNPAID' && row.overdue;
+      return h(
         NTag,
-        { size: 'small', type: billStatusTypes[row.status] || 'default' },
-        { default: () => billStatusLabels[row.status] || row.status }
-      )
+        { size: 'small', type: overdue ? 'error' : billStatusTypes[row.status] || 'default' },
+        { default: () => (overdue ? '已逾期' : billStatusLabels[row.status] || row.status) }
+      );
+    }
   },
   { title: '支付时间', key: 'paidAt', width: 160, render: row => time(row.paidAt) },
   {
@@ -405,6 +465,12 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
         <NButton :loading="syncing" @click="syncAll">同步全部租户</NButton>
+        <NPopconfirm @positive-click="syncAllFull">
+          <template #trigger>
+            <NButton :loading="syncing" type="warning" ghost>全量同步</NButton>
+          </template>
+          全量同步会覆盖所有租户的平台菜单并停用平台已删除菜单，确认继续？
+        </NPopconfirm>
         <NButton type="primary" @click="openCreate">新增租户</NButton>
       </div>
 
@@ -414,7 +480,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1000"
+        :scroll-x="1200"
       />
 
       <div class="mt-16px flex justify-end">
@@ -464,6 +530,14 @@ onMounted(load);
         </NGrid>
         <NFormItem label="Logo 地址"><NInput v-model:value="form.logoUrl" /></NFormItem>
         <NFormItem label="独立域名"><NInput v-model:value="form.domain" placeholder="erp.example.com" /></NFormItem>
+        <NFormItem label="自动续费">
+          <NSwitch v-model:value="form.autoRenew" />
+          <span class="ml-8px text-12px text-#999">到期前 14 天自动生成下一期账单</span>
+        </NFormItem>
+        <NFormItem label="强制两步验证">
+          <NSwitch v-model:value="form.requireMfa" />
+          <span class="ml-8px text-12px text-#999">未绑定 2FA 的用户只能访问个人中心</span>
+        </NFormItem>
         <NFormItem label="状态"><NSelect v-model:value="form.status" :options="statusOptions" /></NFormItem>
         <NFormItem label="到期日">
           <NDatePicker v-model:value="form.expireAt" type="date" class="w-full" clearable />
@@ -491,7 +565,7 @@ onMounted(load);
       <div class="mb-12px text-13px text-#666">
         当前套餐：{{ billTenant?.plan || '-' }}，用户上限：{{ billTenant?.maxUsers ?? '-' }}，到期日：{{
           billTenant?.expireAt || '长期'
-        }}。收款后到期日自动顺延至账期结束。
+        }}，自动续费：{{ billTenant?.autoRenew ? '是' : '否' }}。收款后到期日自动顺延至账期结束。
       </div>
 
       <NDataTable

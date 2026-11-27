@@ -2361,12 +2361,20 @@ export interface InvoiceReconView {
 }
 
 /** Contract-level invoice / receivable reconciliation (base currency) */
-export function fetchInvoiceReconciliation(keyword?: string) {
+export function fetchInvoiceReconciliation(keyword?: string, from?: string, to?: string) {
   return request<InvoiceReconView>({
     url: '/finance/invoices/reconciliation',
     method: 'get',
-    params: { keyword }
+    params: { keyword, from, to }
   });
+}
+
+export function invoiceReconExportUrl(keyword?: string, from?: string, to?: string) {
+  const query = new URLSearchParams();
+  if (keyword) query.set('keyword', keyword);
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/finance/invoices/reconciliation/export?${query.toString()}`;
 }
 
 export interface ExpenseItemPayload {
@@ -3175,6 +3183,8 @@ export interface TenantPayload {
   maxUsers?: number;
   logoUrl?: string | null;
   domain?: string | null;
+  autoRenew?: boolean;
+  requireMfa?: boolean;
   status?: number;
   expireAt?: string | null;
   adminUsername?: string | null;
@@ -3190,6 +3200,8 @@ export interface TenantView {
   maxUsers: number;
   logoUrl: string | null;
   domain: string | null;
+  autoRenew: boolean;
+  requireMfa: boolean;
   status: number;
   expireAt: string | null;
   remark: string | null;
@@ -3227,12 +3239,16 @@ export interface TenantBill {
   amount: number;
   status: string;
   paidAt: string | null;
+  notifiedAt: string | null;
+  overdue: boolean;
   remark: string | null;
   createdAt: string;
 }
 
 export interface TenantSyncResult {
   menusAdded: number;
+  menusUpdated: number;
+  menusDisabled: number;
   roleMenusAdded: number;
   accountsAdded: number;
   dictTypesAdded: number;
@@ -3270,6 +3286,14 @@ export function syncTenant(id: string) {
 
 export function syncAllTenants() {
   return request<TenantSyncResult>({ url: '/system/tenants/sync', method: 'post' });
+}
+
+export function syncTenantFull(id: string) {
+  return request<TenantSyncResult>({ url: `/system/tenants/${id}/sync/full`, method: 'post' });
+}
+
+export function syncAllTenantsFull() {
+  return request<TenantSyncResult>({ url: '/system/tenants/sync/full', method: 'post' });
 }
 
 export interface DeliveryItemPayload {

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.notification.service.NotificationService;
 import com.huagong.erp.platform.tenant.dto.TenantBillRequest;
 import com.huagong.erp.platform.tenant.dto.TenantBillView;
 import com.huagong.erp.platform.tenant.dto.TenantPlanView;
@@ -41,6 +42,7 @@ public class TenantBillingService {
 
     private final SysTenantBillMapper billMapper;
     private final SysTenantMapper tenantMapper;
+    private final NotificationService notificationService;
 
     public List<TenantPlanView> plans() {
         TenantAccess.requirePlatform();
@@ -84,24 +86,10 @@ public class TenantBillingService {
         if (seats < 1) {
             throw BizException.badRequest("用户数必须大于 0");
         }
-        long months = ChronoUnit.MONTHS.between(
-                request.periodStart().withDayOfMonth(1), request.periodEnd().withDayOfMonth(1)) + 1;
-        BigDecimal monthly = plan.monthlyPrice()
-                .add(plan.extraSeatPrice().multiply(BigDecimal.valueOf(Math.max(0, seats - plan.includedUsers()))));
-        BigDecimal amount = monthly.multiply(BigDecimal.valueOf(Math.max(1, months)))
-                .setScale(4, RoundingMode.HALF_UP);
-
-        SysTenantBill bill = new SysTenantBill();
-        bill.setTenantId(tenantId);
-        bill.setBillNo(nextBillNo());
-        bill.setPlan(plan.code());
-        bill.setSeats(seats);
-        bill.setPeriodStart(request.periodStart());
-        bill.setPeriodEnd(request.periodEnd());
-        bill.setAmount(amount);
-        bill.setStatus(UNPAID);
-        bill.setRemark(request.remark());
+        SysTenantBill bill = buildBill(tenantId, plan, seats,
+                request.periodStart(), request.periodEnd(), request.remark());
         billMapper.insert(bill);
+        notificationService.notifyTenantBill(bill, tenant.getName(), false);
         return bill.getId();
     }
 
@@ -135,6 +123,85 @@ public class TenantBillingService {
         billMapper.updateById(bill);
     }
 
+    /**
+     * Generates the next cycle for auto-renew tenants expiring within 14 days.
+     * Safe to run repeatedly; existing overlapping bills are skipped.
+     */
+    @Transactional
+    public int autoRenew(LocalDate today) {
+        List<SysTenant> tenants = tenantMapper.selectList(Wrappers.<SysTenant>lambdaQuery()
+                .eq(SysTenant::getStatus, 1)
+                .eq(SysTenant::getAutoRenew, 1)
+                .isNotNull(SysTenant::getExpireAt)
+                .le(SysTenant::getExpireAt, today.plusDays(14)));
+        int created = 0;
+        for (SysTenant tenant : tenants) {
+            LocalDate start = tenant.getExpireAt().plusDays(1);
+            LocalDate end = start.plusMonths(1).minusDays(1);
+            Long overlaps = billMapper.selectCount(Wrappers.<SysTenantBill>lambdaQuery()
+                    .eq(SysTenantBill::getTenantId, tenant.getId())
+                    .ne(SysTenantBill::getStatus, VOID)
+                    .le(SysTenantBill::getPeriodStart, end)
+                    .ge(SysTenantBill::getPeriodEnd, start));
+            if (overlaps != null && overlaps > 0) {
+                continue;
+            }
+            TenantPlanView plan = plan(tenant.getPlan() == null ? "STANDARD" : tenant.getPlan());
+            int seats = tenant.getMaxUsers() == null ? plan.includedUsers() : tenant.getMaxUsers();
+            SysTenantBill bill = buildBill(tenant.getId(), plan, seats, start, end, "自动续费");
+            billMapper.insert(bill);
+            notificationService.notifyTenantBill(bill, tenant.getName(), false);
+            created++;
+        }
+        return created;
+    }
+
+    /**
+     * Marks overdue unpaid bills as notified and raises platform notifications.
+     */
+    @Transactional
+    public int markOverdue(LocalDate today) {
+        List<SysTenantBill> bills = billMapper.selectList(Wrappers.<SysTenantBill>lambdaQuery()
+                .eq(SysTenantBill::getStatus, UNPAID)
+                .lt(SysTenantBill::getPeriodEnd, today)
+                .isNull(SysTenantBill::getNotifiedAt));
+        if (bills.isEmpty()) {
+            return 0;
+        }
+        for (SysTenantBill bill : bills) {
+            bill.setNotifiedAt(LocalDateTime.now());
+            billMapper.updateById(bill);
+            SysTenant tenant = tenantMapper.selectById(bill.getTenantId());
+            notificationService.notifyTenantBill(bill,
+                    tenant == null ? "租户" : tenant.getName(), true);
+        }
+        return bills.size();
+    }
+
+    private static SysTenantBill buildBill(Long tenantId, TenantPlanView plan, int seats,
+                                           LocalDate start, LocalDate end, String remark) {
+        SysTenantBill bill = new SysTenantBill();
+        bill.setTenantId(tenantId);
+        bill.setBillNo(nextBillNo());
+        bill.setPlan(plan.code());
+        bill.setSeats(seats);
+        bill.setPeriodStart(start);
+        bill.setPeriodEnd(end);
+        bill.setAmount(amountFor(plan, seats, start, end));
+        bill.setStatus(UNPAID);
+        bill.setRemark(remark);
+        return bill;
+    }
+
+    private static BigDecimal amountFor(TenantPlanView plan, int seats, LocalDate start, LocalDate end) {
+        // Count whole months over the inclusive period; mid-month cycles bill once.
+        long months = Math.max(1, ChronoUnit.MONTHS.between(start, end.plusDays(1)));
+        BigDecimal monthly = plan.monthlyPrice()
+                .add(plan.extraSeatPrice().multiply(BigDecimal.valueOf(Math.max(0, seats - plan.includedUsers()))));
+        return monthly.multiply(BigDecimal.valueOf(Math.max(1, months)))
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
     private SysTenant requireTenant(Long tenantId) {
         SysTenant tenant = tenantMapper.selectById(tenantId);
         if (tenant == null) {
@@ -164,8 +231,11 @@ public class TenantBillingService {
     }
 
     private TenantBillView toView(SysTenantBill bill) {
+        boolean overdue = UNPAID.equals(bill.getStatus())
+                && bill.getPeriodEnd() != null && bill.getPeriodEnd().isBefore(LocalDate.now());
         return new TenantBillView(bill.getId(), bill.getTenantId(), bill.getBillNo(), bill.getPlan(),
                 bill.getSeats(), bill.getPeriodStart(), bill.getPeriodEnd(), bill.getAmount(),
-                bill.getStatus(), bill.getPaidAt(), bill.getRemark(), bill.getCreatedAt());
+                bill.getStatus(), bill.getPaidAt(), bill.getNotifiedAt(), overdue,
+                bill.getRemark(), bill.getCreatedAt());
     }
 }

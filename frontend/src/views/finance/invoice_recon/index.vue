@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue';
-import { NTag } from 'naive-ui';
+import { NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { fetchInvoiceReconciliation } from '@/service/api';
+import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
+import { fetchInvoiceReconciliation, invoiceReconExportUrl } from '@/service/api';
 import type { InvoiceReconRow, InvoiceReconSummary } from '@/service/api';
+
+const message = useMessage();
 
 defineOptions({
   name: 'FinanceInvoiceRecon'
@@ -11,6 +15,7 @@ defineOptions({
 
 const loading = ref(false);
 const keyword = ref('');
+const range = ref<[number, number] | null>(null);
 const rows = ref<InvoiceReconRow[]>([]);
 const summary = ref<InvoiceReconSummary | null>(null);
 
@@ -77,9 +82,17 @@ const columns: DataTableColumns<InvoiceReconRow> = [
   }
 ];
 
+function dateParams() {
+  return {
+    from: range.value ? dayjs(range.value[0]).format('YYYY-MM-DD') : undefined,
+    to: range.value ? dayjs(range.value[1]).format('YYYY-MM-DD') : undefined
+  };
+}
+
 async function load() {
   loading.value = true;
-  const { data, error } = await fetchInvoiceReconciliation(keyword.value.trim() || undefined);
+  const { from, to } = dateParams();
+  const { data, error } = await fetchInvoiceReconciliation(keyword.value.trim() || undefined, from, to);
   loading.value = false;
   if (error || !data) {
     return;
@@ -88,8 +101,15 @@ async function load() {
   summary.value = data.summary;
 }
 
+async function exportExcel() {
+  const { from, to } = dateParams();
+  await downloadFile(invoiceReconExportUrl(keyword.value.trim() || undefined, from, to), '发票应收对账.xlsx');
+  message.success('导出已开始');
+}
+
 function reset() {
   keyword.value = '';
+  range.value = null;
   load();
 }
 
@@ -104,11 +124,13 @@ onMounted(load);
           v-model:value="keyword"
           placeholder="合同编号 / 标题 / 客户"
           clearable
-          class="w-260px"
+          class="w-220px"
           @keyup.enter="load"
         />
+        <NDatePicker v-model:value="range" type="daterange" clearable class="ml-8px w-240px" />
         <NButton class="ml-8px" type="primary" @click="load">查询</NButton>
         <NButton class="ml-8px" @click="reset">重置</NButton>
+        <NButton class="ml-8px" @click="exportExcel">导出</NButton>
       </template>
 
       <NGrid :x-gap="12" :y-gap="12" cols="2 s:3 m:4 l:7" responsive="screen" class="mb-16px">
@@ -141,7 +163,7 @@ onMounted(load);
 
       <NAlert type="default" :bordered="false" class="mb-12px">
         金额均为本位币。未开票 = 合同金额 - 已开票；开票未收 = 已开票 -
-        已收款，负数表示已预收。销售发票关联合同时，累计开票不得超过合同金额。
+        已收款，负数表示已预收。选择日期区间后按开票日期与收款日期统计；销售发票累计开票不得超过合同金额，采购发票不得超过采购订单金额。
       </NAlert>
 
       <NDataTable

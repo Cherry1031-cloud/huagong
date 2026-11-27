@@ -57,6 +57,8 @@ public class TenantService {
         tenant.setMaxUsers(request.maxUsers() == null ? 50 : request.maxUsers());
         tenant.setLogoUrl(request.logoUrl());
         tenant.setDomain(request.domain());
+        tenant.setAutoRenew(Boolean.TRUE.equals(request.autoRenew()) ? 1 : 0);
+        tenant.setRequireMfa(Boolean.TRUE.equals(request.requireMfa()) ? 1 : 0);
         tenant.setStatus(request.status() == null ? 1 : request.status());
         tenant.setExpireAt(request.expireAt());
         tenant.setRemark(request.remark());
@@ -83,6 +85,12 @@ public class TenantService {
         tenant.setMaxUsers(request.maxUsers() == null ? tenant.getMaxUsers() : request.maxUsers());
         tenant.setLogoUrl(request.logoUrl());
         tenant.setDomain(request.domain());
+        if (request.autoRenew() != null) {
+            tenant.setAutoRenew(request.autoRenew() ? 1 : 0);
+        }
+        if (request.requireMfa() != null) {
+            tenant.setRequireMfa(request.requireMfa() ? 1 : 0);
+        }
         tenant.setStatus(request.status() == null ? tenant.getStatus() : request.status());
         tenant.setExpireAt(request.expireAt());
         tenant.setRemark(request.remark());
@@ -101,7 +109,9 @@ public class TenantService {
 
     private TenantView toView(SysTenant tenant) {
         return new TenantView(tenant.getId(), tenant.getCode(), tenant.getName(), tenant.getPlan(),
-                tenant.getMaxUsers(), tenant.getLogoUrl(), tenant.getDomain(), tenant.getStatus(),
+                tenant.getMaxUsers(), tenant.getLogoUrl(), tenant.getDomain(),
+                Integer.valueOf(1).equals(tenant.getAutoRenew()),
+                Integer.valueOf(1).equals(tenant.getRequireMfa()), tenant.getStatus(),
                 tenant.getExpireAt(), tenant.getRemark(), tenant.getCreatedAt());
     }
 }

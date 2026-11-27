@@ -10,6 +10,7 @@ declare namespace Api {
       refreshToken: string;
       mfaRequired?: boolean;
       mfaToken?: string;
+      mfaSetupRequired?: boolean;
     }
 
     interface MfaStatus {

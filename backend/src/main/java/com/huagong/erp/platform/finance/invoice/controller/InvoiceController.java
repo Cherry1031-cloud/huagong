@@ -1,7 +1,9 @@
 package com.huagong.erp.platform.finance.invoice.controller;
 
+import com.alibaba.excel.EasyExcel;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.finance.invoice.dto.InvoiceReconExportRow;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceQuery;
@@ -10,8 +12,10 @@ import com.huagong.erp.platform.finance.invoice.dto.InvoiceRequest;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceView;
 import com.huagong.erp.platform.finance.invoice.service.InvoiceReconciliationService;
 import com.huagong.erp.platform.finance.invoice.service.InvoiceService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,8 +43,31 @@ public class InvoiceController {
     @GetMapping("/reconciliation")
     @RequiresPermission("fin:invoice:query")
     public Result<InvoiceReconView> reconciliation(
-            @RequestParam(value = "keyword", required = false) String keyword) {
-        return Result.success(reconciliationService.reconciliation(keyword));
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(value = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return Result.success(reconciliationService.reconciliation(keyword, from, to));
+    }
+
+    @GetMapping("/reconciliation/export")
+    @RequiresPermission("fin:invoice:query")
+    public void exportReconciliation(
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(value = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+            HttpServletResponse response) throws java.io.IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding(java.nio.charset.StandardCharsets.UTF_8.name());
+        String fileName = java.net.URLEncoder.encode("发票应收对账.xlsx",
+                java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), InvoiceReconExportRow.class)
+                .sheet("发票应收对账")
+                .doWrite(reconciliationService.exportRows(keyword, from, to));
     }
 
     @GetMapping("/{id}")

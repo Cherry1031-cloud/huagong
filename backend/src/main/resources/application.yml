@@ -54,6 +54,8 @@ springdoc:
 app:
   approval:
     enabled: ${APPROVAL_ENABLED:true}
+  billing:
+    daily-cron: "${TENANT_BILLING_CRON:0 30 1 * * ?}"
   jwt:
     # Change in production via the JWT_SECRET env var (minimum 32 bytes).
     secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}
@@ -64,6 +66,8 @@ app:
   security:
     # Separate key used to encrypt TOTP secrets at rest. Must be set in production.
     mfa-secret-key: ${MFA_SECRET_KEY:huagong-erp-dev-mfa-key-change-me}
+    # Comma-separated rotation list; the first key encrypts new secrets, all decrypt.
+    mfa-secret-keys: ${MFA_SECRET_KEYS:}
     mfa-issuer: ${MFA_ISSUER:华工ERP}
     max-login-failures: 5
     lock-minutes: 15

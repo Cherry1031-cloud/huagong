@@ -30,5 +30,7 @@ public class SysTenantBill extends BaseEntity {
 
     private LocalDateTime paidAt;
 
+    private LocalDateTime notifiedAt;
+
     private String remark;
 }

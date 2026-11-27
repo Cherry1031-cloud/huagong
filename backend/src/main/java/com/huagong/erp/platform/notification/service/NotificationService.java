@@ -29,6 +29,7 @@ import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
 import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
+import com.huagong.erp.platform.tenant.entity.SysTenantBill;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,7 @@ public class NotificationService {
     public static final String TYPE_LOW_STOCK = "LOW_STOCK";
     public static final String TYPE_PURCHASE_PENDING = "PURCHASE_PENDING_RECEIPT";
     public static final String TYPE_APPROVAL_PENDING = "APPROVAL_PENDING";
+    public static final String TYPE_TENANT_BILL_DUE = "TENANT_BILL_DUE";
 
     private final SysNotificationMapper notificationMapper;
     private final SalPaymentPlanMapper planMapper;
@@ -284,6 +286,19 @@ public class NotificationService {
             upsert(TYPE_APPROVAL_PENDING, instance.getId(), "APPROVAL",
                     "待审批：" + instance.getTitle(), content, "WARNING");
         }
+    }
+
+    /**
+     * Platform-facing billing reminder. Always written to the platform tenant,
+     * where super administrators manage subscriptions.
+     */
+    public void notifyTenantBill(SysTenantBill bill, String tenantName, boolean overdue) {
+        String title = (overdue ? "租户账单已逾期：" : "租户账单待收款：") + tenantName;
+        String content = "账单 " + bill.getBillNo() + "，账期 " + bill.getPeriodStart()
+                + " ~ " + bill.getPeriodEnd() + "，金额 " + money(bill.getAmount())
+                + " 元，请在租户管理中处理。";
+        upsert(TYPE_TENANT_BILL_DUE, bill.getId(), "TENANT_BILL", title, content,
+                overdue ? "WARNING" : "INFO");
     }
 
     private void upsert(String type, Long bizId, String bizType, String title, String content, String level) {

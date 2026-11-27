@@ -14,6 +14,8 @@ public record TenantView(
         Integer maxUsers,
         String logoUrl,
         String domain,
+        Boolean autoRenew,
+        Boolean requireMfa,
         Integer status,
         LocalDate expireAt,
         String remark,

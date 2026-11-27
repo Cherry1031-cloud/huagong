@@ -29,6 +29,10 @@ public class SysTenant {
 
     private String domain;
 
+    private Integer autoRenew;
+
+    private Integer requireMfa;
+
     private Integer status;
 
     private LocalDate expireAt;

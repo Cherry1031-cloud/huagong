@@ -74,6 +74,14 @@ export const request = createFlatRequest(
         request.state.errMsgStack = request.state.errMsgStack.filter(msg => msg !== response.data.msg);
       }
 
+      if (responseCode === 'A0411') {
+        window.$message?.warning(response.data.msg);
+        if (!window.location.pathname.startsWith('/user-center')) {
+          window.location.assign('/user-center?mfa=1');
+        }
+        return null;
+      }
+
       // when the backend response code is in `logoutCodes`, it means the user will be logged out and redirected to login page
       const logoutCodes = import.meta.env.VITE_SERVICE_LOGOUT_CODES?.split(',') || [];
       if (logoutCodes.includes(responseCode)) {

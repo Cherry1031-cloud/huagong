@@ -6,6 +6,7 @@ import { localStg } from '@/utils/storage';
 import { fetchGetUserInfo, fetchLogin, fetchVerifyMfa } from '@/service/api';
 import { $t } from '@/locales';
 import { useRouterPush } from '@/hooks/common/router';
+import { router } from '@/router';
 import { SetupStoreId } from '@/enum';
 import { useRouteStore } from '../route';
 import { useTabStore } from '../tab';
@@ -157,6 +158,16 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     const pass = await loginByToken(loginToken);
 
     if (pass) {
+      if (loginToken.mfaSetupRequired) {
+        await router.push({ name: 'user-center', query: { mfa: '1' } });
+        window.$notification?.warning({
+          title: '需要启用两步验证',
+          content: '当前租户要求所有用户启用两步验证，请完成绑定后继续使用。',
+          duration: 8000
+        });
+        return true;
+      }
+
       // Check if the tab needs to be cleared
       const isClear = checkTabClear();
       let needRedirect = redirect;

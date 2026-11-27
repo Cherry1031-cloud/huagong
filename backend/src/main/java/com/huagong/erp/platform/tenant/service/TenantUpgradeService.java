@@ -28,63 +28,110 @@ public class TenantUpgradeService {
 
     @Transactional
     public TenantSyncResult sync(Long tenantId) {
+        return sync(tenantId, false);
+    }
+
+    /**
+     * @param full when true, overwrite platform-managed menu fields and disable
+     *             menus removed from the platform. Tenant custom menus untouched.
+     */
+    @Transactional
+    public TenantSyncResult sync(Long tenantId, boolean full) {
         TenantAccess.requirePlatform();
         if (tenantId == null || tenantId == PLATFORM) {
             throw com.huagong.erp.common.exception.BizException.badRequest("不能同步平台租户");
         }
-        int menus = syncMenus(tenantId);
+        MenuSync menus = syncMenus(tenantId, full);
         int roleMenus = syncRoleMenus(tenantId);
         int accounts = syncAccounts(tenantId);
         int dictTypes = syncDictTypes(tenantId);
         int dictItems = syncDictItems(tenantId);
         int configs = syncConfigs(tenantId);
         int numberRules = syncNumberRules(tenantId);
-        return new TenantSyncResult(menus, roleMenus, accounts, dictTypes, dictItems, configs, numberRules);
+        return new TenantSyncResult(menus.added(), menus.updated(), menus.disabled(),
+                roleMenus, accounts, dictTypes, dictItems, configs, numberRules);
     }
 
     @Transactional
     public TenantSyncResult syncAll() {
+        return syncAll(false);
+    }
+
+    @Transactional
+    public TenantSyncResult syncAll(boolean full) {
         TenantAccess.requirePlatform();
-        TenantSyncResult total = new TenantSyncResult(0, 0, 0, 0, 0, 0, 0);
+        TenantSyncResult total = new TenantSyncResult(0, 0, 0, 0, 0, 0, 0, 0, 0);
         List<Long> tenantIds = jdbc.queryForList(
                 "SELECT id FROM sys_tenant WHERE id <> ? ORDER BY id", Long.class, PLATFORM);
         for (Long tenantId : tenantIds) {
-            total = total.plus(sync(tenantId));
+            total = total.plus(sync(tenantId, full));
         }
         return total;
     }
 
-    private int syncMenus(Long tenantId) {
+    private MenuSync syncMenus(Long tenantId, boolean full) {
         List<Map<String, Object>> platformMenus = jdbc.queryForList(
                 "SELECT * FROM sys_menu WHERE tenant_id = ? ORDER BY id", PLATFORM);
         Map<String, Long> existing = new HashMap<>();
+        Map<Long, Boolean> managed = new HashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
-                "SELECT id, route_name, type, path, permission FROM sys_menu WHERE tenant_id = ?", tenantId)) {
-            existing.put(menuKey(row), ((Number) row.get("id")).longValue());
+                "SELECT id, route_name, type, path, permission, platform_managed FROM sys_menu WHERE tenant_id = ?",
+                tenantId)) {
+            Long id = ((Number) row.get("id")).longValue();
+            existing.put(menuKey(row), id);
+            managed.put(id, Integer.valueOf(1).equals(((Number) row.get("platform_managed")).intValue()));
         }
         Map<Long, Long> platformToTenant = new LinkedHashMap<>();
         int added = 0;
+        int updated = 0;
         for (Map<String, Object> row : platformMenus) {
             Long platformId = ((Number) row.get("id")).longValue();
             String key = menuKey(row);
             Long tenantMenuId = existing.get(key);
+            Long parent = row.get("parent_id") == null ? 0L : ((Number) row.get("parent_id")).longValue();
+            Long tenantParent = parent == 0 ? 0L : platformToTenant.getOrDefault(parent, 0L);
             if (tenantMenuId == null) {
                 tenantMenuId = IdWorker.getId();
-                Long parent = row.get("parent_id") == null ? 0L : ((Number) row.get("parent_id")).longValue();
                 jdbc.update("INSERT INTO sys_menu (id, tenant_id, parent_id, route_name, title, type, path, "
-                                + "component, redirect, permission, icon, sort, visible, keep_alive, constant, status) "
-                                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        tenantMenuId, tenantId, parent == 0 ? 0 : platformToTenant.getOrDefault(parent, 0L),
+                                + "component, redirect, permission, icon, sort, visible, keep_alive, constant, status, "
+                                + "platform_managed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        tenantMenuId, tenantId, tenantParent,
                         row.get("route_name"), row.get("title"), row.get("type"), row.get("path"),
                         row.get("component"), row.get("redirect"), row.get("permission"), row.get("icon"),
                         row.get("sort"), row.get("visible"), row.get("keep_alive"), row.get("constant"),
-                        row.get("status"));
+                        row.get("status"), 1);
                 existing.put(key, tenantMenuId);
+                managed.put(tenantMenuId, true);
                 added++;
+            } else if (full && Boolean.TRUE.equals(managed.get(tenantMenuId))) {
+                jdbc.update("UPDATE sys_menu SET parent_id = ?, title = ?, type = ?, path = ?, component = ?, "
+                                + "redirect = ?, permission = ?, icon = ?, sort = ?, visible = ?, keep_alive = ?, "
+                                + "constant = ?, status = ? WHERE id = ? AND tenant_id = ?",
+                        tenantParent, row.get("title"), row.get("type"), row.get("path"),
+                        row.get("component"), row.get("redirect"), row.get("permission"), row.get("icon"),
+                        row.get("sort"), row.get("visible"), row.get("keep_alive"), row.get("constant"),
+                        row.get("status"), tenantMenuId, tenantId);
+                updated++;
             }
             platformToTenant.put(platformId, tenantMenuId);
         }
-        return added;
+
+        int disabled = 0;
+        if (full) {
+            java.util.Set<String> platformKeys = new java.util.HashSet<>();
+            platformMenus.forEach(row -> platformKeys.add(menuKey(row)));
+            for (Map.Entry<String, Long> entry : existing.entrySet()) {
+                if (!platformKeys.contains(entry.getKey()) && Boolean.TRUE.equals(managed.get(entry.getValue()))) {
+                    disabled += jdbc.update(
+                            "UPDATE sys_menu SET status = 0 WHERE id = ? AND tenant_id = ? AND status = 1",
+                            entry.getValue(), tenantId);
+                }
+            }
+        }
+        return new MenuSync(added, updated, disabled);
+    }
+
+    private record MenuSync(int added, int updated, int disabled) {
     }
 
     private int syncRoleMenus(Long tenantId) {

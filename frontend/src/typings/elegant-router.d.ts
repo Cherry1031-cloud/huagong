@@ -122,8 +122,6 @@ declare module "@elegant-router/types" {
     "plugin_copy": "/plugin/copy";
     "plugin_editor": "/plugin/editor";
     "plugin_editor_markdown": "/plugin/editor/markdown";
-    "plugin_editor_quill": "/plugin/editor/quill";
-    "plugin_excel": "/plugin/excel";
     "plugin_gantt": "/plugin/gantt";
     "plugin_gantt_dhtmlx": "/plugin/gantt/dhtmlx";
     "plugin_gantt_vtable": "/plugin/gantt/vtable";
@@ -320,8 +318,6 @@ declare module "@elegant-router/types" {
     | "plugin_charts_vchart"
     | "plugin_copy"
     | "plugin_editor_markdown"
-    | "plugin_editor_quill"
-    | "plugin_excel"
     | "plugin_gantt_dhtmlx"
     | "plugin_gantt_vtable"
     | "plugin_icon"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
 import {
   changePassword,
@@ -20,6 +20,7 @@ defineOptions({
 
 const message = useMessage();
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
 
 const loading = ref(true);
@@ -177,9 +178,13 @@ async function copy(text: string) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   load();
-  loadMfa();
+  await loadMfa();
+  if (route.query.mfa === '1' && !mfa.value?.enabled) {
+    message.warning('当前租户要求启用两步验证，请完成绑定');
+    await startSetup();
+  }
 });
 </script>
 
@@ -238,6 +243,9 @@ onMounted(() => {
 
       <NGi span="24">
         <NCard title="两步验证（2FA）" :bordered="false" class="card-wrapper">
+          <NAlert v-if="route.query.mfa === '1' && !mfa?.enabled" type="warning" :bordered="false" class="mb-12px">
+            当前租户强制要求启用两步验证，未完成绑定前无法使用业务功能。
+          </NAlert>
           <NSpin :show="mfaLoading">
             <div class="flex flex-wrap items-center justify-between gap-12px">
               <div>

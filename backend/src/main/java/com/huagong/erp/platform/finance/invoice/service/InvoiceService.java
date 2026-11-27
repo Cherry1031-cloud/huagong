@@ -185,30 +185,50 @@ public class InvoiceService {
      * Both sides are compared in base currency; voided invoices are ignored.
      */
     private void assertContractInvoicingLimit(FinInvoice invoice, Long excludeId) {
-        if (!SALES.equals(invoice.getDirection()) || invoice.getContractId() == null) {
-            return;
-        }
-        SalContract contract = contractMapper.selectById(invoice.getContractId());
-        if (contract == null) {
-            return;
-        }
-        BigDecimal contractBase = contract.getBaseTotalAmount();
-        if (contractBase == null) {
-            BigDecimal rate = contract.getExchangeRate() == null ? ONE : contract.getExchangeRate();
-            contractBase = (contract.getTotalAmount() == null ? ZERO : contract.getTotalAmount()).multiply(rate);
-        }
-        BigDecimal alreadyInvoiced = invoiceMapper.selectList(Wrappers.<FinInvoice>lambdaQuery()
-                        .eq(FinInvoice::getContractId, invoice.getContractId())
-                        .eq(FinInvoice::getDirection, SALES)
-                        .eq(FinInvoice::getStatus, NORMAL)
-                        .ne(excludeId != null, FinInvoice::getId, excludeId))
-                .stream()
-                .map(FinInvoice::getBaseTotalAmount)
-                .filter(Objects::nonNull)
-                .reduce(ZERO, BigDecimal::add);
         BigDecimal newBase = invoice.getBaseTotalAmount() == null ? ZERO : invoice.getBaseTotalAmount();
-        if (alreadyInvoiced.add(newBase).compareTo(contractBase.add(new BigDecimal("0.01"))) > 0) {
-            throw BizException.conflict("累计开票金额超过合同金额，请核对合同或作废旧发票");
+        if (SALES.equals(invoice.getDirection()) && invoice.getContractId() != null) {
+            SalContract contract = contractMapper.selectById(invoice.getContractId());
+            if (contract == null) {
+                return;
+            }
+            BigDecimal contractBase = contract.getBaseTotalAmount();
+            if (contractBase == null) {
+                BigDecimal rate = contract.getExchangeRate() == null ? ONE : contract.getExchangeRate();
+                contractBase = (contract.getTotalAmount() == null ? ZERO : contract.getTotalAmount()).multiply(rate);
+            }
+            BigDecimal alreadyInvoiced = invoiceMapper.selectList(Wrappers.<FinInvoice>lambdaQuery()
+                            .eq(FinInvoice::getContractId, invoice.getContractId())
+                            .eq(FinInvoice::getDirection, SALES)
+                            .eq(FinInvoice::getStatus, NORMAL)
+                            .ne(excludeId != null, FinInvoice::getId, excludeId))
+                    .stream()
+                    .map(FinInvoice::getBaseTotalAmount)
+                    .filter(Objects::nonNull)
+                    .reduce(ZERO, BigDecimal::add);
+            if (alreadyInvoiced.add(newBase).compareTo(contractBase.add(new BigDecimal("0.01"))) > 0) {
+                throw BizException.conflict("累计开票金额超过合同金额，请核对合同或作废旧发票");
+            }
+            return;
+        }
+
+        if (PURCHASE.equals(invoice.getDirection()) && invoice.getPurchaseOrderId() != null) {
+            PurOrder order = orderMapper.selectById(invoice.getPurchaseOrderId());
+            if (order == null) {
+                return;
+            }
+            BigDecimal orderAmount = order.getTotalAmount() == null ? ZERO : order.getTotalAmount();
+            BigDecimal alreadyInvoiced = invoiceMapper.selectList(Wrappers.<FinInvoice>lambdaQuery()
+                            .eq(FinInvoice::getPurchaseOrderId, invoice.getPurchaseOrderId())
+                            .eq(FinInvoice::getDirection, PURCHASE)
+                            .eq(FinInvoice::getStatus, NORMAL)
+                            .ne(excludeId != null, FinInvoice::getId, excludeId))
+                    .stream()
+                    .map(FinInvoice::getBaseTotalAmount)
+                    .filter(Objects::nonNull)
+                    .reduce(ZERO, BigDecimal::add);
+            if (alreadyInvoiced.add(newBase).compareTo(orderAmount.add(new BigDecimal("0.01"))) > 0) {
+                throw BizException.conflict("累计开票金额超过采购订单金额，请核对订单或作废旧发票");
+            }
         }
     }
 

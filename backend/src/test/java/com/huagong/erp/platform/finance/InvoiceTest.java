@@ -2,6 +2,8 @@ package com.huagong.erp.platform.finance;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.huagong.erp.platform.purchase.order.entity.PurOrder;
+import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -34,6 +37,9 @@ class InvoiceTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private PurOrderMapper orderMapper;
 
     private String token;
     private String customerId;
@@ -102,6 +108,38 @@ class InvoiceTest {
         JsonNode purchase = getJson("/api/v1/finance/invoices/" + purchaseId).path("data");
         assertThat(purchase.path("amountExclTax").decimalValue()).isEqualByComparingTo("100");
         assertThat(purchase.path("taxAmount").decimalValue()).isEqualByComparingTo("13");
+    }
+
+    @Test
+    void purchaseInvoiceCannotExceedOrderAmount() throws Exception {
+        PurOrder order = new PurOrder();
+        order.setCode("PO-" + suffix());
+        order.setSupplierId(Long.valueOf(supplierId));
+        order.setOrderDate(LocalDate.now());
+        order.setStatus("EXECUTING");
+        order.setTotalQuantity(new BigDecimal("10"));
+        order.setTotalAmount(new BigDecimal("1000"));
+        orderMapper.insert(order);
+
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE",
+                "invoiceNo", "P-" + suffix(),
+                "partnerId", supplierId,
+                "purchaseOrderId", String.valueOf(order.getId()),
+                "totalAmount", new BigDecimal("800"),
+                "taxRate", new BigDecimal("0.13")));
+
+        mvc.perform(post("/api/v1/finance/invoices")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "direction", "PURCHASE",
+                                "invoiceNo", "P-" + suffix(),
+                                "partnerId", supplierId,
+                                "purchaseOrderId", String.valueOf(order.getId()),
+                                "totalAmount", new BigDecimal("300"),
+                                "taxRate", new BigDecimal("0.13")))))
+                .andExpect(jsonPath("$.code").value("A0409"));
     }
 
     @Test
