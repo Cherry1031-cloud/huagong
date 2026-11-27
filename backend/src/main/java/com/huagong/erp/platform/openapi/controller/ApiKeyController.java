@@ -9,6 +9,7 @@ import com.huagong.erp.platform.openapi.dto.ApiKeyCreatedView;
 import com.huagong.erp.platform.openapi.dto.ApiKeyRequest;
 import com.huagong.erp.platform.openapi.dto.ApiKeyView;
 import com.huagong.erp.platform.openapi.service.ApiKeyService;
+import com.huagong.erp.platform.tenant.service.TenantAccess;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,6 +31,7 @@ public class ApiKeyController {
     @GetMapping
     @RequiresPermission("system:openapi:query")
     public Result<PageResult<ApiKeyView>> page(@Valid PageParam query) {
+        TenantAccess.requirePlatform();
         return Result.success(apiKeyService.page(query));
     }
 
@@ -37,6 +39,7 @@ public class ApiKeyController {
     @AuditLog(module = "api_key", action = "create")
     @RequiresPermission("system:openapi:create")
     public Result<ApiKeyCreatedView> create(@Valid @RequestBody ApiKeyRequest request) {
+        TenantAccess.requirePlatform();
         return Result.success(apiKeyService.create(request));
     }
 
@@ -44,6 +47,7 @@ public class ApiKeyController {
     @AuditLog(module = "api_key", action = "update")
     @RequiresPermission("system:openapi:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody ApiKeyRequest request) {
+        TenantAccess.requirePlatform();
         apiKeyService.update(id, request);
         return Result.success();
     }
@@ -52,6 +56,7 @@ public class ApiKeyController {
     @AuditLog(module = "api_key", action = "delete")
     @RequiresPermission("system:openapi:delete")
     public Result<Void> delete(@PathVariable Long id) {
+        TenantAccess.requirePlatform();
         apiKeyService.delete(id);
         return Result.success();
     }
@@ -60,6 +65,7 @@ public class ApiKeyController {
     @AuditLog(module = "api_key", action = "rotate")
     @RequiresPermission("system:openapi:rotate")
     public Result<ApiKeyCreatedView> rotate(@PathVariable Long id) {
+        TenantAccess.requirePlatform();
         return Result.success(apiKeyService.rotate(id));
     }
 }

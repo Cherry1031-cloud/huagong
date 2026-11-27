@@ -70,6 +70,10 @@ class TenantTest {
         assertThat(routes.toString()).doesNotContain("system_tenant");
         assertThat(routes.toString()).doesNotContain("system_open_api");
 
+        mvc.perform(get("/api/v1/system/api-keys")
+                        .header(AUTH, "Bearer " + tenantToken))
+                .andExpect(jsonPath("$.code").value("A0403"));
+
         String customerName = "租户客户_" + suffix();
         mvc.perform(post("/api/v1/crm/customers")
                         .header(AUTH, "Bearer " + tenantToken)
