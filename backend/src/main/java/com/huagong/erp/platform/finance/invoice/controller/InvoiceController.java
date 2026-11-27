@@ -6,10 +6,12 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceReconExportRow;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.finance.invoice.dto.InvoiceMatchView;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceQuery;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceReconView;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceRequest;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceView;
+import com.huagong.erp.platform.finance.invoice.service.InvoiceMatchService;
 import com.huagong.erp.platform.finance.invoice.service.InvoiceReconciliationService;
 import com.huagong.erp.platform.finance.invoice.service.InvoiceService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,6 +35,7 @@ public class InvoiceController {
 
     private final InvoiceService invoiceService;
     private final InvoiceReconciliationService reconciliationService;
+    private final InvoiceMatchService matchService;
 
     @GetMapping
     @RequiresPermission("fin:invoice:query")
@@ -68,6 +71,27 @@ public class InvoiceController {
         EasyExcel.write(response.getOutputStream(), InvoiceReconExportRow.class)
                 .sheet("发票应收对账")
                 .doWrite(reconciliationService.exportRows(keyword, from, to));
+    }
+
+    @GetMapping("/{id}/matching")
+    @RequiresPermission("fin:invoice:query")
+    public Result<InvoiceMatchView> matching(@PathVariable Long id) {
+        return Result.success(matchService.view(id));
+    }
+
+    @PostMapping("/{id}/matching/auto")
+    @AuditLog(module = "invoice", action = "auto-match")
+    @RequiresPermission("fin:invoice:update")
+    public Result<InvoiceMatchView> autoMatch(@PathVariable Long id) {
+        return Result.success(matchService.autoMatch(id));
+    }
+
+    @DeleteMapping("/{id}/matching")
+    @AuditLog(module = "invoice", action = "clear-match")
+    @RequiresPermission("fin:invoice:update")
+    public Result<Void> clearMatching(@PathVariable Long id) {
+        matchService.clear(id);
+        return Result.success();
     }
 
     @GetMapping("/{id}")

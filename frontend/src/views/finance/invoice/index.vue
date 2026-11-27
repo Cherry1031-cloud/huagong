@@ -4,8 +4,11 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import {
+  autoMatchInvoice,
+  clearInvoiceMatching,
   createInvoice,
   deleteInvoice,
+  fetchInvoiceMatching,
   fetchContractPage,
   fetchCurrencyOptions,
   fetchCustomerPage,
@@ -19,6 +22,8 @@ import type {
   ContractView,
   CurrencyView,
   CustomerView,
+  InvoiceMatchAllocation,
+  InvoiceMatchView,
   InvoicePayload,
   InvoiceView,
   OrderView,
@@ -134,6 +139,9 @@ const columns: DataTableColumns<InvoiceView> = [
                     { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
                     { default: () => '编辑' }
                   )
+                : null,
+              row.status === 'NORMAL' && row.direction === 'SALES'
+                ? h(NButton, { size: 'small', onClick: () => openMatching(row) }, { default: () => '核销' })
                 : null,
               row.status === 'NORMAL'
                 ? h(
@@ -351,6 +359,56 @@ async function remove(row: InvoiceView) {
   await load();
 }
 
+const matchVisible = ref(false);
+const matchLoading = ref(false);
+const matchSaving = ref(false);
+const matchInvoice = ref<InvoiceView | null>(null);
+const matchData = ref<InvoiceMatchView | null>(null);
+
+const matchColumns: DataTableColumns<InvoiceMatchAllocation> = [
+  { title: '收款记录', key: 'receiptId', width: 180 },
+  { title: '收款日期', key: 'receiveDate', width: 140, render: row => row.receiveDate || '-' },
+  { title: '核销金额（本位币）', key: 'baseAmount', width: 160, render: row => money(row.baseAmount) }
+];
+
+async function openMatching(row: InvoiceView) {
+  matchInvoice.value = row;
+  matchVisible.value = true;
+  await loadMatching();
+}
+
+async function loadMatching() {
+  if (!matchInvoice.value) return;
+  matchLoading.value = true;
+  const res = await fetchInvoiceMatching(matchInvoice.value.id);
+  matchLoading.value = false;
+  if (!res.error && res.data) {
+    matchData.value = res.data;
+  }
+}
+
+async function runAutoMatch() {
+  if (!matchInvoice.value) return;
+  matchSaving.value = true;
+  const res = await autoMatchInvoice(matchInvoice.value.id);
+  matchSaving.value = false;
+  if (res.error || !res.data) return;
+  matchData.value = res.data;
+  message.success(`已自动核销 ${money(res.data.matchedAmount)}`);
+  await load();
+}
+
+async function clearMatch() {
+  if (!matchInvoice.value) return;
+  matchSaving.value = true;
+  const res = await clearInvoiceMatching(matchInvoice.value.id);
+  matchSaving.value = false;
+  if (res.error) return;
+  message.success('已清除核销');
+  await loadMatching();
+  await load();
+}
+
 onMounted(async () => {
   await Promise.all([load(), loadOptions()]);
 });
@@ -493,6 +551,32 @@ onMounted(async () => {
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="matchVisible" preset="card" title="发票核销" style="width: 680px">
+      <NSpin :show="matchLoading">
+        <NDescriptions :column="2" label-placement="left" bordered class="mb-16px">
+          <NDescriptionsItem label="发票号码">{{ matchData?.invoiceNo || matchInvoice?.invoiceNo }}</NDescriptionsItem>
+          <NDescriptionsItem label="开票金额">{{ money(matchData?.invoiceAmount) }}</NDescriptionsItem>
+          <NDescriptionsItem label="已核销">{{ money(matchData?.matchedAmount) }}</NDescriptionsItem>
+          <NDescriptionsItem label="未核销">{{ money(matchData?.remainingAmount) }}</NDescriptionsItem>
+        </NDescriptions>
+        <NDataTable
+          :columns="matchColumns"
+          :data="matchData?.allocations || []"
+          :row-key="row => row.receiptId"
+          :pagination="false"
+          size="small"
+        />
+        <p class="mt-12px text-12px text-#999">核销按合同内收款记录从早到晚自动分配，金额统一折算为本位币。</p>
+      </NSpin>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="matchVisible = false">关闭</NButton>
+          <NButton :disabled="matchSaving || !matchData?.matchedAmount" @click="clearMatch">清除核销</NButton>
+          <NButton type="primary" :loading="matchSaving" @click="runAutoMatch">自动核销</NButton>
         </div>
       </template>
     </NModal>

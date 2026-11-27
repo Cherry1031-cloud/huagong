@@ -2329,6 +2329,33 @@ export function voidInvoice(id: string) {
   return request<void>({ url: `/finance/invoices/${id}/void`, method: 'post' });
 }
 
+export interface InvoiceMatchAllocation {
+  receiptId: string;
+  receiveDate: string | null;
+  baseAmount: number;
+}
+
+export interface InvoiceMatchView {
+  invoiceId: string;
+  invoiceNo: string;
+  invoiceAmount: number;
+  matchedAmount: number;
+  remainingAmount: number;
+  allocations: InvoiceMatchAllocation[];
+}
+
+export function fetchInvoiceMatching(id: string) {
+  return request<InvoiceMatchView>({ url: `/finance/invoices/${id}/matching`, method: 'get' });
+}
+
+export function autoMatchInvoice(id: string) {
+  return request<InvoiceMatchView>({ url: `/finance/invoices/${id}/matching/auto`, method: 'post' });
+}
+
+export function clearInvoiceMatching(id: string) {
+  return request<void>({ url: `/finance/invoices/${id}/matching`, method: 'delete' });
+}
+
 export interface InvoiceReconRow {
   contractId: string;
   contractCode: string;
