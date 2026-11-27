@@ -15,6 +15,8 @@ public record TenantView(
         String logoUrl,
         String themeColor,
         String domain,
+        String billingEmail,
+        String billingPhone,
         Boolean autoRenew,
         Boolean requireMfa,
         Integer status,

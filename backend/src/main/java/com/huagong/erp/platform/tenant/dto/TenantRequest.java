@@ -17,6 +17,8 @@ public record TenantRequest(
         @Pattern(regexp = "^#[0-9a-fA-F]{6}$", message = "主题色必须为 #RRGGBB")
         String themeColor,
         @Size(max = 200) String domain,
+        @jakarta.validation.constraints.Email(message = "账单邮箱格式不正确") @Size(max = 128) String billingEmail,
+        @Size(max = 32) String billingPhone,
         Boolean autoRenew,
         Boolean requireMfa,
         Integer status,

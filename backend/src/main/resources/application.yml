@@ -19,6 +19,17 @@ spring:
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -56,6 +67,10 @@ app:
     enabled: ${APPROVAL_ENABLED:true}
   billing:
     daily-cron: "${TENANT_BILLING_CRON:0 30 1 * * ?}"
+    mail-from: ${BILLING_MAIL_FROM:}
+    portal-url: ${BILLING_PORTAL_URL:}
+    sms-webhook: ${SMS_WEBHOOK_URL:}
+    sms-token: ${SMS_WEBHOOK_TOKEN:}
   jwt:
     # Change in production via the JWT_SECRET env var (minimum 32 bytes).
     secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}

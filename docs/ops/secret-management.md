@@ -11,6 +11,8 @@
 | `REDIS_PASSWORD` | Redis 访问密码 | 建议必填；无密码时依赖网络隔离 |
 | `MYSQL_ROOT_PASSWORD` | Compose 中 MySQL root | 仅部署环境使用 |
 | `MYSQL_PASSWORD` | Compose 中应用数据库账号 | 仅部署环境使用 |
+| `SMTP_PASSWORD` | 催缴邮件 SMTP 密码 | 启用邮件时必填 |
+| `SMS_WEBHOOK_TOKEN` | 短信网关 Bearer Token | 启用短信时必填 |
 
 生成方式：
 

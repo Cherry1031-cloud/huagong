@@ -31,6 +31,10 @@ public class SysTenant {
 
     private String domain;
 
+    private String billingEmail;
+
+    private String billingPhone;
+
     private Integer autoRenew;
 
     private Integer requireMfa;

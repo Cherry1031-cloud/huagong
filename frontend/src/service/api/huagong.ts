@@ -3184,6 +3184,8 @@ export interface TenantPayload {
   logoUrl?: string | null;
   themeColor?: string | null;
   domain?: string | null;
+  billingEmail?: string | null;
+  billingPhone?: string | null;
   autoRenew?: boolean;
   requireMfa?: boolean;
   status?: number;
@@ -3202,6 +3204,8 @@ export interface TenantView {
   logoUrl: string | null;
   themeColor: string | null;
   domain: string | null;
+  billingEmail: string | null;
+  billingPhone: string | null;
   autoRenew: boolean;
   requireMfa: boolean;
   status: number;

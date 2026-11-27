@@ -127,6 +127,8 @@ interface Form {
   logoUrl: string;
   themeColor: string;
   domain: string;
+  billingEmail: string;
+  billingPhone: string;
   autoRenew: boolean;
   requireMfa: boolean;
   status: number;
@@ -146,6 +148,8 @@ function emptyForm(): Form {
     logoUrl: '',
     themeColor: '',
     domain: '',
+    billingEmail: '',
+    billingPhone: '',
     autoRenew: false,
     requireMfa: false,
     status: 1,
@@ -197,6 +201,8 @@ function openEdit(row: TenantView) {
     logoUrl: row.logoUrl || '',
     themeColor: row.themeColor || '',
     domain: row.domain || '',
+    billingEmail: row.billingEmail || '',
+    billingPhone: row.billingPhone || '',
     autoRenew: Boolean(row.autoRenew),
     requireMfa: Boolean(row.requireMfa),
     status: row.status,
@@ -222,6 +228,8 @@ async function submit() {
     logoUrl: form.logoUrl || null,
     themeColor: form.themeColor || null,
     domain: form.domain || null,
+    billingEmail: form.billingEmail || null,
+    billingPhone: form.billingPhone || null,
     autoRenew: form.autoRenew,
     requireMfa: form.requireMfa,
     status: form.status,
@@ -538,6 +546,18 @@ onMounted(load);
           <span class="ml-8px text-12px text-#999">租户登录后覆盖主色</span>
         </NFormItem>
         <NFormItem label="独立域名"><NInput v-model:value="form.domain" placeholder="erp.example.com" /></NFormItem>
+        <NGrid :cols="2" :x-gap="12">
+          <NGi>
+            <NFormItem label="账单邮箱">
+              <NInput v-model:value="form.billingEmail" placeholder="finance@example.com" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="账单手机">
+              <NInput v-model:value="form.billingPhone" placeholder="13xxxxxxxxx" />
+            </NFormItem>
+          </NGi>
+        </NGrid>
         <NFormItem label="自动续费">
           <NSwitch v-model:value="form.autoRenew" />
           <span class="ml-8px text-12px text-#999">到期前 14 天自动生成下一期账单</span>

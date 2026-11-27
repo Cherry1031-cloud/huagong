@@ -43,6 +43,7 @@ public class TenantBillingService {
     private final SysTenantBillMapper billMapper;
     private final SysTenantMapper tenantMapper;
     private final NotificationService notificationService;
+    private final DunningNotifier dunningNotifier;
 
     public List<TenantPlanView> plans() {
         TenantAccess.requirePlatform();
@@ -90,6 +91,7 @@ public class TenantBillingService {
                 request.periodStart(), request.periodEnd(), request.remark());
         billMapper.insert(bill);
         notificationService.notifyTenantBill(bill, tenant.getName(), false);
+        dunningNotifier.billDue(tenant, bill, false);
         return bill.getId();
     }
 
@@ -151,6 +153,7 @@ public class TenantBillingService {
             SysTenantBill bill = buildBill(tenant.getId(), plan, seats, start, end, "自动续费");
             billMapper.insert(bill);
             notificationService.notifyTenantBill(bill, tenant.getName(), false);
+            dunningNotifier.billDue(tenant, bill, false);
             created++;
         }
         return created;
@@ -172,8 +175,11 @@ public class TenantBillingService {
             bill.setNotifiedAt(LocalDateTime.now());
             billMapper.updateById(bill);
             SysTenant tenant = tenantMapper.selectById(bill.getTenantId());
-            notificationService.notifyTenantBill(bill,
-                    tenant == null ? "租户" : tenant.getName(), true);
+            String tenantName = tenant == null ? "租户" : tenant.getName();
+            notificationService.notifyTenantBill(bill, tenantName, true);
+            if (tenant != null) {
+                dunningNotifier.billDue(tenant, bill, true);
+            }
         }
         return bills.size();
     }
