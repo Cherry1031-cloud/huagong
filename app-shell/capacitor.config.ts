@@ -5,7 +5,11 @@ const config: CapacitorConfig = {
   appName: '厘果 CRM',
   webDir: 'www',
   server: {
-    androidScheme: 'https'
+    androidScheme: 'https',
+    cleartext: true
+  },
+  android: {
+    allowMixedContent: true
   }
 };
 
