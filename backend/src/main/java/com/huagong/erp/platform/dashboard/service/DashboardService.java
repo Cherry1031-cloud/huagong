@@ -74,7 +74,9 @@ public class DashboardService {
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
         long contractCount = contracts.size();
         BigDecimal contractAmount = contracts.stream()
-                .map(SalContract::getTotalAmount)
+                .map(contract -> contract.getBaseTotalAmount() != null
+                        && contract.getBaseTotalAmount().signum() > 0
+                        ? contract.getBaseTotalAmount() : contract.getTotalAmount())
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -141,8 +143,14 @@ public class DashboardService {
                 continue;
             }
             String month = YearMonth.from(contractDate).toString();
-            BigDecimal amount = contract.getTotalAmount() == null ? BigDecimal.ZERO : contract.getTotalAmount();
-            BigDecimal gross = contract.getGrossProfit() == null ? BigDecimal.ZERO : contract.getGrossProfit();
+            BigDecimal amount = contract.getBaseTotalAmount() != null
+                    && contract.getBaseTotalAmount().signum() > 0
+                    ? contract.getBaseTotalAmount()
+                    : (contract.getTotalAmount() == null ? BigDecimal.ZERO : contract.getTotalAmount());
+            BigDecimal gross = contract.getBaseGrossProfit() != null
+                    && contract.getBaseGrossProfit().signum() > 0
+                    ? contract.getBaseGrossProfit()
+                    : (contract.getGrossProfit() == null ? BigDecimal.ZERO : contract.getGrossProfit());
             if (salesByMonth.containsKey(month)) {
                 salesByMonth.merge(month, amount, BigDecimal::add);
                 grossByMonth.merge(month, gross, BigDecimal::add);

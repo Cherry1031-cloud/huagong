@@ -19,6 +19,7 @@ public record ContractRequest(
         LocalDate startDate,
         LocalDate endDate,
         @Size(max = 10) String currency,
+        @DecimalMin(value = "0.000001", message = "汇率必须大于 0") BigDecimal exchangeRate,
         @DecimalMin(value = "0.0000", message = "税率不能为负")
         @DecimalMax(value = "1.0000", message = "税率不能超过 100%")
         BigDecimal taxRate,

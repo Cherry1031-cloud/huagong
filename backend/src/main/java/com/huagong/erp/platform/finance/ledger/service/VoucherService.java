@@ -160,9 +160,9 @@ public class VoucherService {
             return;
         }
         List<Line> lines = new ArrayList<>();
-        BigDecimal excl = scale(invoice.getAmountExclTax());
-        BigDecimal tax = scale(invoice.getTaxAmount());
-        BigDecimal total = scale(invoice.getTotalAmount());
+        BigDecimal excl = baseOr(invoice.getBaseAmountExclTax(), invoice.getAmountExclTax());
+        BigDecimal tax = baseOr(invoice.getBaseTaxAmount(), invoice.getTaxAmount());
+        BigDecimal total = baseOr(invoice.getBaseTotalAmount(), invoice.getTotalAmount());
         FinAccount ar = accountService.requireByCode(AR);
         FinAccount ap = accountService.requireByCode(AP);
         FinAccount inventory = accountService.requireByCode(INVENTORY);
@@ -403,6 +403,10 @@ public class VoucherService {
 
     private static BigDecimal scale(BigDecimal value) {
         return (value == null ? BigDecimal.ZERO : value).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal baseOr(BigDecimal base, BigDecimal original) {
+        return base != null && base.signum() > 0 ? scale(base) : scale(original);
     }
 
     private static BigDecimal nz(BigDecimal value) {

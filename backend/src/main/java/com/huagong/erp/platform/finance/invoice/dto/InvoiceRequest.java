@@ -12,6 +12,8 @@ import java.time.LocalDate;
 public record InvoiceRequest(
         @NotBlank(message = "发票方向不能为空") String direction,
         @Size(max = 20) String invoiceType,
+        @Size(max = 10) String currency,
+        @DecimalMin(value = "0.000001", message = "汇率必须大于 0") BigDecimal exchangeRate,
         @Size(max = 50) String invoiceCode,
         @NotBlank(message = "发票号码不能为空") @Size(max = 50) String invoiceNo,
         @NotNull(message = "往来单位不能为空") Long partnerId,

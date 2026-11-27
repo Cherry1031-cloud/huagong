@@ -6,6 +6,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.finance.currency.service.CurrencyService;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceQuery;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceRequest;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceView;
@@ -49,6 +50,7 @@ public class InvoiceService {
     private final SalContractMapper contractMapper;
     private final PurOrderMapper orderMapper;
     private final VoucherService voucherService;
+    private final CurrencyService currencyService;
 
     public PageResult<InvoiceView> page(InvoiceQuery query) {
         var wrapper = Wrappers.<FinInvoice>lambdaQuery();
@@ -182,8 +184,20 @@ public class InvoiceService {
         BigDecimal excl = total.divide(ONE.add(rate), 4, RoundingMode.HALF_UP);
         BigDecimal tax = total.subtract(excl);
 
+        String currency = StringUtils.hasText(request.currency())
+                ? request.currency().trim().toUpperCase() : CurrencyService.BASE_CURRENCY;
+        BigDecimal masterRate = currencyService.requireRate(currency);
+        BigDecimal exchangeRate = CurrencyService.BASE_CURRENCY.equals(currency)
+                ? BigDecimal.ONE
+                : (request.exchangeRate() == null ? masterRate : request.exchangeRate());
+        if (exchangeRate.signum() <= 0) {
+            throw BizException.badRequest("汇率必须大于 0");
+        }
+
         invoice.setDirection(request.direction());
         invoice.setInvoiceType(StringUtils.hasText(request.invoiceType()) ? request.invoiceType() : "NORMAL");
+        invoice.setCurrency(currency);
+        invoice.setExchangeRate(exchangeRate);
         invoice.setInvoiceCode(request.invoiceCode());
         invoice.setInvoiceNo(request.invoiceNo().trim());
         invoice.setPartnerId(request.partnerId());
@@ -195,6 +209,9 @@ public class InvoiceService {
         invoice.setTaxRate(rate);
         invoice.setTaxAmount(tax);
         invoice.setTotalAmount(total);
+        invoice.setBaseAmountExclTax(excl.multiply(exchangeRate).setScale(4, RoundingMode.HALF_UP));
+        invoice.setBaseTaxAmount(tax.multiply(exchangeRate).setScale(4, RoundingMode.HALF_UP));
+        invoice.setBaseTotalAmount(total.multiply(exchangeRate).setScale(4, RoundingMode.HALF_UP));
         invoice.setContractId(request.contractId());
         invoice.setPurchaseOrderId(request.purchaseOrderId());
         invoice.setRemark(request.remark());
@@ -223,10 +240,12 @@ public class InvoiceService {
                 : orderMapper.selectBatchIds(orderIds).stream()
                         .collect(Collectors.toMap(PurOrder::getId, PurOrder::getCode));
         return invoices.stream().map(invoice -> new InvoiceView(invoice.getId(), invoice.getDirection(),
-                invoice.getInvoiceType(), invoice.getInvoiceCode(), invoice.getInvoiceNo(),
+                invoice.getInvoiceType(), invoice.getCurrency(), invoice.getExchangeRate(),
+                invoice.getInvoiceCode(), invoice.getInvoiceNo(),
                 invoice.getPartnerId(), invoice.getPartnerName(), invoice.getInvoiceDate(),
                 invoice.getAmountExclTax(), invoice.getTaxRate(), invoice.getTaxAmount(),
-                invoice.getTotalAmount(), invoice.getContractId(),
+                invoice.getTotalAmount(), invoice.getBaseAmountExclTax(), invoice.getBaseTaxAmount(),
+                invoice.getBaseTotalAmount(), invoice.getContractId(),
                 invoice.getContractId() == null ? null : contractCodes.get(invoice.getContractId()),
                 invoice.getPurchaseOrderId(),
                 invoice.getPurchaseOrderId() == null ? null : orderCodes.get(invoice.getPurchaseOrderId()),

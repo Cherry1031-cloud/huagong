@@ -66,8 +66,12 @@ public class CommissionService {
                 || contract.getOwnerId() == null)) {
             return;
         }
-        BigDecimal returnedProfit = confirmedReturnProfit(contract);
-        BigDecimal effectiveProfit = nz(contract.getGrossProfit()).subtract(returnedProfit).max(ZERO);
+        BigDecimal rate0 = contract.getExchangeRate() == null ? BigDecimal.ONE : contract.getExchangeRate();
+        BigDecimal baseGross = nz(contract.getBaseGrossProfit()).signum() > 0
+                ? contract.getBaseGrossProfit() : nz(contract.getGrossProfit());
+        BigDecimal returnedProfit = confirmedReturnProfit(contract).multiply(rate0)
+                .setScale(4, RoundingMode.HALF_UP);
+        BigDecimal effectiveProfit = baseGross.subtract(returnedProfit).max(ZERO);
         FinCommissionRule rule = matchRule(effectiveProfit);
         BigDecimal rate = rule == null
                 ? (existing == null ? null : nz(existing.getRate()))

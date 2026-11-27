@@ -14,13 +14,21 @@ import {
   fetchContract,
   fetchContractPage,
   fetchCustomer,
+  fetchCurrencyOptions,
   fetchCustomerPage,
   fetchPaymentPlans,
   receivePaymentPlan,
   submitContract,
   updateContract
 } from '@/service/api';
-import type { ContractItemView, ContractPayload, ContractView, CustomerView, PaymentPlanView } from '@/service/api';
+import type {
+  ContractItemView,
+  ContractPayload,
+  ContractView,
+  CurrencyView,
+  CustomerView,
+  PaymentPlanView
+} from '@/service/api';
 import DocumentPrint from '@/components/custom/document-print.vue';
 
 defineOptions({
@@ -96,6 +104,13 @@ const columns: DataTableColumns<ContractView> = [
       )
   },
   { title: '合同总额', key: 'totalAmount', width: 130, render: row => money(row.totalAmount) },
+  { title: '币种', key: 'currency', width: 80, render: row => row.currency || 'CNY' },
+  {
+    title: '本位币总额',
+    key: 'baseTotalAmount',
+    width: 130,
+    render: row => money(row.baseTotalAmount || row.totalAmount)
+  },
   { title: '毛利', key: 'grossProfit', width: 120, render: row => money(row.grossProfit) },
   { title: '负责人', key: 'ownerName', width: 110 },
   { title: '签订日期', key: 'signDate', width: 120, render: row => row.signDate || '-' },
@@ -164,6 +179,8 @@ interface ContractForm {
   signDate: number | null;
   startDate: number | null;
   endDate: number | null;
+  currency: string;
+  exchangeRate: number;
   taxRate: number;
   discountAmount: number;
   freightAmount: number;
@@ -199,6 +216,8 @@ function emptyForm(): ContractForm {
     signDate: Date.now(),
     startDate: null,
     endDate: null,
+    currency: 'CNY',
+    exchangeRate: 1,
     taxRate: 0.13,
     discountAmount: 0,
     freightAmount: 0,
@@ -209,6 +228,11 @@ function emptyForm(): ContractForm {
     items: [newItem()]
   };
 }
+
+const currencies = ref<CurrencyView[]>([]);
+const currencyOptions = computed<SelectOption[]>(() =>
+  currencies.value.map(item => ({ label: `${item.code} ${item.name}`, value: item.code }))
+);
 
 const showModal = ref(false);
 const editing = ref(false);
@@ -309,6 +333,8 @@ async function openEdit(row: ContractView) {
     signDate: data.signDate ? dayjs(data.signDate).valueOf() : null,
     startDate: data.startDate ? dayjs(data.startDate).valueOf() : null,
     endDate: data.endDate ? dayjs(data.endDate).valueOf() : null,
+    currency: data.currency || 'CNY',
+    exchangeRate: data.exchangeRate || 1,
     taxRate: data.taxRate,
     discountAmount: data.discountAmount,
     freightAmount: data.freightAmount,
@@ -362,6 +388,8 @@ async function submit() {
     signDate: dateString(form.signDate),
     startDate: dateString(form.startDate),
     endDate: dateString(form.endDate),
+    currency: form.currency,
+    exchangeRate: form.exchangeRate,
     taxRate: form.taxRate,
     discountAmount: form.discountAmount,
     freightAmount: form.freightAmount,
@@ -514,10 +542,14 @@ const planColumns: DataTableColumns<PaymentPlanView> = [
 ];
 
 onMounted(async () => {
-  const { data, error } = await fetchCustomerPage({ current: 1, size: 200 });
-  if (!error && data) {
-    customers.value = data.records.map(item => ({ id: item.id, name: item.name }));
+  const [customerRes, currencyRes] = await Promise.all([
+    fetchCustomerPage({ current: 1, size: 200 }),
+    fetchCurrencyOptions()
+  ]);
+  if (!customerRes.error && customerRes.data) {
+    customers.value = customerRes.data.records.map(item => ({ id: item.id, name: item.name }));
   }
+  if (!currencyRes.error && currencyRes.data) currencies.value = currencyRes.data;
   await load();
 });
 </script>
@@ -593,6 +625,22 @@ onMounted(async () => {
             </NFormItem>
           </NGi>
           <NGi>
+            <NFormItem label="币种">
+              <NSelect v-model:value="form.currency" :options="currencyOptions" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="汇率">
+              <NInputNumber
+                v-model:value="form.exchangeRate"
+                :min="0.000001"
+                :precision="6"
+                class="w-full"
+                :disabled="form.currency === 'CNY'"
+              />
+            </NFormItem>
+          </NGi>
+          <NGi>
             <NFormItem label="税率">
               <NInputNumber v-model:value="form.taxRate" :min="0" :max="1" :step="0.01" class="w-full" />
             </NFormItem>
@@ -657,6 +705,7 @@ onMounted(async () => {
           <span>税额：{{ money(previewTotals.tax) }}</span>
           <span>成本：{{ money(previewTotals.cost) }}</span>
           <span>毛利：{{ money(previewTotals.gross) }}</span>
+          <span>本位币合计：{{ money(Number(previewTotals.totalAmount || 0) * Number(form.exchangeRate || 1)) }}</span>
         </div>
       </NForm>
       <template #footer>
@@ -679,7 +728,13 @@ onMounted(async () => {
               <NDescriptionsItem label="状态">{{ statusLabels[detail.status] || detail.status }}</NDescriptionsItem>
               <NDescriptionsItem label="负责人">{{ detail.ownerName || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="签订日期">{{ detail.signDate || '-' }}</NDescriptionsItem>
-              <NDescriptionsItem label="合同总额">{{ money(detail.totalAmount) }}</NDescriptionsItem>
+              <NDescriptionsItem label="合同总额">
+                {{ detail.currency || 'CNY' }} {{ money(detail.totalAmount) }}
+              </NDescriptionsItem>
+              <NDescriptionsItem label="汇率">{{ Number(detail.exchangeRate || 1).toFixed(6) }}</NDescriptionsItem>
+              <NDescriptionsItem label="本位币总额">
+                {{ money(detail.baseTotalAmount || detail.totalAmount) }}
+              </NDescriptionsItem>
               <NDescriptionsItem label="未税金额">{{ money(detail.amountExclTax) }}</NDescriptionsItem>
               <NDescriptionsItem label="税额">{{ money(detail.taxAmount) }}</NDescriptionsItem>
               <NDescriptionsItem label="成本">{{ money(detail.costAmount) }}</NDescriptionsItem>

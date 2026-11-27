@@ -7,6 +7,7 @@ import {
   createInvoice,
   deleteInvoice,
   fetchContractPage,
+  fetchCurrencyOptions,
   fetchCustomerPage,
   fetchInvoicePage,
   fetchOrderPage,
@@ -14,7 +15,15 @@ import {
   updateInvoice,
   voidInvoice
 } from '@/service/api';
-import type { ContractView, CustomerView, InvoicePayload, InvoiceView, OrderView, Supplier } from '@/service/api';
+import type {
+  ContractView,
+  CurrencyView,
+  CustomerView,
+  InvoicePayload,
+  InvoiceView,
+  OrderView,
+  Supplier
+} from '@/service/api';
 
 defineOptions({
   name: 'FinanceInvoice'
@@ -45,6 +54,10 @@ const customers = ref<CustomerView[]>([]);
 const suppliers = ref<Supplier[]>([]);
 const contracts = ref<ContractView[]>([]);
 const orders = ref<OrderView[]>([]);
+const currencies = ref<CurrencyView[]>([]);
+const currencyOptions = computed<SelectOption[]>(() =>
+  currencies.value.map(item => ({ label: `${item.code} ${item.name}`, value: item.code }))
+);
 
 const partnerOptions = computed<SelectOption[]>(() =>
   form.direction === 'SALES'
@@ -73,12 +86,19 @@ function time(value: string | null | undefined) {
 const columns: DataTableColumns<InvoiceView> = [
   { title: '发票号码', key: 'invoiceNo', width: 160 },
   { title: '发票类型', key: 'invoiceType', width: 110, render: row => typeLabels[row.invoiceType] || row.invoiceType },
+  { title: '币种', key: 'currency', width: 80, render: row => row.currency || 'CNY' },
   { title: '往来单位', key: 'partnerName', minWidth: 180 },
   { title: '开票日期', key: 'invoiceDate', width: 120, render: row => row.invoiceDate || '-' },
   { title: '不含税', key: 'amountExclTax', width: 120, render: row => money(row.amountExclTax) },
   { title: '税率', key: 'taxRate', width: 80, render: row => `${(Number(row.taxRate || 0) * 100).toFixed(1)}%` },
   { title: '税额', key: 'taxAmount', width: 110, render: row => money(row.taxAmount) },
   { title: '价税合计', key: 'totalAmount', width: 130, render: row => money(row.totalAmount) },
+  {
+    title: '本位币合计',
+    key: 'baseTotalAmount',
+    width: 130,
+    render: row => money(row.baseTotalAmount || row.totalAmount)
+  },
   {
     title: '关联单据',
     key: 'source',
@@ -144,6 +164,8 @@ interface InvoiceForm {
   id: string;
   direction: string;
   invoiceType: string;
+  currency: string;
+  exchangeRate: number;
   invoiceCode: string;
   invoiceNo: string;
   partnerId: string | null;
@@ -160,6 +182,8 @@ function emptyForm(): InvoiceForm {
     id: '',
     direction: 'SALES',
     invoiceType: 'SPECIAL',
+    currency: 'CNY',
+    exchangeRate: 1,
     invoiceCode: '',
     invoiceNo: '',
     partnerId: null,
@@ -206,16 +230,18 @@ async function load() {
 }
 
 async function loadOptions() {
-  const [customerRes, supplierRes, contractRes, orderRes] = await Promise.all([
+  const [customerRes, supplierRes, contractRes, orderRes, currencyRes] = await Promise.all([
     fetchCustomerPage({ current: 1, size: 200, status: 1 }),
     fetchSupplierPage({ current: 1, size: 200, status: 1 }),
     fetchContractPage({ current: 1, size: 200 }),
-    fetchOrderPage({ current: 1, size: 200 })
+    fetchOrderPage({ current: 1, size: 200 }),
+    fetchCurrencyOptions()
   ]);
   if (!customerRes.error && customerRes.data) customers.value = customerRes.data.records;
   if (!supplierRes.error && supplierRes.data) suppliers.value = supplierRes.data.records;
   if (!contractRes.error && contractRes.data) contracts.value = contractRes.data.records;
   if (!orderRes.error && orderRes.data) orders.value = orderRes.data.records;
+  if (!currencyRes.error && currencyRes.data) currencies.value = currencyRes.data;
 }
 
 function search() {
@@ -266,6 +292,8 @@ function openEdit(row: InvoiceView) {
     id: row.id,
     direction: row.direction,
     invoiceType: row.invoiceType,
+    currency: row.currency || 'CNY',
+    exchangeRate: row.exchangeRate || 1,
     invoiceCode: row.invoiceCode || '',
     invoiceNo: row.invoiceNo,
     partnerId: row.partnerId,
@@ -288,6 +316,8 @@ async function submit() {
   const payload: InvoicePayload = {
     direction: form.direction,
     invoiceType: form.invoiceType,
+    currency: form.currency,
+    exchangeRate: form.exchangeRate,
     invoiceCode: form.invoiceCode || null,
     invoiceNo: form.invoiceNo,
     partnerId: form.partnerId,
@@ -394,6 +424,22 @@ onMounted(async () => {
             </NFormItem>
           </NGi>
           <NGi>
+            <NFormItem label="币种">
+              <NSelect v-model:value="form.currency" :options="currencyOptions" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="汇率">
+              <NInputNumber
+                v-model:value="form.exchangeRate"
+                class="w-full"
+                :min="0.000001"
+                :precision="6"
+                :disabled="form.currency === 'CNY'"
+              />
+            </NFormItem>
+          </NGi>
+          <NGi>
             <NFormItem label="发票号码" required>
               <NInput v-model:value="form.invoiceNo" />
             </NFormItem>
@@ -440,6 +486,7 @@ onMounted(async () => {
         <div class="flex gap-24px text-13px text-gray-500">
           <span>不含税：{{ money(previewExcl) }}</span>
           <span>税额：{{ money(previewTax) }}</span>
+          <span>本位币合计：{{ money(Number(form.totalAmount || 0) * Number(form.exchangeRate || 1)) }}</span>
         </div>
       </NForm>
       <template #footer>

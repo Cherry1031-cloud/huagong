@@ -604,6 +604,7 @@ export interface ContractView {
   deptId: string | null;
   deptName: string | null;
   currency: string;
+  exchangeRate: number;
   taxRate: number;
   amountExclTax: number;
   taxAmount: number;
@@ -611,8 +612,10 @@ export interface ContractView {
   discountAmount: number;
   freightAmount: number;
   totalAmount: number;
+  baseTotalAmount: number;
   costAmount: number;
   grossProfit: number;
+  baseGrossProfit: number;
   paymentTerms: string | null;
   deliveryAddress: string | null;
   deliveryDate: string | null;
@@ -643,6 +646,7 @@ export interface ContractPayload {
   startDate?: string | null;
   endDate?: string | null;
   currency?: string;
+  exchangeRate?: number | null;
   taxRate?: number;
   discountAmount?: number;
   freightAmount?: number;
@@ -2245,6 +2249,8 @@ export function matchPricePolicy(params: { customerId?: string; productId: strin
 export interface InvoicePayload {
   direction: string;
   invoiceType?: string;
+  currency?: string;
+  exchangeRate?: number | null;
   invoiceCode?: string | null;
   invoiceNo: string;
   partnerId: string;
@@ -2260,6 +2266,8 @@ export interface InvoiceView {
   id: string;
   direction: string;
   invoiceType: string;
+  currency: string;
+  exchangeRate: number;
   invoiceCode: string | null;
   invoiceNo: string;
   partnerId: string;
@@ -2269,6 +2277,9 @@ export interface InvoiceView {
   taxRate: number;
   taxAmount: number;
   totalAmount: number;
+  baseAmountExclTax: number;
+  baseTaxAmount: number;
+  baseTotalAmount: number;
   contractId: string | null;
   contractCode: string | null;
   purchaseOrderId: string | null;
@@ -2766,4 +2777,44 @@ export function deleteWebhook(id: string) {
 
 export function testWebhook(id: string) {
   return request<void>({ url: `/system/webhooks/${id}/test`, method: 'post' });
+}
+
+export interface CurrencyPayload {
+  code: string;
+  name: string;
+  symbol?: string | null;
+  rateToBase: number;
+  status?: number;
+  remark?: string | null;
+}
+
+export interface CurrencyView {
+  id: string;
+  code: string;
+  name: string;
+  symbol: string | null;
+  rateToBase: number;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchCurrencyPage(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<CurrencyView>>({ url: '/finance/currencies', method: 'get', params });
+}
+
+export function fetchCurrencyOptions() {
+  return request<CurrencyView[]>({ url: '/finance/currencies/options', method: 'get' });
+}
+
+export function createCurrency(data: CurrencyPayload) {
+  return request<string>({ url: '/finance/currencies', method: 'post', data });
+}
+
+export function updateCurrency(id: string, data: CurrencyPayload) {
+  return request<void>({ url: `/finance/currencies/${id}`, method: 'put', data });
+}
+
+export function deleteCurrency(id: string) {
+  return request<void>({ url: `/finance/currencies/${id}`, method: 'delete' });
 }

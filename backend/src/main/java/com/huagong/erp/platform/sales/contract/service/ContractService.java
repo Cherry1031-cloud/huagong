@@ -7,6 +7,7 @@ import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.crm.credit.service.CreditService;
+import com.huagong.erp.platform.finance.currency.service.CurrencyService;
 import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
@@ -71,6 +72,7 @@ public class ContractService {
     private final CommissionService commissionService;
     private final ApprovalService approvalService;
     private final CreditService creditService;
+    private final CurrencyService currencyService;
 
     public PageResult<ContractView> page(ContractQuery query) {
         Page<SalContract> page = contractMapper.selectPage(query.toPage(), buildQuery(query));
@@ -277,7 +279,17 @@ public class ContractService {
         contract.setSignDate(request.signDate());
         contract.setStartDate(request.startDate());
         contract.setEndDate(request.endDate());
-        contract.setCurrency(StringUtils.hasText(request.currency()) ? request.currency() : "CNY");
+        String currency = StringUtils.hasText(request.currency())
+                ? request.currency().toUpperCase() : CurrencyService.BASE_CURRENCY;
+        BigDecimal rate = CurrencyService.BASE_CURRENCY.equals(currency)
+                ? BigDecimal.ONE
+                : (request.exchangeRate() == null
+                        ? currencyService.requireRate(currency) : request.exchangeRate());
+        if (rate.signum() <= 0) {
+            throw BizException.badRequest("汇率必须大于 0");
+        }
+        contract.setCurrency(currency);
+        contract.setExchangeRate(rate);
         contract.setTaxRate(nz(request.taxRate()));
         contract.setDiscountAmount(nz(request.discountAmount()));
         contract.setFreightAmount(nz(request.freightAmount()));
@@ -289,8 +301,10 @@ public class ContractService {
         contract.setAmountExclTax(calculated.amountExclTax());
         contract.setTaxAmount(calculated.taxAmount());
         contract.setTotalAmount(calculated.totalAmount());
+        contract.setBaseTotalAmount(calculated.totalAmount().multiply(rate).setScale(4, RoundingMode.HALF_UP));
         contract.setCostAmount(calculated.costAmount());
         contract.setGrossProfit(calculated.grossProfit());
+        contract.setBaseGrossProfit(calculated.grossProfit().multiply(rate).setScale(4, RoundingMode.HALF_UP));
     }
 
     private void saveItems(Long contractId, List<SalContractItem> items) {
@@ -397,6 +411,7 @@ public class ContractService {
                     contract.getDeptId(),
                     contract.getDeptId() == null ? null : deptNames.get(contract.getDeptId()),
                     contract.getCurrency(),
+                    contract.getExchangeRate(),
                     contract.getTaxRate(),
                     contract.getAmountExclTax(),
                     contract.getTaxAmount(),
@@ -404,8 +419,10 @@ public class ContractService {
                     contract.getDiscountAmount(),
                     contract.getFreightAmount(),
                     contract.getTotalAmount(),
+                    contract.getBaseTotalAmount(),
                     contract.getCostAmount(),
                     contract.getGrossProfit(),
+                    contract.getBaseGrossProfit(),
                     contract.getPaymentTerms(),
                     contract.getDeliveryAddress(),
                     contract.getDeliveryDate(),

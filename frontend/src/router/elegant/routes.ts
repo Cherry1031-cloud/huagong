@@ -189,6 +189,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         ]
       },
       {
+        name: 'finance_currencies',
+        path: '/finance/currencies',
+        component: 'view.finance_currencies',
+        meta: {
+          title: 'finance_currencies',
+          i18nKey: 'route.finance_currencies'
+        }
+      },
+      {
         name: 'finance_expense',
         path: '/finance/expense',
         component: 'view.finance_expense',

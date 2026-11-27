@@ -17,6 +17,10 @@ public class FinInvoice extends BaseEntity {
 
     private String invoiceType;
 
+    private String currency;
+
+    private BigDecimal exchangeRate;
+
     private String invoiceCode;
 
     private String invoiceNo;
@@ -34,6 +38,12 @@ public class FinInvoice extends BaseEntity {
     private BigDecimal taxAmount;
 
     private BigDecimal totalAmount;
+
+    private BigDecimal baseAmountExclTax;
+
+    private BigDecimal baseTaxAmount;
+
+    private BigDecimal baseTotalAmount;
 
     private Long contractId;
 

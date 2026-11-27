@@ -165,6 +165,7 @@ public class QuotationService {
                 null,
                 null,
                 quotation.getCurrency(),
+                null,
                 quotation.getTaxRate(),
                 quotation.getDiscountAmount(),
                 quotation.getFreightAmount(),

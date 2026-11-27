@@ -35,6 +35,8 @@ public class SalContract extends BaseEntity {
 
     private String currency;
 
+    private BigDecimal exchangeRate;
+
     private BigDecimal taxRate;
 
     private BigDecimal amountExclTax;
@@ -49,9 +51,13 @@ public class SalContract extends BaseEntity {
 
     private BigDecimal totalAmount;
 
+    private BigDecimal baseTotalAmount;
+
     private BigDecimal costAmount;
 
     private BigDecimal grossProfit;
+
+    private BigDecimal baseGrossProfit;
 
     private String paymentTerms;
 
