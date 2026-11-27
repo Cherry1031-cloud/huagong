@@ -121,4 +121,5 @@ test('tenant admin sees own bills and can open a pay link', async ({ page, reque
   await page.getByRole('button', { name: '去支付' }).click();
   await expect(page.getByRole('heading', { name: '在线支付', exact: true })).toBeVisible();
   await expect(page.getByText(/^PAY\d+/)).toBeVisible();
+  await expect(page.getByRole('link', { name: '打开支付页' })).toBeVisible();
 });

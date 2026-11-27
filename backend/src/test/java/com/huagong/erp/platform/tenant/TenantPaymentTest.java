@@ -80,6 +80,13 @@ class TenantPaymentTest {
         String orderNo = order.path("orderNo").asText();
         assertThat(order.path("payUrl").asText()).contains("orderNo=");
 
+        String repeatResponse = mvc.perform(post("/api/v1/billing/bills/" + billId + "/payment-order")
+                        .header(AUTH, "Bearer " + tenantToken))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(objectMapper.readTree(repeatResponse).path("data").path("orderNo").asText())
+                .isEqualTo(orderNo);
+
         String amount = "199.00";
         String signature = sign(orderNo + "|" + "TRADE-1" + "|" + amount);
         mvc.perform(post("/api/v1/public/payment/callback/mock")

@@ -49,6 +49,7 @@
 - 渠道回调 `POST /api/v1/public/payment/callback/{channel}`，请求头 `X-Payment-Signature` 为
   `HMAC-SHA256(PAYMENT_SECRET, "orderNo|tradeNo|amount")`
 - 回调校验渠道、签名、订单金额；成功后订单与账单置为已支付并顺延租户到期日；重复回调幂等
+- 同一账单 30 分钟内重复发起支付时复用未支付订单，避免生成大量重复订单
 - 真实支付宝/微信等渠道需要按厂商协议实现适配器，目前提供的是通用 HTTP 适配器与 mock 渠道
 
 ## 接口

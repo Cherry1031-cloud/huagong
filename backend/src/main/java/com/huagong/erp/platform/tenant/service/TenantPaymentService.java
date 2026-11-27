@@ -49,6 +49,16 @@ public class TenantPaymentService {
         if (!TenantBillingService.UNPAID.equals(bill.getStatus())) {
             throw BizException.conflict("只有未支付账单可以发起支付");
         }
+        SysTenantPaymentOrder existing = orderMapper.selectOne(
+                Wrappers.<SysTenantPaymentOrder>lambdaQuery()
+                        .eq(SysTenantPaymentOrder::getBillId, billId)
+                        .eq(SysTenantPaymentOrder::getStatus, SysTenantPaymentOrder.STATUS_PENDING)
+                        .ge(SysTenantPaymentOrder::getCreatedAt, LocalDateTime.now().minusMinutes(30))
+                        .orderByDesc(SysTenantPaymentOrder::getId)
+                        .last("limit 1"));
+        if (existing != null) {
+            return view(existing);
+        }
         SysTenant tenant = tenantMapper.selectById(bill.getTenantId());
         PaymentGateway gateway = requireGateway();
 
