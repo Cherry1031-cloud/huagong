@@ -23,6 +23,11 @@ test('invoice reconciliation page renders', async ({ page }) => {
   await expect(page.getByText('发票应收对账', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('合同编号 / 标题 / 客户')).toBeVisible();
   await expect(page.getByText('合同数', { exact: true }).first()).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('发票应收对账');
 });
 
 test('tenant billing modal opens', async ({ page }) => {

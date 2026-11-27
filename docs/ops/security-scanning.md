@@ -40,7 +40,14 @@ docker run --rm -v "$PWD:/repo" aquasec/trivy:latest fs \
   --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed /repo
 ```
 
-已知限制：Trivy 依赖漏洞库更新；未生成 SBOM，也未做运行时镜像扫描。镜像扫描建议在发布流水线中对最终镜像再跑一次 Trivy `image`。
+2026-11-27 本地补充执行：
+
+- `pnpm audit --registry=https://registry.npmjs.org --prod`：修复前 1 critical / 8 high；已清理模板演示用的 `xlsx`、`wangeditor`，升级 `vue-i18n` 11.4.14，并通过 pnpm overrides 固定 `minimist 1.2.8`、`follow-redirects 1.16.2`、`lodash 4.18.1`；复跑后 **0 high / 0 critical**（仅 4 个 low/moderate）。
+- 同时把 `vite-plus`、`typescript-native-bridge` 从 `latest` 固定为当前版本，避免每次安装漂移。
+- Trivy 本地执行因漏洞库 OCI 源在当前网络被拒绝而未能完成；CI 中由 GitHub 托管网络下载 TB 级漏洞库后执行。
+- CI 增加 CycloneDX SBOM 产物上传，以及后端/前端最终镜像的 Trivy image 扫描任务。
+
+已知限制：Trivy 依赖漏洞库更新；SBOM 仅在 CI 产物中，不提交仓库；镜像扫描只覆盖 HIGH/CRITICAL 且有修复版本的漏洞。
 
 ## 3. 端到端测试（Playwright）
 
