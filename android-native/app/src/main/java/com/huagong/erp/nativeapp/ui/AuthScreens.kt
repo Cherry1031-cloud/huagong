@@ -195,7 +195,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                     result.mfaRequired == true && !result.mfaToken.isNullOrBlank() ->
                                         mfaToken = result.mfaToken
                                     !result.token.isNullOrBlank() -> {
-                                        session.setTenantCode(tenantCode)
+                                        session.saveTenantCode(tenantCode)
                                         session.saveLogin(result, userName.trim())
                                     }
                                     else -> error = "登录失败，请重试"
@@ -245,7 +245,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         scope.launch {
                             try {
                                 val result = api.verifyMfa(mfaToken!!, mfaCode)
-                                session.setTenantCode(tenantCode)
+                                session.saveTenantCode(tenantCode)
                                 session.saveLogin(result, userName.trim())
                             } catch (e: Exception) {
                                 error = friendlyError(e)

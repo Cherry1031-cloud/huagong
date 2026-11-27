@@ -48,7 +48,7 @@ class SessionStore(context: Context) {
         prefs.edit().putString(KEY_SERVER, base).apply()
     }
 
-    fun setTenantCode(value: String) {
+    fun saveTenantCode(value: String) {
         tenantCode = value.trim()
         prefs.edit().putString(KEY_TENANT_CODE, tenantCode).apply()
     }
