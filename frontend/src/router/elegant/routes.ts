@@ -178,6 +178,15 @@ export const generatedRoutes: GeneratedRoute[] = [
             }
           },
           {
+            name: 'finance_bank_channels',
+            path: '/finance/bank/channels',
+            component: 'view.finance_bank_channels',
+            meta: {
+              title: 'finance_bank_channels',
+              i18nKey: 'route.finance_bank_channels'
+            }
+          },
+          {
             name: 'finance_bank_recon',
             path: '/finance/bank/recon',
             component: 'view.finance_bank_recon',

@@ -16,6 +16,7 @@ public record BankStatementView(
         BigDecimal amount,
         String counterparty,
         String summary,
+        String externalId,
         String status,
         String matchedType,
         @JsonSerialize(using = ToStringSerializer.class) Long matchedId,

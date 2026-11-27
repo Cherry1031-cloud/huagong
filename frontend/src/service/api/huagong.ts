@@ -2658,6 +2658,7 @@ export interface BankStatementView {
   amount: number;
   counterparty: string | null;
   summary: string | null;
+  externalId: string | null;
   status: string;
   matchedType: string | null;
   matchedId: string | null;
@@ -3065,4 +3066,56 @@ export function saveOpeningBalances(data: {
   entries: { accountId: string; debit: number; credit: number }[];
 }) {
   return request<void>({ url: '/finance/opening-balances', method: 'put', data });
+}
+
+export interface BankChannelPayload {
+  name: string;
+  bankAccountId: string;
+  provider?: string;
+  apiUrl: string;
+  appKey?: string | null;
+  appSecret?: string | null;
+  enabled?: number;
+  remark?: string | null;
+}
+
+export interface BankChannelView {
+  id: string;
+  name: string;
+  bankAccountId: string;
+  bankAccountName: string | null;
+  provider: string;
+  apiUrl: string;
+  appKey: string | null;
+  hasSecret: boolean;
+  enabled: number;
+  lastSyncAt: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface BankSyncResult {
+  imported: number;
+  skipped: number;
+  message: string;
+}
+
+export function fetchBankChannelPage(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<BankChannelView>>({ url: '/finance/bank-channels', method: 'get', params });
+}
+
+export function createBankChannel(data: BankChannelPayload) {
+  return request<string>({ url: '/finance/bank-channels', method: 'post', data });
+}
+
+export function updateBankChannel(id: string, data: BankChannelPayload) {
+  return request<void>({ url: `/finance/bank-channels/${id}`, method: 'put', data });
+}
+
+export function deleteBankChannel(id: string) {
+  return request<void>({ url: `/finance/bank-channels/${id}`, method: 'delete' });
+}
+
+export function syncBankChannel(id: string) {
+  return request<BankSyncResult>({ url: `/finance/bank-channels/${id}/sync`, method: 'post' });
 }

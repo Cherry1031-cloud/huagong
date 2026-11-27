@@ -317,6 +317,7 @@ const local: App.I18n.Schema = {
     finance_einvoices: 'E-Invoices',
     finance_reports: 'Financial Reports',
     finance_opening_balances: 'Opening Balances',
+    finance_bank_channels: 'Bank Direct',
     finance_opening: 'Opening',
     finance_trial: 'General Ledger',
     purchase: 'Purchase',

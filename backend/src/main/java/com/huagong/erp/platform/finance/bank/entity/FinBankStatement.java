@@ -26,6 +26,8 @@ public class FinBankStatement extends BaseEntity {
 
     private String summary;
 
+    private String externalId;
+
     private String status;
 
     private String matchedType;

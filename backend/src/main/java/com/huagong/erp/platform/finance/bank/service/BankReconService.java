@@ -365,7 +365,8 @@ public class BankReconService {
         return new BankStatementView(statement.getId(), statement.getBankAccountId(),
                 accountNames.get(statement.getBankAccountId()), statement.getTransactionDate(),
                 statement.getDirection(), statement.getAmount(), statement.getCounterparty(),
-                statement.getSummary(), statement.getStatus(), statement.getMatchedType(),
+                statement.getSummary(), statement.getExternalId(), statement.getStatus(),
+                statement.getMatchedType(),
                 statement.getMatchedId(), statement.getMatchedNo(), statement.getMatchedAt(),
                 statement.getRemark(), statement.getCreatedAt());
     }
