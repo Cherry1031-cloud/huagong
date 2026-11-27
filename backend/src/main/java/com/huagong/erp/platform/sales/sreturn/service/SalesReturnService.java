@@ -6,6 +6,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
@@ -71,6 +72,7 @@ public class SalesReturnService {
     private final StockLedgerService ledgerService;
     private final PeriodService periodService;
     private final CommissionService commissionService;
+    private final LedgerPostingService ledgerPostingService;
 
     public PageResult<SalesReturnView> page(SalesReturnQuery query) {
         var wrapper = Wrappers.<SalReturn>lambdaQuery();
@@ -193,6 +195,7 @@ public class SalesReturnService {
         if (contract != null) {
             commissionService.refreshForContract(contract);
         }
+        ledgerPostingService.postSalesReturn(doc, items, contract);
     }
 
     private void validateQuantities(SalContract contract, List<SalReturnItem> items) {

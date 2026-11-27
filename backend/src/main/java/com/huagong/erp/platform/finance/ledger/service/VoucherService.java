@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.finance.invoice.entity.FinInvoice;
+import com.huagong.erp.platform.finance.ledger.dto.SystemVoucherLine;
 import com.huagong.erp.platform.finance.ledger.dto.VoucherEntryRequest;
 import com.huagong.erp.platform.finance.ledger.dto.VoucherEntryView;
 import com.huagong.erp.platform.finance.ledger.dto.VoucherQuery;
@@ -210,6 +211,31 @@ public class VoucherService {
                 .toList();
         createPosted(lines, original.getVoucherDate(), SOURCE_INVOICE_VOID, invoice.getId(),
                 invoice.getInvoiceNo(), "发票作废红冲");
+    }
+
+    /**
+     * 业务自动凭证：按科目编码生成并过账；同一来源只生成一次。
+     */
+    @Transactional
+    public Long postSystemVoucher(LocalDate date, String sourceType, Long sourceId, String sourceNo,
+                                  String remark, List<SystemVoucherLine> lines) {
+        if (existsFor(sourceType, sourceId)) {
+            return null;
+        }
+        List<Line> entries = new ArrayList<>();
+        for (SystemVoucherLine line : lines) {
+            BigDecimal debit = scale(line.debit());
+            BigDecimal credit = scale(line.credit());
+            if (debit.signum() == 0 && credit.signum() == 0) {
+                continue;
+            }
+            entries.add(new Line(accountService.requireByCode(line.accountCode()),
+                    line.summary(), debit, credit));
+        }
+        if (entries.isEmpty()) {
+            return null;
+        }
+        return createPosted(entries, date, sourceType, sourceId, sourceNo, remark);
     }
 
     /**

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.stock.service.StockLedgerService;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
@@ -52,6 +53,7 @@ public class DeliveryService {
     private final InvWarehouseMapper warehouseMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
 
     public PageResult<DeliveryView> page(DeliveryQuery query) {
@@ -166,6 +168,7 @@ public class DeliveryService {
         delivery.setTotalCost(totalCost);
         delivery.setStatus(CONFIRMED);
         deliveryMapper.updateById(delivery);
+        ledgerPostingService.postSalesDelivery(delivery);
     }
 
     private Built buildItems(DeliveryRequest request) {

@@ -3,13 +3,16 @@ package com.huagong.erp.platform.sales.payment.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.auth.security.DataScopeService;
+import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.sales.payment.dto.PaymentPlanRequest;
 import com.huagong.erp.platform.sales.payment.dto.PaymentPlanView;
 import com.huagong.erp.platform.sales.payment.dto.ReceiveRequest;
 import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
+import com.huagong.erp.platform.sales.payment.entity.SalReceiptRecord;
 import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
+import com.huagong.erp.platform.sales.payment.mapper.SalReceiptRecordMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +37,8 @@ public class PaymentPlanService {
 
     private final SalPaymentPlanMapper planMapper;
     private final SalContractMapper contractMapper;
+    private final SalReceiptRecordMapper receiptRecordMapper;
+    private final LedgerPostingService ledgerPostingService;
     private final DataScopeService dataScopeService;
 
     public List<PaymentPlanView> listByContract(Long contractId) {
@@ -110,6 +115,16 @@ public class PaymentPlanService {
             plan.setRemark(request.remark());
         }
         planMapper.updateById(plan);
+
+        SalReceiptRecord receipt = new SalReceiptRecord();
+        receipt.setPlanId(plan.getId());
+        receipt.setContractId(plan.getContractId());
+        receipt.setCustomerId(plan.getCustomerId());
+        receipt.setAmount(request.amount());
+        receipt.setReceiveDate(LocalDate.now());
+        receipt.setRemark(request.remark());
+        receiptRecordMapper.insert(receipt);
+        ledgerPostingService.postSalesReceipt(receipt);
     }
 
     @Transactional

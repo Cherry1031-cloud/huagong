@@ -6,6 +6,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.finance.payable.entity.FinPayable;
 import com.huagong.erp.platform.finance.payable.mapper.FinPayableMapper;
+import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
@@ -54,6 +55,7 @@ public class PurReturnService {
     private final FinPayableMapper payableMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
 
     public PageResult<ReturnView> page(ReturnQuery query) {
@@ -138,13 +140,16 @@ public class PurReturnService {
         if (items.isEmpty()) {
             throw BizException.conflict("退货单没有明细");
         }
+        BigDecimal totalCost = ZERO;
         for (PurReturnItem item : items) {
-            ledgerService.decrease(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "PURCHASE_RETURN", doc.getId(), doc.getCode());
+            BigDecimal unitCost = ledgerService.decrease(item.getProductId(), doc.getWarehouseId(),
+                    item.getQuantity(), item.getUnitPrice(), "PURCHASE_RETURN", doc.getId(), doc.getCode());
+            totalCost = totalCost.add(unitCost.multiply(item.getQuantity()));
         }
         adjustPayable(doc);
         doc.setStatus(CONFIRMED);
         returnMapper.updateById(doc);
+        ledgerPostingService.postPurchaseReturn(doc, totalCost);
     }
 
     private void adjustPayable(PurReturn doc) {

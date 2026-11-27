@@ -1,0 +1,141 @@
+package com.huagong.erp.platform.finance.ledger.service;
+
+import com.huagong.erp.platform.finance.expense.entity.FinExpense;
+import com.huagong.erp.platform.finance.ledger.dto.SystemVoucherLine;
+import com.huagong.erp.platform.finance.payable.entity.FinPayable;
+import com.huagong.erp.platform.finance.payable.entity.FinPaymentRecord;
+import com.huagong.erp.platform.purchase.preturn.entity.PurReturn;
+import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.delivery.entity.SalDelivery;
+import com.huagong.erp.platform.sales.payment.entity.SalReceiptRecord;
+import com.huagong.erp.platform.sales.sreturn.entity.SalReturn;
+import com.huagong.erp.platform.sales.sreturn.entity.SalReturnItem;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 业务单据自动记账。所有金额均按本位币入账。
+ */
+@Service
+@RequiredArgsConstructor
+public class LedgerPostingService {
+
+    private static final String BANK = "1002";
+    private static final String AR = "1122";
+    private static final String AP = "2202";
+    private static final String TAX = "2221";
+    private static final String INVENTORY = "1405";
+    private static final String REVENUE = "6001";
+    private static final String COST = "6401";
+    private static final String MANAGEMENT_EXPENSE = "6602";
+    private static final BigDecimal ZERO = BigDecimal.ZERO;
+
+    private final VoucherService voucherService;
+
+    public void postSalesReceipt(SalReceiptRecord record) {
+        BigDecimal amount = nz(record.getAmount());
+        if (amount.signum() <= 0) {
+            return;
+        }
+        voucherService.postSystemVoucher(date(record.getReceiveDate()), "SALES_RECEIPT", record.getId(),
+                "收款 " + record.getPlanId(), "销售收款",
+                List.of(new SystemVoucherLine(BANK, "销售收款", amount, ZERO),
+                        new SystemVoucherLine(AR, "销售收款", ZERO, amount)));
+    }
+
+    public void postPurchasePayment(FinPaymentRecord record, FinPayable payable) {
+        BigDecimal amount = nz(record.getAmount());
+        if (amount.signum() <= 0) {
+            return;
+        }
+        voucherService.postSystemVoucher(date(record.getPayDate()), "PURCHASE_PAYMENT", record.getId(),
+                payable.getOrderCode(), "采购付款",
+                List.of(new SystemVoucherLine(AP, "采购付款", amount, ZERO),
+                        new SystemVoucherLine(BANK, "采购付款", ZERO, amount)));
+    }
+
+    public void postExpensePayment(FinExpense expense) {
+        BigDecimal amount = nz(expense.getTotalAmount());
+        if (amount.signum() <= 0) {
+            return;
+        }
+        LocalDate date = expense.getPaidAt() == null
+                ? LocalDate.now() : expense.getPaidAt().toLocalDate();
+        voucherService.postSystemVoucher(date, "EXPENSE_PAYMENT", expense.getId(), expense.getCode(),
+                "费用报销付款",
+                List.of(new SystemVoucherLine(MANAGEMENT_EXPENSE, expense.getTitle(), amount, ZERO),
+                        new SystemVoucherLine(BANK, expense.getTitle(), ZERO, amount)));
+    }
+
+    public void postSalesDelivery(SalDelivery delivery) {
+        BigDecimal cost = nz(delivery.getTotalCost());
+        if (cost.signum() <= 0) {
+            return;
+        }
+        voucherService.postSystemVoucher(date(delivery.getDeliveryDate()), "SALES_DELIVERY",
+                delivery.getId(), delivery.getCode(), "销售出库成本",
+                List.of(new SystemVoucherLine(COST, "销售出库成本", cost, ZERO),
+                        new SystemVoucherLine(INVENTORY, "销售出库成本", ZERO, cost)));
+    }
+
+    public void postSalesReturn(SalReturn doc, List<SalReturnItem> items, SalContract contract) {
+        BigDecimal total = nz(doc.getTotalAmount());
+        BigDecimal cost = items.stream()
+                .map(item -> nz(item.getCostPrice()).multiply(nz(item.getQuantity())))
+                .reduce(ZERO, BigDecimal::add)
+                .setScale(4, RoundingMode.HALF_UP);
+        List<SystemVoucherLine> lines = new ArrayList<>();
+        if (contract != null && total.signum() > 0) {
+            BigDecimal taxRate = nz(contract.getTaxRate());
+            BigDecimal excl = total.divide(BigDecimal.ONE.add(taxRate), 4, RoundingMode.HALF_UP);
+            BigDecimal tax = total.subtract(excl);
+            lines.add(new SystemVoucherLine(REVENUE, "销售退货冲减收入", excl, ZERO));
+            if (tax.signum() > 0) {
+                lines.add(new SystemVoucherLine(TAX, "销售退货冲减销项税", tax, ZERO));
+            }
+            lines.add(new SystemVoucherLine(AR, "销售退货冲减应收", ZERO, total));
+        }
+        if (cost.signum() > 0) {
+            lines.add(new SystemVoucherLine(INVENTORY, "销售退货入库", cost, ZERO));
+            lines.add(new SystemVoucherLine(COST, "销售退货冲减成本", ZERO, cost));
+        }
+        voucherService.postSystemVoucher(date(doc.getReturnDate()), "SALES_RETURN", doc.getId(),
+                doc.getCode(), "销售退货", lines);
+    }
+
+    public void postPurchaseReturn(PurReturn doc, BigDecimal cost) {
+        if (doc.getPurchaseOrderId() == null) {
+            return;
+        }
+        BigDecimal amount = nz(doc.getTotalAmount());
+        BigDecimal inventoryCost = nz(cost);
+        if (amount.signum() <= 0 && inventoryCost.signum() <= 0) {
+            return;
+        }
+        List<SystemVoucherLine> lines = new ArrayList<>();
+        lines.add(new SystemVoucherLine(AP, "采购退货冲减应付", amount, ZERO));
+        lines.add(new SystemVoucherLine(INVENTORY, "采购退货出库", ZERO, inventoryCost));
+        BigDecimal diff = amount.subtract(inventoryCost);
+        if (diff.signum() > 0) {
+            lines.add(new SystemVoucherLine(COST, "采购退货成本差异", ZERO, diff));
+        } else if (diff.signum() < 0) {
+            lines.add(new SystemVoucherLine(COST, "采购退货成本差异", diff.abs(), ZERO));
+        }
+        voucherService.postSystemVoucher(date(doc.getReturnDate()), "PURCHASE_RETURN", doc.getId(),
+                doc.getCode(), "采购退货", lines);
+    }
+
+    private LocalDate date(LocalDate date) {
+        return date == null ? LocalDate.now() : date;
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? ZERO : value;
+    }
+}

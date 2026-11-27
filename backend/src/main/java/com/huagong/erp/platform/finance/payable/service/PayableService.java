@@ -13,6 +13,7 @@ import com.huagong.erp.platform.finance.payable.dto.PayableQuery;
 import com.huagong.erp.platform.finance.payable.dto.PayableView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRecordView;
 import com.huagong.erp.platform.finance.payable.dto.PaymentRequest;
+import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.finance.payable.entity.FinPayable;
 import com.huagong.erp.platform.finance.payable.entity.FinPaymentRecord;
 import com.huagong.erp.platform.finance.payable.mapper.FinPayableMapper;
@@ -49,6 +50,7 @@ public class PayableService {
     private final FinPaymentRecordMapper recordMapper;
     private final PurSupplierMapper supplierMapper;
     private final ApprovalService approvalService;
+    private final LedgerPostingService ledgerPostingService;
     private final ObjectMapper objectMapper;
 
     @Transactional
@@ -191,6 +193,7 @@ public class PayableService {
         payable.setPaidAmount(newPaid);
         payable.setStatus(newPaid.compareTo(total) >= 0 ? PAID : PARTIAL);
         payableMapper.updateById(payable);
+        ledgerPostingService.postPurchasePayment(record, payable);
     }
 
     private FinPayable require(Long id) {

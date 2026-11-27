@@ -18,6 +18,7 @@ import com.huagong.erp.platform.finance.expense.entity.FinExpense;
 import com.huagong.erp.platform.finance.expense.entity.FinExpenseItem;
 import com.huagong.erp.platform.finance.expense.mapper.FinExpenseItemMapper;
 import com.huagong.erp.platform.finance.expense.mapper.FinExpenseMapper;
+import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
@@ -55,6 +56,7 @@ public class ExpenseService {
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final ApprovalService approvalService;
+    private final LedgerPostingService ledgerPostingService;
     private final SysUserMapper userMapper;
 
     public PageResult<ExpenseView> page(ExpenseQuery query) {
@@ -177,6 +179,7 @@ public class ExpenseService {
         expense.setStatus(PAID);
         expense.setPaidAt(LocalDateTime.now());
         expenseMapper.updateById(expense);
+        ledgerPostingService.postExpensePayment(expense);
     }
 
     private Built buildItems(ExpenseRequest request) {
