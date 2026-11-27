@@ -1,5 +1,6 @@
 package com.huagong.erp.platform.route.service;
 
+import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.menu.entity.SysMenu;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
@@ -49,8 +50,10 @@ public class RouteService {
         List<SysMenu> menus = superAdmin
                 ? menuMapper.selectAllEnabled()
                 : menuMapper.selectByUserId(user.id());
+        boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
         return menus.stream()
                 .filter(menu -> !BUTTON.equals(menu.getType()))
+                .filter(menu -> platform || !Integer.valueOf(1).equals(menu.getPlatformOnly()))
                 .collect(Collectors.toList());
     }
 

@@ -37,4 +37,6 @@ public class SysMenu extends BaseEntity {
     private Integer constant;
 
     private Integer status;
+
+    private Integer platformOnly;
 }

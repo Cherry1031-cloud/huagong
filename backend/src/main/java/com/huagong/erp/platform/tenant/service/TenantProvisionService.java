@@ -75,9 +75,15 @@ public class TenantProvisionService {
                 "SELECT * FROM sys_menu WHERE tenant_id = 1 ORDER BY id");
         Map<Long, Long> idMap = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
+            if (isPlatformOnly(row)) {
+                continue;
+            }
             idMap.put(((Number) row.get("id")).longValue(), IdWorker.getId());
         }
         for (Map<String, Object> row : rows) {
+            if (isPlatformOnly(row)) {
+                continue;
+            }
             Long oldId = ((Number) row.get("id")).longValue();
             Long parent = ((Number) row.get("parent_id")).longValue();
             jdbc.update("INSERT INTO sys_menu (id, tenant_id, parent_id, route_name, title, type, path, "
@@ -224,6 +230,11 @@ public class TenantProvisionService {
             jdbc.update("INSERT INTO sys_user_role (tenant_id, user_id, role_id) VALUES (?,?,?)",
                     tenantId, userId, superRole);
         }
+    }
+
+    private static boolean isPlatformOnly(Map<String, Object> row) {
+        Object value = row.get("platform_only");
+        return value instanceof Number number && number.intValue() == 1;
     }
 
     private boolean isSuperRole(Long oldRoleId) {

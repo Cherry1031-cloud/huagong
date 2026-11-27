@@ -67,6 +67,7 @@ class TenantTest {
         JsonNode routes = getJson("/api/v1/route/getUserRoutes", tenantToken).path("data");
         assertThat(routes.path("routes").isArray()).isTrue();
         assertThat(routes.path("routes").size()).isGreaterThan(0);
+        assertThat(routes.toString()).doesNotContain("system_tenant");
 
         String customerName = "租户客户_" + suffix();
         mvc.perform(post("/api/v1/crm/customers")

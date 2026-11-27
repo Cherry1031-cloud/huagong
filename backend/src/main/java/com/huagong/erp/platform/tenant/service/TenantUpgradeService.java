@@ -85,6 +85,9 @@ public class TenantUpgradeService {
         int added = 0;
         int updated = 0;
         for (Map<String, Object> row : platformMenus) {
+            if (Integer.valueOf(1).equals(((Number) row.get("platform_only")).intValue())) {
+                continue;
+            }
             Long platformId = ((Number) row.get("id")).longValue();
             String key = menuKey(row);
             Long tenantMenuId = existing.get(key);
