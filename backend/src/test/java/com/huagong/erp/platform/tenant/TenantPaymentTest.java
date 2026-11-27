@@ -61,6 +61,10 @@ class TenantPaymentTest {
                 "plan", "STANDARD",
                 "seats", 50), platformToken);
 
+        mvc.perform(post("/api/v1/billing/bills/" + billId + "/payment-order")
+                        .header(AUTH, "Bearer " + platformToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+
         String tenantToken = login(code, "admin", "Admin@123");
         String orderResponse = mvc.perform(post("/api/v1/billing/bills/" + billId + "/payment-order")
                         .header(AUTH, "Bearer " + tenantToken))

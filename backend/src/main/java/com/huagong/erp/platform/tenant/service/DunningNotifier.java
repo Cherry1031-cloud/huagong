@@ -1,7 +1,11 @@
 package com.huagong.erp.platform.tenant.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageParam;
+import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.tenant.dto.DunningMessageView;
 import com.huagong.erp.platform.tenant.entity.SysDunningMessage;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.entity.SysTenantBill;
@@ -109,6 +113,38 @@ public class DunningNotifier {
         return sent;
     }
 
+    public PageResult<DunningMessageView> page(Long tenantId, Long billId, PageParam query) {
+        TenantAccess.requirePlatform();
+        Page<SysDunningMessage> page = messageMapper.selectPage(query.toPage(),
+                Wrappers.<SysDunningMessage>lambdaQuery()
+                        .eq(SysDunningMessage::getTenantId, tenantId)
+                        .eq(billId != null, SysDunningMessage::getBillId, billId)
+                        .orderByDesc(SysDunningMessage::getId));
+        return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * Puts a failed or dead message back into the outbox for immediate delivery.
+     */
+    @Transactional
+    public void retry(Long messageId) {
+        TenantAccess.requirePlatform();
+        SysDunningMessage message = messageMapper.selectById(messageId);
+        if (message == null) {
+            throw BizException.notFound("催缴消息不存在");
+        }
+        if (SysDunningMessage.STATUS_SENT.equals(message.getStatus())) {
+            throw BizException.conflict("消息已发送，无需重试");
+        }
+        message.setStatus(SysDunningMessage.STATUS_PENDING);
+        message.setAttempts(0);
+        message.setLastError(null);
+        message.setNextAttemptAt(LocalDateTime.now());
+        message.setDeliveryStatus(SysDunningMessage.DELIVERY_PENDING);
+        messageMapper.updateById(message);
+    }
+
     @Transactional
     public void recordReceipt(String providerMessageId, String deliveryStatus, LocalDateTime deliveredAt) {
         if (!StringUtils.hasText(providerMessageId)) {
@@ -141,6 +177,13 @@ public class DunningNotifier {
         message.setDeliveryStatus(SysDunningMessage.DELIVERY_PENDING);
         message.setNextAttemptAt(LocalDateTime.now());
         messageMapper.insert(message);
+    }
+
+    private DunningMessageView toView(SysDunningMessage message) {
+        return new DunningMessageView(message.getId(), message.getBillId(), message.getChannel(),
+                message.getRecipient(), message.getStatus(), message.getAttempts(),
+                message.getDeliveryStatus(), message.getLastError(), message.getNextAttemptAt(),
+                message.getSentAt(), message.getCreatedAt());
     }
 
     String html(SysTenant tenant, SysTenantBill bill, boolean overdue) {

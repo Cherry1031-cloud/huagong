@@ -39,7 +39,11 @@ public class TenantPaymentService {
             throw new BizException(ErrorCode.FORBIDDEN, "只有租户管理员可以发起在线支付");
         }
         SysTenantBill bill = billMapper.selectById(billId);
-        if (bill == null || !bill.getTenantId().equals(TenantContext.getOrDefault())) {
+        if (bill == null) {
+            throw BizException.notFound("账单不存在");
+        }
+        boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
+        if (!platform && !bill.getTenantId().equals(TenantContext.getOrDefault())) {
             throw BizException.notFound("账单不存在");
         }
         if (!TenantBillingService.UNPAID.equals(bill.getStatus())) {

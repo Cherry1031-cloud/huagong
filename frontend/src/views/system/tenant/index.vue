@@ -6,10 +6,13 @@ import dayjs from 'dayjs';
 import {
   createTenant,
   createTenantBill,
+  createTenantPaymentOrder,
   fetchTenantBills,
+  fetchTenantDunning,
   fetchTenantPage,
   fetchTenantPlans,
   payTenantBill,
+  retryTenantDunning,
   syncAllTenants,
   syncAllTenantsFull,
   syncTenant,
@@ -17,7 +20,14 @@ import {
   updateTenant,
   voidTenantBill
 } from '@/service/api';
-import type { TenantBill, TenantPayload, TenantPlan, TenantView } from '@/service/api';
+import type {
+  DunningMessage,
+  TenantBill,
+  TenantPayload,
+  TenantPaymentOrder,
+  TenantPlan,
+  TenantView
+} from '@/service/api';
 
 defineOptions({
   name: 'SystemTenant'
@@ -310,6 +320,101 @@ const billForm = reactive({
 });
 
 const billStatusLabels: Record<string, string> = { UNPAID: '未支付', PAID: '已支付', VOID: '已作废' };
+
+const paymentOrder = ref<TenantPaymentOrder | null>(null);
+const payVisible = ref(false);
+const payLoading = ref(false);
+
+async function createPayLink(row: TenantBill) {
+  payLoading.value = true;
+  const res = await createTenantPaymentOrder(row.id);
+  payLoading.value = false;
+  if (res.error || !res.data) return;
+  paymentOrder.value = res.data;
+  payVisible.value = true;
+}
+
+const dunning = ref<DunningMessage[]>([]);
+const dunningLoading = ref(false);
+const dunningTotal = ref(0);
+const dunningQuery = reactive({ current: 1, size: 5 });
+
+const dunningStatusLabels: Record<string, string> = { PENDING: '待发送', SENT: '已发送', DEAD: '已终止' };
+const dunningStatusTypes: Record<string, 'warning' | 'success' | 'error'> = {
+  PENDING: 'warning',
+  SENT: 'success',
+  DEAD: 'error'
+};
+const deliveryLabels: Record<string, string> = { PENDING: '待回执', DELIVERED: '已送达', FAILED: '失败' };
+
+const dunningColumns: DataTableColumns<DunningMessage> = [
+  {
+    title: '渠道',
+    key: 'channel',
+    width: 80,
+    render: row => (row.channel === 'EMAIL' ? '邮件' : '短信')
+  },
+  { title: '接收人', key: 'recipient', width: 190, ellipsis: { tooltip: true } },
+  {
+    title: '状态',
+    key: 'status',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: dunningStatusTypes[row.status] || 'default' },
+        { default: () => dunningStatusLabels[row.status] || row.status }
+      )
+  },
+  {
+    title: '投递',
+    key: 'deliveryStatus',
+    width: 90,
+    render: row => deliveryLabels[row.deliveryStatus] || row.deliveryStatus || '-'
+  },
+  { title: '尝试', key: 'attempts', width: 60, align: 'center' },
+  {
+    title: '最近错误',
+    key: 'lastError',
+    minWidth: 160,
+    ellipsis: { tooltip: true },
+    render: row => row.lastError || '-'
+  },
+  { title: '发送时间', key: 'sentAt', width: 150, render: row => time(row.sentAt) },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 80,
+    render: row =>
+      row.status === 'SENT'
+        ? '-'
+        : h(NButton, { size: 'small', onClick: () => retryDunningMessage(row) }, { default: () => '重试' })
+  }
+];
+
+async function loadDunning() {
+  if (!billTenant.value) {
+    return;
+  }
+  dunningLoading.value = true;
+  const res = await fetchTenantDunning(billTenant.value.id, {
+    current: dunningQuery.current,
+    size: dunningQuery.size
+  });
+  dunningLoading.value = false;
+  if (!res.error && res.data) {
+    dunning.value = res.data.records;
+    dunningTotal.value = res.data.total;
+  }
+}
+
+async function retryDunningMessage(row: DunningMessage) {
+  const res = await retryTenantDunning(row.id);
+  if (!res.error) {
+    message.success('已重新入队，稍后自动发送');
+    await loadDunning();
+  }
+}
 const billStatusTypes: Record<string, 'warning' | 'success' | 'default' | 'error'> = {
   UNPAID: 'warning',
   PAID: 'success',
@@ -318,6 +423,15 @@ const billStatusTypes: Record<string, 'warning' | 'success' | 'default' | 'error
 
 function money(value: number | null | undefined) {
   return Number(value || 0).toFixed(2);
+}
+
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    message.success('已复制');
+  } catch {
+    message.error('复制失败，请手动复制');
+  }
 }
 
 const billColumns: DataTableColumns<TenantBill> = [
@@ -356,6 +470,7 @@ const billColumns: DataTableColumns<TenantBill> = [
             { size: 4 },
             {
               default: () => [
+                h(NButton, { size: 'small', onClick: () => createPayLink(row) }, { default: () => '支付链接' }),
                 h(
                   NPopconfirm,
                   { onPositiveClick: () => payBill(row) },
@@ -405,13 +520,14 @@ async function openBills(row: TenantView) {
   billForm.plan = row.plan || 'STANDARD';
   billForm.seats = row.maxUsers || 50;
   billForm.remark = '';
+  dunningQuery.current = 1;
   if (!plans.value.length) {
     const res = await fetchTenantPlans();
     if (!res.error && res.data) {
       plans.value = res.data;
     }
   }
-  await loadBills();
+  await Promise.all([loadBills(), loadDunning()]);
 }
 
 async function generateBill() {
@@ -433,6 +549,7 @@ async function generateBill() {
   }
   message.success('账单已生成');
   await loadBills();
+  await loadDunning();
   await load();
 }
 
@@ -617,6 +734,33 @@ onMounted(load);
         />
       </div>
 
+      <NCollapse class="mt-8px">
+        <NCollapseItem :title="`催缴记录（${dunningTotal}）`" name="dunning">
+          <NDataTable
+            :columns="dunningColumns"
+            :data="dunning"
+            :loading="dunningLoading"
+            :row-key="row => row.id"
+            :pagination="false"
+            size="small"
+          />
+          <div class="mt-12px flex justify-end">
+            <NPagination
+              :page="dunningQuery.current"
+              :page-size="dunningQuery.size"
+              :item-count="dunningTotal"
+              @update:page="
+                dunningQuery.current = $event;
+                loadDunning();
+              "
+            />
+          </div>
+          <p class="mt-8px text-12px text-#999">
+            催缴消息先写入发件箱，由定时任务投递并指数退避重试；短信送达回执通过签名回调更新。
+          </p>
+        </NCollapseItem>
+      </NCollapse>
+
       <NDivider />
 
       <h4 class="mb-12px mt-0 text-15px">生成账单</h4>
@@ -647,6 +791,29 @@ onMounted(load);
       <div class="flex justify-end">
         <NButton type="primary" :loading="billSaving" @click="generateBill">生成账单</NButton>
       </div>
+    </NModal>
+
+    <NModal v-model:show="payVisible" preset="card" title="在线支付" class="w-520px max-w-92vw">
+      <NDescriptions v-if="paymentOrder" :column="1" label-placement="left" bordered>
+        <NDescriptionsItem label="订单号">{{ paymentOrder.orderNo }}</NDescriptionsItem>
+        <NDescriptionsItem label="渠道">{{ paymentOrder.channel }}</NDescriptionsItem>
+        <NDescriptionsItem label="金额">{{ money(paymentOrder.amount) }}</NDescriptionsItem>
+        <NDescriptionsItem label="状态">{{ paymentOrder.status }}</NDescriptionsItem>
+        <NDescriptionsItem label="支付地址">
+          <a :href="paymentOrder.payUrl" target="_blank" rel="noopener noreferrer" class="break-all text-primary">
+            {{ paymentOrder.payUrl }}
+          </a>
+        </NDescriptionsItem>
+      </NDescriptions>
+      <p class="mt-12px text-12px text-#999">
+        支付渠道未配置时可设置 PAYMENT_CHANNEL=mock/generic；真实支付宝/微信需按厂商协议接入。
+      </p>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton v-if="paymentOrder" @click="copyText(paymentOrder.payUrl)">复制链接</NButton>
+          <NButton type="primary" @click="payVisible = false">关闭</NButton>
+        </div>
+      </template>
     </NModal>
   </div>
 </template>

@@ -5,12 +5,14 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.tenant.dto.DunningMessageView;
 import com.huagong.erp.platform.tenant.dto.TenantBillRequest;
 import com.huagong.erp.platform.tenant.dto.TenantBillView;
 import com.huagong.erp.platform.tenant.dto.TenantPlanView;
 import com.huagong.erp.platform.tenant.dto.TenantRequest;
 import com.huagong.erp.platform.tenant.dto.TenantSyncResult;
 import com.huagong.erp.platform.tenant.dto.TenantView;
+import com.huagong.erp.platform.tenant.service.DunningNotifier;
 import com.huagong.erp.platform.tenant.service.TenantBillingService;
 import com.huagong.erp.platform.tenant.service.TenantService;
 import com.huagong.erp.platform.tenant.service.TenantUpgradeService;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -34,6 +37,7 @@ public class TenantController {
     private final TenantService tenantService;
     private final TenantBillingService billingService;
     private final TenantUpgradeService upgradeService;
+    private final DunningNotifier dunningNotifier;
 
     @GetMapping
     @RequiresPermission("system:tenant:query")
@@ -88,6 +92,22 @@ public class TenantController {
     @RequiresPermission("system:tenant:update")
     public Result<Void> voidBill(@PathVariable Long billId) {
         billingService.voidBill(billId);
+        return Result.success();
+    }
+
+    @GetMapping("/{id}/dunning")
+    @RequiresPermission("system:tenant:query")
+    public Result<PageResult<DunningMessageView>> dunning(@PathVariable Long id,
+                                                          @RequestParam(required = false) Long billId,
+                                                          @Valid PageParam query) {
+        return Result.success(dunningNotifier.page(id, billId, query));
+    }
+
+    @PostMapping("/dunning/{messageId}/retry")
+    @AuditLog(module = "tenant-dunning", action = "retry")
+    @RequiresPermission("system:tenant:update")
+    public Result<Void> retryDunning(@PathVariable Long messageId) {
+        dunningNotifier.retry(messageId);
         return Result.success();
     }
 

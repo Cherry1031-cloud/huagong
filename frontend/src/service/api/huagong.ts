@@ -3305,6 +3305,47 @@ export function createTenantBill(
   return request<string>({ url: `/system/tenants/${id}/bills`, method: 'post', data });
 }
 
+export interface TenantPaymentOrder {
+  id: string;
+  billId: string;
+  orderNo: string;
+  channel: string;
+  amount: number;
+  status: string;
+  payUrl: string;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export function createTenantPaymentOrder(billId: string) {
+  return request<TenantPaymentOrder>({
+    url: `/billing/bills/${billId}/payment-order`,
+    method: 'post'
+  });
+}
+
+export interface DunningMessage {
+  id: string;
+  billId: string;
+  channel: string;
+  recipient: string;
+  status: string;
+  attempts: number;
+  deliveryStatus: string;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export function fetchTenantDunning(id: string, params: { current: number; size: number; billId?: string }) {
+  return request<PageResult<DunningMessage>>({ url: `/system/tenants/${id}/dunning`, method: 'get', params });
+}
+
+export function retryTenantDunning(messageId: string) {
+  return request<void>({ url: `/system/tenants/dunning/${messageId}/retry`, method: 'post' });
+}
+
 export function payTenantBill(billId: string) {
   return request<void>({ url: `/system/tenants/bills/${billId}/pay`, method: 'post' });
 }

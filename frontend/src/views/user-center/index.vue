@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from 'naive-ui';
+import { prepareCreationOptions, serializeRegistrationCredential } from '@/utils/webauthn';
 import {
   changePassword,
   fetchMfaDisable,
@@ -16,7 +17,6 @@ import {
   verifyWebAuthnRegister
 } from '@/service/api';
 import type { Profile, WebAuthnCredential } from '@/service/api';
-import { prepareCreationOptions, serializeRegistrationCredential } from '@/utils/webauthn';
 import { useAuthStore } from '@/store/modules/auth';
 
 defineOptions({
@@ -334,9 +334,7 @@ onMounted(async () => {
       <NGi span="24">
         <NCard title="Passkey（无密码登录）" :bordered="false" class="card-wrapper">
           <div class="mb-12px flex flex-wrap items-center justify-between gap-12px">
-            <p class="m-0 text-13px text-#666">
-              添加后可使用系统指纹、面容或安全密钥直接登录，无需输入密码。
-            </p>
+            <p class="m-0 text-13px text-#666">添加后可使用系统指纹、面容或安全密钥直接登录，无需输入密码。</p>
             <NButton type="primary" :loading="passkeyLoading" @click="addPasskey">添加 Passkey</NButton>
           </div>
           <NList v-if="passkeys.length" bordered>
@@ -346,7 +344,7 @@ onMounted(async () => {
                   <div class="text-14px">{{ item.name }}</div>
                   <div class="text-12px text-#999">
                     添加于 {{ (item.createdAt || '').replace('T', ' ').slice(0, 19) }}
-                    <span v-if="item.lastUsedAt"> · 最近使用 {{ item.lastUsedAt.replace('T', ' ').slice(0, 19) }}</span>
+                    <span v-if="item.lastUsedAt">· 最近使用 {{ item.lastUsedAt.replace('T', ' ').slice(0, 19) }}</span>
                   </div>
                 </div>
                 <NPopconfirm @positive-click="removePasskey(item)">

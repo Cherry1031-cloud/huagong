@@ -38,6 +38,9 @@ class TenantBillingTest {
     @Autowired
     private com.huagong.erp.platform.tenant.service.TenantBillingService billingService;
 
+    @Autowired
+    private com.huagong.erp.platform.tenant.mapper.SysDunningMessageMapper dunningMessageMapper;
+
     private String platformToken;
 
     @BeforeEach
@@ -143,6 +146,45 @@ class TenantBillingTest {
             }
         }
         assertThat(overdueFound).isTrue();
+    }
+
+    @Test
+    void dunningMessagesCanBeListedAndRetried() throws Exception {
+        String code = "d" + suffix();
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "催缴租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Tenant@123",
+                "status", 1));
+
+        var message = new com.huagong.erp.platform.tenant.entity.SysDunningMessage();
+        message.setTenantId(Long.valueOf(tenantId));
+        message.setBillId(0L);
+        message.setChannel(com.huagong.erp.platform.tenant.entity.SysDunningMessage.CHANNEL_EMAIL);
+        message.setRecipient("finance@example.com");
+        message.setContent("请及时支付");
+        message.setStatus(com.huagong.erp.platform.tenant.entity.SysDunningMessage.STATUS_DEAD);
+        message.setAttempts(5);
+        message.setLastError("smtp timeout");
+        message.setDeliveryStatus(com.huagong.erp.platform.tenant.entity.SysDunningMessage.DELIVERY_FAILED);
+        dunningMessageMapper.insert(message);
+
+        JsonNode page = getJson("/api/v1/system/tenants/" + tenantId + "/dunning").path("data");
+        assertThat(page.path("total").asInt()).isEqualTo(1);
+        JsonNode row = page.path("records").get(0);
+        assertThat(row.path("status").asText()).isEqualTo("DEAD");
+        assertThat(row.path("lastError").asText()).isEqualTo("smtp timeout");
+
+        mvc.perform(post("/api/v1/system/tenants/dunning/" + message.getId() + "/retry")
+                        .header(AUTH, "Bearer " + platformToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode retried = getJson("/api/v1/system/tenants/" + tenantId + "/dunning")
+                .path("data").path("records").get(0);
+        assertThat(retried.path("status").asText()).isEqualTo("PENDING");
+        assertThat(retried.path("attempts").asInt()).isZero();
+        assertThat(retried.hasNonNull("lastError")).isFalse();
     }
 
     private String login(String tenantCode, String username, String password) throws Exception {

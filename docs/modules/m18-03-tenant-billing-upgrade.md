@@ -32,6 +32,7 @@
   `HMAC-SHA256(SMS_WEBHOOK_TOKEN, "messageId|status")`，请求头 `X-Dunning-Signature`
 - 邮件无真实送达回执，SMTP 接受即标记 `DELIVERED`
 - 发送失败不回滚账单；未配置渠道或未填写联系方式时自动跳过
+- 平台超级管理员可在账单弹窗的“催缴记录”中查看发件箱状态、最近错误与投递回执，并对 `PENDING`/`DEAD` 消息一键重试
 - 租户管理表单新增“账单邮箱 / 账单手机”
 - 配置：`DUNNING_CRON`、`DUNNING_MAX_ATTEMPTS`、`DUNNING_INITIAL_DELAY_SECONDS`、`DUNNING_BATCH_SIZE`
 
@@ -41,7 +42,8 @@
 - 渠道通过 `PAYMENT_CHANNEL` 选择：
   - `mock`：开发/测试，返回模拟支付页地址，回调使用 `PAYMENT_SECRET` 签名
   - `generic`：通用 HTTP 网关，向 `PAYMENT_GATEWAY_URL` POST `{merchantId, orderNo, amount, subject, notifyUrl}`，期望返回 `{payUrl}`
-- 租户管理员调用 `POST /api/v1/billing/bills/{billId}/payment-order` 获取支付地址
+- 租户管理员调用 `POST /api/v1/billing/bills/{billId}/payment-order` 获取本租户支付地址
+- 平台超级管理员也可为任意租户的未支付账单生成支付链接，前端在账单行点击“支付链接”并复制给客户
 - 渠道回调 `POST /api/v1/public/payment/callback/{channel}`，请求头 `X-Payment-Signature` 为
   `HMAC-SHA256(PAYMENT_SECRET, "orderNo|tradeNo|amount")`
 - 回调校验渠道、签名、订单金额；成功后订单与账单置为已支付并顺延租户到期日；重复回调幂等
@@ -56,6 +58,9 @@
 | POST | `/system/tenants/{id}/bills` | `system:tenant:update` | 生成账单 |
 | POST | `/system/tenants/bills/{billId}/pay` | `system:tenant:update` | 收款并顺延到期日 |
 | POST | `/system/tenants/bills/{billId}/void` | `system:tenant:update` | 作废未支付账单 |
+| GET | `/system/tenants/{id}/dunning` | `system:tenant:query` | 催缴发件箱分页（可按 `billId` 过滤） |
+| POST | `/system/tenants/dunning/{messageId}/retry` | `system:tenant:update` | 失败/终止消息重新入队 |
+| POST | `/billing/bills/{billId}/payment-order` | 租户管理员 / 平台超管 | 创建在线支付订单并返回支付地址 |
 
 ## 存量租户升级
 
@@ -78,6 +83,12 @@
 - 过期租户登录被拒 → 生成 BASIC/12 人账单（¥119）→ 重复账期被拒 → 收款后登录成功
 - 已支付账单不可作废；账单列表金额与状态正确
 - 自动续费生成下一期账单且重复执行为 0；逾期账单标记通知时间
+- 催缴发件箱可按租户分页查看，`DEAD` 消息重试后回到 `PENDING` 且错误清空
+
+`TenantPaymentTest`：
+
+- 平台超管与租户管理员均可为账单创建支付订单，支付地址包含订单号
+- 正确签名的回调将账单置为已支付，重复回调幂等，错误签名被拒
 
 `TenantUpgradeTest`：
 
@@ -92,7 +103,6 @@
 - 未实现自动扣款（需要渠道侧的签约/代扣授权与支付令牌）
 - 发票开具仍不在线
 - 邮件无真实送达回执；短信回执依赖外部网关回调
-- `DEAD` 消息只记录状态，未提供人工重发界面
 - 无滞纳金
 - 全量同步不覆盖科目/字典/参数的已有值，仅增量补齐
 - 计费金额按自然月整月数估算，不按实际天数。

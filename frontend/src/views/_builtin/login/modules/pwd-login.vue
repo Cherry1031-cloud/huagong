@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { $t } from '@/locales';
+import { prepareRequestOptions, serializeAssertionCredential } from '@/utils/webauthn';
 import { fetchWebAuthnLoginOptions, verifyWebAuthnLogin } from '@/service/api';
+import { $t } from '@/locales';
 import { useAuthStore } from '@/store/modules/auth';
 import { useBrandingStore } from '@/store/modules/branding';
 import { useFormRules, useNaiveForm } from '@/hooks/common/form';
-import { prepareRequestOptions, serializeAssertionCredential } from '@/utils/webauthn';
 
 defineOptions({
   name: 'PwdLogin'
