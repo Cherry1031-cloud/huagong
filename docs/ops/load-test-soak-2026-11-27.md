@@ -124,7 +124,7 @@ docker exec -i huagong-mysql mysql --default-character-set=utf8mb4 \
 
 ## 未覆盖
 
-- 多实例部署、负载均衡与数据库连接数上限
+- 真实负载均衡、滚动重启与数据库连接数上限（双实例并行见 `docs/ops/multi-instance-load-2026-11-27.md`）
 - 真实网络延迟、跨机房调用
 - Excel 导出、附件上传、并发写接口
 - 数百 VU 以上的瞬时尖峰（本轮已完成 0→40 VU 的 10 秒 ramp）

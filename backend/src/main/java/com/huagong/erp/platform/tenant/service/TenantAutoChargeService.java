@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.tenant.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.huagong.erp.common.scheduler.SchedulerLock;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.entity.SysTenantBill;
 import com.huagong.erp.platform.tenant.entity.SysTenantPaymentOrder;
@@ -11,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -19,7 +19,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -42,7 +41,7 @@ public class TenantAutoChargeService {
     private final SysTenantPaymentOrderMapper orderMapper;
     private final TenantPaymentService paymentService;
     private final ObjectProvider<PaymentGateway> gatewayProvider;
-    private final StringRedisTemplate redisTemplate;
+    private final SchedulerLock schedulerLock;
 
     @Value("${app.payment.auto-charge-max-attempts:3}")
     private int maxAttempts;
@@ -55,29 +54,9 @@ public class TenantAutoChargeService {
         if (gateway == null) {
             return 0;
         }
-        String token = UUID.randomUUID().toString();
-        Boolean acquired;
-        try {
-            acquired = redisTemplate.opsForValue()
-                    .setIfAbsent(LOCK_KEY, token, Duration.ofMinutes(10));
-        } catch (Exception ex) {
-            log.warn("auto-charge lock unavailable: {}", ex.getMessage());
-            return 0;
-        }
-        if (!Boolean.TRUE.equals(acquired)) {
-            return 0;
-        }
-        try {
-            return chargeBills(gateway);
-        } finally {
-            try {
-                if (token.equals(redisTemplate.opsForValue().get(LOCK_KEY))) {
-                    redisTemplate.delete(LOCK_KEY);
-                }
-            } catch (Exception ex) {
-                log.warn("failed to release auto-charge lock: {}", ex.getMessage());
-            }
-        }
+        return schedulerLock
+                .tryRun(LOCK_KEY, Duration.ofMinutes(10), () -> chargeBills(gateway))
+                .orElse(0);
     }
 
     private int chargeBills(PaymentGateway gateway) {
