@@ -90,6 +90,20 @@
 - 密码、MFA、Passkey 三种登录方式均支持“记住我”
 - 超过刷新令牌有效期未访问才需要重新登录
 
+## 考勤与请假接口
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| GET/PUT | `/api/v1/hr/attendance/setting` | `hr:attendance:query` / `hr:attendance:update` |
+| GET | `/api/v1/hr/attendance/holidays` | `hr:attendance:query` |
+| POST/DELETE | `/api/v1/hr/attendance/holidays[/{id}]` | `hr:attendance:create` / `hr:attendance:delete` |
+| GET | `/api/v1/hr/attendance/clock/status` | 登录即可 |
+| POST | `/api/v1/hr/attendance/clock` | 登录即可 |
+| GET | `/api/v1/hr/attendance/clocks/mine` | 登录即可 |
+| GET | `/api/v1/hr/leave/types` | 登录即可 |
+| GET | `/api/v1/hr/leave/requests/my` | 登录即可 |
+| POST | `/api/v1/hr/leave/requests` | 登录即可 |
+
 ## 验证
 
 - 浏览器 390×844 移动视口验证
