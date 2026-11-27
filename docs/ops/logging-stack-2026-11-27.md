@@ -10,7 +10,7 @@
 | 组件 | 配置 | 说明 |
 |---|---|---|
 | Loki | `deploy/monitoring/loki-config.yml` | 单节点文件存储，保留 31 天（744h） |
-| Promtail | `deploy/monitoring/promtail-config.yml` | 读取 `huagong-erp_backend-logs` 卷中的 `*.log` |
+| Promtail | `deploy/monitoring/promtail-config.yml` | 读取 `huagong-erp_backend-logs` 卷中的 `*.log`（含轮转文件） |
 | Grafana | `deploy/monitoring/grafana-datasource.yml` | 预置 Prometheus + Loki 数据源 |
 | 日志卷 | `huagong-erp_backend-logs` | 生产后端挂载到 `/app/logs` |
 
@@ -47,6 +47,9 @@ Grafana 启动后 `/api/datasources` 返回 `Prometheus` 与 `Loki` 两个数据
 ```
 
 后端日志行格式包含 `traceId`，可与响应头 `X-Trace-Id` 对应。
+
+轮转文件保持 `.log` 明文（不再 gzip），Promtail 可直接采集；Logback 以 50MB/天滚动，
+总大小上限 2GB，Loki 保留 31 天。
 
 ## 限制
 

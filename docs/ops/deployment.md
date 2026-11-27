@@ -102,7 +102,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f frontend
 
 - 后端同时写入容器内 `/app/logs/erp.log`（挂载 `backend-logs` 卷），按天/50MB 滚动，
   保留 30 天，日志包含 `traceId`
-- 推荐用 Vector/Filebeat/Promtail 采集该卷或容器 stdout 到 Loki/ELK
+- 已内置 Loki + Promtail 采集该卷（见 `docs/ops/logging-stack-2026-11-27.md`），也可替换为 Vector/Filebeat/ELK
 - HTTP 响应头 `X-Trace-Id` 与日志中的 `traceId` 一致，便于排查
 
 ## 告警与幂等
