@@ -24,22 +24,12 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 ## HTTPS
 
-默认 nginx 只监听 80，建议使用 Caddy/Traefik 或云负载均衡终止 TLS。
-如需 nginx 直接终止 TLS：
+前端镜像以非 root 用户运行，容器内 nginx 监听 **8080**（`HTTP_PORT` 映射到该端口）。请在镜像外终止 TLS：
 
-1. 将 `frontend/docker/https.conf.example` 复制为 `frontend/docker/nginx.conf`，修改域名；
-2. 将证书放到 `frontend/docker/certs/`；
-3. 在 `docker-compose.prod.yml` 的 frontend 服务增加：
+- Caddy / Traefik / 云负载均衡 → `http://frontend:8080`
+- 若必须在同一台机器直接终止 TLS，使用独立的反向代理容器或宿主机 nginx 监听 80/443，再转发到 `127.0.0.1:${HTTP_PORT}`。
 
-```yaml
-    volumes:
-      - ../frontend/docker/certs:/etc/nginx/certs:ro
-    ports:
-      - "80:80"
-      - "443:443"
-```
-
-4. 重新构建并启动 frontend。
+不再建议在应用镜像内直接监听 443。
 
 ## 数据备份与恢复
 
