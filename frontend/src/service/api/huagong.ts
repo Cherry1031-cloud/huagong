@@ -3435,6 +3435,14 @@ export function updateTenant(id: string, data: TenantPayload) {
   return request<void>({ url: `/system/tenants/${id}`, method: 'put', data });
 }
 
+export function resetTenantAdminPassword(id: string, password: string) {
+  return request<void>({
+    url: `/system/tenants/${id}/reset-admin-password`,
+    method: 'post',
+    data: { password }
+  });
+}
+
 export interface TenantPlan {
   code: string;
   name: string;

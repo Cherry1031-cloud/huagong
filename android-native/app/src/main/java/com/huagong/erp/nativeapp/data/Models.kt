@@ -75,6 +75,41 @@ data class DashboardSummary(
 )
 
 @Serializable
+data class DashboardInsights(
+    val salesTrend: List<TrendPoint> = emptyList(),
+    val purchaseTrend: List<TrendPoint> = emptyList(),
+    val receivableAging: List<AgingBucket> = emptyList(),
+    val lowStock: List<LowStockItem> = emptyList(),
+    val inventoryValue: Double? = null,
+    val monthSalesAmount: Double? = null,
+    val monthPurchaseAmount: Double? = null,
+    val monthGrossProfit: Double? = null,
+    val monthCommissionAmount: Double? = null
+)
+
+@Serializable
+data class TrendPoint(
+    val month: String? = null,
+    val amount: Double? = null,
+    val grossProfit: Double? = null
+)
+
+@Serializable
+data class AgingBucket(
+    val label: String? = null,
+    val amount: Double? = null
+)
+
+@Serializable
+data class LowStockItem(
+    val id: String? = null,
+    val code: String? = null,
+    val name: String? = null,
+    val quantity: Double? = null,
+    val safetyStock: Double? = null
+)
+
+@Serializable
 data class Approval(
     val id: String,
     val bizType: String? = null,
@@ -83,8 +118,23 @@ data class Approval(
     val amount: Double? = null,
     val applicantName: String? = null,
     val status: String? = null,
+    val currentStep: Int? = null,
+    val totalSteps: Int? = null,
     val canApprove: Boolean = false,
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    val completedAt: String? = null,
+    val tasks: List<ApprovalTask> = emptyList()
+)
+
+@Serializable
+data class ApprovalTask(
+    val id: String,
+    val stepNo: Int? = null,
+    val roleCode: String? = null,
+    val status: String? = null,
+    val approverName: String? = null,
+    val comment: String? = null,
+    val actedAt: String? = null
 )
 
 @Serializable

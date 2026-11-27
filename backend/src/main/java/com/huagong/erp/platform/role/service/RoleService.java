@@ -106,6 +106,9 @@ public class RoleService {
     @Transactional
     public void update(Long id, RoleRequest request) {
         SysRole role = requireRole(id);
+        if (SUPER_ROLE_CODE.equals(role.getCode())) {
+            throw BizException.conflict("超级管理员角色不能修改");
+        }
         ensureCodeUnique(request.code(), id);
         apply(role, request);
         roleMapper.updateById(role);

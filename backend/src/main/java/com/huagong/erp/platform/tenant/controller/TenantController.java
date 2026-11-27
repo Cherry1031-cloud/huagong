@@ -6,6 +6,7 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.tenant.dto.DunningMessageView;
+import com.huagong.erp.platform.tenant.dto.TenantAdminPasswordRequest;
 import com.huagong.erp.platform.tenant.dto.TenantBillRequest;
 import com.huagong.erp.platform.tenant.dto.TenantBillView;
 import com.huagong.erp.platform.tenant.dto.TenantPlanView;
@@ -64,6 +65,15 @@ public class TenantController {
     @RequiresPermission("system:tenant:query")
     public Result<List<TenantPlanView>> plans() {
         return Result.success(billingService.plans());
+    }
+
+    @PostMapping("/{id}/reset-admin-password")
+    @AuditLog(module = "tenant", action = "reset-admin-password")
+    @RequiresPermission("system:tenant:update")
+    public Result<Void> resetAdminPassword(@PathVariable Long id,
+                                           @Valid @RequestBody TenantAdminPasswordRequest request) {
+        tenantService.resetAdminPassword(id, request.password());
+        return Result.success();
     }
 
     @GetMapping("/{id}/bills")

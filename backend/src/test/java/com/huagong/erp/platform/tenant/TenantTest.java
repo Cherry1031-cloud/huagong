@@ -173,6 +173,26 @@ class TenantTest {
     }
 
     @Test
+    void platformCanResetTenantAdminPassword() throws Exception {
+        String code = "r" + suffix();
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "重置密码租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Tenant@123",
+                "status", 1));
+
+        mvc.perform(post("/api/v1/system/tenants/" + tenantId + "/reset-admin-password")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("password", "Reset@12345"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String tenantToken = login(code, "admin", "Reset@12345");
+        assertThat(tenantToken).isNotBlank();
+    }
+
+    @Test
     void disabledTenantTokenIsRejected() throws Exception {
         String code = "x" + suffix();
         String tenantId = postForId("/api/v1/system/tenants", Map.of(

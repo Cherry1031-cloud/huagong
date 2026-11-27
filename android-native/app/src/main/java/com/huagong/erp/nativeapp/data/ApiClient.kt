@@ -62,6 +62,8 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun dashboard(): DashboardSummary = decode(execute("GET", "dashboard/summary"))
 
+    suspend fun dashboardInsights(): DashboardInsights = decode(execute("GET", "dashboard/insights"))
+
     suspend fun approvals(status: String = "PENDING", keyword: String? = null): PageData<Approval> {
         val params = buildList {
             add("current" to "1")

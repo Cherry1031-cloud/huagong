@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Inventory2
@@ -151,7 +152,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickAction("工资条", Icons.Outlined.Payments, Modifier.weight(1f)) { onOpen("payroll") }
                 QuickAction("通知", Icons.Outlined.Notifications, Modifier.weight(1f)) { onOpen("notifications") }
-                QuickAction("我的", Icons.Outlined.Person, Modifier.weight(1f)) { onOpen("me") }
+                QuickAction("分析", Icons.Outlined.Analytics, Modifier.weight(1f)) { onOpen("insights") }
             }
         }
 

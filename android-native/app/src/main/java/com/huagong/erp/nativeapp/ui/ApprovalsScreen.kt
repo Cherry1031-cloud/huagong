@@ -50,6 +50,7 @@ fun ApprovalsScreen() {
     var reload by remember { mutableIntStateOf(0) }
 
     var acting by remember { mutableStateOf<Approval?>(null) }
+    var detail by remember { mutableStateOf<Approval?>(null) }
     var approveAction by remember { mutableStateOf(true) }
     var comment by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
@@ -93,7 +94,10 @@ fun ApprovalsScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { item ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { detail = item }
+                    ) {
                         Column(Modifier.padding(14.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -144,6 +148,39 @@ fun ApprovalsScreen() {
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
+    }
+
+    val viewed = detail
+    if (viewed != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { detail = null },
+            title = { Text(viewed.title ?: viewed.bizNo ?: "审批详情") },
+            text = {
+                Column {
+                    Text("单号：${viewed.bizNo ?: "-"}")
+                    Text("申请人：${viewed.applicantName ?: "-"}")
+                    Text("金额：${money(viewed.amount)}")
+                    Text("状态：${approvalStatusText(viewed.status)}")
+                    if (viewed.totalSteps != null && viewed.totalSteps > 0) {
+                        Text("进度：${viewed.currentStep ?: 0}/${viewed.totalSteps}")
+                    }
+                    if (viewed.tasks.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("审批记录", fontWeight = FontWeight.SemiBold)
+                        viewed.tasks.forEach { task ->
+                            Text(
+                                "第 ${task.stepNo ?: "-"} 步  ${task.approverName ?: task.roleCode ?: "-"}  " +
+                                    "${approvalStatusText(task.status)}" +
+                                    (task.comment?.takeIf { it.isNotBlank() }?.let { "  $it" } ?: "")
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detail = null }) { Text("关闭") }
+            }
+        )
     }
 
     val current = acting

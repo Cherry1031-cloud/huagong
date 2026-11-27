@@ -12,6 +12,7 @@ import {
   fetchTenantPage,
   fetchTenantPlans,
   payTenantBill,
+  resetTenantAdminPassword,
   retryTenantDunning,
   syncAllTenants,
   syncAllTenantsFull,
@@ -104,7 +105,7 @@ const columns: DataTableColumns<TenantView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 320,
+    width: 420,
     fixed: 'right',
     render: row =>
       h(
@@ -118,6 +119,7 @@ const columns: DataTableColumns<TenantView> = [
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openBills(row) }, { default: () => '账单' }),
+            h(NButton, { size: 'small', onClick: () => openResetPassword(row) }, { default: () => '重置密码' }),
             h(
               NPopconfirm,
               { onPositiveClick: () => syncOne(row) },
@@ -275,6 +277,31 @@ async function submit() {
   message.success(editing.value ? '保存成功' : '租户已创建，管理员可直接登录');
   showModal.value = false;
   await load();
+}
+
+const resetModal = ref(false);
+const resetTarget = ref<TenantView | null>(null);
+const resetPassword = ref('');
+const resetting = ref(false);
+
+function openResetPassword(row: TenantView) {
+  resetTarget.value = row;
+  resetPassword.value = '';
+  resetModal.value = true;
+}
+
+async function submitResetPassword() {
+  if (!resetTarget.value) return;
+  if (resetPassword.value.length < 8) {
+    message.error('新密码至少 8 位');
+    return;
+  }
+  resetting.value = true;
+  const res = await resetTenantAdminPassword(resetTarget.value.id, resetPassword.value);
+  resetting.value = false;
+  if (res.error) return;
+  message.success('租户管理员密码已重置');
+  resetModal.value = false;
 }
 
 const syncing = ref(false);
@@ -832,6 +859,32 @@ onMounted(load);
       <div class="flex justify-end">
         <NButton type="primary" :loading="billSaving" @click="generateBill">生成账单</NButton>
       </div>
+    </NModal>
+
+    <NModal
+      v-model:show="resetModal"
+      preset="card"
+      :title="`重置租户管理员密码 - ${resetTarget?.name || ''}`"
+      class="w-460px max-w-92vw"
+    >
+      <NForm label-placement="left" label-width="80">
+        <NFormItem label="新密码" required>
+          <NInput
+            v-model:value="resetPassword"
+            type="password"
+            show-password-on="click"
+            placeholder="至少 8 位"
+            @keyup.enter="submitResetPassword"
+          />
+        </NFormItem>
+      </NForm>
+      <p class="m-0 text-12px text-#999">只重置该租户的超级管理员账号，不影响平台管理员。</p>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="resetModal = false">取消</NButton>
+          <NButton type="primary" :loading="resetting" @click="submitResetPassword">确认重置</NButton>
+        </div>
+      </template>
     </NModal>
 
     <NModal v-model:show="payVisible" preset="card" title="在线支付" class="w-520px max-w-92vw">

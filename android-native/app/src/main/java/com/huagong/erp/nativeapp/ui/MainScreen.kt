@@ -55,6 +55,7 @@ private fun titleFor(route: String): String = when (route) {
     "payroll" -> "工资条"
     "receivables" -> "应收"
     "notifications" -> "通知"
+    "insights" -> "经营分析"
     else -> "厘果 CRM"
 }
 
@@ -113,6 +114,7 @@ fun MainScreen() {
                 "payroll" -> PayrollScreen()
                 "receivables" -> ReceivablesScreen()
                 "notifications" -> NotificationsScreen()
+                "insights" -> InsightsScreen()
             }
         }
     }

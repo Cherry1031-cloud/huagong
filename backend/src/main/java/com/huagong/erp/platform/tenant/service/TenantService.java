@@ -14,11 +14,14 @@ import com.huagong.erp.platform.tenant.dto.TenantView;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +29,8 @@ public class TenantService {
 
     private final SysTenantMapper tenantMapper;
     private final TenantProvisionService provisionService;
+    private final JdbcTemplate jdbc;
+    private final PasswordEncoder passwordEncoder;
 
     public PageResult<TenantView> page(PageParam query) {
         assertPlatform();
@@ -112,6 +117,28 @@ public class TenantService {
         tenant.setRemark(request.remark());
         tenant.setUpdatedAt(LocalDateTime.now());
         tenantMapper.updateById(tenant);
+    }
+
+    @Transactional
+    public void resetAdminPassword(Long id, String password) {
+        assertPlatform();
+        SysTenant tenant = tenantMapper.selectById(id);
+        if (tenant == null) {
+            throw BizException.notFound("租户不存在");
+        }
+        List<Long> ids = jdbc.queryForList("""
+                SELECT u.id FROM sys_user u
+                JOIN sys_user_role ur ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
+                JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = u.tenant_id
+                WHERE u.tenant_id = ? AND r.code = 'R_SUPER' AND u.deleted_at IS NULL
+                ORDER BY u.id LIMIT 1
+                """, Long.class, id);
+        Long userId = ids.isEmpty() ? null : ids.get(0);
+        if (userId == null) {
+            throw BizException.notFound("租户管理员账号不存在");
+        }
+        jdbc.update("UPDATE sys_user SET password_hash = ? WHERE id = ? AND tenant_id = ?",
+                passwordEncoder.encode(password), userId, id);
     }
 
     private static void validateAutoCharge(SysTenant tenant) {
