@@ -25,7 +25,7 @@ interface FormModel {
 
 const model: FormModel = reactive({
   userName: 'admin',
-  password: 'Admin@123',
+  password: '',
   tenantCode: ''
 });
 
@@ -34,7 +34,7 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 
   return {
     userName: formRules.userName,
-    password: formRules.pwd,
+    password: formRules.pwd.slice(0, 1),
     tenantCode: []
   };
 });
@@ -80,7 +80,11 @@ watch(
 );
 
 async function handleSubmit() {
-  await validate();
+  try {
+    await validate();
+  } catch {
+    return;
+  }
   await brandingStore.load(model.tenantCode || undefined);
   const result = await authStore.login(
     model.userName,
@@ -189,7 +193,6 @@ function backToCredentials() {
           {{ $t('common.confirm') }}
         </NButton>
         <NButton block :loading="passkeyLoading" @click="handlePasskeyLogin">使用 Passkey 登录</NButton>
-        <p class="m-0 text-center text-13px text-#999">开发账号：admin / Admin@123</p>
       </NSpace>
     </NForm>
 
