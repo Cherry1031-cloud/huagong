@@ -42,3 +42,7 @@ deploy/backups/
 frontend/docker/certs/
 backend/logs/
 tmp-downloads/
+
+# E2E artifacts
+e2e/test-results/
+e2e/playwright-report/

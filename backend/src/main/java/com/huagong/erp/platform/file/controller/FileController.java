@@ -46,6 +46,8 @@ public class FileController {
         }
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox")
                 .contentType(mediaType)
                 .contentLength(download.metadata().getSize())
                 .body(download.resource());

@@ -73,3 +73,8 @@ app:
   file:
     root: ${FILE_ROOT:./data/files}
     max-size: 10485760
+    allowed-extensions: ${FILE_ALLOWED_EXTENSIONS:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,csv,txt}
+    # Optional ClamAV INSTREAM endpoint; empty disables scanning.
+    clamav-host: ${CLAMAV_HOST:}
+    clamav-port: ${CLAMAV_PORT:3310}
+    clamav-timeout-millis: 3000

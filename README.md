@@ -1,9 +1,10 @@
 # 华工 ERP
 
-自建企业管理系统，业务蓝图参考智邦国际 ERP。已覆盖客户、销售合同、库存/批次、采购、应收应付、绩效提成工资、BI 工作台与主数据导入，当前处于 **成熟度阶段（M11 生产运维）**。
+自建企业管理系统，业务蓝图参考智邦国际 ERP。已覆盖客户、销售合同、库存/批次、采购、总账与发票对账、绩效提成工资、BI 工作台、多租户计费/白标、两步验证与主数据导入，当前处于 **成熟度阶段（M19）**。
 
 - 成熟度路线图：[docs/roadmap-maturity.md](docs/roadmap-maturity.md)
 - 生产部署与运维：[docs/ops/deployment.md](docs/ops/deployment.md)
+- 密钥与安全扫描：[docs/ops/secret-management.md](docs/ops/secret-management.md)、[docs/ops/security-scanning.md](docs/ops/security-scanning.md)
 - 调研报告：[docs/zbintel-erp-research.md](docs/zbintel-erp-research.md)
 - 模板与提成工资调研：[docs/soybean-template-and-payroll-research.md](docs/soybean-template-and-payroll-research.md)
 
@@ -13,11 +14,11 @@
 - 销售：报价与价格策略、渠道订单导入、销售出库、合同明细/税额/毛利、收款计划与收款登记、客户信用额度、销售退货、合同打印
 - 库存：产品/仓库、出入库、调拨、盘点、批次与效期、移动加权成本、库存金额
 - 采购：供应商、采购订单、采购入库自动生成入库单
-- 财务：应收/应付、付款记录、发票登记、电子发票台账、费用报销审批、会计科目、记账凭证、业务自动记账、科目余额表、财务报表、期初余额、银行账户与对账（支持流水 Excel 导入）、银企直连、多币种、月结锁账
+- 财务：应收/应付、付款记录、发票登记与发票应收对账、电子发票台账、费用报销审批、会计科目、记账凭证、业务自动记账、科目余额表、财务报表、期初余额、银行账户与对账（支持流水 Excel 导入）、银企直连、多币种、月结锁账
 - 绩效：阶梯提成规则、合同完成自动计提、销售退货提成冲回、考勤/社保/个税、月度工资单与工资条
 - 工作台：经营指标、销售/采购趋势、应收账龄、库存预警
 - 移动端：H5 工作台、待办审批、客户跟进、应收催收
-- 平台：RBAC/数据权限、审计日志、登录日志、通知中心、企业微信/钉钉 Webhook、开放平台 API、多租户、Excel 导入、单据打印
+- 平台：RBAC/数据权限、审计日志、登录日志、通知中心、企业微信/钉钉 Webhook、开放平台 API、多租户隔离/计费/白标、租户基础数据同步、TOTP 两步验证、上传文件类型与病毒扫描、Excel 导入、单据打印
 
 ## 技术栈
 
@@ -34,6 +35,7 @@
 ```
 frontend/   # Soybean Admin 前端
 backend/    # Spring Boot 后端
+e2e/        # Playwright 端到端测试
 deploy/     # docker-compose、部署脚本
 docs/       # 调研、规格、ADR
 tools/      # 调研与开发辅助脚本
@@ -127,4 +129,8 @@ pnpm dev
 - [x] M17-02b-2 电商渠道订单导入
 - [x] M17-02b-3 银企直连（通用网关协议）
 - [x] M18-01 开放平台（API Key、只读客户/合同/应收接口）
-- [x] M18-02 多租户隔离与租户开通
+- [x] M18-02 多租户隔离、开通、套餐/配额与白标
+- [x] M18-03 租户账单/收款与存量租户基础数据同步
+- [x] M19-01 TOTP 两步验证、密钥外置与生产启动校验
+- [x] M15-03 发票应收对账与超开票校验
+- [x] 安全与交付：上传扫描、Trivy 依赖扫描、Playwright E2E 流水线

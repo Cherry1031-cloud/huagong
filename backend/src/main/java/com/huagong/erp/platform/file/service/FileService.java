@@ -38,6 +38,7 @@ public class FileService {
     private final SysFileMapper fileMapper;
     private final FileStorage fileStorage;
     private final FileProperties properties;
+    private final FileScanService fileScanService;
 
     @Transactional
     public FileView upload(MultipartFile file) {
@@ -58,6 +59,7 @@ public class FileService {
         } catch (IOException ex) {
             throw new BizException(ErrorCode.INTERNAL_ERROR, "读取文件失败");
         }
+        fileScanService.scan(originalName, bytes);
 
         try {
             fileStorage.store(objectKey, new ByteArrayInputStream(bytes));
