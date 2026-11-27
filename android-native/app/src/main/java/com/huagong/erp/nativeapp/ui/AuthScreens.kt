@@ -117,6 +117,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
 
     var userName by rememberSaveable { mutableStateOf(session.userName) }
     var password by remember { mutableStateOf("") }
+    var tenantCode by rememberSaveable { mutableStateOf("") }
     var mfaCode by remember { mutableStateOf("") }
     var mfaToken by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -161,8 +162,18 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Next
                     )
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = tenantCode,
+                    onValueChange = { tenantCode = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("租户编码（平台账号留空）") },
+                    placeholder = { Text("例如 huagong") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
                 )
                 Spacer(Modifier.height(22.dp))
                 Button(
@@ -175,7 +186,11 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         error = null
                         scope.launch {
                             try {
-                                val result = api.login(userName.trim(), password)
+                                val result = api.login(
+                                    userName.trim(),
+                                    password,
+                                    tenantCode = tenantCode.trim().ifBlank { null }
+                                )
                                 when {
                                     result.mfaRequired == true && !result.mfaToken.isNullOrBlank() ->
                                         mfaToken = result.mfaToken

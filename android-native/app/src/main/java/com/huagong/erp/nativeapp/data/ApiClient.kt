@@ -33,10 +33,20 @@ class ApiClient(private val session: SessionStore) {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    suspend fun login(userName: String, password: String, rememberMe: Boolean = true): LoginResult {
+    suspend fun login(
+        userName: String,
+        password: String,
+        rememberMe: Boolean = true,
+        tenantCode: String? = null
+    ): LoginResult {
         val body = json.encodeToString(
             LoginBody.serializer(),
-            LoginBody(userName = userName, password = password, rememberMe = rememberMe)
+            LoginBody(
+                userName = userName,
+                password = password,
+                rememberMe = rememberMe,
+                tenantCode = tenantCode?.takeIf { it.isNotBlank() }
+            )
         )
         return decode(execute("POST", "auth/login", body, auth = false))
     }
