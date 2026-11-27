@@ -308,6 +308,7 @@ const local: App.I18n.Schema = {
     finance_period: 'Period Close',
     finance_statement: 'Statements',
     finance_invoice: 'Invoices',
+    finance_invoice_recon: 'Invoice & Receivable Reconciliation',
     finance_expense: 'Expenses',
     finance_accounts: 'Chart of Accounts',
     finance_voucher: 'Vouchers',

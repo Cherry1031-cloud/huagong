@@ -201,6 +201,7 @@ const routeMap: RouteMap = {
   "finance_einvoices": "/finance/einvoices",
   "finance_expense": "/finance/expense",
   "finance_invoice": "/finance/invoice",
+  "finance_invoice_recon": "/finance/invoice/recon",
   "finance_opening": "/finance/opening",
   "finance_opening_balances": "/finance/opening/balances",
   "finance_payable": "/finance/payable",

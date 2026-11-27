@@ -231,7 +231,18 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'finance_invoice',
           i18nKey: 'route.finance_invoice'
-        }
+        },
+        children: [
+          {
+            name: 'finance_invoice_recon',
+            path: '/finance/invoice/recon',
+            component: 'view.finance_invoice_recon',
+            meta: {
+              title: 'finance_invoice_recon',
+              i18nKey: 'route.finance_invoice_recon'
+            }
+          }
+        ]
       },
       {
         name: 'finance_opening',

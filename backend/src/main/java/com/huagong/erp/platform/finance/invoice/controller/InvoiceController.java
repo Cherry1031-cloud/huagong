@@ -5,8 +5,10 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceQuery;
+import com.huagong.erp.platform.finance.invoice.dto.InvoiceReconView;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceRequest;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceView;
+import com.huagong.erp.platform.finance.invoice.service.InvoiceReconciliationService;
 import com.huagong.erp.platform.finance.invoice.service.InvoiceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -25,11 +28,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final InvoiceReconciliationService reconciliationService;
 
     @GetMapping
     @RequiresPermission("fin:invoice:query")
     public Result<PageResult<InvoiceView>> page(@Valid InvoiceQuery query) {
         return Result.success(invoiceService.page(query));
+    }
+
+    @GetMapping("/reconciliation")
+    @RequiresPermission("fin:invoice:query")
+    public Result<InvoiceReconView> reconciliation(
+            @RequestParam(value = "keyword", required = false) String keyword) {
+        return Result.success(reconciliationService.reconciliation(keyword));
     }
 
     @GetMapping("/{id}")

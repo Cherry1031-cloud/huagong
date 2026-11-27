@@ -89,6 +89,7 @@ public class InvoiceService {
         validate(request, null);
         FinInvoice invoice = new FinInvoice();
         apply(invoice, request);
+        assertContractInvoicingLimit(invoice, null);
         invoice.setStatus(NORMAL);
         invoiceMapper.insert(invoice);
         voucherService.autoPostInvoice(invoice);
@@ -106,6 +107,7 @@ public class InvoiceService {
         }
         validate(request, id);
         apply(invoice, request);
+        assertContractInvoicingLimit(invoice, id);
         invoiceMapper.updateById(invoice);
     }
 
@@ -175,6 +177,38 @@ public class InvoiceService {
             if (request.contractId() != null) {
                 throw BizException.badRequest("采购发票不能关联销售合同");
             }
+        }
+    }
+
+    /**
+     * Sales invoices linked to a contract must not exceed the contract amount.
+     * Both sides are compared in base currency; voided invoices are ignored.
+     */
+    private void assertContractInvoicingLimit(FinInvoice invoice, Long excludeId) {
+        if (!SALES.equals(invoice.getDirection()) || invoice.getContractId() == null) {
+            return;
+        }
+        SalContract contract = contractMapper.selectById(invoice.getContractId());
+        if (contract == null) {
+            return;
+        }
+        BigDecimal contractBase = contract.getBaseTotalAmount();
+        if (contractBase == null) {
+            BigDecimal rate = contract.getExchangeRate() == null ? ONE : contract.getExchangeRate();
+            contractBase = (contract.getTotalAmount() == null ? ZERO : contract.getTotalAmount()).multiply(rate);
+        }
+        BigDecimal alreadyInvoiced = invoiceMapper.selectList(Wrappers.<FinInvoice>lambdaQuery()
+                        .eq(FinInvoice::getContractId, invoice.getContractId())
+                        .eq(FinInvoice::getDirection, SALES)
+                        .eq(FinInvoice::getStatus, NORMAL)
+                        .ne(excludeId != null, FinInvoice::getId, excludeId))
+                .stream()
+                .map(FinInvoice::getBaseTotalAmount)
+                .filter(Objects::nonNull)
+                .reduce(ZERO, BigDecimal::add);
+        BigDecimal newBase = invoice.getBaseTotalAmount() == null ? ZERO : invoice.getBaseTotalAmount();
+        if (alreadyInvoiced.add(newBase).compareTo(contractBase.add(new BigDecimal("0.01"))) > 0) {
+            throw BizException.conflict("累计开票金额超过合同金额，请核对合同或作废旧发票");
         }
     }
 

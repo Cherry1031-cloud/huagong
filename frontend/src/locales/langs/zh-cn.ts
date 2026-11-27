@@ -304,6 +304,7 @@ const local: App.I18n.Schema = {
     finance_period: '月结管理',
     finance_statement: '对账单',
     finance_invoice: '发票管理',
+    finance_invoice_recon: '发票应收对账',
     finance_expense: '费用报销',
     finance_accounts: '会计科目',
     finance_voucher: '记账凭证',

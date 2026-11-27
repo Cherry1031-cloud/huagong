@@ -2329,6 +2329,46 @@ export function voidInvoice(id: string) {
   return request<void>({ url: `/finance/invoices/${id}/void`, method: 'post' });
 }
 
+export interface InvoiceReconRow {
+  contractId: string;
+  contractCode: string;
+  contractTitle: string;
+  customerName: string | null;
+  contractAmount: number;
+  invoicedAmount: number;
+  uninvoicedAmount: number;
+  receivedAmount: number;
+  outstandingAmount: number;
+  invoiceOutstandingAmount: number;
+  invoiceCount: number;
+  status: string;
+}
+
+export interface InvoiceReconSummary {
+  contractCount: number;
+  contractAmount: number;
+  invoicedAmount: number;
+  receivedAmount: number;
+  uninvoicedAmount: number;
+  outstandingAmount: number;
+  unlinkedInvoiceCount: number;
+  unlinkedInvoiceAmount: number;
+}
+
+export interface InvoiceReconView {
+  rows: InvoiceReconRow[];
+  summary: InvoiceReconSummary;
+}
+
+/** Contract-level invoice / receivable reconciliation (base currency) */
+export function fetchInvoiceReconciliation(keyword?: string) {
+  return request<InvoiceReconView>({
+    url: '/finance/invoices/reconciliation',
+    method: 'get',
+    params: { keyword }
+  });
+}
+
 export interface ExpenseItemPayload {
   expenseDate?: string | null;
   category?: string | null;
