@@ -115,9 +115,9 @@ jobs:
       - name: Install and build frontend
         working-directory: frontend
         run: pnpm install --frozen-lockfile
-      - name: Build frontend
+      - name: Build frontend for E2E
         working-directory: frontend
-        run: pnpm build
+        run: pnpm exec vp build --mode test
       - name: Serve frontend
         working-directory: frontend
         run: |
