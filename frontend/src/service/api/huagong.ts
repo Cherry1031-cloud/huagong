@@ -3006,3 +3006,35 @@ export function convertChannelOrder(id: string) {
 export function deleteChannelOrder(id: string) {
   return request<void>({ url: `/sales/channel-orders/${id}`, method: 'delete' });
 }
+
+export interface FinancialReportRow {
+  code: string;
+  name: string;
+  category: string | null;
+  amount: number;
+}
+
+export interface IncomeStatementView {
+  from: string;
+  to: string;
+  revenue: number;
+  expense: number;
+  profit: number;
+  rows: FinancialReportRow[];
+}
+
+export interface BalanceSheetView {
+  asOf: string;
+  totalAssets: number;
+  totalLiabilities: number;
+  totalEquity: number;
+  rows: FinancialReportRow[];
+}
+
+export function fetchIncomeStatement(params: { from?: string; to?: string }) {
+  return request<IncomeStatementView>({ url: '/finance/ledger/income-statement', method: 'get', params });
+}
+
+export function fetchBalanceSheet(params: { asOf?: string }) {
+  return request<BalanceSheetView>({ url: '/finance/ledger/balance-sheet', method: 'get', params });
+}

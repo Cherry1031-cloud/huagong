@@ -311,6 +311,7 @@ const local: App.I18n.Schema = {
     finance_bank_recon: '银行对账',
     finance_currencies: '币种管理',
     finance_einvoices: '电子发票',
+    finance_reports: '财务报表',
     finance_trial: '总账',
     purchase: '采购管理',
     purchase_supplier: '供应商',

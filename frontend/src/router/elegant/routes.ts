@@ -252,6 +252,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'finance_reports',
+        path: '/finance/reports',
+        component: 'view.finance_reports',
+        meta: {
+          title: 'finance_reports',
+          i18nKey: 'route.finance_reports'
+        }
+      },
+      {
         name: 'finance_statement',
         path: '/finance/statement',
         component: 'view.finance_statement',

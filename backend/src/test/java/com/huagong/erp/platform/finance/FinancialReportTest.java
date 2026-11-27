@@ -1,0 +1,152 @@
+package com.huagong.erp.platform.finance;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class FinancialReportTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+    private static final String DATE = "2027-11-11";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private String token;
+    private String customerId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", "admin", "password", "Admin@123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        token = objectMapper.readTree(response).path("data").path("token").asText();
+        customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "报表客户_" + suffix(), "status", 1));
+    }
+
+    @Test
+    void incomeStatementAndBalanceSheet() throws Exception {
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "SALES",
+                "invoiceType", "SPECIAL",
+                "invoiceNo", "RPT-" + suffix(),
+                "partnerId", customerId,
+                "invoiceDate", DATE,
+                "totalAmount", new BigDecimal("113"),
+                "taxRate", new BigDecimal("0.13")));
+
+        String bank = accountId("1002");
+        String expense = accountId("6602");
+        String voucherId = postForId("/api/v1/finance/vouchers", Map.of(
+                "voucherDate", DATE,
+                "remark", "管理费用",
+                "entries", List.of(
+                        Map.of("accountId", expense, "summary", "办公费", "debit", new BigDecimal("30")),
+                        Map.of("accountId", bank, "summary", "办公费", "credit", new BigDecimal("30")))));
+        mvc.perform(post("/api/v1/finance/vouchers/" + voucherId + "/post")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode income = incomeStatement();
+        assertThat(income.path("revenue").decimalValue()).isEqualByComparingTo("100");
+        assertThat(income.path("expense").decimalValue()).isEqualByComparingTo("30");
+        assertThat(income.path("profit").decimalValue()).isEqualByComparingTo("70");
+
+        JsonNode balance = balanceSheet();
+        assertThat(balance.path("totalAssets").decimalValue())
+                .isEqualByComparingTo(balance.path("totalLiabilities").decimalValue()
+                        .add(balance.path("totalEquity").decimalValue()));
+
+        mvc.perform(post("/api/v1/finance/ledger/close-profit")
+                        .header(AUTH, "Bearer " + token)
+                        .param("period", "2027-11"))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode after = incomeStatement();
+        assertThat(after.path("revenue").decimalValue()).isEqualByComparingTo("100");
+        assertThat(after.path("expense").decimalValue()).isEqualByComparingTo("30");
+        assertThat(after.path("profit").decimalValue()).isEqualByComparingTo("70");
+
+        JsonNode afterBalance = balanceSheet();
+        assertThat(afterBalance.path("totalAssets").decimalValue())
+                .isEqualByComparingTo(afterBalance.path("totalLiabilities").decimalValue()
+                        .add(afterBalance.path("totalEquity").decimalValue()));
+    }
+
+    private JsonNode incomeStatement() throws Exception {
+        return getJson("/api/v1/finance/ledger/income-statement", "from", DATE, "to", DATE).path("data");
+    }
+
+    private JsonNode balanceSheet() throws Exception {
+        return getJson("/api/v1/finance/ledger/balance-sheet", "asOf", DATE).path("data");
+    }
+
+    private String accountId(String code) throws Exception {
+        JsonNode accounts = getJson("/api/v1/finance/accounts/options").path("data");
+        for (JsonNode account : accounts) {
+            if (code.equals(account.path("code").asText())) {
+                return account.path("id").asText();
+            }
+        }
+        throw new AssertionError("account not found: " + code);
+    }
+
+    private String postForId(String url, Map<String, Object> body) throws Exception {
+        String response = mvc.perform(post(url)
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private JsonNode getJson(String url, String... params) throws Exception {
+        var request = get(url).header(AUTH, "Bearer " + token);
+        for (int i = 0; i + 1 < params.length; i += 2) {
+            request = request.param(params[i], params[i + 1]);
+        }
+        String response = mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private static String suffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    }
+}

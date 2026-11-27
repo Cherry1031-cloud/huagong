@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { computed, h, onMounted, ref } from 'vue';
+import { NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns } from 'naive-ui';
+import dayjs from 'dayjs';
+import { fetchBalanceSheet, fetchIncomeStatement } from '@/service/api';
+import type { BalanceSheetView, FinancialReportRow, IncomeStatementView } from '@/service/api';
+
+defineOptions({
+  name: 'FinanceReports'
+});
+
+const message = useMessage();
+const tab = ref<'income' | 'balance'>('income');
+const loading = ref(false);
+
+const incomeRange = ref<[number, number] | null>([dayjs().startOf('month').valueOf(), dayjs().valueOf()]);
+const income = ref<IncomeStatementView | null>(null);
+const asOf = ref<number>(Date.now());
+const balance = ref<BalanceSheetView | null>(null);
+
+const categoryLabels: Record<string, string> = {
+  ASSET: '资产',
+  LIABILITY: '负债',
+  EQUITY: '所有者权益',
+  INCOME: '收入',
+  EXPENSE: '费用'
+};
+
+function money(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
+const columns: DataTableColumns<FinancialReportRow> = [
+  { title: '科目编码', key: 'code', width: 120 },
+  { title: '项目', key: 'name', minWidth: 200 },
+  {
+    title: '类别',
+    key: 'category',
+    width: 130,
+    render: row => categoryLabels[row.category || ''] || row.category || '-'
+  },
+  { title: '金额', key: 'amount', width: 160, render: row => money(row.amount) }
+];
+
+const balanced = computed(() => {
+  if (!balance.value) return false;
+  return (
+    Number(balance.value.totalAssets).toFixed(2) ===
+    (Number(balance.value.totalLiabilities) + Number(balance.value.totalEquity)).toFixed(2)
+  );
+});
+
+async function loadIncome() {
+  loading.value = true;
+  const params: { from?: string; to?: string } = {};
+  if (incomeRange.value) {
+    params.from = dayjs(incomeRange.value[0]).format('YYYY-MM-DD');
+    params.to = dayjs(incomeRange.value[1]).format('YYYY-MM-DD');
+  }
+  const { data, error } = await fetchIncomeStatement(params);
+  loading.value = false;
+  if (error) {
+    message.error('利润表查询失败');
+    return;
+  }
+  income.value = data;
+}
+
+async function loadBalance() {
+  loading.value = true;
+  const { data, error } = await fetchBalanceSheet({
+    asOf: dayjs(asOf.value).format('YYYY-MM-DD')
+  });
+  loading.value = false;
+  if (error) {
+    message.error('资产负债表查询失败');
+    return;
+  }
+  balance.value = data;
+}
+
+function onTabChange(value: 'income' | 'balance') {
+  tab.value = value;
+  if (value === 'income' && !income.value) loadIncome();
+  if (value === 'balance' && !balance.value) loadBalance();
+}
+
+onMounted(loadIncome);
+</script>
+
+<template>
+  <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper">
+      <NTabs :value="tab" type="line" animated @update:value="onTabChange">
+        <NTab name="income" tab="利润表" />
+        <NTab name="balance" tab="资产负债表" />
+      </NTabs>
+
+      <div v-if="tab === 'income'" class="mt-16px">
+        <div class="mb-16px flex flex-wrap items-center gap-12px">
+          <NDatePicker v-model:value="incomeRange" type="daterange" class="w-280px" clearable />
+          <NButton type="primary" :loading="loading" @click="loadIncome">查询</NButton>
+          <span class="text-12px text-gray-500">仅统计已过账凭证，已排除期末结转凭证</span>
+        </div>
+        <div v-if="income" class="mb-16px grid grid-cols-3 gap-12px">
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">营业收入</div>
+            <div class="mt-4px text-18px font-600 text-green-600">{{ money(income.revenue) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">营业成本及费用</div>
+            <div class="mt-4px text-18px font-600 text-red-500">{{ money(income.expense) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">净利润</div>
+            <div class="mt-4px text-18px font-600">{{ money(income.profit) }}</div>
+          </div>
+        </div>
+        <NDataTable
+          :columns="columns"
+          :data="income?.rows || []"
+          :loading="loading"
+          :row-key="row => row.code"
+          :pagination="false"
+          :scroll-x="800"
+        />
+      </div>
+
+      <div v-else class="mt-16px">
+        <div class="mb-16px flex flex-wrap items-center gap-12px">
+          <NDatePicker v-model:value="asOf" type="date" class="w-180px" />
+          <NButton type="primary" :loading="loading" @click="loadBalance">查询</NButton>
+          <NTag v-if="balance" :type="balanced ? 'success' : 'error'">
+            {{ balanced ? '资产 = 负债 + 所有者权益' : '报表不平衡，请检查凭证' }}
+          </NTag>
+        </div>
+        <div v-if="balance" class="mb-16px grid grid-cols-3 gap-12px">
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">资产合计</div>
+            <div class="mt-4px text-18px font-600">{{ money(balance.totalAssets) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">负债合计</div>
+            <div class="mt-4px text-18px font-600">{{ money(balance.totalLiabilities) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">所有者权益合计</div>
+            <div class="mt-4px text-18px font-600">{{ money(balance.totalEquity) }}</div>
+          </div>
+        </div>
+        <NDataTable
+          :columns="columns"
+          :data="balance?.rows || []"
+          :loading="loading"
+          :row-key="row => row.code"
+          :pagination="false"
+          :scroll-x="800"
+        />
+      </div>
+    </NCard>
+  </div>
+</template>

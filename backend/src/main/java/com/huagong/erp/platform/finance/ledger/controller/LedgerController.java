@@ -2,6 +2,8 @@ package com.huagong.erp.platform.finance.ledger.controller;
 
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
+import com.huagong.erp.platform.finance.ledger.dto.IncomeStatementView;
 import com.huagong.erp.platform.finance.ledger.dto.TrialBalanceView;
 import com.huagong.erp.platform.finance.ledger.service.LedgerReportService;
 import com.huagong.erp.platform.finance.ledger.service.VoucherService;
@@ -27,6 +29,21 @@ public class LedgerController {
     @RequiresPermission("fin:ledger:close")
     public Result<String> closeProfit(@RequestParam String period) {
         return Result.success(String.valueOf(voucherService.closeProfit(period)));
+    }
+
+    @GetMapping("/income-statement")
+    @RequiresPermission("fin:report:query")
+    public Result<IncomeStatementView> incomeStatement(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return Result.success(ledgerReportService.incomeStatement(from, to));
+    }
+
+    @GetMapping("/balance-sheet")
+    @RequiresPermission("fin:report:query")
+    public Result<BalanceSheetView> balanceSheet(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return Result.success(ledgerReportService.balanceSheet(asOf));
     }
 
     @GetMapping("/trial-balance")
