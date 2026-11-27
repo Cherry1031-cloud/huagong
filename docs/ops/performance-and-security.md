@@ -58,6 +58,6 @@ k6 run -e BASE_URL=http://localhost:8080 ops/k6-smoke.js
 
 ## 仍待补
 
-- staging/生产规模数据（10 万凭证）下的 k6 压测、soak 与峰值突增
+- 多实例/staging 环境与 0→N 瞬时峰值突增（本机已完成 10 万凭证、10 分钟 soak，见 `docs/ops/load-test-soak-2026-11-27.md`）
 - 日志集中采集；Alertmanager 已做 webhook 投递演练，真实邮件/企业微信/钉钉渠道需凭证接入
-- 大批量数据下的连接池/JVM 参数调优
+- 生产数据分布下的连接池/JVM 参数调优
