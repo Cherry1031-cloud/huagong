@@ -198,6 +198,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'finance_einvoices',
+        path: '/finance/einvoices',
+        component: 'view.finance_einvoices',
+        meta: {
+          title: 'finance_einvoices',
+          i18nKey: 'route.finance_einvoices'
+        }
+      },
+      {
         name: 'finance_expense',
         path: '/finance/expense',
         component: 'view.finance_expense',

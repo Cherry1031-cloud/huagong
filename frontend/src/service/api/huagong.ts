@@ -2863,3 +2863,48 @@ export function deleteApiKey(id: string) {
 export function rotateApiKey(id: string) {
   return request<ApiKeyCreatedView>({ url: `/system/api-keys/${id}/rotate`, method: 'post' });
 }
+
+export interface EinvoicePayload {
+  invoiceId: string;
+  buyerName: string;
+  buyerTaxNo?: string | null;
+  sellerName: string;
+  sellerTaxNo?: string | null;
+  remark?: string | null;
+}
+
+export interface EinvoiceView {
+  id: string;
+  invoiceId: string;
+  invoiceNo: string;
+  einvoiceNo: string;
+  buyerName: string;
+  buyerTaxNo: string | null;
+  sellerName: string;
+  sellerTaxNo: string | null;
+  currency: string;
+  amountExclTax: number;
+  taxAmount: number;
+  totalAmount: number;
+  baseTotalAmount: number;
+  status: string;
+  issuedAt: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchEinvoicePage(params: { current: number; size: number; keyword?: string; status?: string }) {
+  return request<PageResult<EinvoiceView>>({ url: '/finance/einvoices', method: 'get', params });
+}
+
+export function fetchEinvoice(id: string) {
+  return request<EinvoiceView>({ url: `/finance/einvoices/${id}`, method: 'get' });
+}
+
+export function issueEinvoice(data: EinvoicePayload) {
+  return request<string>({ url: '/finance/einvoices/issue', method: 'post', data });
+}
+
+export function voidEinvoice(id: string) {
+  return request<void>({ url: `/finance/einvoices/${id}/void`, method: 'post' });
+}

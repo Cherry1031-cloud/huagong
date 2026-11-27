@@ -31,6 +31,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   finance_bank_accounts: () => import("@/views/finance/bank_accounts/index.vue"),
   finance_bank_recon: () => import("@/views/finance/bank_recon/index.vue"),
   finance_currencies: () => import("@/views/finance/currencies/index.vue"),
+  finance_einvoices: () => import("@/views/finance/einvoices/index.vue"),
   finance_expense: () => import("@/views/finance/expense/index.vue"),
   finance_invoice: () => import("@/views/finance/invoice/index.vue"),
   finance_payable: () => import("@/views/finance/payable/index.vue"),

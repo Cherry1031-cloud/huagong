@@ -51,6 +51,7 @@ declare module "@elegant-router/types" {
     "finance_bank_accounts": "/finance/bank/accounts";
     "finance_bank_recon": "/finance/bank/recon";
     "finance_currencies": "/finance/currencies";
+    "finance_einvoices": "/finance/einvoices";
     "finance_expense": "/finance/expense";
     "finance_invoice": "/finance/invoice";
     "finance_payable": "/finance/payable";
@@ -256,6 +257,7 @@ declare module "@elegant-router/types" {
     | "finance_bank_accounts"
     | "finance_bank_recon"
     | "finance_currencies"
+    | "finance_einvoices"
     | "finance_expense"
     | "finance_invoice"
     | "finance_payable"

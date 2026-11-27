@@ -312,6 +312,7 @@ const local: App.I18n.Schema = {
     finance_bank: 'Bank',
     finance_bank_recon: 'Bank Reconciliation',
     finance_currencies: 'Currencies',
+    finance_einvoices: 'E-Invoices',
     finance_trial: 'General Ledger',
     purchase: 'Purchase',
     purchase_supplier: 'Suppliers',
