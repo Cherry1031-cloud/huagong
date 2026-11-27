@@ -18,6 +18,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -103,6 +104,40 @@ class TenantTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(jsonPath("$.code").value("A0409"));
+    }
+
+    @Test
+    void disabledTenantTokenIsRejected() throws Exception {
+        String code = "x" + suffix();
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "停用租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Admin@123",
+                "status", 1));
+        String tenantToken = login(code, "admin", "Admin@123");
+        mvc.perform(put("/api/v1/system/tenants/" + tenantId)
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", code,
+                                "name", "停用租户",
+                                "status", 0))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(get("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + tenantToken))
+                .andExpect(jsonPath("$.code").value("8888"));
+    }
+
+    private String postForId(String url, Map<String, Object> body) throws Exception {
+        String response = mvc.perform(post(url)
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
     }
 
     private String login(String tenantCode, String username, String password) throws Exception {

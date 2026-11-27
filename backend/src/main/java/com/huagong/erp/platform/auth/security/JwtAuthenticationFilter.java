@@ -5,6 +5,8 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
+import com.huagong.erp.platform.tenant.entity.SysTenant;
+import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import io.jsonwebtoken.Claims;
@@ -37,6 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final SysUserMapper userMapper;
     private final LoginUserService loginUserService;
     private final SysMenuMapper menuMapper;
+    private final SysTenantMapper tenantMapper;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -69,6 +72,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         TenantContext.set(tenantClaim instanceof Number number
                 ? number.longValue() : TenantContext.DEFAULT_TENANT_ID);
         try {
+        SysTenant tenant = tenantMapper.selectById(TenantContext.get());
+        if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())
+                || (tenant.getExpireAt() != null && tenant.getExpireAt().isBefore(java.time.LocalDate.now()))) {
+            writeJson(response, Result.fail(ErrorCode.LOGOUT));
+            return;
+        }
         Long userId = Long.valueOf(claims.getSubject());
         SysUser user = userMapper.selectById(userId);
         if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {

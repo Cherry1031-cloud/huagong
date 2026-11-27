@@ -51,9 +51,10 @@ public class SecurityConfig {
             SysUserMapper userMapper,
             LoginUserService loginUserService,
             SysMenuMapper menuMapper,
+            com.huagong.erp.platform.tenant.mapper.SysTenantMapper tenantMapper,
             ObjectMapper objectMapper) {
         return new JwtAuthenticationFilter(
-                jwtService, blacklistService, userMapper, loginUserService, menuMapper, objectMapper);
+                jwtService, blacklistService, userMapper, loginUserService, menuMapper, tenantMapper, objectMapper);
     }
 
     @Bean
