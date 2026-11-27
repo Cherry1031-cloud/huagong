@@ -14,6 +14,7 @@ public record ContractItemView(
         String spec,
         String unit,
         BigDecimal quantity,
+        BigDecimal deliveredQuantity,
         BigDecimal unitPrice,
         BigDecimal taxRate,
         BigDecimal discountRate,

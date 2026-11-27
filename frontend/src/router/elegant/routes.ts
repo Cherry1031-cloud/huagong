@@ -1225,6 +1225,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'sales_delivery',
+        path: '/sales/delivery',
+        component: 'view.sales_delivery',
+        meta: {
+          title: 'sales_delivery',
+          i18nKey: 'route.sales_delivery'
+        }
+      },
+      {
         name: 'sales_price-policy',
         path: '/sales/price-policy',
         component: 'view.sales_price-policy',

@@ -576,6 +576,7 @@ export interface ContractItemView {
   spec: string | null;
   unit: string | null;
   quantity: number;
+  deliveredQuantity: number;
   unitPrice: number;
   taxRate: number;
   discountRate: number;
@@ -614,7 +615,9 @@ export interface ContractView {
   totalAmount: number;
   baseTotalAmount: number;
   costAmount: number;
+  deliveredCostAmount: number;
   grossProfit: number;
+  actualGrossProfit: number;
   baseGrossProfit: number;
   paymentTerms: string | null;
   deliveryAddress: string | null;
@@ -3150,4 +3153,79 @@ export function createTenant(data: TenantPayload) {
 
 export function updateTenant(id: string, data: TenantPayload) {
   return request<void>({ url: `/system/tenants/${id}`, method: 'put', data });
+}
+
+export interface DeliveryItemPayload {
+  contractItemId: string;
+  quantity: number;
+  remark?: string | null;
+}
+
+export interface DeliveryPayload {
+  contractId: string;
+  warehouseId: string;
+  deliveryDate?: string | null;
+  remark?: string | null;
+  items: DeliveryItemPayload[];
+}
+
+export interface DeliveryItemView {
+  id: string;
+  contractItemId: string;
+  productId: string | null;
+  productName: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  unitCost: number;
+  costAmount: number;
+  remark: string | null;
+}
+
+export interface DeliveryView {
+  id: string;
+  code: string;
+  contractId: string;
+  contractCode: string | null;
+  warehouseId: string;
+  warehouseName: string | null;
+  deliveryDate: string | null;
+  status: string;
+  totalQuantity: number;
+  totalAmount: number;
+  totalCost: number;
+  remark: string | null;
+  createdAt: string;
+  items: DeliveryItemView[];
+}
+
+export function fetchDeliveryPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  contractId?: string;
+  status?: string;
+}) {
+  return request<PageResult<DeliveryView>>({ url: '/sales/deliveries', method: 'get', params });
+}
+
+export function fetchDelivery(id: string) {
+  return request<DeliveryView>({ url: `/sales/deliveries/${id}`, method: 'get' });
+}
+
+export function createDelivery(data: DeliveryPayload) {
+  return request<string>({ url: '/sales/deliveries', method: 'post', data });
+}
+
+export function updateDelivery(id: string, data: DeliveryPayload) {
+  return request<void>({ url: `/sales/deliveries/${id}`, method: 'put', data });
+}
+
+export function deleteDelivery(id: string) {
+  return request<void>({ url: `/sales/deliveries/${id}`, method: 'delete' });
+}
+
+export function confirmDelivery(id: string) {
+  return request<void>({ url: `/sales/deliveries/${id}/confirm`, method: 'post' });
 }

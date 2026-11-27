@@ -27,6 +27,8 @@ public class SalContractItem extends BaseEntity {
 
     private BigDecimal quantity;
 
+    private BigDecimal deliveredQuantity;
+
     private BigDecimal unitPrice;
 
     private BigDecimal taxRate;

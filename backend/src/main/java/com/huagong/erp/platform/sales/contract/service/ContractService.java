@@ -421,7 +421,9 @@ public class ContractService {
                     contract.getTotalAmount(),
                     contract.getBaseTotalAmount(),
                     contract.getCostAmount(),
+                    contract.getDeliveredCostAmount(),
                     contract.getGrossProfit(),
+                    actualGrossProfit(contract),
                     contract.getBaseGrossProfit(),
                     contract.getPaymentTerms(),
                     contract.getDeliveryAddress(),
@@ -448,6 +450,7 @@ public class ContractService {
                 item.getSpec(),
                 item.getUnit(),
                 item.getQuantity(),
+                item.getDeliveredQuantity() == null ? ZERO : item.getDeliveredQuantity(),
                 item.getUnitPrice(),
                 item.getTaxRate(),
                 item.getDiscountRate(),
@@ -458,6 +461,14 @@ public class ContractService {
                 item.getCostAmount(),
                 item.getDeliveryDate(),
                 item.getRemark());
+    }
+
+    private BigDecimal actualGrossProfit(SalContract contract) {
+        BigDecimal deliveredCost = contract.getDeliveredCostAmount();
+        if (deliveredCost == null || deliveredCost.signum() <= 0) {
+            return contract.getGrossProfit();
+        }
+        return nz(contract.getAmountExclTax()).subtract(deliveredCost).setScale(4, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal nz(BigDecimal value) {

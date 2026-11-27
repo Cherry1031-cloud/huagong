@@ -501,6 +501,7 @@ const detailItemColumns: DataTableColumns<ContractItemView> = [
   { title: '规格', key: 'spec', width: 100 },
   { title: '单位', key: 'unit', width: 80 },
   { title: '数量', key: 'quantity', width: 100, render: row => money(row.quantity) },
+  { title: '已出库', key: 'deliveredQuantity', width: 100, render: row => money(row.deliveredQuantity) },
   { title: '含税单价', key: 'unitPrice', width: 120, render: row => money(row.unitPrice) },
   { title: '税率', key: 'taxRate', width: 90, render: row => `${(Number(row.taxRate) * 100).toFixed(0)}%` },
   { title: '含税金额', key: 'amountInclTax', width: 130, render: row => money(row.amountInclTax) },
@@ -739,6 +740,8 @@ onMounted(async () => {
               <NDescriptionsItem label="税额">{{ money(detail.taxAmount) }}</NDescriptionsItem>
               <NDescriptionsItem label="成本">{{ money(detail.costAmount) }}</NDescriptionsItem>
               <NDescriptionsItem label="毛利">{{ money(detail.grossProfit) }}</NDescriptionsItem>
+              <NDescriptionsItem label="已出库成本">{{ money(detail.deliveredCostAmount) }}</NDescriptionsItem>
+              <NDescriptionsItem label="实际毛利">{{ money(detail.actualGrossProfit) }}</NDescriptionsItem>
               <NDescriptionsItem label="交货地址" :span="2">{{ detail.deliveryAddress || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="备注" :span="2">{{ detail.remark || '-' }}</NDescriptionsItem>
             </NDescriptions>

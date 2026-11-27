@@ -298,6 +298,7 @@ const routeMap: RouteMap = {
   "sales_channel": "/sales/channel",
   "sales_channel_orders": "/sales/channel/orders",
   "sales_contract": "/sales/contract",
+  "sales_delivery": "/sales/delivery",
   "sales_price-policy": "/sales/price-policy",
   "sales_quotation": "/sales/quotation",
   "sales_return": "/sales/return",

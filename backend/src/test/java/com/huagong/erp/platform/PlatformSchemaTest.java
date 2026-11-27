@@ -16,7 +16,7 @@ class PlatformSchemaTest {
     @Test
     void seedsTheAdminUser() {
         Integer count = jdbcTemplate.queryForObject(
-                "select count(*) from sys_user where username = 'admin' and deleted_at is null",
+                "select count(*) from sys_user where tenant_id = 1 and username = 'admin' and deleted_at is null",
                 Integer.class);
 
         assertThat(count).isEqualTo(1);
@@ -24,8 +24,8 @@ class PlatformSchemaTest {
 
     @Test
     void seedsTheMenuTreeAndRoleMappings() {
-        Integer menus = jdbcTemplate.queryForObject("select count(*) from sys_menu", Integer.class);
-        Integer mappings = jdbcTemplate.queryForObject("select count(*) from sys_role_menu", Integer.class);
+        Integer menus = jdbcTemplate.queryForObject("select count(*) from sys_menu where tenant_id = 1", Integer.class);
+        Integer mappings = jdbcTemplate.queryForObject("select count(*) from sys_role_menu where tenant_id = 1", Integer.class);
 
         assertThat(menus).isGreaterThanOrEqualTo(16);
         assertThat(mappings).isGreaterThanOrEqualTo(16);
@@ -34,7 +34,7 @@ class PlatformSchemaTest {
     @Test
     void seedsNumberRulesForCustomerAndContract() {
         Integer count = jdbcTemplate.queryForObject(
-                "select count(*) from sys_number_rule where code in ('CUSTOMER', 'CONTRACT')",
+                "select count(*) from sys_number_rule where tenant_id = 1 and code in ('CUSTOMER', 'CONTRACT')",
                 Integer.class);
 
         assertThat(count).isEqualTo(2);

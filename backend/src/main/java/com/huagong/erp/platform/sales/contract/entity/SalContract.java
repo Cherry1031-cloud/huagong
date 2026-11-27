@@ -55,6 +55,8 @@ public class SalContract extends BaseEntity {
 
     private BigDecimal costAmount;
 
+    private BigDecimal deliveredCostAmount;
+
     private BigDecimal grossProfit;
 
     private BigDecimal baseGrossProfit;
