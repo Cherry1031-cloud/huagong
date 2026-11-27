@@ -3182,6 +3182,7 @@ export interface TenantPayload {
   plan?: string;
   maxUsers?: number;
   logoUrl?: string | null;
+  themeColor?: string | null;
   domain?: string | null;
   autoRenew?: boolean;
   requireMfa?: boolean;
@@ -3199,6 +3200,7 @@ export interface TenantView {
   plan: string;
   maxUsers: number;
   logoUrl: string | null;
+  themeColor: string | null;
   domain: string | null;
   autoRenew: boolean;
   requireMfa: boolean;

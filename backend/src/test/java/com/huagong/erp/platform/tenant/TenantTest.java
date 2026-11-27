@@ -125,6 +125,7 @@ class TenantTest {
                                 "code", code,
                                 "name", name,
                                 "logoUrl", logo,
+                                "themeColor", "#13a8a8",
                                 "domain", domain,
                                 "status", 1))))
                 .andExpect(jsonPath("$.code").value("0000"));
@@ -134,7 +135,8 @@ class TenantTest {
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andExpect(jsonPath("$.data.code").value(code))
                 .andExpect(jsonPath("$.data.name").value(name))
-                .andExpect(jsonPath("$.data.logoUrl").value(logo));
+                .andExpect(jsonPath("$.data.logoUrl").value(logo))
+                .andExpect(jsonPath("$.data.themeColor").value("#13a8a8"));
 
         mvc.perform(get("/api/v1/public/tenant/branding").param("tenantCode", code))
                 .andExpect(jsonPath("$.data.code").value(code))

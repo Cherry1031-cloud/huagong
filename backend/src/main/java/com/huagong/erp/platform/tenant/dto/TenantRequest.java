@@ -14,6 +14,8 @@ public record TenantRequest(
         @Size(max = 20) String plan,
         Integer maxUsers,
         @Size(max = 500) String logoUrl,
+        @Pattern(regexp = "^#[0-9a-fA-F]{6}$", message = "主题色必须为 #RRGGBB")
+        String themeColor,
         @Size(max = 200) String domain,
         Boolean autoRenew,
         Boolean requireMfa,

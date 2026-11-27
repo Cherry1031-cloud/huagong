@@ -27,6 +27,23 @@ function applyDocumentTitle() {
 
 watch(() => brandingStore.name, applyDocumentTitle);
 
+let defaultPrimary = '';
+
+watch(
+  () => brandingStore.themeColor,
+  color => {
+    if (color) {
+      if (!defaultPrimary) {
+        defaultPrimary = themeStore.themeColors.primary;
+      }
+      themeStore.updateThemeColors('primary', color);
+    } else if (defaultPrimary) {
+      themeStore.updateThemeColors('primary', defaultPrimary);
+      defaultPrimary = '';
+    }
+  }
+);
+
 onMounted(() => {
   brandingStore.load();
 });

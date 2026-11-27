@@ -47,9 +47,10 @@ public class TenantBrandingService {
                     .last("limit 1"));
         }
         if (tenant == null) {
-            return new TenantBrandingView(DEFAULT_CODE, "华工 ERP", null, null);
+            return new TenantBrandingView(DEFAULT_CODE, "华工 ERP", null, null, null);
         }
-        return new TenantBrandingView(tenant.getCode(), tenant.getName(), tenant.getLogoUrl(), tenant.getDomain());
+        return new TenantBrandingView(tenant.getCode(), tenant.getName(), tenant.getLogoUrl(),
+                tenant.getThemeColor(), tenant.getDomain());
     }
 
     private static boolean usable(SysTenant tenant) {

@@ -13,6 +13,7 @@ public record TenantView(
         String plan,
         Integer maxUsers,
         String logoUrl,
+        String themeColor,
         String domain,
         Boolean autoRenew,
         Boolean requireMfa,

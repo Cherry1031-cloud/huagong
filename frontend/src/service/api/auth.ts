@@ -68,6 +68,7 @@ export interface TenantBranding {
   code: string;
   name: string;
   logoUrl: string | null;
+  themeColor: string | null;
   domain: string | null;
 }
 

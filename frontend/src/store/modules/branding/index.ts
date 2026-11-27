@@ -11,6 +11,7 @@ export const useBrandingStore = defineStore(SetupStoreId.Branding, () => {
   const tenantCode = ref('');
   const name = ref('');
   const logoUrl = ref('');
+  const themeColor = ref('');
 
   async function load(code?: string) {
     const { data, error } = await fetchTenantBranding(code);
@@ -21,12 +22,14 @@ export const useBrandingStore = defineStore(SetupStoreId.Branding, () => {
     // The platform tenant keeps the built-in 华工 ERP branding.
     name.value = data.code === 'default' ? '' : data.name || '';
     logoUrl.value = data.code === 'default' ? '' : data.logoUrl || '';
+    themeColor.value = data.code === 'default' ? '' : data.themeColor || '';
   }
 
   return {
     tenantCode,
     name,
     logoUrl,
+    themeColor,
     load
   };
 });

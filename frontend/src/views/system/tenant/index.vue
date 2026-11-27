@@ -125,6 +125,7 @@ interface Form {
   plan: string;
   maxUsers: number;
   logoUrl: string;
+  themeColor: string;
   domain: string;
   autoRenew: boolean;
   requireMfa: boolean;
@@ -143,6 +144,7 @@ function emptyForm(): Form {
     plan: 'STANDARD',
     maxUsers: 50,
     logoUrl: '',
+    themeColor: '',
     domain: '',
     autoRenew: false,
     requireMfa: false,
@@ -193,6 +195,7 @@ function openEdit(row: TenantView) {
     plan: row.plan || 'STANDARD',
     maxUsers: row.maxUsers || 50,
     logoUrl: row.logoUrl || '',
+    themeColor: row.themeColor || '',
     domain: row.domain || '',
     autoRenew: Boolean(row.autoRenew),
     requireMfa: Boolean(row.requireMfa),
@@ -217,6 +220,7 @@ async function submit() {
     plan: form.plan,
     maxUsers: Number(form.maxUsers || 0),
     logoUrl: form.logoUrl || null,
+    themeColor: form.themeColor || null,
     domain: form.domain || null,
     autoRenew: form.autoRenew,
     requireMfa: form.requireMfa,
@@ -529,6 +533,10 @@ onMounted(load);
           </NGi>
         </NGrid>
         <NFormItem label="Logo 地址"><NInput v-model:value="form.logoUrl" /></NFormItem>
+        <NFormItem label="主题色">
+          <NColorPicker v-model:value="form.themeColor" :show-alpha="false" :modes="['hex']" />
+          <span class="ml-8px text-12px text-#999">租户登录后覆盖主色</span>
+        </NFormItem>
         <NFormItem label="独立域名"><NInput v-model:value="form.domain" placeholder="erp.example.com" /></NFormItem>
         <NFormItem label="自动续费">
           <NSwitch v-model:value="form.autoRenew" />

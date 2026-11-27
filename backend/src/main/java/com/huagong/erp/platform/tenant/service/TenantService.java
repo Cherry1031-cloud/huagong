@@ -56,6 +56,7 @@ public class TenantService {
         tenant.setPlan(StringUtils.hasText(request.plan()) ? request.plan() : "STANDARD");
         tenant.setMaxUsers(request.maxUsers() == null ? 50 : request.maxUsers());
         tenant.setLogoUrl(request.logoUrl());
+        tenant.setThemeColor(request.themeColor());
         tenant.setDomain(request.domain());
         tenant.setAutoRenew(Boolean.TRUE.equals(request.autoRenew()) ? 1 : 0);
         tenant.setRequireMfa(Boolean.TRUE.equals(request.requireMfa()) ? 1 : 0);
@@ -84,6 +85,7 @@ public class TenantService {
         tenant.setPlan(StringUtils.hasText(request.plan()) ? request.plan() : tenant.getPlan());
         tenant.setMaxUsers(request.maxUsers() == null ? tenant.getMaxUsers() : request.maxUsers());
         tenant.setLogoUrl(request.logoUrl());
+        tenant.setThemeColor(request.themeColor());
         tenant.setDomain(request.domain());
         if (request.autoRenew() != null) {
             tenant.setAutoRenew(request.autoRenew() ? 1 : 0);
@@ -109,7 +111,7 @@ public class TenantService {
 
     private TenantView toView(SysTenant tenant) {
         return new TenantView(tenant.getId(), tenant.getCode(), tenant.getName(), tenant.getPlan(),
-                tenant.getMaxUsers(), tenant.getLogoUrl(), tenant.getDomain(),
+                tenant.getMaxUsers(), tenant.getLogoUrl(), tenant.getThemeColor(), tenant.getDomain(),
                 Integer.valueOf(1).equals(tenant.getAutoRenew()),
                 Integer.valueOf(1).equals(tenant.getRequireMfa()), tenant.getStatus(),
                 tenant.getExpireAt(), tenant.getRemark(), tenant.getCreatedAt());

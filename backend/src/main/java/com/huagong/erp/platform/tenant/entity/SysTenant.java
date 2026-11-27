@@ -27,6 +27,8 @@ public class SysTenant {
 
     private String logoUrl;
 
+    private String themeColor;
+
     private String domain;
 
     private Integer autoRenew;
