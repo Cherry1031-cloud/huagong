@@ -316,6 +316,8 @@ const local: App.I18n.Schema = {
     finance_currencies: 'Currencies',
     finance_einvoices: 'E-Invoices',
     finance_reports: 'Financial Reports',
+    finance_opening_balances: 'Opening Balances',
+    finance_opening: 'Opening',
     finance_trial: 'General Ledger',
     purchase: 'Purchase',
     purchase_supplier: 'Suppliers',

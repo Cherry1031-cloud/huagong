@@ -3038,3 +3038,31 @@ export function fetchIncomeStatement(params: { from?: string; to?: string }) {
 export function fetchBalanceSheet(params: { asOf?: string }) {
   return request<BalanceSheetView>({ url: '/finance/ledger/balance-sheet', method: 'get', params });
 }
+
+export interface OpeningBalanceRow {
+  accountId: string;
+  code: string;
+  name: string;
+  category: string;
+  direction: string;
+  debit: number;
+  credit: number;
+}
+
+export interface OpeningBalanceView {
+  year: number;
+  totalDebit: number;
+  totalCredit: number;
+  rows: OpeningBalanceRow[];
+}
+
+export function fetchOpeningBalances(year: number) {
+  return request<OpeningBalanceView>({ url: '/finance/opening-balances', method: 'get', params: { year } });
+}
+
+export function saveOpeningBalances(data: {
+  year: number;
+  entries: { accountId: string; debit: number; credit: number }[];
+}) {
+  return request<void>({ url: '/finance/opening-balances', method: 'put', data });
+}

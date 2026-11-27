@@ -54,6 +54,8 @@ declare module "@elegant-router/types" {
     "finance_einvoices": "/finance/einvoices";
     "finance_expense": "/finance/expense";
     "finance_invoice": "/finance/invoice";
+    "finance_opening": "/finance/opening";
+    "finance_opening_balances": "/finance/opening/balances";
     "finance_payable": "/finance/payable";
     "finance_period": "/finance/period";
     "finance_receivable": "/finance/receivable";
@@ -263,6 +265,7 @@ declare module "@elegant-router/types" {
     | "finance_einvoices"
     | "finance_expense"
     | "finance_invoice"
+    | "finance_opening_balances"
     | "finance_payable"
     | "finance_period"
     | "finance_receivable"

@@ -12,6 +12,8 @@ import com.huagong.erp.platform.finance.ledger.entity.FinVoucherEntry;
 import com.huagong.erp.platform.finance.ledger.mapper.FinAccountMapper;
 import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherEntryMapper;
 import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherMapper;
+import com.huagong.erp.platform.finance.opening.entity.FinOpeningBalance;
+import com.huagong.erp.platform.finance.opening.mapper.FinOpeningBalanceMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +33,7 @@ public class LedgerReportService {
     private final FinVoucherMapper voucherMapper;
     private final FinVoucherEntryMapper entryMapper;
     private final FinAccountMapper accountMapper;
+    private final FinOpeningBalanceMapper openingBalanceMapper;
 
     public TrialBalanceView trialBalance(LocalDate from, LocalDate to) {
         LocalDate start = from == null ? LocalDate.now().withDayOfMonth(1) : from;
@@ -136,11 +139,22 @@ public class LedgerReportService {
         BigDecimal liabilities = BigDecimal.ZERO;
         BigDecimal equity = BigDecimal.ZERO;
         BigDecimal unclosedProfit = BigDecimal.ZERO;
+        Map<Long, BigDecimal[]> aggregates = new HashMap<>();
         if (!vouchers.isEmpty()) {
             List<Long> ids = vouchers.stream().map(FinVoucher::getId).toList();
             List<FinVoucherEntry> entries = entryMapper.selectList(Wrappers.<FinVoucherEntry>lambdaQuery()
                     .in(FinVoucherEntry::getVoucherId, ids));
-            Map<Long, BigDecimal[]> aggregates = aggregate(entries);
+            aggregates = aggregate(entries);
+        }
+        for (FinOpeningBalance opening : openingBalanceMapper.selectList(
+                Wrappers.<FinOpeningBalance>lambdaQuery()
+                        .eq(FinOpeningBalance::getFiscalYear, end.getYear()))) {
+            BigDecimal[] amounts = aggregates.computeIfAbsent(opening.getAccountId(),
+                    id -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            amounts[0] = amounts[0].add(nz(opening.getDebitAmount()));
+            amounts[1] = amounts[1].add(nz(opening.getCreditAmount()));
+        }
+        if (!aggregates.isEmpty()) {
             Map<Long, FinAccount> accounts = accounts(aggregates.keySet());
             for (Map.Entry<Long, BigDecimal[]> entry : aggregates.entrySet()) {
                 FinAccount account = accounts.get(entry.getKey());

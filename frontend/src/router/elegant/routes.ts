@@ -225,6 +225,25 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'finance_opening',
+        path: '/finance/opening',
+        meta: {
+          title: 'finance_opening',
+          i18nKey: 'route.finance_opening'
+        },
+        children: [
+          {
+            name: 'finance_opening_balances',
+            path: '/finance/opening/balances',
+            component: 'view.finance_opening_balances',
+            meta: {
+              title: 'finance_opening_balances',
+              i18nKey: 'route.finance_opening_balances'
+            }
+          }
+        ]
+      },
+      {
         name: 'finance_payable',
         path: '/finance/payable',
         component: 'view.finance_payable',
