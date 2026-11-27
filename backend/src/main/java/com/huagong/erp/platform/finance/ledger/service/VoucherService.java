@@ -1,0 +1,341 @@
+package com.huagong.erp.platform.finance.ledger.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.finance.invoice.entity.FinInvoice;
+import com.huagong.erp.platform.finance.ledger.dto.VoucherEntryRequest;
+import com.huagong.erp.platform.finance.ledger.dto.VoucherEntryView;
+import com.huagong.erp.platform.finance.ledger.dto.VoucherQuery;
+import com.huagong.erp.platform.finance.ledger.dto.VoucherRequest;
+import com.huagong.erp.platform.finance.ledger.dto.VoucherView;
+import com.huagong.erp.platform.finance.ledger.entity.FinAccount;
+import com.huagong.erp.platform.finance.ledger.entity.FinVoucher;
+import com.huagong.erp.platform.finance.ledger.entity.FinVoucherEntry;
+import com.huagong.erp.platform.finance.ledger.mapper.FinAccountMapper;
+import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherEntryMapper;
+import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherMapper;
+import com.huagong.erp.platform.finance.period.service.PeriodService;
+import com.huagong.erp.platform.number.service.NumberRuleService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class VoucherService {
+
+    public static final String DRAFT = "DRAFT";
+    public static final String POSTED = "POSTED";
+    public static final String SOURCE_INVOICE = "INVOICE";
+    public static final String SOURCE_INVOICE_VOID = "INVOICE_VOID";
+
+    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+    private static final String AR = "1122";
+    private static final String AP = "2202";
+    private static final String INVENTORY = "1405";
+    private static final String TAX = "2221";
+    private static final String REVENUE = "6001";
+
+    private final FinVoucherMapper voucherMapper;
+    private final FinVoucherEntryMapper entryMapper;
+    private final FinAccountMapper accountMapper;
+    private final AccountService accountService;
+    private final NumberRuleService numberRuleService;
+    private final PeriodService periodService;
+
+    public PageResult<VoucherView> page(VoucherQuery query) {
+        var wrapper = Wrappers.<FinVoucher>lambdaQuery();
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(FinVoucher::getCode, keyword)
+                    .or().like(FinVoucher::getSourceNo, keyword)
+                    .or().like(FinVoucher::getRemark, keyword));
+        }
+        if (StringUtils.hasText(query.getPeriod())) {
+            wrapper.eq(FinVoucher::getPeriod, query.getPeriod());
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(FinVoucher::getStatus, query.getStatus());
+        }
+        if (StringUtils.hasText(query.getSourceType())) {
+            wrapper.eq(FinVoucher::getSourceType, query.getSourceType());
+        }
+        wrapper.orderByDesc(FinVoucher::getVoucherDate).orderByDesc(FinVoucher::getId);
+        Page<FinVoucher> page = voucherMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(page.getRecords().stream().map(v -> toView(v, false)).toList(),
+                page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    public VoucherView view(Long id) {
+        return toView(require(id), true);
+    }
+
+    public boolean existsFor(String sourceType, Long sourceId) {
+        Long count = voucherMapper.selectCount(Wrappers.<FinVoucher>lambdaQuery()
+                .eq(FinVoucher::getSourceType, sourceType)
+                .eq(FinVoucher::getSourceId, sourceId));
+        return count != null && count > 0;
+    }
+
+    @Transactional
+    public Long create(VoucherRequest request) {
+        FinVoucher voucher = new FinVoucher();
+        voucher.setCode(numberRuleService.next("VOUCHER"));
+        voucher.setVoucherDate(request.voucherDate());
+        voucher.setPeriod(YearMonth.from(request.voucherDate()).toString());
+        voucher.setStatus(DRAFT);
+        voucher.setRemark(request.remark());
+        List<FinVoucherEntry> entries = buildEntries(request.entries());
+        voucher.setTotalDebit(totalDebit(entries));
+        voucher.setTotalCredit(totalCredit(entries));
+        voucherMapper.insert(voucher);
+        saveEntries(voucher.getId(), entries);
+        return voucher.getId();
+    }
+
+    @Transactional
+    public void update(Long id, VoucherRequest request) {
+        FinVoucher voucher = require(id);
+        if (!DRAFT.equals(voucher.getStatus())) {
+            throw BizException.conflict("已过账凭证不能修改");
+        }
+        List<FinVoucherEntry> entries = buildEntries(request.entries());
+        voucher.setVoucherDate(request.voucherDate());
+        voucher.setPeriod(YearMonth.from(request.voucherDate()).toString());
+        voucher.setRemark(request.remark());
+        voucher.setTotalDebit(totalDebit(entries));
+        voucher.setTotalCredit(totalCredit(entries));
+        voucherMapper.updateById(voucher);
+        entryMapper.delete(Wrappers.<FinVoucherEntry>lambdaQuery().eq(FinVoucherEntry::getVoucherId, id));
+        saveEntries(id, entries);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        FinVoucher voucher = require(id);
+        if (!DRAFT.equals(voucher.getStatus())) {
+            throw BizException.conflict("已过账凭证不能删除");
+        }
+        voucherMapper.deleteById(id);
+        entryMapper.delete(Wrappers.<FinVoucherEntry>lambdaQuery().eq(FinVoucherEntry::getVoucherId, id));
+    }
+
+    @Transactional
+    public void post(Long id) {
+        FinVoucher voucher = require(id);
+        if (!DRAFT.equals(voucher.getStatus())) {
+            throw BizException.conflict("凭证已过账");
+        }
+        List<FinVoucherEntry> entries = loadEntries(id);
+        validateBalanced(entries);
+        periodService.assertOpen(voucher.getVoucherDate());
+        voucher.setStatus(POSTED);
+        voucher.setPostedAt(LocalDateTime.now());
+        voucherMapper.updateById(voucher);
+    }
+
+    /**
+     * 发票登记后自动生成并过账凭证：
+     * 销售：借应收账款，贷主营业务收入/应交税费；采购：借库存商品/应交税费，贷应付账款。
+     */
+    @Transactional
+    public void autoPostInvoice(FinInvoice invoice) {
+        if (existsFor(SOURCE_INVOICE, invoice.getId())) {
+            return;
+        }
+        List<Line> lines = new ArrayList<>();
+        BigDecimal excl = scale(invoice.getAmountExclTax());
+        BigDecimal tax = scale(invoice.getTaxAmount());
+        BigDecimal total = scale(invoice.getTotalAmount());
+        FinAccount ar = accountService.requireByCode(AR);
+        FinAccount ap = accountService.requireByCode(AP);
+        FinAccount inventory = accountService.requireByCode(INVENTORY);
+        FinAccount taxAccount = accountService.requireByCode(TAX);
+        FinAccount revenue = accountService.requireByCode(REVENUE);
+        if ("SALES".equals(invoice.getDirection())) {
+            lines.add(new Line(ar, "销售发票 " + invoice.getInvoiceNo(), total, ZERO));
+            if (excl.signum() > 0) {
+                lines.add(new Line(revenue, "销售发票 " + invoice.getInvoiceNo(), ZERO, excl));
+            }
+            if (tax.signum() > 0) {
+                lines.add(new Line(taxAccount, "销项税额 " + invoice.getInvoiceNo(), ZERO, tax));
+            }
+        } else {
+            if (excl.signum() > 0) {
+                lines.add(new Line(inventory, "采购发票 " + invoice.getInvoiceNo(), excl, ZERO));
+            }
+            if (tax.signum() > 0) {
+                lines.add(new Line(taxAccount, "进项税额 " + invoice.getInvoiceNo(), tax, ZERO));
+            }
+            lines.add(new Line(ap, "采购发票 " + invoice.getInvoiceNo(), ZERO, total));
+        }
+        createPosted(lines, invoice.getInvoiceDate() == null ? LocalDate.now() : invoice.getInvoiceDate(),
+                SOURCE_INVOICE, invoice.getId(), invoice.getInvoiceNo(), "发票登记自动生成");
+    }
+
+    /**
+     * 发票作废生成红字冲销凭证。
+     */
+    @Transactional
+    public void reverseInvoice(FinInvoice invoice) {
+        if (existsFor(SOURCE_INVOICE_VOID, invoice.getId())) {
+            return;
+        }
+        FinVoucher original = voucherMapper.selectOne(Wrappers.<FinVoucher>lambdaQuery()
+                .eq(FinVoucher::getSourceType, SOURCE_INVOICE)
+                .eq(FinVoucher::getSourceId, invoice.getId())
+                .last("limit 1"));
+        if (original == null) {
+            return;
+        }
+        List<Line> lines = loadEntries(original.getId()).stream()
+                .map(entry -> new Line(accountService.requireByCode(entry.getAccountCode()),
+                        "作废红冲 " + invoice.getInvoiceNo(), nz(entry.getCredit()), nz(entry.getDebit())))
+                .toList();
+        createPosted(lines, original.getVoucherDate(), SOURCE_INVOICE_VOID, invoice.getId(),
+                invoice.getInvoiceNo(), "发票作废红冲");
+    }
+
+    private void createPosted(List<Line> lines, LocalDate date, String sourceType, Long sourceId,
+                              String sourceNo, String remark) {
+        List<FinVoucherEntry> entries = new ArrayList<>();
+        int lineNo = 1;
+        for (Line line : lines) {
+            FinVoucherEntry entry = new FinVoucherEntry();
+            entry.setLineNo(lineNo++);
+            entry.setAccountId(line.account().getId());
+            entry.setAccountCode(line.account().getCode());
+            entry.setAccountName(line.account().getName());
+            entry.setSummary(line.summary());
+            entry.setDebit(scale(line.debit()));
+            entry.setCredit(scale(line.credit()));
+            entries.add(entry);
+        }
+        validateBalanced(entries);
+        periodService.assertOpen(date);
+        FinVoucher voucher = new FinVoucher();
+        voucher.setCode(numberRuleService.next("VOUCHER"));
+        voucher.setVoucherDate(date);
+        voucher.setPeriod(YearMonth.from(date).toString());
+        voucher.setStatus(POSTED);
+        voucher.setSourceType(sourceType);
+        voucher.setSourceId(sourceId);
+        voucher.setSourceNo(sourceNo);
+        voucher.setTotalDebit(totalDebit(entries));
+        voucher.setTotalCredit(totalCredit(entries));
+        voucher.setRemark(remark);
+        voucher.setPostedAt(LocalDateTime.now());
+        voucherMapper.insert(voucher);
+        saveEntries(voucher.getId(), entries);
+    }
+
+    private List<FinVoucherEntry> buildEntries(List<VoucherEntryRequest> requests) {
+        List<FinVoucherEntry> entries = new ArrayList<>();
+        int lineNo = 1;
+        for (VoucherEntryRequest request : requests) {
+            FinAccount account = accountMapper.selectById(request.accountId());
+            if (account == null) {
+                throw BizException.badRequest("会计科目不存在");
+            }
+            BigDecimal debit = scale(request.debit());
+            BigDecimal credit = scale(request.credit());
+            if (debit.signum() < 0 || credit.signum() < 0) {
+                throw BizException.badRequest("借贷金额不能为负");
+            }
+            if (debit.signum() == 0 && credit.signum() == 0) {
+                throw BizException.badRequest("分录借贷金额不能同时为 0");
+            }
+            if (debit.signum() > 0 && credit.signum() > 0) {
+                throw BizException.badRequest("同一分录不能同时有借和贷");
+            }
+            FinVoucherEntry entry = new FinVoucherEntry();
+            entry.setLineNo(lineNo++);
+            entry.setAccountId(account.getId());
+            entry.setAccountCode(account.getCode());
+            entry.setAccountName(account.getName());
+            entry.setSummary(StringUtils.hasText(request.summary()) ? request.summary() : "手工凭证");
+            entry.setDebit(debit);
+            entry.setCredit(credit);
+            entries.add(entry);
+        }
+        validateBalanced(entries);
+        return entries;
+    }
+
+    private void validateBalanced(List<FinVoucherEntry> entries) {
+        if (entries.size() < 2) {
+            throw BizException.badRequest("凭证至少需要两条分录");
+        }
+        BigDecimal debit = totalDebit(entries);
+        BigDecimal credit = totalCredit(entries);
+        if (debit.signum() <= 0 || debit.compareTo(credit) != 0) {
+            throw BizException.badRequest("借贷不平衡：借方 " + debit.stripTrailingZeros().toPlainString()
+                    + "，贷方 " + credit.stripTrailingZeros().toPlainString());
+        }
+    }
+
+    private BigDecimal totalDebit(List<FinVoucherEntry> entries) {
+        return entries.stream().map(e -> nz(e.getDebit())).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal totalCredit(List<FinVoucherEntry> entries) {
+        return entries.stream().map(e -> nz(e.getCredit())).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private void saveEntries(Long voucherId, List<FinVoucherEntry> entries) {
+        for (FinVoucherEntry entry : entries) {
+            entry.setVoucherId(voucherId);
+            entryMapper.insert(entry);
+        }
+    }
+
+    private List<FinVoucherEntry> loadEntries(Long voucherId) {
+        return entryMapper.selectList(Wrappers.<FinVoucherEntry>lambdaQuery()
+                .eq(FinVoucherEntry::getVoucherId, voucherId)
+                .orderByAsc(FinVoucherEntry::getLineNo));
+    }
+
+    private FinVoucher require(Long id) {
+        FinVoucher voucher = voucherMapper.selectById(id);
+        if (voucher == null) {
+            throw BizException.notFound("记账凭证不存在");
+        }
+        return voucher;
+    }
+
+    private VoucherView toView(FinVoucher voucher, boolean includeEntries) {
+        List<VoucherEntryView> entries = includeEntries
+                ? loadEntries(voucher.getId()).stream().map(e -> new VoucherEntryView(e.getId(),
+                        e.getLineNo(), e.getAccountId(), e.getAccountCode(), e.getAccountName(),
+                        e.getSummary(), e.getDebit(), e.getCredit())).toList()
+                : List.of();
+        return new VoucherView(voucher.getId(), voucher.getCode(), voucher.getVoucherDate(),
+                voucher.getPeriod(), voucher.getStatus(), voucher.getSourceType(), voucher.getSourceNo(),
+                voucher.getTotalDebit(), voucher.getTotalCredit(), voucher.getRemark(),
+                voucher.getPostedAt(), voucher.getCreatedAt(), entries);
+    }
+
+    private static BigDecimal scale(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? ZERO : value;
+    }
+
+    private record Line(FinAccount account, String summary, BigDecimal debit, BigDecimal credit) {
+    }
+}

@@ -2435,3 +2435,147 @@ export function updateAttendance(id: string, data: AttendancePayload) {
 export function deleteAttendance(id: string) {
   return request<void>({ url: `/hr/attendance/${id}`, method: 'delete' });
 }
+
+export interface AccountPayload {
+  code: string;
+  name: string;
+  category: string;
+  direction: string;
+  parentId?: string | null;
+  status?: number;
+  remark?: string | null;
+}
+
+export interface AccountView {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  direction: string;
+  parentId: string | null;
+  parentName: string | null;
+  level: number;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchAccountPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  category?: string;
+  status?: number | null;
+}) {
+  return request<PageResult<AccountView>>({ url: '/finance/accounts', method: 'get', params });
+}
+
+export function fetchAccountOptions() {
+  return request<AccountView[]>({ url: '/finance/accounts/options', method: 'get' });
+}
+
+export function createAccount(data: AccountPayload) {
+  return request<string>({ url: '/finance/accounts', method: 'post', data });
+}
+
+export function updateAccount(id: string, data: AccountPayload) {
+  return request<void>({ url: `/finance/accounts/${id}`, method: 'put', data });
+}
+
+export function deleteAccount(id: string) {
+  return request<void>({ url: `/finance/accounts/${id}`, method: 'delete' });
+}
+
+export interface VoucherEntryPayload {
+  accountId: string;
+  summary?: string | null;
+  debit?: number;
+  credit?: number;
+}
+
+export interface VoucherPayload {
+  voucherDate: string;
+  remark?: string | null;
+  entries: VoucherEntryPayload[];
+}
+
+export interface VoucherEntryView {
+  id: string;
+  lineNo: number;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  summary: string | null;
+  debit: number;
+  credit: number;
+}
+
+export interface VoucherView {
+  id: string;
+  code: string;
+  voucherDate: string;
+  period: string;
+  status: string;
+  sourceType: string | null;
+  sourceNo: string | null;
+  totalDebit: number;
+  totalCredit: number;
+  remark: string | null;
+  postedAt: string | null;
+  createdAt: string;
+  entries: VoucherEntryView[];
+}
+
+export function fetchVoucherPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  period?: string;
+  status?: string;
+  sourceType?: string;
+}) {
+  return request<PageResult<VoucherView>>({ url: '/finance/vouchers', method: 'get', params });
+}
+
+export function fetchVoucher(id: string) {
+  return request<VoucherView>({ url: `/finance/vouchers/${id}`, method: 'get' });
+}
+
+export function createVoucher(data: VoucherPayload) {
+  return request<string>({ url: '/finance/vouchers', method: 'post', data });
+}
+
+export function updateVoucher(id: string, data: VoucherPayload) {
+  return request<void>({ url: `/finance/vouchers/${id}`, method: 'put', data });
+}
+
+export function deleteVoucher(id: string) {
+  return request<void>({ url: `/finance/vouchers/${id}`, method: 'delete' });
+}
+
+export function postVoucher(id: string) {
+  return request<void>({ url: `/finance/vouchers/${id}/post`, method: 'post' });
+}
+
+export interface TrialBalanceRow {
+  accountId: string;
+  code: string;
+  name: string;
+  category: string | null;
+  direction: string | null;
+  debitTotal: number;
+  creditTotal: number;
+  balance: number;
+}
+
+export interface TrialBalanceView {
+  from: string;
+  to: string;
+  totalDebit: number;
+  totalCredit: number;
+  rows: TrialBalanceRow[];
+}
+
+export function fetchTrialBalance(params: { from?: string; to?: string }) {
+  return request<TrialBalanceView>({ url: '/finance/ledger/trial-balance', method: 'get', params });
+}

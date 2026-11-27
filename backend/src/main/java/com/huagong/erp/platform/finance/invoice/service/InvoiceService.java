@@ -11,6 +11,7 @@ import com.huagong.erp.platform.finance.invoice.dto.InvoiceRequest;
 import com.huagong.erp.platform.finance.invoice.dto.InvoiceView;
 import com.huagong.erp.platform.finance.invoice.entity.FinInvoice;
 import com.huagong.erp.platform.finance.invoice.mapper.FinInvoiceMapper;
+import com.huagong.erp.platform.finance.ledger.service.VoucherService;
 import com.huagong.erp.platform.purchase.order.entity.PurOrder;
 import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
 import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
@@ -47,6 +48,7 @@ public class InvoiceService {
     private final PurSupplierMapper supplierMapper;
     private final SalContractMapper contractMapper;
     private final PurOrderMapper orderMapper;
+    private final VoucherService voucherService;
 
     public PageResult<InvoiceView> page(InvoiceQuery query) {
         var wrapper = Wrappers.<FinInvoice>lambdaQuery();
@@ -87,6 +89,7 @@ public class InvoiceService {
         apply(invoice, request);
         invoice.setStatus(NORMAL);
         invoiceMapper.insert(invoice);
+        voucherService.autoPostInvoice(invoice);
         return invoice.getId();
     }
 
@@ -96,6 +99,9 @@ public class InvoiceService {
         if (VOID.equals(invoice.getStatus())) {
             throw BizException.conflict("已作废发票不能修改");
         }
+        if (voucherService.existsFor(VoucherService.SOURCE_INVOICE, id)) {
+            throw BizException.conflict("发票已生成记账凭证，请作废后重新登记");
+        }
         validate(request, id);
         apply(invoice, request);
         invoiceMapper.updateById(invoice);
@@ -104,6 +110,9 @@ public class InvoiceService {
     @Transactional
     public void delete(Long id) {
         require(id);
+        if (voucherService.existsFor(VoucherService.SOURCE_INVOICE, id)) {
+            throw BizException.conflict("发票已生成记账凭证，请作废后保留记录");
+        }
         invoiceMapper.deleteById(id);
     }
 
@@ -115,6 +124,7 @@ public class InvoiceService {
         }
         invoice.setStatus(VOID);
         invoiceMapper.updateById(invoice);
+        voucherService.reverseInvoice(invoice);
     }
 
     private void validate(InvoiceRequest request, Long excludeId) {

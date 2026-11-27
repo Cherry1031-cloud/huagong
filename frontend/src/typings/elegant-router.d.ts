@@ -46,12 +46,16 @@ declare module "@elegant-router/types" {
     "crm_customer": "/crm/customer";
     "crm_followup": "/crm/followup";
     "finance": "/finance";
+    "finance_accounts": "/finance/accounts";
     "finance_expense": "/finance/expense";
     "finance_invoice": "/finance/invoice";
     "finance_payable": "/finance/payable";
     "finance_period": "/finance/period";
     "finance_receivable": "/finance/receivable";
     "finance_statement": "/finance/statement";
+    "finance_trial": "/finance/trial";
+    "finance_trial_balance": "/finance/trial/balance";
+    "finance_voucher": "/finance/voucher";
     "function": "/function";
     "function_hide-child": "/function/hide-child";
     "function_hide-child_one": "/function/hide-child/one";
@@ -239,12 +243,15 @@ declare module "@elegant-router/types" {
     | "approval_flow"
     | "crm_customer"
     | "crm_followup"
+    | "finance_accounts"
     | "finance_expense"
     | "finance_invoice"
     | "finance_payable"
     | "finance_period"
     | "finance_receivable"
     | "finance_statement"
+    | "finance_trial_balance"
+    | "finance_voucher"
     | "function_hide-child_one"
     | "function_hide-child_three"
     | "function_hide-child_two"

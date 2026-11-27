@@ -152,6 +152,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'finance_accounts',
+        path: '/finance/accounts',
+        component: 'view.finance_accounts',
+        meta: {
+          title: 'finance_accounts',
+          i18nKey: 'route.finance_accounts'
+        }
+      },
+      {
         name: 'finance_expense',
         path: '/finance/expense',
         component: 'view.finance_expense',
@@ -203,6 +212,34 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'finance_statement',
           i18nKey: 'route.finance_statement'
+        }
+      },
+      {
+        name: 'finance_trial',
+        path: '/finance/trial',
+        meta: {
+          title: 'finance_trial',
+          i18nKey: 'route.finance_trial'
+        },
+        children: [
+          {
+            name: 'finance_trial_balance',
+            path: '/finance/trial/balance',
+            component: 'view.finance_trial_balance',
+            meta: {
+              title: 'finance_trial_balance',
+              i18nKey: 'route.finance_trial_balance'
+            }
+          }
+        ]
+      },
+      {
+        name: 'finance_voucher',
+        path: '/finance/voucher',
+        component: 'view.finance_voucher',
+        meta: {
+          title: 'finance_voucher',
+          i18nKey: 'route.finance_voucher'
         }
       }
     ]
