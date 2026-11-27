@@ -161,6 +161,34 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'finance_bank',
+        path: '/finance/bank',
+        meta: {
+          title: 'finance_bank',
+          i18nKey: 'route.finance_bank'
+        },
+        children: [
+          {
+            name: 'finance_bank_accounts',
+            path: '/finance/bank/accounts',
+            component: 'view.finance_bank_accounts',
+            meta: {
+              title: 'finance_bank_accounts',
+              i18nKey: 'route.finance_bank_accounts'
+            }
+          },
+          {
+            name: 'finance_bank_recon',
+            path: '/finance/bank/recon',
+            component: 'view.finance_bank_recon',
+            meta: {
+              title: 'finance_bank_recon',
+              i18nKey: 'route.finance_bank_recon'
+            }
+          }
+        ]
+      },
+      {
         name: 'finance_expense',
         path: '/finance/expense',
         component: 'view.finance_expense',

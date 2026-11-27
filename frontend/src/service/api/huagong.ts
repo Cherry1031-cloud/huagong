@@ -2583,3 +2583,145 @@ export function fetchTrialBalance(params: { from?: string; to?: string }) {
 export function closeProfit(period: string) {
   return request<string>({ url: '/finance/ledger/close-profit', method: 'post', params: { period } });
 }
+
+export interface BankAccountPayload {
+  name: string;
+  accountNo: string;
+  bankName?: string | null;
+  glAccountCode?: string;
+  currency?: string;
+  openingBalance?: number;
+  status?: number;
+  remark?: string | null;
+}
+
+export interface BankAccountView {
+  id: string;
+  name: string;
+  accountNo: string;
+  bankName: string | null;
+  glAccountCode: string;
+  currency: string;
+  openingBalance: number;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchBankAccountPage(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<BankAccountView>>({ url: '/finance/bank-accounts', method: 'get', params });
+}
+
+export function fetchBankAccountOptions() {
+  return request<BankAccountView[]>({ url: '/finance/bank-accounts/options', method: 'get' });
+}
+
+export function createBankAccount(data: BankAccountPayload) {
+  return request<string>({ url: '/finance/bank-accounts', method: 'post', data });
+}
+
+export function updateBankAccount(id: string, data: BankAccountPayload) {
+  return request<void>({ url: `/finance/bank-accounts/${id}`, method: 'put', data });
+}
+
+export function deleteBankAccount(id: string) {
+  return request<void>({ url: `/finance/bank-accounts/${id}`, method: 'delete' });
+}
+
+export interface BankStatementPayload {
+  bankAccountId: string;
+  transactionDate: string;
+  direction: string;
+  amount: number;
+  counterparty?: string | null;
+  summary?: string | null;
+  remark?: string | null;
+}
+
+export interface BankStatementView {
+  id: string;
+  bankAccountId: string;
+  bankAccountName: string | null;
+  transactionDate: string;
+  direction: string;
+  amount: number;
+  counterparty: string | null;
+  summary: string | null;
+  status: string;
+  matchedType: string | null;
+  matchedId: string | null;
+  matchedNo: string | null;
+  matchedAt: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface BankMatchCandidate {
+  id: string;
+  code: string;
+  voucherDate: string;
+  sourceNo: string | null;
+  totalDebit: number;
+  totalCredit: number;
+  remark: string | null;
+}
+
+export interface BankSummaryView {
+  bankAccountId: string;
+  accountNo: string;
+  bookBalance: number;
+  statementBalance: number;
+  difference: number;
+  unmatchedCount: number;
+}
+
+export function fetchBankStatementPage(params: {
+  current: number;
+  size: number;
+  bankAccountId?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+}) {
+  return request<PageResult<BankStatementView>>({ url: '/finance/bank-recon/statements', method: 'get', params });
+}
+
+export function createBankStatement(data: BankStatementPayload) {
+  return request<string>({ url: '/finance/bank-recon/statements', method: 'post', data });
+}
+
+export function updateBankStatement(id: string, data: BankStatementPayload) {
+  return request<void>({ url: `/finance/bank-recon/statements/${id}`, method: 'put', data });
+}
+
+export function deleteBankStatement(id: string) {
+  return request<void>({ url: `/finance/bank-recon/statements/${id}`, method: 'delete' });
+}
+
+export function fetchBankMatchCandidates(id: string) {
+  return request<BankMatchCandidate[]>({ url: `/finance/bank-recon/statements/${id}/candidates`, method: 'get' });
+}
+
+export function matchBankStatement(id: string, voucherId: string) {
+  return request<void>({
+    url: `/finance/bank-recon/statements/${id}/match`,
+    method: 'post',
+    params: { voucherId }
+  });
+}
+
+export function unmatchBankStatement(id: string) {
+  return request<void>({ url: `/finance/bank-recon/statements/${id}/unmatch`, method: 'post' });
+}
+
+export function autoMatchBankStatements(bankAccountId: string) {
+  return request<number>({
+    url: '/finance/bank-recon/auto-match',
+    method: 'post',
+    params: { bankAccountId }
+  });
+}
+
+export function fetchBankSummary(params: { bankAccountId: string; to?: string }) {
+  return request<BankSummaryView>({ url: '/finance/bank-recon/summary', method: 'get', params });
+}
