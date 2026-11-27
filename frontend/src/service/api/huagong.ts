@@ -2935,3 +2935,74 @@ export async function importBankStatements(bankAccountId: string, file: File) {
     return { data: null, error: { code: 'NETWORK', msg: '导入失败', traceId: '' } };
   }
 }
+
+export interface ChannelOrderItemView {
+  id: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  remark: string | null;
+}
+
+export interface ChannelOrderView {
+  id: string;
+  channel: string;
+  externalNo: string;
+  customerId: string;
+  customerName: string;
+  orderDate: string | null;
+  totalAmount: number;
+  status: string;
+  contractId: string | null;
+  contractCode: string | null;
+  remark: string | null;
+  createdAt: string;
+  items: ChannelOrderItemView[];
+}
+
+export function fetchChannelOrderPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  channel?: string;
+  status?: string;
+}) {
+  return request<PageResult<ChannelOrderView>>({ url: '/sales/channel-orders', method: 'get', params });
+}
+
+export function fetchChannelOrder(id: string) {
+  return request<ChannelOrderView>({ url: `/sales/channel-orders/${id}`, method: 'get' });
+}
+
+export function channelOrderTemplateUrl() {
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/sales/channel-orders/template`;
+}
+
+export async function importChannelOrders(file: File) {
+  const data = new FormData();
+  data.append('file', file);
+  const token = localStg.get('token');
+  try {
+    const response = await fetch(`${import.meta.env.VITE_SERVICE_BASE_URL}/sales/channel-orders/import`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: data
+    });
+    const json = await response.json();
+    if (json.code !== '0000') {
+      return { data: null, error: json };
+    }
+    return { data: json.data as ImportResult, error: null };
+  } catch {
+    return { data: null, error: { code: 'NETWORK', msg: '导入失败', traceId: '' } };
+  }
+}
+
+export function convertChannelOrder(id: string) {
+  return request<string>({ url: `/sales/channel-orders/${id}/convert`, method: 'post' });
+}
+
+export function deleteChannelOrder(id: string) {
+  return request<void>({ url: `/sales/channel-orders/${id}`, method: 'delete' });
+}

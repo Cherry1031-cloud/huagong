@@ -145,6 +145,8 @@ declare module "@elegant-router/types" {
     "purchase_return": "/purchase/return";
     "purchase_supplier": "/purchase/supplier";
     "sales": "/sales";
+    "sales_channel": "/sales/channel";
+    "sales_channel_orders": "/sales/channel/orders";
     "sales_contract": "/sales/contract";
     "sales_price-policy": "/sales/price-policy";
     "sales_quotation": "/sales/quotation";
@@ -328,6 +330,7 @@ declare module "@elegant-router/types" {
     | "purchase_order"
     | "purchase_return"
     | "purchase_supplier"
+    | "sales_channel_orders"
     | "sales_contract"
     | "sales_price-policy"
     | "sales_quotation"

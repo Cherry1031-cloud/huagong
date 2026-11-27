@@ -1160,6 +1160,25 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'sales_channel',
+        path: '/sales/channel',
+        meta: {
+          title: 'sales_channel',
+          i18nKey: 'route.sales_channel'
+        },
+        children: [
+          {
+            name: 'sales_channel_orders',
+            path: '/sales/channel/orders',
+            component: 'view.sales_channel_orders',
+            meta: {
+              title: 'sales_channel_orders',
+              i18nKey: 'route.sales_channel_orders'
+            }
+          }
+        ]
+      },
+      {
         name: 'sales_contract',
         path: '/sales/contract',
         component: 'view.sales_contract',
