@@ -93,6 +93,8 @@ public class SecurityConfig {
                                 "/webjars/**",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/mfa/verify",
+                                "/api/v1/auth/webauthn/login",
+                                "/api/v1/auth/webauthn/login/options",
                                 "/api/v1/auth/refreshToken",
                                 "/api/v1/route/getConstantRoutes",
                                 "/api/v1/public/**",

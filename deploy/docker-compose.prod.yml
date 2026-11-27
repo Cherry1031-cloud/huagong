@@ -70,6 +70,9 @@ services:
       PAYMENT_MERCHANT_ID: ${PAYMENT_MERCHANT_ID:-}
       PAYMENT_NOTIFY_BASE_URL: ${PAYMENT_NOTIFY_BASE_URL:-}
       PAYMENT_MOCK_URL: ${PAYMENT_MOCK_URL:-http://localhost:9527/pay/mock}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-厘果 CRM}
+      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-http://localhost:9527}
       FILE_ROOT: /app/data/files
       LOG_PATH: /app/logs
       SERVER_PORT: 8080

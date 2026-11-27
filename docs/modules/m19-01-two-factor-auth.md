@@ -28,6 +28,23 @@
    - 失败：计入 MFA 失败次数，连续 5 次锁定 15 分钟；写入登录日志。
 3. `mfaToken` 类型为 `mfa`，有效期 5 分钟，JWT 过滤器拒绝将其作为访问令牌使用。
 
+## WebAuthn / Passkey
+
+除 TOTP 外，用户可注册 Passkey（指纹、面容、安全密钥）并用于无密码登录。
+
+- 表 `sys_user_webauthn`：credentialId、注册响应 JSON、签名计数、transports
+- 注册（需登录）：
+  - `POST /auth/webauthn/register/options`：返回 challengeId 与 PublicKeyCredentialCreationOptions
+  - `POST /auth/webauthn/register`：校验 attestation 并保存凭据
+- 登录（免登录）：
+  - `POST /auth/webauthn/login/options`：按用户名/租户返回 allowCredentials
+  - `POST /auth/webauthn/login`：校验 assertion，更新签名计数并签发令牌
+- challenge 存 Redis，5 分钟有效且一次性消费
+- 签名计数随每次断言更新，防止凭据克隆
+- 配置：`WEBAUTHN_RP_ID`、`WEBAUTHN_RP_NAME`、`WEBAUTHN_ORIGIN`（生产必须与访问域名一致）
+- 个人中心支持添加/删除 Passkey；登录页提供“使用 Passkey 登录”
+- Playwright 使用 Chrome 虚拟认证器覆盖“注册 → 退出 → Passkey 登录”
+
 ## 接口
 
 | 方法 | 路径 | 权限 | 说明 |
@@ -74,7 +91,8 @@ Playwright 覆盖完整的“密码 → 动态码 → 首页”登录流程。
 
 ## 已知限制
 
-- 仅支持 TOTP，不含短信/邮件验证码与 WebAuthn。
+- 不含短信/邮件验证码；Passkey 作为独立无密码登录方式，未与 TOTP 强制策略联动。
 - 启用 2FA 不会主动吊销此前签发的刷新令牌；如需强制下线需结合令牌黑名单扩展。
+- Passkey 需要 HTTPS（或 localhost），HTTP 部署无法使用。
 - 强制策略在每次请求校验，多一次 MFA 记录查询（后续可缓存）。
 - 密钥轮换通过 `MFA_SECRET_KEYS` 支持多版本并行；旧密钥全部移除后旧绑定才失效。

@@ -87,6 +87,10 @@ app:
     gateway-url: ${PAYMENT_GATEWAY_URL:}
     merchant-id: ${PAYMENT_MERCHANT_ID:}
     notify-base-url: ${PAYMENT_NOTIFY_BASE_URL:}
+  webauthn:
+    rp-id: ${WEBAUTHN_RP_ID:localhost}
+    rp-name: ${WEBAUTHN_RP_NAME:厘果 CRM}
+    origin: ${WEBAUTHN_ORIGIN:http://localhost:9527}
   jwt:
     # Change in production via the JWT_SECRET env var (minimum 32 bytes).
     secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}

@@ -154,6 +154,11 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     mfaToken.value = '';
   }
 
+  /** Complete a login that already obtained tokens (e.g. WebAuthn/passkey) */
+  async function finishLogin(loginToken: Api.Auth.LoginToken) {
+    return completeLogin(loginToken, true);
+  }
+
   async function completeLogin(loginToken: Api.Auth.LoginToken, redirect: boolean) {
     const pass = await loginByToken(loginToken);
 
@@ -242,6 +247,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     login,
     verifyMfa,
     cancelMfa,
+    finishLogin,
     initUserInfo
   };
 });

@@ -64,6 +64,54 @@ export function fetchMfaRegenerateRecoveryCodes(code: string) {
   });
 }
 
+export interface WebAuthnOptions {
+  challengeId: string;
+  publicKey: Record<string, any>;
+}
+
+export interface WebAuthnCredential {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export function fetchWebAuthnRegisterOptions() {
+  return request<WebAuthnOptions>({ url: '/auth/webauthn/register/options', method: 'post' });
+}
+
+export function verifyWebAuthnRegister(challengeId: string, credential: unknown, name?: string) {
+  return request<WebAuthnCredential>({
+    url: '/auth/webauthn/register',
+    method: 'post',
+    data: { challengeId, credential, name }
+  });
+}
+
+export function fetchWebAuthnLoginOptions(userName: string, tenantCode?: string) {
+  return request<WebAuthnOptions>({
+    url: '/auth/webauthn/login/options',
+    method: 'post',
+    data: { userName, tenantCode: tenantCode || null }
+  });
+}
+
+export function verifyWebAuthnLogin(challengeId: string, credential: unknown) {
+  return request<Api.Auth.LoginToken>({
+    url: '/auth/webauthn/login',
+    method: 'post',
+    data: { challengeId, credential }
+  });
+}
+
+export function fetchWebAuthnCredentials() {
+  return request<WebAuthnCredential[]>({ url: '/auth/webauthn/credentials' });
+}
+
+export function deleteWebAuthnCredential(id: string) {
+  return request<void>({ url: `/auth/webauthn/credentials/${id}`, method: 'delete' });
+}
+
 export interface TenantBranding {
   code: string;
   name: string;

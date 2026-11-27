@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { $t } from '@/locales';
+import { fetchWebAuthnLoginOptions, verifyWebAuthnLogin } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
 import { useBrandingStore } from '@/store/modules/branding';
 import { useFormRules, useNaiveForm } from '@/hooks/common/form';
+import { prepareRequestOptions, serializeAssertionCredential } from '@/utils/webauthn';
 
 defineOptions({
   name: 'PwdLogin'
@@ -37,6 +39,7 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 
 const mfaStep = ref(false);
 const mfaCode = ref('');
+const passkeyLoading = ref(false);
 
 onMounted(() => {
   brandingStore.load();
@@ -68,6 +71,34 @@ async function handleVerify() {
     return;
   }
   await authStore.verifyMfa(mfaCode.value.trim());
+}
+
+async function handlePasskeyLogin() {
+  if (!window.PublicKeyCredential) {
+    window.$message?.warning('当前浏览器不支持 Passkey');
+    return;
+  }
+  if (!model.userName.trim()) {
+    window.$message?.warning('请先输入用户名');
+    return;
+  }
+  passkeyLoading.value = true;
+  try {
+    const { data, error } = await fetchWebAuthnLoginOptions(model.userName.trim(), model.tenantCode || undefined);
+    if (error || !data) return;
+    const credential = await navigator.credentials.get({ publicKey: prepareRequestOptions(data.publicKey) });
+    if (!credential) return;
+    const result = await verifyWebAuthnLogin(
+      data.challengeId,
+      serializeAssertionCredential(credential as PublicKeyCredential)
+    );
+    if (result.error || !result.data) return;
+    await authStore.finishLogin(result.data);
+  } catch {
+    window.$message?.error('Passkey 登录失败或已取消');
+  } finally {
+    passkeyLoading.value = false;
+  }
 }
 
 function backToCredentials() {
@@ -112,6 +143,7 @@ function backToCredentials() {
       <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleSubmit">
         {{ $t('common.confirm') }}
       </NButton>
+      <NButton block :loading="passkeyLoading" @click="handlePasskeyLogin">使用 Passkey 登录</NButton>
       <p class="m-0 text-center text-13px text-#999">开发账号：admin / Admin@123</p>
     </NSpace>
   </NForm>

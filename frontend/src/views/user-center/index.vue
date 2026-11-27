@@ -9,9 +9,14 @@ import {
   fetchMfaRegenerateRecoveryCodes,
   fetchMfaSetup,
   fetchMfaStatus,
-  fetchProfile
+  fetchProfile,
+  fetchWebAuthnCredentials,
+  fetchWebAuthnRegisterOptions,
+  deleteWebAuthnCredential,
+  verifyWebAuthnRegister
 } from '@/service/api';
-import type { Profile } from '@/service/api';
+import type { Profile, WebAuthnCredential } from '@/service/api';
+import { prepareCreationOptions, serializeRegistrationCredential } from '@/utils/webauthn';
 import { useAuthStore } from '@/store/modules/auth';
 
 defineOptions({
@@ -52,6 +57,9 @@ const disableSaving = ref(false);
 const regenVisible = ref(false);
 const regenCode = ref('');
 const regenSaving = ref(false);
+
+const passkeys = ref<WebAuthnCredential[]>([]);
+const passkeyLoading = ref(false);
 
 async function load() {
   loading.value = true;
@@ -169,6 +177,48 @@ async function confirmRegenerate() {
   await loadMfa();
 }
 
+async function loadPasskeys() {
+  const { data, error } = await fetchWebAuthnCredentials();
+  if (!error && data) {
+    passkeys.value = data;
+  }
+}
+
+async function addPasskey() {
+  if (!window.PublicKeyCredential) {
+    message.warning('当前浏览器不支持 Passkey');
+    return;
+  }
+  passkeyLoading.value = true;
+  try {
+    const { data, error } = await fetchWebAuthnRegisterOptions();
+    if (error || !data) return;
+    const credential = await navigator.credentials.create({
+      publicKey: prepareCreationOptions(data.publicKey)
+    });
+    if (!credential) return;
+    const result = await verifyWebAuthnRegister(
+      data.challengeId,
+      serializeRegistrationCredential(credential as PublicKeyCredential),
+      `Passkey ${passkeys.value.length + 1}`
+    );
+    if (result.error) return;
+    message.success('Passkey 已添加');
+    await loadPasskeys();
+  } catch {
+    message.error('Passkey 添加失败或已取消');
+  } finally {
+    passkeyLoading.value = false;
+  }
+}
+
+async function removePasskey(row: WebAuthnCredential) {
+  const { error } = await deleteWebAuthnCredential(row.id);
+  if (error) return;
+  message.success('Passkey 已删除');
+  await loadPasskeys();
+}
+
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -180,6 +230,7 @@ async function copy(text: string) {
 
 onMounted(async () => {
   load();
+  loadPasskeys();
   await loadMfa();
   if (route.query.mfa === '1' && !mfa.value?.enabled) {
     message.warning('当前租户要求启用两步验证，请完成绑定');
@@ -277,6 +328,37 @@ onMounted(async () => {
               </NSpace>
             </div>
           </NSpin>
+        </NCard>
+      </NGi>
+
+      <NGi span="24">
+        <NCard title="Passkey（无密码登录）" :bordered="false" class="card-wrapper">
+          <div class="mb-12px flex flex-wrap items-center justify-between gap-12px">
+            <p class="m-0 text-13px text-#666">
+              添加后可使用系统指纹、面容或安全密钥直接登录，无需输入密码。
+            </p>
+            <NButton type="primary" :loading="passkeyLoading" @click="addPasskey">添加 Passkey</NButton>
+          </div>
+          <NList v-if="passkeys.length" bordered>
+            <NListItem v-for="item in passkeys" :key="item.id">
+              <NSpace justify="space-between" align="center">
+                <div>
+                  <div class="text-14px">{{ item.name }}</div>
+                  <div class="text-12px text-#999">
+                    添加于 {{ (item.createdAt || '').replace('T', ' ').slice(0, 19) }}
+                    <span v-if="item.lastUsedAt"> · 最近使用 {{ item.lastUsedAt.replace('T', ' ').slice(0, 19) }}</span>
+                  </div>
+                </div>
+                <NPopconfirm @positive-click="removePasskey(item)">
+                  <template #trigger>
+                    <NButton size="small" type="error" ghost>删除</NButton>
+                  </template>
+                  确认删除该 Passkey？
+                </NPopconfirm>
+              </NSpace>
+            </NListItem>
+          </NList>
+          <NEmpty v-else description="尚未添加 Passkey" />
         </NCard>
       </NGi>
     </NGrid>

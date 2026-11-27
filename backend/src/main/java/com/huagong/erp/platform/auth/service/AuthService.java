@@ -171,6 +171,20 @@ public class AuthService {
         }
     }
 
+    /**
+     * Issues tokens after a successful WebAuthn assertion. The caller must set
+     * TenantContext and load an active user.
+     */
+    public LoginResponse passkeyLogin(SysUser user, String ip, String ua) {
+        user.setLastLoginAt(LocalDateTime.now());
+        user.setLastLoginIp(ip);
+        userMapper.updateById(user);
+        writeLoginLog(user.getUsername(), ip, ua, true, "Passkey 登录成功");
+        LoginUser loginUser = loginUserService.build(user);
+        return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
+                jwtService.createRefreshToken(loginUser));
+    }
+
     public LoginResponse refresh(String refreshToken) {
         Claims claims;
         try {
