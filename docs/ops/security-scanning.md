@@ -49,6 +49,7 @@ docker run --rm -v "$PWD:/repo" aquasec/trivy:latest fs \
 - 前端 OSV 扫描的 5 个 high 均来自构建/测试开发依赖；生产依赖 `pnpm audit --prod` 为 0 high / 0 critical。
 - Trivy 本地执行因漏洞库 OCI 源在当前网络被拒绝而未能完成；CI 中由 GitHub 托管网络下载漏洞库后执行。
 - CI 增加 CycloneDX SBOM 产物上传，以及后端/前端最终镜像的 Trivy image 扫描任务。
+- 前端镜像升级为 `nginx:alpine`（1.31.10 / Alpine 3.24.4，固定 digest）并在构建时执行 `apk upgrade` 获取已修复的 Alpine 包；镜像以非 root 用户运行、监听 8080。
 
 已知限制：Trivy 依赖漏洞库更新；SBOM 仅在 CI 产物中，不提交仓库；镜像扫描只覆盖 HIGH/CRITICAL 且有修复版本的漏洞；Spring Boot 4 迁移完成前，两项 Spring 6.2 SSE 漏洞处于有期限的例外。
 
