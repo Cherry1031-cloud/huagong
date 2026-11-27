@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { fetchMyPayrolls, fetchProfile, updateProfile } from '@/service/api';
 import type { PayrollView, Profile } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
@@ -10,6 +11,7 @@ defineOptions({
 });
 
 const authStore = useAuthStore();
+const router = useRouter();
 const loading = ref(false);
 const profile = ref<Profile | null>(null);
 const payrolls = ref<PayrollView[]>([]);
@@ -108,6 +110,11 @@ onMounted(load);
           <span class="truncate pl-12px">{{ (profile?.roles || []).map(item => item.name).join('、') || '-' }}</span>
         </div>
         <NButton class="mt-12px" block secondary @click="openEdit">编辑资料</NButton>
+      </div>
+
+      <div class="mt-10px grid grid-cols-2 gap-8px">
+        <NButton block type="primary" ghost @click="router.push('/m/attendance')">考勤打卡</NButton>
+        <NButton block type="primary" ghost @click="router.push('/m/leave')">请假</NButton>
       </div>
 
       <div class="mb-8px mt-18px flex items-center justify-between">

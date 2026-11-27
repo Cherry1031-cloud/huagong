@@ -705,6 +705,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'mobile_attendance',
+        path: '/mobile/attendance',
+        component: 'view.mobile_attendance',
+        meta: {
+          title: 'mobile_attendance',
+          i18nKey: 'route.mobile_attendance'
+        }
+      },
+      {
         name: 'mobile_contracts',
         path: '/mobile/contracts',
         component: 'view.mobile_contracts',
@@ -738,6 +747,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'mobile_home',
           i18nKey: 'route.mobile_home'
+        }
+      },
+      {
+        name: 'mobile_leave',
+        path: '/mobile/leave',
+        component: 'view.mobile_leave',
+        meta: {
+          title: 'mobile_leave',
+          i18nKey: 'route.mobile_leave'
         }
       },
       {

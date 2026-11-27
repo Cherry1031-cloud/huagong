@@ -308,6 +308,8 @@ const local: App.I18n.Schema = {
     mobile_customers: 'Customers',
     mobile_contracts: 'Contracts',
     mobile_stock: 'Stock',
+    mobile_attendance: 'Attendance',
+    mobile_leave: 'Leave',
     finance: 'Finance',
     finance_receivable: 'Receivables',
     finance_payable: 'Payables',

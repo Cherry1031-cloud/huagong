@@ -5,12 +5,17 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import {
   createAttendance,
+  createHoliday,
   deleteAttendance,
+  deleteHoliday,
   fetchAttendancePage,
+  fetchAttendanceSetting,
+  fetchHolidays,
   fetchUserPage,
-  updateAttendance
+  updateAttendance,
+  updateAttendanceSetting
 } from '@/service/api';
-import type { AttendancePayload, AttendanceView, UserView } from '@/service/api';
+import type { AttendancePayload, AttendanceSetting, AttendanceView, HolidayView, UserView } from '@/service/api';
 
 defineOptions({
   name: 'PerformanceAttendance'
@@ -215,13 +220,187 @@ async function remove(row: AttendanceView) {
   await load();
 }
 
+const settingForm = reactive<AttendanceSetting>({
+  workStart: '09:00',
+  workEnd: '18:00',
+  flexMinutes: 30,
+  companyNetworkName: '公司 Wi-Fi',
+  allowedIpCidrs: '',
+  allowedSsids: '',
+  allowedBssids: ''
+});
+const settingSaving = ref(false);
+const holidayYear = ref(dayjs().year());
+const holidays = ref<HolidayView[]>([]);
+const holidaySaving = ref(false);
+const holidayForm = reactive({
+  date: null as number | null,
+  name: '',
+  type: 'HOLIDAY'
+});
+
+async function loadSetting() {
+  const { data, error } = await fetchAttendanceSetting();
+  if (!error && data) Object.assign(settingForm, data);
+}
+
+async function saveSetting() {
+  if (!/^\d{2}:\d{2}$/.test(settingForm.workStart) || !/^\d{2}:\d{2}$/.test(settingForm.workEnd)) {
+    message.warning('时间格式应为 HH:mm');
+    return;
+  }
+  settingSaving.value = true;
+  const res = await updateAttendanceSetting(settingForm);
+  settingSaving.value = false;
+  if (!res.error) message.success('考勤设置已保存');
+}
+
+async function loadHolidays() {
+  const { data, error } = await fetchHolidays(holidayYear.value);
+  if (!error && data) holidays.value = data;
+}
+
+async function addHoliday() {
+  if (!holidayForm.date || !holidayForm.name.trim()) {
+    message.warning('请选择日期并填写名称');
+    return;
+  }
+  holidaySaving.value = true;
+  const res = await createHoliday({
+    holidayDate: dayjs(holidayForm.date).format('YYYY-MM-DD'),
+    name: holidayForm.name.trim(),
+    type: holidayForm.type
+  });
+  holidaySaving.value = false;
+  if (res.error) return;
+  holidayForm.name = '';
+  await loadHolidays();
+}
+
+async function removeHoliday(id: string) {
+  const res = await deleteHoliday(id);
+  if (!res.error) await loadHolidays();
+}
+
 onMounted(async () => {
-  await Promise.all([load(), loadUsers()]);
+  await Promise.all([load(), loadUsers(), loadSetting(), loadHolidays()]);
 });
 </script>
 
 <template>
   <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper mb-16px" title="Wi-Fi 考勤设置">
+      <NAlert type="info" :bordered="false" class="mb-12px">
+        员工连接公司 Wi-Fi 后访问系统，后端按出口 IP 判断；App 端还可上报
+        SSID/BSSID。未匹配时打卡记为外勤并要求填写理由。
+      </NAlert>
+      <NGrid :cols="3" :x-gap="12">
+        <NGi>
+          <NFormItem label="上班时间">
+            <NInput v-model:value="settingForm.workStart" placeholder="09:00" />
+          </NFormItem>
+        </NGi>
+        <NGi>
+          <NFormItem label="下班时间">
+            <NInput v-model:value="settingForm.workEnd" placeholder="18:00" />
+          </NFormItem>
+        </NGi>
+        <NGi>
+          <NFormItem label="弹性分钟">
+            <NInputNumber v-model:value="settingForm.flexMinutes" class="w-full" :min="0" :max="240" />
+          </NFormItem>
+        </NGi>
+      </NGrid>
+      <NFormItem label="公司网络名称">
+        <NInput v-model:value="settingForm.companyNetworkName" placeholder="公司 Wi-Fi" />
+      </NFormItem>
+      <NFormItem label="公司出口 IP/CIDR">
+        <NInput
+          v-model:value="settingForm.allowedIpCidrs"
+          type="textarea"
+          :rows="2"
+          placeholder="多个用逗号分隔，例如 1.2.3.0/24,5.6.7.8/32"
+        />
+      </NFormItem>
+      <NGrid :cols="2" :x-gap="12">
+        <NGi>
+          <NFormItem label="允许的 SSID">
+            <NInput
+              v-model:value="settingForm.allowedSsids"
+              type="textarea"
+              :rows="2"
+              placeholder="App 端读取，多个用逗号分隔"
+            />
+          </NFormItem>
+        </NGi>
+        <NGi>
+          <NFormItem label="允许的 BSSID">
+            <NInput
+              v-model:value="settingForm.allowedBssids"
+              type="textarea"
+              :rows="2"
+              placeholder="App 端读取，多个用逗号分隔"
+            />
+          </NFormItem>
+        </NGi>
+      </NGrid>
+      <div class="flex justify-end">
+        <NButton type="primary" :loading="settingSaving" @click="saveSetting">保存设置</NButton>
+      </div>
+    </NCard>
+
+    <NCard :bordered="false" class="card-wrapper mb-16px" title="节假日 / 调休">
+      <div class="mb-12px flex flex-wrap items-end gap-12px">
+        <NSelect
+          v-model:value="holidayYear"
+          class="w-120px"
+          :options="[2025, 2026, 2027, 2028].map(year => ({ label: `${year} 年`, value: year }))"
+          @update:value="loadHolidays"
+        />
+        <NDatePicker v-model:value="holidayForm.date" type="date" class="w-160px" />
+        <NInput v-model:value="holidayForm.name" class="w-200px" placeholder="节假日名称" />
+        <NSelect
+          v-model:value="holidayForm.type"
+          class="w-140px"
+          :options="[
+            { label: '法定节假日', value: 'HOLIDAY' },
+            { label: '调休工作日', value: 'WORKDAY' }
+          ]"
+        />
+        <NButton type="primary" :loading="holidaySaving" @click="addHoliday">添加</NButton>
+      </div>
+      <NDataTable
+        :columns="[
+          { title: '日期', key: 'holidayDate', width: 140 },
+          { title: '名称', key: 'name', minWidth: 160 },
+          {
+            title: '类型',
+            key: 'type',
+            width: 120,
+            render: row => (row.type === 'WORKDAY' ? '调休工作日' : '法定节假日')
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            width: 80,
+            render: row =>
+              h(
+                NPopconfirm,
+                { onPositiveClick: () => removeHoliday(row.id) },
+                {
+                  trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                  default: () => '删除该日期配置？'
+                }
+              )
+          }
+        ]"
+        :data="holidays"
+        :row-key="row => row.id"
+        :pagination="false"
+        size="small"
+      />
+    </NCard>
+
     <NCard :bordered="false" class="card-wrapper">
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput

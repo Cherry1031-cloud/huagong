@@ -2552,6 +2552,124 @@ export function deleteAttendance(id: string) {
   return request<void>({ url: `/hr/attendance/${id}`, method: 'delete' });
 }
 
+export interface AttendanceSetting {
+  workStart: string;
+  workEnd: string;
+  flexMinutes: number;
+  companyNetworkName: string | null;
+  allowedIpCidrs: string | null;
+  allowedSsids: string | null;
+  allowedBssids: string | null;
+}
+
+export interface HolidayView {
+  id: string;
+  holidayDate: string;
+  name: string;
+  type: string;
+}
+
+export interface AttendanceClockView {
+  id: string;
+  workDate: string;
+  clockType: 'IN' | 'OUT';
+  clockTime: string;
+  method: 'COMPANY' | 'FIELD';
+  status: string;
+  reason: string | null;
+  wifiSsid: string | null;
+}
+
+export interface ClockStatus {
+  date: string;
+  workday: boolean;
+  holidayName: string | null;
+  onCompanyNetwork: boolean;
+  networkLabel: string;
+  companyNetworkName: string | null;
+  workStart: string;
+  workEnd: string;
+  flexMinutes: number;
+  canClockIn: boolean;
+  canClockOut: boolean;
+  records: AttendanceClockView[];
+}
+
+export function fetchAttendanceSetting() {
+  return request<AttendanceSetting>({ url: '/hr/attendance/setting' });
+}
+
+export function updateAttendanceSetting(data: AttendanceSetting) {
+  return request<AttendanceSetting>({ url: '/hr/attendance/setting', method: 'put', data });
+}
+
+export function fetchHolidays(year: number) {
+  return request<HolidayView[]>({ url: '/hr/attendance/holidays', method: 'get', params: { year } });
+}
+
+export function createHoliday(data: { holidayDate: string; name: string; type: string }) {
+  return request<string>({ url: '/hr/attendance/holidays', method: 'post', data });
+}
+
+export function deleteHoliday(id: string) {
+  return request<void>({ url: `/hr/attendance/holidays/${id}`, method: 'delete' });
+}
+
+export function fetchClockStatus(params: { wifiSsid?: string; wifiBssid?: string }) {
+  return request<ClockStatus>({ url: '/hr/attendance/clock/status', method: 'get', params });
+}
+
+export function clockAttendance(data: {
+  clockType: 'IN' | 'OUT';
+  reason?: string | null;
+  wifiSsid?: string | null;
+  wifiBssid?: string | null;
+}) {
+  return request<AttendanceClockView>({ url: '/hr/attendance/clock', method: 'post', data });
+}
+
+export function fetchMyClocks(month?: string) {
+  return request<AttendanceClockView[]>({
+    url: '/hr/attendance/clocks/mine',
+    method: 'get',
+    params: { month }
+  });
+}
+
+export interface LeaveType {
+  id: string;
+  code: string;
+  name: string;
+  annualQuotaDays: number | null;
+  usedDays: number;
+  remainingDays: number | null;
+}
+
+export interface LeaveRequestView {
+  id: string;
+  code: string;
+  typeId: string;
+  typeName: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: string;
+  createdAt: string;
+}
+
+export function fetchLeaveTypes() {
+  return request<LeaveType[]>({ url: '/hr/leave/types' });
+}
+
+export function fetchMyLeaveRequests(params: { current: number; size: number }) {
+  return request<PageResult<LeaveRequestView>>({ url: '/hr/leave/requests/my', method: 'get', params });
+}
+
+export function submitLeaveRequest(data: { typeId: string; startDate: string; endDate: string; reason: string }) {
+  return request<LeaveRequestView>({ url: '/hr/leave/requests', method: 'post', data });
+}
+
 export interface AccountPayload {
   code: string;
   name: string;

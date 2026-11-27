@@ -1,0 +1,98 @@
+# 厘果 CRM 跨平台 App 壳
+
+目标：复用现有 Vue H5，在 **iPhone / Android / HarmonyOS** 上提供可安装 App，并通过原生桥读取 Wi-Fi SSID/BSSID 供考勤校验。
+
+## 架构
+
+```
+Vue H5（frontend/）
+   │  打包 dist 内置到壳（或加载生产 HTTPS 地址）
+   ├── iOS：WKWebView（Capacitor）
+   ├── Android：WebView（Capacitor）
+   └── HarmonyOS NEXT：ArkTS Web 组件
+          │
+          └── window.HuagongApp.getWifiInfo() → { ssid, bssid }
+```
+
+- iOS/Android 使用 Capacitor 壳，共用一套原生插件接口
+- HarmonyOS NEXT 不是 Android，需单独 ArkTS 壳；Web 页面与 JS 桥协议保持一致
+- H5 在普通浏览器中无法读取 SSID/BSSID；`frontend/src/utils/native-app.ts` 检测不到桥时返回 `null`
+- 后端校验顺序：BSSID → SSID → 办公网出口 IP；都未命中则打卡记为“外勤”，必须填写理由
+- 服务端仍以 **IP + 原生上报信息** 双重校验，客户端上报不作为唯一依据
+
+## JS 桥协议
+
+页面调用：
+
+```ts
+window.HuagongApp.getWifiInfo()
+// Promise<{ ssid?: string; bssid?: string }> 或 JSON 字符串
+```
+
+- 未授权、未连接 Wi-Fi 或读取失败时返回 `{}` 或 `null`
+- 不提供持续扫描/定位，只在打卡时读取当前连接
+- 页面在调用前会做 2.5 秒超时降级，不阻塞打卡流程
+
+## 平台要求
+
+### iOS
+
+- Capability：Access WiFi Information
+- `Info.plist`：`NSLocationWhenInUseUsageDescription`
+- 使用 `NEHotspotNetwork.fetchCurrent`（需要定位权限；企业内部分发/上架审核需说明用途）
+- App Store 审核可能要求解释 Wi-Fi 用途；企业内部可走 Apple Developer Enterprise 或 MDM 分发
+
+### Android
+
+- 权限：`ACCESS_FINE_LOCATION`；Android 13+ 增加 `NEARBY_WIFI_DEVICES`
+- 需要开启系统定位服务，否则 SSID 可能返回 `<unknown ssid>`
+- 使用 `WifiManager.getConnectionInfo()` 读取 SSID/BSSID
+- 建议 targetSdk 35，处理权限拒绝与 Android 12+ 近似定位授权
+
+### HarmonyOS NEXT
+
+- ArkTS Web 组件加载 H5
+- 权限：`ohos.permission.GET_WIFI_INFO`、定位权限（按系统版本要求）
+- 使用 `@ohos.wifiManager` 的 `getLinkedInfo()` 读取 SSID/BSSID
+- 通过 `javaScriptProxy` 注入 `HuagongApp.getWifiInfo`
+- 需要 DevEco Studio 与华为 AGC 签名/上架
+
+## 构建步骤（iOS/Android）
+
+```bash
+# 先在仓库根目录按 App 模式构建 H5（使用 hash 路由 + 生产 HTTPS API）
+# 打包前修改 frontend/.env.app 中的 VITE_SERVICE_BASE_URL
+cd frontend && pnpm exec vp build --mode app
+
+cd ../app-shell
+pnpm install
+pnpm sync:web           # 复制 ../frontend/dist 到 www
+pnpm cap:add:ios        # 首次
+pnpm cap:add:android    # 首次
+pnpm cap:sync           # 同步 Web 资源与原生依赖
+pnpm cap:open:ios       # Xcode
+pnpm cap:open:android   # Android Studio
+```
+
+HarmonyOS 壳在 DevEco Studio 中单独创建工程，Web 资源指向 `frontend/dist`，把 `harmony/WifiBridge.ets` 注册到 Web 组件。
+
+## 原生插件参考
+
+- [android/WifiPlugin.kt](android/WifiPlugin.kt)
+- [ios/WifiPlugin.swift](ios/WifiPlugin.swift)
+- [harmony/WifiBridge.ets](harmony/WifiBridge.ets)
+
+这些文件是插件实现参考，需在对应平台的工程中注册后再构建。
+
+## 安全与合规
+
+- 只读取当前 Wi-Fi，不采集周围 AP 列表，不做持续定位
+- 首次使用前在 App 内提示用途并申请权限；拒绝后仍可使用外勤打卡（需理由）
+- SSID/BSSID 仅用于考勤校验，服务端保存最近一次打卡的网络标识用于审计
+- 不上传通讯录、照片、IMEI 等无关信息
+
+## 当前限制
+
+- 本仓库在 Windows 环境，无法在本机编译 iOS/HarmonyOS；需要 macOS + Xcode / DevEco Studio
+- Android/iOS 壳与原生插件尚未接入 CI（需要签名证书与设备农场）
+- 上架前需完成真机兼容性、权限拒绝、企业 MDM 分发验证

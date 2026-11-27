@@ -20,6 +20,7 @@ obj/
 !**/.env.example
 !**/.env.prod
 !**/.env.test
+!**/.env.app
 !frontend/.env
 # Production compose secrets must never enter the repo
 deploy/.env.prod

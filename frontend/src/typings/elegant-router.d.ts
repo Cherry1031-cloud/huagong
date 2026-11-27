@@ -100,10 +100,12 @@ declare module "@elegant-router/types" {
     "manage_user-detail": "/manage/user-detail/:id";
     "mobile": "/mobile";
     "mobile_approvals": "/mobile/approvals";
+    "mobile_attendance": "/mobile/attendance";
     "mobile_contracts": "/mobile/contracts";
     "mobile_customers": "/mobile/customers";
     "mobile_followups": "/mobile/followups";
     "mobile_home": "/mobile/home";
+    "mobile_leave": "/mobile/leave";
     "mobile_me": "/mobile/me";
     "mobile_receivables": "/mobile/receivables";
     "mobile_stock": "/mobile/stock";
@@ -310,10 +312,12 @@ declare module "@elegant-router/types" {
     | "manage_user-detail"
     | "manage_user"
     | "mobile_approvals"
+    | "mobile_attendance"
     | "mobile_contracts"
     | "mobile_customers"
     | "mobile_followups"
     | "mobile_home"
+    | "mobile_leave"
     | "mobile_me"
     | "mobile_receivables"
     | "mobile_stock"

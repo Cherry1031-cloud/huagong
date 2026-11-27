@@ -26,6 +26,8 @@ const cards = [
 ];
 
 const shortcuts = [
+  { label: '考勤打卡', icon: 'carbon:time', path: '/m/attendance' },
+  { label: '请假', icon: 'carbon:calendar', path: '/m/leave' },
   { label: '客户查询', icon: 'carbon:user-multiple', path: '/m/customers' },
   { label: '合同查询', icon: 'carbon:document', path: '/m/contracts' },
   { label: '库存查询', icon: 'carbon:inventory-management', path: '/m/stock' }

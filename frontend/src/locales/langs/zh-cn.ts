@@ -304,6 +304,8 @@ const local: App.I18n.Schema = {
     mobile_customers: '客户查询',
     mobile_contracts: '合同查询',
     mobile_stock: '库存查询',
+    mobile_attendance: '考勤打卡',
+    mobile_leave: '请假',
     finance: '财务管理',
     finance_receivable: '应收管理',
     finance_payable: '应付管理',

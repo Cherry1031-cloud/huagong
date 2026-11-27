@@ -35,4 +35,13 @@ test('mobile pages serve both boss and employee scenarios', async ({ page }) => 
   await page.goto('/m/stock');
   await expect(page.getByText('库存查询').first()).toBeVisible();
   await expect(page.getByPlaceholder('产品名称 / 编码')).toBeVisible();
+
+  await page.goto('/m/attendance');
+  await expect(page.getByText('考勤打卡').first()).toBeVisible();
+  await expect(page.getByText('本月记录')).toBeVisible();
+
+  await page.goto('/m/leave');
+  await expect(page.getByText('请假').first()).toBeVisible();
+  await expect(page.getByText('发起请假')).toBeVisible();
+  await expect(page.getByRole('button', { name: '提交申请' })).toBeVisible();
 });

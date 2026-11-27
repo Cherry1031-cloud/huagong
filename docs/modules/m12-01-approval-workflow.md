@@ -75,7 +75,7 @@
   - 付款审批：提交后付款状态 `PENDING_APPROVAL`、应付未变化；审批通过后已付 50、`PARTIAL`；
     审批期间重复付款 `A0409`
 - 批量审批：两条采购订单一次通过，均转为 `CONFIRMED`
-- 后端全量测试 **171 个通过**
+- 后端全量测试 **175 个通过**
 - 前端 `vue-tsc`、`pnpm build` 通过
 - 浏览器实测：CG000003 提交审批 → 审批中心通过 → 采购订单变“已确认”
 - 截图：`shots/approval-center.png`、`shots/approval-approved.png`、`shots/approval-flow.png`
