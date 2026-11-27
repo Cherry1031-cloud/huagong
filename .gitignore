@@ -46,3 +46,7 @@ tmp-downloads/
 # E2E artifacts
 e2e/test-results/
 e2e/playwright-report/
+
+# Python bytecode
+__pycache__/
+*.pyc
