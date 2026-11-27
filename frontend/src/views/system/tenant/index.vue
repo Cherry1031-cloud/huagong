@@ -66,6 +66,17 @@ const columns: DataTableColumns<TenantView> = [
       )
   },
   {
+    title: '自动扣款',
+    key: 'autoCharge',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.autoCharge ? 'success' : 'default' },
+        { default: () => (row.autoCharge ? '是' : '否') }
+      )
+  },
+  {
     title: '强制2FA',
     key: 'requireMfa',
     width: 90,
@@ -140,6 +151,8 @@ interface Form {
   billingEmail: string;
   billingPhone: string;
   autoRenew: boolean;
+  autoCharge: boolean;
+  paymentCustomerId: string;
   requireMfa: boolean;
   status: number;
   expireAt: number | null;
@@ -161,6 +174,8 @@ function emptyForm(): Form {
     billingEmail: '',
     billingPhone: '',
     autoRenew: false,
+    autoCharge: false,
+    paymentCustomerId: '',
     requireMfa: false,
     status: 1,
     expireAt: null,
@@ -214,6 +229,8 @@ function openEdit(row: TenantView) {
     billingEmail: row.billingEmail || '',
     billingPhone: row.billingPhone || '',
     autoRenew: Boolean(row.autoRenew),
+    autoCharge: Boolean(row.autoCharge),
+    paymentCustomerId: row.paymentCustomerId || '',
     requireMfa: Boolean(row.requireMfa),
     status: row.status,
     expireAt: row.expireAt ? dayjs(row.expireAt).valueOf() : null,
@@ -241,6 +258,8 @@ async function submit() {
     billingEmail: form.billingEmail || null,
     billingPhone: form.billingPhone || null,
     autoRenew: form.autoRenew,
+    autoCharge: form.autoRenew && form.autoCharge,
+    paymentCustomerId: form.paymentCustomerId || null,
     requireMfa: form.requireMfa,
     status: form.status,
     expireAt: form.expireAt ? dayjs(form.expireAt).format('YYYY-MM-DD') : null,
@@ -676,8 +695,27 @@ onMounted(load);
           </NGi>
         </NGrid>
         <NFormItem label="自动续费">
-          <NSwitch v-model:value="form.autoRenew" />
+          <NSwitch
+            :value="form.autoRenew"
+            @update:value="
+              value => {
+                form.autoRenew = value;
+                if (!value) form.autoCharge = false;
+              }
+            "
+          />
           <span class="ml-8px text-12px text-#999">到期前 14 天自动生成下一期账单</span>
+        </NFormItem>
+        <NFormItem label="自动扣款">
+          <NSwitch v-model:value="form.autoCharge" :disabled="!form.autoRenew" />
+          <span class="ml-8px text-12px text-#999">需渠道侧已签约，由定时任务自动扣款</span>
+        </NFormItem>
+        <NFormItem label="支付客户号">
+          <NInput
+            v-model:value="form.paymentCustomerId"
+            :disabled="!form.autoCharge"
+            placeholder="支付渠道侧的客户 / 签约标识"
+          />
         </NFormItem>
         <NFormItem label="强制两步验证">
           <NSwitch v-model:value="form.requireMfa" />
@@ -710,7 +748,9 @@ onMounted(load);
       <div class="mb-12px text-13px text-#666">
         当前套餐：{{ billTenant?.plan || '-' }}，用户上限：{{ billTenant?.maxUsers ?? '-' }}，到期日：{{
           billTenant?.expireAt || '长期'
-        }}，自动续费：{{ billTenant?.autoRenew ? '是' : '否' }}。收款后到期日自动顺延至账期结束。
+        }}，自动续费：{{ billTenant?.autoRenew ? '是' : '否' }}，自动扣款：{{
+          billTenant?.autoCharge ? '是' : '否'
+        }}。收款后到期日自动顺延至账期结束。
       </div>
 
       <NDataTable

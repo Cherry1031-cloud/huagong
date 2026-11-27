@@ -18,6 +18,8 @@ public record TenantView(
         String billingEmail,
         String billingPhone,
         Boolean autoRenew,
+        Boolean autoCharge,
+        String paymentCustomerId,
         Boolean requireMfa,
         Integer status,
         LocalDate expireAt,

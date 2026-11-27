@@ -3214,6 +3214,8 @@ export interface TenantPayload {
   billingEmail?: string | null;
   billingPhone?: string | null;
   autoRenew?: boolean;
+  autoCharge?: boolean;
+  paymentCustomerId?: string | null;
   requireMfa?: boolean;
   status?: number;
   expireAt?: string | null;
@@ -3234,6 +3236,8 @@ export interface TenantView {
   billingEmail: string | null;
   billingPhone: string | null;
   autoRenew: boolean;
+  autoCharge: boolean;
+  paymentCustomerId: string | null;
   requireMfa: boolean;
   status: number;
   expireAt: string | null;

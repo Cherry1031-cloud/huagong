@@ -40,6 +40,9 @@ public class GenericHttpPaymentGateway implements PaymentGateway {
     @Value("${app.payment.gateway-url:}")
     private String gatewayUrl;
 
+    @Value("${app.payment.charge-url:}")
+    private String chargeUrl;
+
     @Value("${app.payment.merchant-id:}")
     private String merchantId;
 
@@ -96,5 +99,50 @@ public class GenericHttpPaymentGateway implements PaymentGateway {
     public boolean verifyCallback(String orderNo, String tradeNo, String amount, String signature) {
         return StringUtils.hasText(secret)
                 && PaymentSignature.verify(secret, orderNo, tradeNo, amount, signature);
+    }
+
+    @Override
+    public ChargeResult charge(SysTenantPaymentOrder order, String subject, String customerId) {
+        if (!StringUtils.hasText(chargeUrl)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "支付网关未配置自动扣款地址");
+        }
+        if (!StringUtils.hasText(customerId)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "缺少支付客户号");
+        }
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("merchantId", merchantId);
+            body.put("customerId", customerId);
+            body.put("orderNo", order.getOrderNo());
+            body.put("amount", order.getAmount().toPlainString());
+            body.put("subject", subject);
+            body.put("notifyUrl", notifyBaseUrl + "/api/v1/public/payment/callback/generic");
+            HttpRequest request = HttpRequest.newBuilder(URI.create(chargeUrl))
+                    .timeout(Duration.ofSeconds(8))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            objectMapper.writeValueAsString(body), StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() >= 300) {
+                return ChargeResult.failed("支付网关返回 " + response.statusCode());
+            }
+            JsonNode json = objectMapper.readTree(response.body());
+            String status = json.path("status").asText("").trim().toUpperCase();
+            String tradeNo = json.path("tradeNo").asText("");
+            String message = json.path("message").asText("");
+            return switch (status) {
+                case ChargeResult.SUCCESS -> ChargeResult.success(tradeNo);
+                case ChargeResult.PENDING -> ChargeResult.pending(tradeNo);
+                default -> ChargeResult.failed(
+                        StringUtils.hasText(message) ? message : "支付网关扣款失败: " + status);
+            };
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("payment gateway charge failed", ex);
+            return ChargeResult.failed("支付网关扣款请求失败");
+        }
     }
 }

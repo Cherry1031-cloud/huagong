@@ -61,6 +61,9 @@ public class TenantService {
         tenant.setBillingEmail(request.billingEmail());
         tenant.setBillingPhone(request.billingPhone());
         tenant.setAutoRenew(Boolean.TRUE.equals(request.autoRenew()) ? 1 : 0);
+        tenant.setAutoCharge(Boolean.TRUE.equals(request.autoCharge()) ? 1 : 0);
+        tenant.setPaymentCustomerId(request.paymentCustomerId());
+        validateAutoCharge(tenant);
         tenant.setRequireMfa(Boolean.TRUE.equals(request.requireMfa()) ? 1 : 0);
         tenant.setStatus(request.status() == null ? 1 : request.status());
         tenant.setExpireAt(request.expireAt());
@@ -94,6 +97,13 @@ public class TenantService {
         if (request.autoRenew() != null) {
             tenant.setAutoRenew(request.autoRenew() ? 1 : 0);
         }
+        if (request.autoCharge() != null) {
+            tenant.setAutoCharge(request.autoCharge() ? 1 : 0);
+        }
+        if (request.paymentCustomerId() != null) {
+            tenant.setPaymentCustomerId(request.paymentCustomerId().trim());
+        }
+        validateAutoCharge(tenant);
         if (request.requireMfa() != null) {
             tenant.setRequireMfa(request.requireMfa() ? 1 : 0);
         }
@@ -102,6 +112,18 @@ public class TenantService {
         tenant.setRemark(request.remark());
         tenant.setUpdatedAt(LocalDateTime.now());
         tenantMapper.updateById(tenant);
+    }
+
+    private static void validateAutoCharge(SysTenant tenant) {
+        if (!Integer.valueOf(1).equals(tenant.getAutoCharge())) {
+            return;
+        }
+        if (!Integer.valueOf(1).equals(tenant.getAutoRenew())) {
+            throw BizException.badRequest("开启自动扣款前请先开启自动续费");
+        }
+        if (!StringUtils.hasText(tenant.getPaymentCustomerId())) {
+            throw BizException.badRequest("自动扣款需要填写支付客户号");
+        }
     }
 
     private void assertPlatform() {
@@ -118,6 +140,8 @@ public class TenantService {
                 tenant.getMaxUsers(), tenant.getLogoUrl(), tenant.getThemeColor(), tenant.getDomain(),
                 tenant.getBillingEmail(), tenant.getBillingPhone(),
                 Integer.valueOf(1).equals(tenant.getAutoRenew()),
+                Integer.valueOf(1).equals(tenant.getAutoCharge()),
+                tenant.getPaymentCustomerId(),
                 Integer.valueOf(1).equals(tenant.getRequireMfa()), tenant.getStatus(),
                 tenant.getExpireAt(), tenant.getRemark(), tenant.getCreatedAt());
     }

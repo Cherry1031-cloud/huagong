@@ -1,5 +1,7 @@
 package com.huagong.erp.platform.tenant.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.huagong.erp.common.mybatis.BaseEntity;
 import lombok.Getter;
@@ -27,6 +29,16 @@ public class SysTenantPaymentOrder extends BaseEntity {
     private BigDecimal amount;
 
     private String status;
+
+    private Integer autoCharge;
+
+    private Integer attempts;
+
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDateTime nextAttemptAt;
+
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String lastError;
 
     private String payUrl;
 

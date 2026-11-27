@@ -39,4 +39,9 @@ public class MockPaymentGateway implements PaymentGateway {
     public boolean verifyCallback(String orderNo, String tradeNo, String amount, String signature) {
         return StringUtils.hasText(secret) && PaymentSignature.verify(secret, orderNo, tradeNo, amount, signature);
     }
+
+    @Override
+    public ChargeResult charge(SysTenantPaymentOrder order, String subject, String customerId) {
+        return ChargeResult.success("MOCKAUTO" + order.getOrderNo());
+    }
 }

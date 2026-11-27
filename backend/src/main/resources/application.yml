@@ -88,8 +88,12 @@ app:
     secret: ${PAYMENT_SECRET:}
     mock-pay-url: ${PAYMENT_MOCK_URL:http://localhost:9527/pay/mock}
     gateway-url: ${PAYMENT_GATEWAY_URL:}
+    charge-url: ${PAYMENT_CHARGE_URL:}
     merchant-id: ${PAYMENT_MERCHANT_ID:}
     notify-base-url: ${PAYMENT_NOTIFY_BASE_URL:}
+    auto-charge-cron: "${PAYMENT_AUTO_CHARGE_CRON:0 */15 * * * *}"
+    auto-charge-max-attempts: ${PAYMENT_AUTO_CHARGE_MAX_ATTEMPTS:3}
+    auto-charge-batch-size: ${PAYMENT_AUTO_CHARGE_BATCH_SIZE:20}
   webauthn:
     rp-id: ${WEBAUTHN_RP_ID:localhost}
     rp-name: ${WEBAUTHN_RP_NAME:厘果 CRM}

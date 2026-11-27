@@ -13,6 +13,7 @@ import java.time.LocalDate;
 public class TenantBillingScheduler {
 
     private final TenantBillingService billingService;
+    private final TenantAutoChargeService autoChargeService;
 
     @Scheduled(cron = "${app.billing.daily-cron:0 30 1 * * ?}")
     public void daily() {
@@ -21,6 +22,14 @@ public class TenantBillingScheduler {
         int overdue = billingService.markOverdue(today);
         if (renewed > 0 || overdue > 0) {
             log.info("tenant billing daily: auto-renewed={}, overdue-notified={}", renewed, overdue);
+        }
+    }
+
+    @Scheduled(cron = "${app.payment.auto-charge-cron:0 */15 * * * *}")
+    public void autoCharge() {
+        int charged = autoChargeService.chargeDue();
+        if (charged > 0) {
+            log.info("tenant auto-charge: charged={}", charged);
         }
     }
 }

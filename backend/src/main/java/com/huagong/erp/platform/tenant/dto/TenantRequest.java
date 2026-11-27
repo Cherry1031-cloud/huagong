@@ -20,6 +20,8 @@ public record TenantRequest(
         @jakarta.validation.constraints.Email(message = "账单邮箱格式不正确") @Size(max = 128) String billingEmail,
         @Size(max = 32) String billingPhone,
         Boolean autoRenew,
+        Boolean autoCharge,
+        @Size(max = 128) String paymentCustomerId,
         Boolean requireMfa,
         Integer status,
         LocalDate expireAt,

@@ -101,14 +101,36 @@ public class TenantPaymentService {
         if (paid.compareTo(order.getAmount()) != 0) {
             throw BizException.badRequest("支付金额与订单不一致");
         }
-        if (SysTenantPaymentOrder.STATUS_PAID.equals(order.getStatus())) {
-            return;
+        if (markPaid(order, tradeNo, payload)) {
+            log.info("tenant payment succeeded: orderNo={}, channel={}", orderNo, channel);
         }
+    }
 
+    /**
+     * Called by the auto-charge scheduler after a successful off-session
+     * charge. Idempotent when the bill has already been paid.
+     */
+    @Transactional
+    public void completeAutoCharge(Long orderId, String tradeNo) {
+        SysTenantPaymentOrder order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw BizException.notFound("支付订单不存在");
+        }
+        if (markPaid(order, tradeNo, "auto-charge")) {
+            log.info("tenant auto-charge succeeded: orderNo={}", order.getOrderNo());
+        }
+    }
+
+    private boolean markPaid(SysTenantPaymentOrder order, String tradeNo, String payload) {
+        if (SysTenantPaymentOrder.STATUS_PAID.equals(order.getStatus())) {
+            return false;
+        }
         order.setStatus(SysTenantPaymentOrder.STATUS_PAID);
         order.setProviderTradeNo(truncate(tradeNo, 128));
         order.setCallbackPayload(truncate(payload, 4000));
         order.setPaidAt(LocalDateTime.now());
+        order.setNextAttemptAt(null);
+        order.setLastError(null);
         orderMapper.updateById(order);
 
         SysTenantBill bill = billMapper.selectById(order.getBillId());
@@ -124,7 +146,7 @@ public class TenantPaymentService {
                 tenantMapper.updateById(tenant);
             }
         }
-        log.info("tenant payment succeeded: orderNo={}, channel={}", orderNo, channel);
+        return true;
     }
 
     private PaymentGateway requireGateway() {

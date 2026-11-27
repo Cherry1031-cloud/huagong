@@ -37,6 +37,10 @@ public class SysTenant {
 
     private Integer autoRenew;
 
+    private Integer autoCharge;
+
+    private String paymentCustomerId;
+
     private Integer requireMfa;
 
     private Integer status;

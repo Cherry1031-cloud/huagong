@@ -42,6 +42,12 @@ class TenantPaymentTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.huagong.erp.platform.tenant.service.TenantAutoChargeService autoChargeService;
+
+    @Autowired
+    private com.huagong.erp.platform.tenant.mapper.SysTenantPaymentOrderMapper orderMapper;
+
     @Test
     void mockGatewayPaysBillAndIsIdempotent() throws Exception {
         String platformToken = login(null, "admin", "Admin@123");
@@ -112,6 +118,57 @@ class TenantPaymentTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "orderNo", orderNo, "tradeNo", "TRADE-2", "amount", amount))))
                 .andExpect(jsonPath("$.code").value("A0403"));
+    }
+
+    @Test
+    void autoChargePaysDueBillOnce() throws Exception {
+        String platformToken = login(null, "admin", "Admin@123");
+        String code = "c" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "自动扣款租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Admin@123",
+                "autoRenew", true,
+                "autoCharge", true,
+                "paymentCustomerId", "cust-" + suffix(),
+                "status", 1), platformToken);
+
+        LocalDate start = LocalDate.now().plusMonths(2).withDayOfMonth(1);
+        LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+        String billId = postForId("/api/v1/system/tenants/" + tenantId + "/bills", Map.of(
+                "periodStart", start.toString(),
+                "periodEnd", end.toString(),
+                "plan", "STANDARD",
+                "seats", 10), platformToken);
+
+        assertThat(autoChargeService.chargeDue()).isGreaterThanOrEqualTo(1);
+        assertThat(autoChargeService.chargeDue()).isZero();
+
+        JsonNode bills = getJson("/api/v1/system/tenants/" + tenantId + "/bills", platformToken);
+        assertThat(bills.path("records").get(0).path("status").asText()).isEqualTo("PAID");
+        var orders = orderMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers
+                        .<com.huagong.erp.platform.tenant.entity.SysTenantPaymentOrder>lambdaQuery()
+                        .eq(com.huagong.erp.platform.tenant.entity.SysTenantPaymentOrder::getBillId,
+                                Long.valueOf(billId)));
+        assertThat(orders).anyMatch(order -> Integer.valueOf(1).equals(order.getAutoCharge())
+                && "PAID".equals(order.getStatus()));
+    }
+
+    @Test
+    void autoChargeRequiresAutoRenew() throws Exception {
+        String platformToken = login(null, "admin", "Admin@123");
+        mvc.perform(post("/api/v1/system/tenants")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "x" + suffix(),
+                                "name", "非法自动扣款",
+                                "autoCharge", true,
+                                "paymentCustomerId", "cust-1",
+                                "status", 1))))
+                .andExpect(jsonPath("$.code").value("A0400"));
     }
 
     private String login(String tenantCode, String username, String password) throws Exception {
