@@ -140,76 +140,78 @@ function backToCredentials() {
 </script>
 
 <template>
-  <div v-if="needServer" class="mb-16px">
-    <NAlert type="info" :bordered="false" class="mb-12px">
-      首次使用请填写服务器地址，保存后 App 会记住，下次直接进入登录。
-    </NAlert>
-    <NInput
-      v-model:value="serverUrlInput"
-      size="large"
-      placeholder="例如 https://erp.example.com 或 http://192.168.1.10:8080"
-      @keyup.enter="saveServer"
-    />
-    <NButton class="mt-12px" type="primary" size="large" round block @click="saveServer">保存并进入</NButton>
-  </div>
-
-  <NForm
-    v-if="!mfaStep && !needServer"
-    ref="formRef"
-    :model="model"
-    :rules="rules"
-    size="large"
-    :show-label="false"
-    @keyup.enter="handleSubmit"
-  >
-    <NFormItem path="userName">
-      <NInput v-model:value="model.userName" :placeholder="$t('page.login.common.userNamePlaceholder')" />
-    </NFormItem>
-    <NFormItem path="password">
+  <div class="w-full">
+    <div v-if="needServer" class="mb-16px">
+      <NAlert type="info" :bordered="false" class="mb-12px">
+        首次使用请填写服务器地址，保存后 App 会记住，下次直接进入登录。
+      </NAlert>
       <NInput
-        v-model:value="model.password"
-        type="password"
-        show-password-on="click"
-        :placeholder="$t('page.login.common.passwordPlaceholder')"
+        v-model:value="serverUrlInput"
+        size="large"
+        placeholder="例如 https://erp.example.com 或 http://192.168.1.10:8080"
+        @keyup.enter="saveServer"
       />
-    </NFormItem>
-    <NFormItem path="tenantCode">
-      <NInput
-        v-model:value="model.tenantCode"
-        placeholder="租户编码（默认 default）"
-        @blur="brandingStore.load(model.tenantCode.trim() || undefined)"
-      />
-    </NFormItem>
-    <NSpace vertical :size="24">
-      <div class="flex-y-center justify-between">
-        <NCheckbox v-model:checked="rememberMe">{{ $t('page.login.pwdLogin.rememberMe') }}</NCheckbox>
-      </div>
-      <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleSubmit">
-        {{ $t('common.confirm') }}
-      </NButton>
-      <NButton block :loading="passkeyLoading" @click="handlePasskeyLogin">使用 Passkey 登录</NButton>
-      <p class="m-0 text-center text-13px text-#999">开发账号：admin / Admin@123</p>
-    </NSpace>
-  </NForm>
+      <NButton class="mt-12px" type="primary" size="large" round block @click="saveServer">保存并进入</NButton>
+    </div>
 
-  <div v-else-if="!needServer">
-    <NAlert type="info" :bordered="false" class="mb-16px">
-      该账号已启用两步验证，请输入身份验证器中的 6 位动态码，或使用一次性的恢复码。
-    </NAlert>
-    <NInput
-      v-model:value="mfaCode"
+    <NForm
+      v-if="!mfaStep && !needServer"
+      ref="formRef"
+      :model="model"
+      :rules="rules"
       size="large"
-      maxlength="32"
-      placeholder="6 位动态码 / XXXX-XXXX 恢复码"
-      autofocus
-      @keyup.enter="handleVerify"
-    />
-    <NSpace vertical :size="16" class="mt-20px">
-      <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleVerify">
-        验证并登录
-      </NButton>
-      <NButton text block :disabled="authStore.loginLoading" @click="backToCredentials">返回重新输入账号</NButton>
-    </NSpace>
+      :show-label="false"
+      @keyup.enter="handleSubmit"
+    >
+      <NFormItem path="userName">
+        <NInput v-model:value="model.userName" :placeholder="$t('page.login.common.userNamePlaceholder')" />
+      </NFormItem>
+      <NFormItem path="password">
+        <NInput
+          v-model:value="model.password"
+          type="password"
+          show-password-on="click"
+          :placeholder="$t('page.login.common.passwordPlaceholder')"
+        />
+      </NFormItem>
+      <NFormItem path="tenantCode">
+        <NInput
+          v-model:value="model.tenantCode"
+          placeholder="租户编码（默认 default）"
+          @blur="brandingStore.load(model.tenantCode.trim() || undefined)"
+        />
+      </NFormItem>
+      <NSpace vertical :size="24">
+        <div class="flex-y-center justify-between">
+          <NCheckbox v-model:checked="rememberMe">{{ $t('page.login.pwdLogin.rememberMe') }}</NCheckbox>
+        </div>
+        <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleSubmit">
+          {{ $t('common.confirm') }}
+        </NButton>
+        <NButton block :loading="passkeyLoading" @click="handlePasskeyLogin">使用 Passkey 登录</NButton>
+        <p class="m-0 text-center text-13px text-#999">开发账号：admin / Admin@123</p>
+      </NSpace>
+    </NForm>
+
+    <div v-else-if="!needServer">
+      <NAlert type="info" :bordered="false" class="mb-16px">
+        该账号已启用两步验证，请输入身份验证器中的 6 位动态码，或使用一次性的恢复码。
+      </NAlert>
+      <NInput
+        v-model:value="mfaCode"
+        size="large"
+        maxlength="32"
+        placeholder="6 位动态码 / XXXX-XXXX 恢复码"
+        autofocus
+        @keyup.enter="handleVerify"
+      />
+      <NSpace vertical :size="16" class="mt-20px">
+        <NButton type="primary" size="large" round block :loading="authStore.loginLoading" @click="handleVerify">
+          验证并登录
+        </NButton>
+        <NButton text block :disabled="authStore.loginLoading" @click="backToCredentials">返回重新输入账号</NButton>
+      </NSpace>
+    </div>
   </div>
 </template>
 
