@@ -104,6 +104,9 @@ class DeliveryTest {
         JsonNode contract = getJson("/api/v1/sales/contracts/" + contractId).path("data");
         assertThat(contract.path("deliveredCostAmount").decimalValue()).isEqualByComparingTo("240");
         assertThat(contract.path("actualGrossProfit").decimalValue()).isEqualByComparingTo("760");
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/complete")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0409"));
 
         mvc.perform(post("/api/v1/sales/deliveries")
                         .header(AUTH, "Bearer " + token)
@@ -124,6 +127,15 @@ class DeliveryTest {
         JsonNode finished = getJson("/api/v1/sales/contracts/" + contractId).path("data");
         assertThat(finished.path("deliveredCostAmount").decimalValue()).isEqualByComparingTo("600");
         assertThat(finished.path("actualGrossProfit").decimalValue()).isEqualByComparingTo("400");
+
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/complete")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String contractCode = finished.path("code").asText();
+        JsonNode commission = getJson("/api/v1/performance/commissions?keyword=" + contractCode)
+                .path("data").path("records").get(0);
+        assertThat(commission.path("grossProfit").decimalValue()).isEqualByComparingTo("400");
+        assertThat(commission.path("amount").decimalValue()).isEqualByComparingTo("12");
     }
 
     private String createDelivery(BigDecimal quantity) throws Exception {

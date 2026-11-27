@@ -67,8 +67,15 @@ public class CommissionService {
             return;
         }
         BigDecimal rate0 = contract.getExchangeRate() == null ? BigDecimal.ONE : contract.getExchangeRate();
-        BigDecimal baseGross = nz(contract.getBaseGrossProfit()).signum() > 0
-                ? contract.getBaseGrossProfit() : nz(contract.getGrossProfit());
+        BigDecimal baseGross;
+        BigDecimal deliveredCost = nz(contract.getDeliveredCostAmount());
+        if (deliveredCost.signum() > 0) {
+            baseGross = nz(contract.getAmountExclTax()).multiply(rate0)
+                    .subtract(deliveredCost).max(ZERO).setScale(4, RoundingMode.HALF_UP);
+        } else {
+            baseGross = nz(contract.getBaseGrossProfit()).signum() > 0
+                    ? contract.getBaseGrossProfit() : nz(contract.getGrossProfit());
+        }
         BigDecimal returnedProfit = confirmedReturnProfit(contract).multiply(rate0)
                 .setScale(4, RoundingMode.HALF_UP);
         BigDecimal effectiveProfit = baseGross.subtract(returnedProfit).max(ZERO);

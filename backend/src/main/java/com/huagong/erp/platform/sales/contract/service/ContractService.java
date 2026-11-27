@@ -236,8 +236,22 @@ public class ContractService {
 
     @Transactional
     public void complete(Long id) {
-        transition(id, ACTIVE, COMPLETED);
-        commissionService.generateForContract(contractMapper.selectById(id));
+        SalContract contract = requireVisible(id);
+        if (!ACTIVE.equals(contract.getStatus())) {
+            throw BizException.conflict("当前状态不允许该操作");
+        }
+        List<SalContractItem> items = loadItems(id);
+        boolean deliveredStarted = items.stream()
+                .anyMatch(item -> nz(item.getDeliveredQuantity()).signum() > 0);
+        boolean fullyDelivered = items.stream()
+                .allMatch(item -> nz(item.getDeliveredQuantity())
+                        .compareTo(nz(item.getQuantity())) >= 0);
+        if (deliveredStarted && !fullyDelivered) {
+            throw BizException.conflict("合同尚未全部出库，不能完成");
+        }
+        contract.setStatus(COMPLETED);
+        contractMapper.updateById(contract);
+        commissionService.generateForContract(contract);
     }
 
     @Transactional
