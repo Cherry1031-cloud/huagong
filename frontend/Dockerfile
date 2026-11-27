@@ -5,7 +5,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm build
 
-FROM nginx:1.27-alpine
+FROM nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
 RUN addgroup -S app \
     && adduser -S -G app app \
     && mkdir -p /var/cache/nginx /var/run \
