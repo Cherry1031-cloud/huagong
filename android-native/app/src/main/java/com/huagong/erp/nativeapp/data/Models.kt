@@ -1,0 +1,172 @@
+package com.huagong.erp.nativeapp.data
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Envelope<T>(
+    val code: String = "",
+    val msg: String? = null,
+    val data: T? = null,
+    val traceId: String? = null
+)
+
+@Serializable
+data class PageData<T>(
+    val records: List<T> = emptyList(),
+    val total: Long = 0,
+    val current: Long = 1,
+    val size: Long = 10
+)
+
+@Serializable
+data class LoginBody(
+    val userName: String,
+    val password: String,
+    val rememberMe: Boolean = true,
+    val tenantCode: String? = null
+)
+
+@Serializable
+data class LoginResult(
+    val token: String? = null,
+    val refreshToken: String? = null,
+    val mfaRequired: Boolean? = null,
+    val mfaToken: String? = null,
+    val mfaSetupRequired: Boolean? = null
+)
+
+@Serializable
+data class MfaBody(
+    val mfaToken: String,
+    val code: String
+)
+
+@Serializable
+data class RefreshBody(val refreshToken: String)
+
+@Serializable
+data class Profile(
+    val id: String? = null,
+    val username: String? = null,
+    val realName: String? = null,
+    val nickname: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val deptName: String? = null,
+    val postName: String? = null
+)
+
+@Serializable
+data class DashboardSummary(
+    val customerCount: Long = 0,
+    val newCustomerCount: Long = 0,
+    val contractCount: Long = 0,
+    val contractAmount: Double? = null,
+    val receivableAmount: Double? = null,
+    val overdueAmount: Double? = null
+)
+
+@Serializable
+data class Approval(
+    val id: String,
+    val bizType: String? = null,
+    val bizNo: String? = null,
+    val title: String? = null,
+    val amount: Double? = null,
+    val applicantName: String? = null,
+    val status: String? = null,
+    val canApprove: Boolean = false,
+    val createdAt: String? = null
+)
+
+@Serializable
+data class ApprovalAction(val comment: String? = null)
+
+@Serializable
+data class Customer(
+    val id: String,
+    val code: String? = null,
+    val name: String? = null,
+    val level: String? = null,
+    val phone: String? = null,
+    val ownerName: String? = null,
+    val status: Int? = null,
+    val address: String? = null
+)
+
+@Serializable
+data class Contract(
+    val id: String,
+    val code: String? = null,
+    val title: String? = null,
+    val customerName: String? = null,
+    val status: String? = null,
+    val totalAmount: Double? = null,
+    val signDate: String? = null
+)
+
+@Serializable
+data class Stock(
+    val id: String,
+    val productCode: String? = null,
+    val productName: String? = null,
+    val spec: String? = null,
+    val unit: String? = null,
+    val warehouseName: String? = null,
+    val quantity: Double? = null
+)
+
+@Serializable
+data class Payroll(
+    val id: String,
+    val period: String? = null,
+    val realName: String? = null,
+    val baseSalary: Double? = null,
+    val attendanceDays: Double? = null,
+    val commissionAmount: Double? = null,
+    val grossAmount: Double? = null,
+    val netAmount: Double? = null,
+    val status: String? = null
+)
+
+@Serializable
+data class ClockStatus(
+    val date: String? = null,
+    val workday: Boolean = false,
+    val holidayName: String? = null,
+    val onCompanyNetwork: Boolean = false,
+    val networkLabel: String? = null,
+    val companyNetworkName: String? = null,
+    val workStart: String? = null,
+    val workEnd: String? = null,
+    val flexMinutes: Int? = null,
+    val canClockIn: Boolean = false,
+    val canClockOut: Boolean = false,
+    val records: List<ClockRecord> = emptyList()
+)
+
+@Serializable
+data class ClockRecord(
+    val id: String,
+    val workDate: String? = null,
+    val clockType: String? = null,
+    val clockTime: String? = null,
+    val method: String? = null,
+    val status: String? = null,
+    val reason: String? = null,
+    val wifiSsid: String? = null
+)
+
+@Serializable
+data class ClockBody(
+    val clockType: String,
+    val reason: String? = null,
+    val wifiSsid: String? = null,
+    val wifiBssid: String? = null
+)
+
+data class WifiSnapshot(
+    val ssid: String? = null,
+    val bssid: String? = null,
+    val label: String = "未获取到 Wi-Fi 信息"
+)

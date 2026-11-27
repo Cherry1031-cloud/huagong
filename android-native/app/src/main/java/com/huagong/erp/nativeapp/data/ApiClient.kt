@@ -1,0 +1,215 @@
+package com.huagong.erp.nativeapp.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.util.concurrent.TimeUnit
+
+class ApiException(val code: String, override val message: String) : Exception(message)
+
+class ApiClient(private val session: SessionStore) {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+    }
+
+    private val mediaType = "application/json; charset=utf-8".toMediaType()
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun login(userName: String, password: String, rememberMe: Boolean = true): LoginResult {
+        val body = json.encodeToString(
+            LoginBody.serializer(),
+            LoginBody(userName = userName, password = password, rememberMe = rememberMe)
+        )
+        return decode(execute("POST", "auth/login", body, auth = false))
+    }
+
+    suspend fun verifyMfa(mfaToken: String, code: String): LoginResult {
+        val body = json.encodeToString(MfaBody.serializer(), MfaBody(mfaToken, code))
+        return decode(execute("POST", "auth/mfa/verify", body, auth = false))
+    }
+
+    suspend fun profile(): Profile = decode(execute("GET", "auth/profile"))
+
+    suspend fun dashboard(): DashboardSummary = decode(execute("GET", "dashboard/summary"))
+
+    suspend fun approvals(status: String = "PENDING", keyword: String? = null): PageData<Approval> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (status.isNotBlank()) add("status" to status)
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+        }
+        return decode(execute("GET", "approvals", params = params))
+    }
+
+    suspend fun decideApproval(id: String, approve: Boolean, comment: String) {
+        val action = if (approve) "approve" else "reject"
+        val body = json.encodeToString(ApprovalAction.serializer(), ApprovalAction(comment.ifBlank { null }))
+        ensureOk(execute("POST", "approvals/$id/$action", body))
+    }
+
+    suspend fun customers(keyword: String? = null): PageData<Customer> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+        }
+        return decode(execute("GET", "crm/customers", params = params))
+    }
+
+    suspend fun contracts(keyword: String? = null): PageData<Contract> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+        }
+        return decode(execute("GET", "sales/contracts", params = params))
+    }
+
+    suspend fun stocks(keyword: String? = null): PageData<Stock> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+        }
+        return decode(execute("GET", "inventory/stocks", params = params))
+    }
+
+    suspend fun myPayrolls(): PageData<Payroll> {
+        val params = listOf("current" to "1", "size" to "24")
+        return decode(execute("GET", "performance/payrolls/my", params = params))
+    }
+
+    suspend fun clockStatus(wifi: WifiSnapshot): ClockStatus {
+        val params = buildList {
+            if (!wifi.ssid.isNullOrBlank()) add("wifiSsid" to wifi.ssid)
+            if (!wifi.bssid.isNullOrBlank()) add("wifiBssid" to wifi.bssid)
+        }
+        return decode(execute("GET", "hr/attendance/clock/status", params = params))
+    }
+
+    suspend fun clock(type: String, reason: String?, wifi: WifiSnapshot): ClockRecord {
+        val body = json.encodeToString(
+            ClockBody.serializer(),
+            ClockBody(
+                clockType = type,
+                reason = reason,
+                wifiSsid = wifi.ssid,
+                wifiBssid = wifi.bssid
+            )
+        )
+        return decode(execute("POST", "hr/attendance/clock", body))
+    }
+
+    suspend fun myClocks(month: String? = null): List<ClockRecord> {
+        val params = buildList { if (!month.isNullOrBlank()) add("month" to month) }
+        return decode(execute("GET", "hr/attendance/clocks/mine", params = params))
+    }
+
+    suspend fun logout() {
+        val refresh = session.refreshToken
+        val body = if (refresh.isBlank()) null else {
+            json.encodeToString(RefreshBody.serializer(), RefreshBody(refresh))
+        }
+        runCatching { execute("POST", "auth/logout", body) }
+    }
+
+    private inline fun <reified T> decode(text: String): T {
+        val envelope = json.decodeFromString<Envelope<T>>(text)
+        if (envelope.code != "0000") {
+            if (envelope.code == "8888") session.clearLogin()
+            throw ApiException(envelope.code, envelope.msg ?: "请求失败")
+        }
+        return envelope.data ?: throw ApiException(envelope.code, envelope.msg ?: "服务器返回空数据")
+    }
+
+    private fun ensureOk(text: String) {
+        val envelope = json.decodeFromString<Envelope<JsonElement>>(text)
+        if (envelope.code != "0000") {
+            if (envelope.code == "8888") session.clearLogin()
+            throw ApiException(envelope.code, envelope.msg ?: "请求失败")
+        }
+    }
+
+    private suspend fun execute(
+        method: String,
+        path: String,
+        body: String? = null,
+        auth: Boolean = true,
+        allowRefresh: Boolean = true,
+        params: List<Pair<String, String>> = emptyList()
+    ): String = withContext(Dispatchers.IO) {
+        val url = session.apiBase().toHttpUrl().newBuilder().apply {
+            path.trim('/').split('/').filter { it.isNotBlank() }.forEach { addPathSegment(it) }
+            params.forEach { (key, value) -> addQueryParameter(key, value) }
+        }.build()
+
+        val builder = Request.Builder().url(url)
+        if (auth && session.token.isNotBlank()) {
+            builder.header("Authorization", "Bearer ${session.token}")
+        }
+
+        val requestBody = body?.toRequestBody(mediaType)
+        when (method) {
+            "GET" -> builder.get()
+            "POST" -> builder.post(requestBody ?: ByteArray(0).toRequestBody(mediaType))
+            "PUT" -> builder.put(requestBody ?: ByteArray(0).toRequestBody(mediaType))
+            "DELETE" -> builder.delete()
+            else -> error("Unsupported method $method")
+        }
+
+        client.newCall(builder.build()).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw ApiException("HTTP_${response.code}", "服务器返回 HTTP ${response.code}")
+            }
+            if (auth && allowRefresh && isExpired(text) && refreshTokens()) {
+                return@withContext execute(
+                    method, path, body, auth = true, allowRefresh = false, params = params
+                )
+            }
+            text
+        }
+    }
+
+    private fun isExpired(text: String): Boolean = runCatching {
+        json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull == "8888"
+    }.getOrDefault(false)
+
+    private suspend fun refreshTokens(): Boolean {
+        val refresh = session.refreshToken
+        if (refresh.isBlank()) return false
+        return runCatching {
+            val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refresh))
+            val text = execute(
+                "POST", "auth/refreshToken", body, auth = false, allowRefresh = false
+            )
+            val envelope = json.decodeFromString<Envelope<LoginResult>>(text)
+            val data = envelope.data
+            if (envelope.code == "0000" && data?.token != null) {
+                session.updateTokens(data.token, data.refreshToken)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+    }
+}

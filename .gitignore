@@ -67,3 +67,9 @@ app-shell/ios/App/App/public/
 
 # Local build artifacts
 release/
+
+# Native Android build outputs
+android-native/.gradle/
+android-native/build/
+android-native/app/build/
+android-native/local.properties

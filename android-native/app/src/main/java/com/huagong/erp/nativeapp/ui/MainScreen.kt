@@ -1,0 +1,101 @@
+package com.huagong.erp.nativeapp.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("home", "首页", Icons.Outlined.Home),
+    Tab("approvals", "审批", Icons.Outlined.CheckCircle),
+    Tab("attendance", "考勤", Icons.Outlined.AccessTime),
+    Tab("customers", "客户", Icons.Outlined.People),
+    Tab("me", "我的", Icons.Outlined.Person)
+)
+
+private fun titleFor(route: String): String = when (route) {
+    "home" -> "厘果 CRM"
+    "approvals" -> "审批中心"
+    "attendance" -> "考勤打卡"
+    "customers" -> "客户"
+    "me" -> "我的"
+    "contracts" -> "合同"
+    "stock" -> "库存"
+    "payroll" -> "工资条"
+    else -> "厘果 CRM"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen() {
+    var route by rememberSaveable { mutableStateOf("home") }
+    val isTab = tabs.any { it.route == route }
+
+    BackHandler(enabled = !isTab) { route = "home" }
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text(titleFor(route)) },
+                navigationIcon = {
+                    if (!isTab) {
+                        IconButton(onClick = { route = "home" }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (isTab) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = route == tab.route,
+                            onClick = { route = tab.route },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
+            when (route) {
+                "home" -> HomeScreen(onOpen = { route = it })
+                "approvals" -> ApprovalsScreen()
+                "attendance" -> AttendanceScreen()
+                "customers" -> CustomersScreen()
+                "me" -> MeScreen(onOpenPayroll = { route = "payroll" })
+                "contracts" -> ContractsScreen()
+                "stock" -> StockScreen()
+                "payroll" -> PayrollScreen()
+            }
+        }
+    }
+}
