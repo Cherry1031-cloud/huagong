@@ -3,7 +3,7 @@ import { h, onMounted, ref } from 'vue';
 import { NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchTrialBalance } from '@/service/api';
+import { closeProfit, fetchTrialBalance } from '@/service/api';
 import type { TrialBalanceRow, TrialBalanceView } from '@/service/api';
 
 defineOptions({
@@ -21,8 +21,9 @@ const categoryLabels: Record<string, string> = {
 };
 
 const loading = ref(false);
-const range = ref<[number, number] | null>([dayjs().startOf('month').valueOf(), dayjs().valueOf()]);
+const range = ref<[number, number] | null>([dayjs().startOf('month').valueOf(), dayjs().endOf('month').valueOf()]);
 const data = ref<TrialBalanceView | null>(null);
+const closing = ref(false);
 
 function money(value: number | null | undefined) {
   return Number(value || 0).toFixed(2);
@@ -75,8 +76,19 @@ function search() {
   load();
 }
 
+async function runClose() {
+  const period = dayjs(range.value ? range.value[1] : undefined).format('YYYY-MM');
+  closing.value = true;
+  const res = await closeProfit(period);
+  closing.value = false;
+  if (res.error) return;
+  message.success(`已完成 ${period} 损益结转`);
+  range.value = [dayjs(period).startOf('month').valueOf(), dayjs(period).endOf('month').valueOf()];
+  await load();
+}
+
 function resetQuery() {
-  range.value = [dayjs().startOf('month').valueOf(), dayjs().valueOf()];
+  range.value = [dayjs().startOf('month').valueOf(), dayjs().endOf('month').valueOf()];
   load();
 }
 
@@ -91,6 +103,12 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <NPopconfirm @positive-click="runClose">
+          <template #trigger>
+            <NButton type="warning" :loading="closing">期末结转</NButton>
+          </template>
+          将所选期间收入/费用余额结转至本年利润，并生成已过账凭证，是否继续？
+        </NPopconfirm>
         <span class="text-12px text-gray-500">仅统计已过账凭证，余额 = 借方发生额 - 贷方发生额</span>
       </div>
 

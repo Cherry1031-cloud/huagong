@@ -139,8 +139,43 @@ class LedgerTest {
         assertThat(row(trial, "6001").path("balance").decimalValue()).isEqualByComparingTo("0");
     }
 
+    @Test
+    void closesProfitAndLossIntoRetainedEarnings() throws Exception {
+        createInvoice("SALES", customerId, "113");
+        String bank = accountId("1002");
+        String expense = accountId("6602");
+        String voucherId = postForId("/api/v1/finance/vouchers", Map.of(
+                "voucherDate", DATE,
+                "remark", "管理费用",
+                "entries", List.of(
+                        Map.of("accountId", expense, "summary", "办公费",
+                                "debit", new BigDecimal("30")),
+                        Map.of("accountId", bank, "summary", "办公费",
+                                "credit", new BigDecimal("30")))));
+        mvc.perform(post("/api/v1/finance/vouchers/" + voucherId + "/post")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(post("/api/v1/finance/ledger/close-profit")
+                        .header(AUTH, "Bearer " + token)
+                        .param("period", "2027-06"))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode trial = trialBalance();
+        assertThat(row(trial, "6001").path("balance").decimalValue()).isEqualByComparingTo("0");
+        assertThat(row(trial, "6602").path("balance").decimalValue()).isEqualByComparingTo("0");
+        assertThat(row(trial, "4103").path("balance").decimalValue()).isEqualByComparingTo("-70");
+        assertThat(trial.path("totalDebit").decimalValue())
+                .isEqualByComparingTo(trial.path("totalCredit").decimalValue());
+
+        mvc.perform(post("/api/v1/finance/ledger/close-profit")
+                        .header(AUTH, "Bearer " + token)
+                        .param("period", "2027-06"))
+                .andExpect(jsonPath("$.code").value("A0409"));
+    }
+
     private JsonNode trialBalance() throws Exception {
-        return getJson("/api/v1/finance/ledger/trial-balance", "from", DATE, "to", DATE).path("data");
+        return getJson("/api/v1/finance/ledger/trial-balance", "from", DATE, "to", "2027-06-30").path("data");
     }
 
     private JsonNode row(JsonNode trial, String code) {

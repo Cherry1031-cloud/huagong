@@ -4,9 +4,11 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.finance.ledger.dto.TrialBalanceView;
 import com.huagong.erp.platform.finance.ledger.service.LedgerReportService;
+import com.huagong.erp.platform.finance.ledger.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,6 +21,13 @@ import java.time.LocalDate;
 public class LedgerController {
 
     private final LedgerReportService ledgerReportService;
+    private final VoucherService voucherService;
+
+    @PostMapping("/close-profit")
+    @RequiresPermission("fin:ledger:close")
+    public Result<String> closeProfit(@RequestParam String period) {
+        return Result.success(String.valueOf(voucherService.closeProfit(period)));
+    }
 
     @GetMapping("/trial-balance")
     @RequiresPermission("fin:ledger:query")

@@ -2579,3 +2579,7 @@ export interface TrialBalanceView {
 export function fetchTrialBalance(params: { from?: string; to?: string }) {
   return request<TrialBalanceView>({ url: '/finance/ledger/trial-balance', method: 'get', params });
 }
+
+export function closeProfit(period: string) {
+  return request<string>({ url: '/finance/ledger/close-profit', method: 'post', params: { period } });
+}

@@ -28,8 +28,11 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +42,7 @@ public class VoucherService {
     public static final String POSTED = "POSTED";
     public static final String SOURCE_INVOICE = "INVOICE";
     public static final String SOURCE_INVOICE_VOID = "INVOICE_VOID";
+    public static final String SOURCE_PROFIT_CLOSE = "PROFIT_CLOSE";
 
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
     private static final String AR = "1122";
@@ -46,6 +50,7 @@ public class VoucherService {
     private static final String INVENTORY = "1405";
     private static final String TAX = "2221";
     private static final String REVENUE = "6001";
+    private static final String PROFIT = "4103";
 
     private final FinVoucherMapper voucherMapper;
     private final FinVoucherEntryMapper entryMapper;
@@ -207,7 +212,74 @@ public class VoucherService {
                 invoice.getInvoiceNo(), "发票作废红冲");
     }
 
-    private void createPosted(List<Line> lines, LocalDate date, String sourceType, Long sourceId,
+    /**
+     * 期末损益结转：收入/费用科目余额转入本年利润，生成并过账结转凭证。
+     */
+    @Transactional
+    public Long closeProfit(String period) {
+        YearMonth month;
+        try {
+            month = YearMonth.parse(period);
+        } catch (DateTimeParseException e) {
+            throw BizException.badRequest("期间格式应为 YYYY-MM");
+        }
+        Long sourceId = Long.parseLong(period.replace("-", ""));
+        if (existsFor(SOURCE_PROFIT_CLOSE, sourceId)) {
+            throw BizException.conflict("该期间已做损益结转");
+        }
+        LocalDate start = month.atDay(1);
+        LocalDate end = month.atEndOfMonth();
+        List<FinVoucher> vouchers = voucherMapper.selectList(Wrappers.<FinVoucher>lambdaQuery()
+                .eq(FinVoucher::getStatus, POSTED)
+                .ge(FinVoucher::getVoucherDate, start)
+                .le(FinVoucher::getVoucherDate, end));
+        if (vouchers.isEmpty()) {
+            throw BizException.conflict("该期间没有已过账凭证");
+        }
+        List<Long> voucherIds = vouchers.stream().map(FinVoucher::getId).toList();
+        List<FinVoucherEntry> entries = entryMapper.selectList(Wrappers.<FinVoucherEntry>lambdaQuery()
+                .in(FinVoucherEntry::getVoucherId, voucherIds));
+        Map<Long, BigDecimal[]> balances = new HashMap<>();
+        for (FinVoucherEntry entry : entries) {
+            BigDecimal[] amounts = balances.computeIfAbsent(entry.getAccountId(),
+                    id -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            amounts[0] = amounts[0].add(nz(entry.getDebit()));
+            amounts[1] = amounts[1].add(nz(entry.getCredit()));
+        }
+        Map<Long, FinAccount> accounts = new HashMap<>();
+        if (!balances.isEmpty()) {
+            accountMapper.selectBatchIds(balances.keySet()).forEach(a -> accounts.put(a.getId(), a));
+        }
+        FinAccount profitAccount = accountService.requireByCode(PROFIT);
+        List<Line> lines = new ArrayList<>();
+        for (Map.Entry<Long, BigDecimal[]> entry : balances.entrySet()) {
+            FinAccount account = accounts.get(entry.getKey());
+            if (account == null) {
+                continue;
+            }
+            BigDecimal debit = entry.getValue()[0];
+            BigDecimal credit = entry.getValue()[1];
+            if ("INCOME".equals(account.getCategory())) {
+                BigDecimal amount = credit.subtract(debit);
+                if (amount.signum() > 0) {
+                    lines.add(new Line(account, "结转本期收入", amount, ZERO));
+                    lines.add(new Line(profitAccount, "结转本期收入", ZERO, amount));
+                }
+            } else if ("EXPENSE".equals(account.getCategory())) {
+                BigDecimal amount = debit.subtract(credit);
+                if (amount.signum() > 0) {
+                    lines.add(new Line(profitAccount, "结转本期费用", amount, ZERO));
+                    lines.add(new Line(account, "结转本期费用", ZERO, amount));
+                }
+            }
+        }
+        if (lines.isEmpty()) {
+            throw BizException.conflict("该期间没有可结转的损益发生额");
+        }
+        return createPosted(lines, end, SOURCE_PROFIT_CLOSE, sourceId, period, "期末损益结转 " + period);
+    }
+
+    private Long createPosted(List<Line> lines, LocalDate date, String sourceType, Long sourceId,
                               String sourceNo, String remark) {
         List<FinVoucherEntry> entries = new ArrayList<>();
         int lineNo = 1;
@@ -238,6 +310,7 @@ public class VoucherService {
         voucher.setPostedAt(LocalDateTime.now());
         voucherMapper.insert(voucher);
         saveEntries(voucher.getId(), entries);
+        return voucher.getId();
     }
 
     private List<FinVoucherEntry> buildEntries(List<VoucherEntryRequest> requests) {
