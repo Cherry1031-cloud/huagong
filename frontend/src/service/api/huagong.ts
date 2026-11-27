@@ -2818,3 +2818,48 @@ export function updateCurrency(id: string, data: CurrencyPayload) {
 export function deleteCurrency(id: string) {
   return request<void>({ url: `/finance/currencies/${id}`, method: 'delete' });
 }
+
+export interface ApiKeyPayload {
+  name: string;
+  scopes: string;
+  status?: number;
+  remark?: string | null;
+}
+
+export interface ApiKeyView {
+  id: string;
+  name: string;
+  accessKey: string;
+  scopes: string;
+  status: number;
+  lastUsedAt: string | null;
+  requestCount: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface ApiKeyCreatedView {
+  id: string;
+  accessKey: string;
+  secret: string;
+}
+
+export function fetchApiKeyPage(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<ApiKeyView>>({ url: '/system/api-keys', method: 'get', params });
+}
+
+export function createApiKey(data: ApiKeyPayload) {
+  return request<ApiKeyCreatedView>({ url: '/system/api-keys', method: 'post', data });
+}
+
+export function updateApiKey(id: string, data: ApiKeyPayload) {
+  return request<void>({ url: `/system/api-keys/${id}`, method: 'put', data });
+}
+
+export function deleteApiKey(id: string) {
+  return request<void>({ url: `/system/api-keys/${id}`, method: 'delete' });
+}
+
+export function rotateApiKey(id: string) {
+  return request<ApiKeyCreatedView>({ url: `/system/api-keys/${id}/rotate`, method: 'post' });
+}

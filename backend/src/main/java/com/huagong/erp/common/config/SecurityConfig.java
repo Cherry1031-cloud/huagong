@@ -10,6 +10,7 @@ import com.huagong.erp.platform.auth.security.JwtService;
 import com.huagong.erp.platform.auth.security.LoginUserService;
 import com.huagong.erp.platform.auth.security.TokenBlacklistService;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
+import com.huagong.erp.platform.openapi.security.OpenApiKeyFilter;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -56,10 +57,19 @@ public class SecurityConfig {
     }
 
     @Bean
+    public OpenApiKeyFilter openApiKeyFilter(
+            com.huagong.erp.platform.openapi.service.ApiKeyService apiKeyService,
+            ObjectMapper objectMapper,
+            org.springframework.data.redis.core.StringRedisTemplate redisTemplate) {
+        return new OpenApiKeyFilter(apiKeyService, objectMapper, redisTemplate);
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             ObjectMapper objectMapper,
             JwtAuthenticationFilter jwtAuthenticationFilter,
+            OpenApiKeyFilter openApiKeyFilter,
             IdempotencyService idempotencyService) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -80,7 +90,8 @@ public class SecurityConfig {
                                 "/webjars/**",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refreshToken",
-                                "/api/v1/route/getConstantRoutes"
+                                "/api/v1/route/getConstantRoutes",
+                                "/api/open/**"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
@@ -88,6 +99,7 @@ public class SecurityConfig {
                                 writeJson(response, objectMapper, Result.fail(ErrorCode.LOGOUT)))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeJson(response, objectMapper, Result.fail(ErrorCode.FORBIDDEN))))
+                .addFilterBefore(openApiKeyFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(new IdempotencyFilter(idempotencyService, objectMapper),
                         JwtAuthenticationFilter.class);

@@ -273,6 +273,8 @@ const local: App.I18n.Schema = {
     manage_dict: 'Dictionary Manage',
     manage_audit: 'Audit Logs',
     system_webhook: 'Webhook Integrations',
+    system_open_api: 'Open Platform',
+    system_open: 'Open',
     system: 'System',
     crm: 'CRM',
     crm_customer: 'Customer List',

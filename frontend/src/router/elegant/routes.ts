@@ -1198,6 +1198,25 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'system_open',
+        path: '/system/open',
+        meta: {
+          title: 'system_open',
+          i18nKey: 'route.system_open'
+        },
+        children: [
+          {
+            name: 'system_open_api',
+            path: '/system/open/api',
+            component: 'view.system_open_api',
+            meta: {
+              title: 'system_open_api',
+              i18nKey: 'route.system_open_api'
+            }
+          }
+        ]
+      },
+      {
         name: 'system_webhook',
         path: '/system/webhook',
         component: 'view.system_webhook',
