@@ -3,6 +3,7 @@ package com.huagong.erp.platform.user.controller;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
+import com.huagong.erp.platform.auth.mfa.service.MfaService;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.user.dto.ResetPasswordRequest;
 import com.huagong.erp.platform.user.dto.StatusRequest;
@@ -30,6 +31,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final MfaService mfaService;
 
     @GetMapping
     @RequiresPermission("system:user:query")
@@ -79,6 +81,14 @@ public class UserController {
     @RequiresPermission("system:user:update")
     public Result<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request) {
         userService.resetPassword(id, request);
+        return Result.success();
+    }
+
+    @DeleteMapping("/{id}/mfa")
+    @AuditLog(module = "user", action = "reset-mfa")
+    @RequiresPermission("system:user:update")
+    public Result<Void> resetMfa(@PathVariable Long id) {
+        mfaService.reset(id);
         return Result.success();
     }
 

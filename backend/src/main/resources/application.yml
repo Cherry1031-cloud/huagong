@@ -60,7 +60,11 @@ app:
     issuer: huagong-erp
     access-ttl: 2h
     refresh-ttl: 7d
+    mfa-ttl: 5m
   security:
+    # Separate key used to encrypt TOTP secrets at rest. Must be set in production.
+    mfa-secret-key: ${MFA_SECRET_KEY:huagong-erp-dev-mfa-key-change-me}
+    mfa-issuer: ${MFA_ISSUER:华工ERP}
     max-login-failures: 5
     lock-minutes: 15
     ip-failure-limit: 30

@@ -48,6 +48,8 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      MFA_SECRET_KEY: ${MFA_SECRET_KEY:?MFA_SECRET_KEY must be set}
+      SPRING_PROFILES_ACTIVE: prod
       FILE_ROOT: /app/data/files
       LOG_PATH: /app/logs
       SERVER_PORT: 8080

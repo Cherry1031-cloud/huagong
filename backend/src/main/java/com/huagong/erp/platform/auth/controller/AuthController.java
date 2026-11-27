@@ -9,6 +9,14 @@ import com.huagong.erp.platform.auth.dto.LoginResponse;
 import com.huagong.erp.platform.auth.dto.ProfileResponse;
 import com.huagong.erp.platform.auth.dto.RefreshTokenRequest;
 import com.huagong.erp.platform.auth.dto.UserInfoResponse;
+import com.huagong.erp.platform.auth.mfa.dto.MfaCodeRequest;
+import com.huagong.erp.platform.auth.mfa.dto.MfaDisableRequest;
+import com.huagong.erp.platform.auth.mfa.dto.MfaEnableRequest;
+import com.huagong.erp.platform.auth.mfa.dto.MfaRecoveryCodesView;
+import com.huagong.erp.platform.auth.mfa.dto.MfaSetupView;
+import com.huagong.erp.platform.auth.mfa.dto.MfaStatusView;
+import com.huagong.erp.platform.auth.mfa.dto.MfaVerifyRequest;
+import com.huagong.erp.platform.auth.mfa.service.MfaService;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.auth.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,12 +38,53 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final MfaService mfaService;
 
     @PostMapping("/login")
     public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         String ip = clientIp(httpRequest);
         String ua = httpRequest.getHeader(HttpHeaders.USER_AGENT);
         return Result.success(authService.login(request, ip, ua));
+    }
+
+    @PostMapping("/mfa/verify")
+    public Result<LoginResponse> verifyMfa(
+            @Valid @RequestBody MfaVerifyRequest request, HttpServletRequest httpRequest) {
+        String ip = clientIp(httpRequest);
+        String ua = httpRequest.getHeader(HttpHeaders.USER_AGENT);
+        return Result.success(authService.verifyMfa(request, ip, ua));
+    }
+
+    @GetMapping("/mfa")
+    public Result<MfaStatusView> mfaStatus(@AuthenticationPrincipal LoginUser user) {
+        return Result.success(mfaService.status(requireUser(user).id()));
+    }
+
+    @PostMapping("/mfa/setup")
+    public Result<MfaSetupView> setupMfa(@AuthenticationPrincipal LoginUser user) {
+        LoginUser current = requireUser(user);
+        return Result.success(mfaService.beginSetup(current.id(), current.username()));
+    }
+
+    @PostMapping("/mfa/enable")
+    public Result<MfaRecoveryCodesView> enableMfa(
+            @AuthenticationPrincipal LoginUser user, @Valid @RequestBody MfaEnableRequest request) {
+        return Result.success(new MfaRecoveryCodesView(
+                mfaService.enable(requireUser(user).id(), request.password(), request.code())));
+    }
+
+    @PostMapping("/mfa/disable")
+    public Result<Void> disableMfa(
+            @AuthenticationPrincipal LoginUser user, @Valid @RequestBody MfaDisableRequest request) {
+        mfaService.disable(requireUser(user).id(), request.password(), request.code());
+        return Result.success();
+    }
+
+    @PostMapping("/mfa/recovery-codes")
+    public Result<MfaRecoveryCodesView> regenerateRecoveryCodes(
+            @AuthenticationPrincipal LoginUser user, @Valid @RequestBody MfaCodeRequest request) {
+        return Result.success(new MfaRecoveryCodesView(
+                mfaService.regenerateRecoveryCodes(requireUser(user).id(), request.code())));
     }
 
     @PostMapping("/refreshToken")
@@ -79,6 +128,13 @@ public class AuthController {
         }
         authService.changePassword(user.id(), request, bearer(authorization));
         return Result.success();
+    }
+
+    private static LoginUser requireUser(LoginUser user) {
+        if (user == null) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+        return user;
     }
 
     private static String bearer(String authorization) {

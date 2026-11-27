@@ -9,6 +9,8 @@ import com.huagong.erp.platform.auth.dto.LoginRequest;
 import com.huagong.erp.platform.auth.dto.LoginResponse;
 import com.huagong.erp.platform.auth.dto.ProfileResponse;
 import com.huagong.erp.platform.auth.dto.UserInfoResponse;
+import com.huagong.erp.platform.auth.mfa.dto.MfaVerifyRequest;
+import com.huagong.erp.platform.auth.mfa.service.MfaService;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.post.entity.SysPost;
@@ -58,6 +60,7 @@ public class AuthService {
     private final TokenBlacklistService blacklistService;
     private final LoginAttemptService loginAttemptService;
     private final LoginRateLimitService loginRateLimitService;
+    private final MfaService mfaService;
 
     public LoginResponse login(LoginRequest request, String ip, String ua) {
         String username = request.userName().trim();
@@ -97,13 +100,70 @@ public class AuthService {
             }
 
             loginAttemptService.onSuccess(loginKey);
+            LoginUser loginUser = loginUserService.build(user);
+            if (mfaService.isEnabled(user.getId())) {
+                // Password is correct; issue a short-lived challenge token and
+                // defer the login log until the second factor is verified.
+                return LoginResponse.mfaChallenge(jwtService.createMfaToken(loginUser));
+            }
             user.setLastLoginAt(LocalDateTime.now());
             user.setLastLoginIp(ip);
             userMapper.updateById(user);
             writeLoginLog(username, ip, ua, true, "登录成功");
 
+            return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
+                    jwtService.createRefreshToken(loginUser));
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    public LoginResponse verifyMfa(MfaVerifyRequest request, String ip, String ua) {
+        Claims claims;
+        try {
+            claims = jwtService.parse(request.mfaToken());
+        } catch (JwtException | IllegalArgumentException ex) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+        if (!JwtService.TYPE_MFA.equals(claims.get("type", String.class))
+                || blacklistService.isBlacklisted(claims.getId())) {
+            throw new BizException(ErrorCode.LOGOUT);
+        }
+
+        Object tenantClaim = claims.get("tenantId");
+        TenantContext.set(tenantClaim instanceof Number number
+                ? number.longValue() : TenantContext.DEFAULT_TENANT_ID);
+        try {
+            SysTenant tenant = tenantMapper.selectById(TenantContext.get());
+            if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())
+                    || (tenant.getExpireAt() != null && tenant.getExpireAt().isBefore(LocalDate.now()))) {
+                throw new BizException(ErrorCode.FORBIDDEN, "租户不存在、已停用或已到期");
+            }
+            Long userId = Long.valueOf(claims.getSubject());
+            SysUser user = userMapper.selectById(userId);
+            if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+                throw new BizException(ErrorCode.LOGOUT);
+            }
+
+            String attemptKey = "mfa:" + tenant.getId() + ":" + userId;
+            if (loginAttemptService.isLocked(attemptKey)) {
+                throw new BizException(ErrorCode.FORBIDDEN, "动态验证码错误次数过多，请稍后再试");
+            }
+            if (!mfaService.verifyLogin(userId, request.code())) {
+                loginAttemptService.onFailure(attemptKey);
+                writeLoginLog(user.getUsername(), ip, ua, false, "动态验证码错误");
+                throw new BizException(ErrorCode.UNAUTHORIZED, "动态验证码不正确");
+            }
+
+            loginAttemptService.onSuccess(attemptKey);
+            blacklistService.blacklist(claims.getId(), claims.getExpiration());
+            user.setLastLoginAt(LocalDateTime.now());
+            user.setLastLoginIp(ip);
+            userMapper.updateById(user);
+            writeLoginLog(user.getUsername(), ip, ua, true, "登录成功");
+
             LoginUser loginUser = loginUserService.build(user);
-            return new LoginResponse(jwtService.createAccessToken(loginUser),
+            return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
                     jwtService.createRefreshToken(loginUser));
         } finally {
             TenantContext.clear();
@@ -135,7 +195,7 @@ public class AuthService {
 
             blacklistService.blacklist(claims.getId(), claims.getExpiration());
             LoginUser loginUser = loginUserService.build(user);
-            return new LoginResponse(jwtService.createAccessToken(loginUser),
+            return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
                     jwtService.createRefreshToken(loginUser));
         } finally {
             TenantContext.clear();

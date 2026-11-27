@@ -18,6 +18,7 @@ public class JwtService {
 
     public static final String TYPE_ACCESS = "access";
     public static final String TYPE_REFRESH = "refresh";
+    public static final String TYPE_MFA = "mfa";
 
     private final JwtProperties properties;
     private final SecretKey key;
@@ -37,6 +38,14 @@ public class JwtService {
 
     public String createRefreshToken(LoginUser user) {
         return createToken(user, TYPE_REFRESH, properties.getRefreshTtl());
+    }
+
+    /**
+     * Short-lived token issued after a correct password, before the second
+     * factor is verified. It is not accepted as an access token.
+     */
+    public String createMfaToken(LoginUser user) {
+        return createToken(user, TYPE_MFA, properties.getMfaTtl());
     }
 
     public Claims parse(String token) {

@@ -8,6 +8,21 @@ declare namespace Api {
     interface LoginToken {
       token: string;
       refreshToken: string;
+      mfaRequired?: boolean;
+      mfaToken?: string;
+    }
+
+    interface MfaStatus {
+      enabled: boolean;
+      recoveryCodesRemaining: number;
+      confirmedAt: string | null;
+    }
+
+    interface MfaSetup {
+      secret: string;
+      otpauthUri: string;
+      qrCode: string;
+      issuer: string;
     }
 
     interface UserInfo {

@@ -18,4 +18,6 @@ public class JwtProperties {
     private Duration accessTtl = Duration.ofHours(2);
 
     private Duration refreshTtl = Duration.ofDays(7);
+
+    private Duration mfaTtl = Duration.ofMinutes(5);
 }

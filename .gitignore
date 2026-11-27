@@ -21,6 +21,8 @@ obj/
 !**/.env.prod
 !**/.env.test
 !frontend/.env
+# Production compose secrets must never enter the repo
+deploy/.env.prod
 appsettings.*.local.json
 
 # Research crawl artifacts (root-level)

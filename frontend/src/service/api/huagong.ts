@@ -137,6 +137,11 @@ export function resetUserPassword(id: string, password: string) {
   return request<void>({ url: `/system/users/${id}/password`, method: 'put', data: { password } });
 }
 
+/** Clear a user's two-factor enrollment (lost device recovery) */
+export function resetUserMfa(id: string) {
+  return request<void>({ url: `/system/users/${id}/mfa`, method: 'delete' });
+}
+
 export function fetchDeptTree() {
   return request<DeptNode[]>({ url: '/system/depts/tree' });
 }

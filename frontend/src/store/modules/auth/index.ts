@@ -3,7 +3,7 @@ import { useRoute } from 'vue-router';
 import { defineStore } from 'pinia';
 import { useLoading } from '@sa/hooks';
 import { localStg } from '@/utils/storage';
-import { fetchGetUserInfo, fetchLogin } from '@/service/api';
+import { fetchGetUserInfo, fetchLogin, fetchVerifyMfa } from '@/service/api';
 import { $t } from '@/locales';
 import { useRouterPush } from '@/hooks/common/router';
 import { SetupStoreId } from '@/enum';
@@ -20,6 +20,9 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   const { loading: loginLoading, startLoading, endLoading } = useLoading();
 
   const token = ref('');
+
+  /** Short-lived challenge token returned when the account has MFA enabled */
+  const mfaToken = ref('');
 
   const userInfo: Api.Auth.UserInfo = reactive({
     userId: '',
@@ -96,36 +99,82 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
    * @param password Password
    * @param [redirect=true] Whether to redirect after login. Default is `true`
    */
-  async function login(userName: string, password: string, redirect = true, tenantCode?: string) {
+  async function login(
+    userName: string,
+    password: string,
+    redirect = true,
+    tenantCode?: string
+  ): Promise<'ok' | 'mfa' | 'error'> {
     startLoading();
 
     const { data: loginToken, error } = await fetchLogin(userName, password, tenantCode);
 
-    if (!error) {
-      const pass = await loginByToken(loginToken);
+    let result: 'ok' | 'mfa' | 'error' = 'error';
 
-      if (pass) {
-        // Check if the tab needs to be cleared
-        const isClear = checkTabClear();
-        let needRedirect = redirect;
-
-        if (isClear) {
-          // If the tab needs to be cleared,it means we don't need to redirect.
-          needRedirect = false;
-        }
-        await redirectFromLogin(needRedirect);
-
-        window.$notification?.success({
-          title: $t('page.login.common.loginSuccess'),
-          content: $t('page.login.common.welcomeBack', { userName: userInfo.userName }),
-          duration: 4500
-        });
+    if (!error && loginToken) {
+      if (loginToken.mfaRequired && loginToken.mfaToken) {
+        mfaToken.value = loginToken.mfaToken;
+        result = 'mfa';
+      } else {
+        const pass = await completeLogin(loginToken, redirect);
+        result = pass ? 'ok' : 'error';
       }
-    } else {
+    }
+
+    if (result === 'error') {
       resetStore();
     }
 
     endLoading();
+    return result;
+  }
+
+  /** Verify the second factor and finish the pending login */
+  async function verifyMfa(code: string, redirect = true): Promise<boolean> {
+    if (!mfaToken.value) {
+      return false;
+    }
+
+    startLoading();
+    const { data: loginToken, error } = await fetchVerifyMfa(mfaToken.value, code);
+    let pass = false;
+
+    if (!error && loginToken) {
+      mfaToken.value = '';
+      pass = await completeLogin(loginToken, redirect);
+    }
+
+    endLoading();
+    return pass;
+  }
+
+  /** Abandon the pending second-factor challenge */
+  function cancelMfa() {
+    mfaToken.value = '';
+  }
+
+  async function completeLogin(loginToken: Api.Auth.LoginToken, redirect: boolean) {
+    const pass = await loginByToken(loginToken);
+
+    if (pass) {
+      // Check if the tab needs to be cleared
+      const isClear = checkTabClear();
+      let needRedirect = redirect;
+
+      if (isClear) {
+        // If the tab needs to be cleared,it means we don't need to redirect.
+        needRedirect = false;
+      }
+      await redirectFromLogin(needRedirect);
+
+      window.$notification?.success({
+        title: $t('page.login.common.loginSuccess'),
+        content: $t('page.login.common.welcomeBack', { userName: userInfo.userName }),
+        duration: 4500
+      });
+    }
+
+    return pass;
   }
 
   async function loginByToken(loginToken: Api.Auth.LoginToken) {
@@ -177,8 +226,11 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     isStaticSuper,
     isLogin,
     loginLoading,
+    mfaToken,
     resetStore,
     login,
+    verifyMfa,
+    cancelMfa,
     initUserInfo
   };
 });

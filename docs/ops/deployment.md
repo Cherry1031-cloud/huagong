@@ -11,8 +11,9 @@
 ```bash
 cd deploy
 cp env.prod.example .env.prod
-# 修改 .env.prod：MySQL root 密码、应用账号密码、JWT_SECRET（至少 32 字节）
-# 生成密钥：openssl rand -base64 48
+# 修改 .env.prod：MySQL root 密码、应用账号密码、JWT_SECRET、MFA_SECRET_KEY
+# 两个密钥各生成一次，不要相同：openssl rand -base64 48
+# prod profile 启动时会校验，仍使用开发默认密钥将拒绝启动
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 

@@ -9,6 +9,7 @@ import {
   fetchDeptTree,
   fetchPosts,
   fetchUserPage,
+  resetUserMfa,
   resetUserPassword,
   updateUser,
   updateUserStatus
@@ -96,7 +97,7 @@ const columns: DataTableColumns<UserView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 320,
+    width: 420,
     render: row =>
       h(
         NSpace,
@@ -109,6 +110,15 @@ const columns: DataTableColumns<UserView> = [
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openPassword(row) }, { default: () => '重置密码' }),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => resetMfa(row) },
+              {
+                trigger: () =>
+                  h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '重置2FA' }),
+                default: () => '确认重置该用户的两步验证？用户下次登录后可重新绑定。'
+              }
+            ),
             h(
               NButton,
               {
@@ -295,6 +305,13 @@ async function savePassword() {
   }
   message.success('密码已重置');
   passwordModal.value = false;
+}
+
+async function resetMfa(row: UserView) {
+  const res = await resetUserMfa(row.id);
+  if (!res.error) {
+    message.success('两步验证已重置，用户下次登录后可重新绑定');
+  }
 }
 
 async function toggleStatus(row: UserView) {
