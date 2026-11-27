@@ -59,5 +59,5 @@ k6 run -e BASE_URL=http://localhost:8080 ops/k6-smoke.js
 ## 仍待补
 
 - staging/生产规模数据（10 万凭证）下的 k6 压测、soak 与峰值突增
-- 日志集中采集与 Alertmanager 实际发送演练
+- 日志集中采集；Alertmanager 已做 webhook 投递演练，真实邮件/企业微信/钉钉渠道需凭证接入
 - 大批量数据下的连接池/JVM 参数调优

@@ -11,6 +11,29 @@ services:
     ports:
       - "9090:9090"
 
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "9093:9093"
+    depends_on:
+      - alert-sink
+
+  alert-sink:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    command: ["python", "/app/alert-sink.py"]
+    volumes:
+      - ./monitoring/alert-sink.py:/app/alert-sink.py:ro
+    expose:
+      - "8081"
+
   grafana:
     image: grafana/grafana:11.3.0
     restart: unless-stopped
@@ -27,6 +50,7 @@ services:
 volumes:
   prometheus-data:
   grafana-data:
+  alertmanager-data:
 
 networks:
   default:

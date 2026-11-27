@@ -65,9 +65,12 @@ docker compose -f docker-compose.monitoring.yml up -d
 ```
 
 - Prometheus：`http://服务器IP:9090`
+- Alertmanager：`http://服务器IP:9093`
 - Grafana：`http://服务器IP:3000`（默认 admin/admin，请修改）
 
-建议告警：服务健康、HTTP 5xx、JVM 内存、数据库连接池、磁盘空间、备份失败。
+内置告警：服务健康、HTTP 5xx、JVM 内存、数据库连接池。Alertmanager 默认投递到演练用
+`alert-sink`，生产请把 `deploy/monitoring/alertmanager.yml` 的 receiver 换成邮件/企业微信/钉钉。
+投递链路可用 `bash ops/alert-drill.sh` 验证，记录见 `docs/ops/alerting-drill-2026-11-27.md`。
 
 ## 升级
 
@@ -96,7 +99,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f frontend
 ## 告警与幂等
 
 - Prometheus 已加载 `deploy/monitoring/alerts.yml`：后端不可达、5xx 比例、JVM 堆、连接池
-- 需自行接入 Alertmanager 与通知渠道（邮件/企业微信/钉钉）
+- Alertmanager 路由与 webhook 投递已内置；CI 会执行 `promtool`、`amtool check-config` 和真实投递演练
+- 生产环境需将 receiver 替换为邮件/企业微信/钉钉，并配置值班轮换
 - 写接口支持 `Idempotency-Key` 请求头，Redis 120 秒内重复提交返回 `A0409`
 - 前端自动为写请求生成幂等键（方法+URL+Body+5 秒窗口）
 - 同一 IP 每分钟失败登录 30 次会被临时限流；同账号 5 次失败锁定 15 分钟
@@ -113,7 +117,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f frontend
 ## 当前运维限制
 
 - 单机 Docker Compose，无 Kubernetes/多副本编排
-- 无集中日志、链路追踪与自动告警规则
+- 无集中日志与链路追踪；指标告警与投递演练已内置，但未接入真实值班通知渠道
 - 无自动备份校验与异地容灾
 - 未内置接口限流/WAF；如需公网暴露建议前置网关
 - 数据库为单实例，未做主从/读写分离
