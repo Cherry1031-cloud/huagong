@@ -18,8 +18,24 @@ class SessionStore(context: Context) {
         private set
     var userName by mutableStateOf(prefs.getString(KEY_USER_NAME, "").orEmpty())
         private set
+    var roles by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var permissions by mutableStateOf<Set<String>?>(null)
+        private set
 
     val isLoggedIn: Boolean get() = token.isNotBlank()
+
+    fun saveUserInfo(info: UserInfo) {
+        roles = info.roles.toSet()
+        permissions = info.buttons.toSet()
+    }
+
+    /** Returns true while permissions are still loading, and for R_SUPER. */
+    fun can(permission: String?): Boolean {
+        if (permission.isNullOrBlank()) return true
+        if (roles.contains("R_SUPER")) return true
+        return permissions?.contains(permission) ?: true
+    }
 
     fun setServer(raw: String) {
         val base = raw.trim().trimEnd('/').removeSuffix("/api/v1")
@@ -56,6 +72,8 @@ class SessionStore(context: Context) {
     fun clearLogin() {
         token = ""
         refreshToken = ""
+        roles = emptySet()
+        permissions = null
         prefs.edit()
             .remove(KEY_TOKEN)
             .remove(KEY_REFRESH)

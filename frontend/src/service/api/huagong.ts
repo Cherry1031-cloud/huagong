@@ -174,6 +174,11 @@ export function fetchMenuTree() {
   return request<MenuNode[]>({ url: '/system/menus/tree' });
 }
 
+/** Menu tree constrained to the current workspace, used when assigning role permissions. */
+export function fetchRoleMenuTree() {
+  return request<MenuNode[]>({ url: '/system/roles/menu-tree' });
+}
+
 export interface DeptPayload {
   parentId: string;
   name: string;

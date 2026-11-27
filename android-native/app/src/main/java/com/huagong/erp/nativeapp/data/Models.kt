@@ -45,6 +45,14 @@ data class MfaBody(
 data class RefreshBody(val refreshToken: String)
 
 @Serializable
+data class UserInfo(
+    val userId: String? = null,
+    val userName: String? = null,
+    val roles: List<String> = emptyList(),
+    val buttons: List<String> = emptyList()
+)
+
+@Serializable
 data class Profile(
     val id: String? = null,
     val username: String? = null,
@@ -127,6 +135,34 @@ data class Payroll(
     val grossAmount: Double? = null,
     val netAmount: Double? = null,
     val status: String? = null
+)
+
+@Serializable
+data class Receivable(
+    val id: String,
+    val contractId: String? = null,
+    val contractCode: String? = null,
+    val contractTitle: String? = null,
+    val customerName: String? = null,
+    val planDate: String? = null,
+    val amount: Double? = null,
+    val receivedAmount: Double? = null,
+    val outstandingAmount: Double? = null,
+    val status: String? = null,
+    val remark: String? = null
+)
+
+@Serializable
+data class Notification(
+    val id: String,
+    val type: String? = null,
+    val title: String? = null,
+    val content: String? = null,
+    val bizType: String? = null,
+    val bizId: String? = null,
+    val level: String? = null,
+    val readFlag: Int? = null,
+    val createdAt: String? = null
 )
 
 @Serializable

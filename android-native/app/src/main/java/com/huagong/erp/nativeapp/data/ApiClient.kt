@@ -56,6 +56,8 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("POST", "auth/mfa/verify", body, auth = false))
     }
 
+    suspend fun userInfo(): UserInfo = decode(execute("GET", "auth/getUserInfo"))
+
     suspend fun profile(): Profile = decode(execute("GET", "auth/profile"))
 
     suspend fun dashboard(): DashboardSummary = decode(execute("GET", "dashboard/summary"))
@@ -106,6 +108,31 @@ class ApiClient(private val session: SessionStore) {
     suspend fun myPayrolls(): PageData<Payroll> {
         val params = listOf("current" to "1", "size" to "24")
         return decode(execute("GET", "performance/payrolls/my", params = params))
+    }
+
+    suspend fun receivables(status: String? = null): PageData<Receivable> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (!status.isNullOrBlank()) add("status" to status)
+        }
+        return decode(execute("GET", "finance/receivables", params = params))
+    }
+
+    suspend fun notifications(): PageData<Notification> {
+        val params = listOf("current" to "1", "size" to "50")
+        return decode(execute("GET", "notifications", params = params))
+    }
+
+    suspend fun unreadNotificationCount(): Long =
+        decode(execute("GET", "notifications/unread-count"))
+
+    suspend fun markNotificationRead(id: String) {
+        ensureOk(execute("POST", "notifications/$id/read"))
+    }
+
+    suspend fun markAllNotificationsRead() {
+        ensureOk(execute("POST", "notifications/read-all"))
     }
 
     suspend fun clockStatus(wifi: WifiSnapshot): ClockStatus {

@@ -17,8 +17,11 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -122,16 +125,33 @@ fun HomeScreen(onOpen: (String) -> Unit) {
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickAction("审批", Icons.Outlined.CheckCircle, Modifier.weight(1f)) { onOpen("approvals") }
+                if (session.can("approval:query")) {
+                    QuickAction("审批", Icons.Outlined.CheckCircle, Modifier.weight(1f)) { onOpen("approvals") }
+                }
                 QuickAction("考勤", Icons.Outlined.AccessTime, Modifier.weight(1f)) { onOpen("attendance") }
-                QuickAction("合同", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("contracts") }
+                if (session.can("sal:contract:query")) {
+                    QuickAction("合同", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("contracts") }
+                }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickAction("库存", Icons.Outlined.Inventory2, Modifier.weight(1f)) { onOpen("stock") }
+                if (session.can("crm:customer:query")) {
+                    QuickAction("客户", Icons.Outlined.People, Modifier.weight(1f)) { onOpen("customers") }
+                }
+                if (session.can("fin:receivable:query")) {
+                    QuickAction("应收", Icons.Outlined.ReceiptLong, Modifier.weight(1f)) { onOpen("receivables") }
+                }
+                if (session.can("inv:stock:query")) {
+                    QuickAction("库存", Icons.Outlined.Inventory2, Modifier.weight(1f)) { onOpen("stock") }
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickAction("工资条", Icons.Outlined.Payments, Modifier.weight(1f)) { onOpen("payroll") }
-                QuickAction("客户", Icons.Outlined.People, Modifier.weight(1f)) { onOpen("customers") }
+                QuickAction("通知", Icons.Outlined.Notifications, Modifier.weight(1f)) { onOpen("notifications") }
+                QuickAction("我的", Icons.Outlined.Person, Modifier.weight(1f)) { onOpen("me") }
             }
         }
 

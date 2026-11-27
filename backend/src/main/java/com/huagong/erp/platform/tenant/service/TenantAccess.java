@@ -15,10 +15,10 @@ public final class TenantAccess {
 
     public static void requirePlatform() {
         if (TenantContext.getOrDefault() != TenantContext.DEFAULT_TENANT_ID) {
-            throw new BizException(ErrorCode.FORBIDDEN, "只有平台租户可以管理租户");
+            throw new BizException(ErrorCode.FORBIDDEN, "只有平台租户可以执行此操作");
         }
         if (!CurrentUser.require().roles().contains("R_SUPER")) {
-            throw new BizException(ErrorCode.FORBIDDEN, "只有平台超级管理员可以管理租户");
+            throw new BizException(ErrorCode.FORBIDDEN, "只有平台超级管理员可以执行此操作");
         }
     }
 }

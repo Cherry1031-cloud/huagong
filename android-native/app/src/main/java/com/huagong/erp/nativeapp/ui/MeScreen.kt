@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
+import com.huagong.erp.nativeapp.BuildConfig
 import com.huagong.erp.nativeapp.data.Profile
 import kotlinx.coroutines.launch
 
@@ -114,6 +115,12 @@ fun MeScreen(onOpenPayroll: () -> Unit) {
                 Text("登录账号", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(session.userName, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "版本 ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

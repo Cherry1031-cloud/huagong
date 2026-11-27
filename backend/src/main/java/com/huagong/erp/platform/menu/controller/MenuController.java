@@ -6,6 +6,7 @@ import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.menu.dto.MenuNode;
 import com.huagong.erp.platform.menu.dto.MenuRequest;
 import com.huagong.erp.platform.menu.service.MenuService;
+import com.huagong.erp.platform.tenant.service.TenantAccess;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +30,7 @@ public class MenuController {
     @GetMapping("/tree")
     @RequiresPermission("system:menu:query")
     public Result<List<MenuNode>> tree() {
+        TenantAccess.requirePlatform();
         return Result.success(menuService.tree());
     }
 
@@ -36,6 +38,7 @@ public class MenuController {
     @AuditLog(module = "menu", action = "create")
     @RequiresPermission("system:menu:create")
     public Result<String> create(@Valid @RequestBody MenuRequest request) {
+        TenantAccess.requirePlatform();
         return Result.success(String.valueOf(menuService.create(request)));
     }
 
@@ -43,6 +46,7 @@ public class MenuController {
     @AuditLog(module = "menu", action = "update")
     @RequiresPermission("system:menu:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody MenuRequest request) {
+        TenantAccess.requirePlatform();
         menuService.update(id, request);
         return Result.success();
     }
@@ -51,6 +55,7 @@ public class MenuController {
     @AuditLog(module = "menu", action = "delete")
     @RequiresPermission("system:menu:delete")
     public Result<Void> delete(@PathVariable Long id) {
+        TenantAccess.requirePlatform();
         menuService.delete(id);
         return Result.success();
     }

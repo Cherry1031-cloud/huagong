@@ -20,20 +20,27 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.huagong.erp.nativeapp.AppGraph
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+    val permission: String? = null
+)
 
 private val tabs = listOf(
     Tab("home", "首页", Icons.Outlined.Home),
-    Tab("approvals", "审批", Icons.Outlined.CheckCircle),
+    Tab("approvals", "审批", Icons.Outlined.CheckCircle, "approval:query"),
     Tab("attendance", "考勤", Icons.Outlined.AccessTime),
-    Tab("customers", "客户", Icons.Outlined.People),
+    Tab("customers", "客户", Icons.Outlined.People, "crm:customer:query"),
     Tab("me", "我的", Icons.Outlined.Person)
 )
 
@@ -46,14 +53,23 @@ private fun titleFor(route: String): String = when (route) {
     "contracts" -> "合同"
     "stock" -> "库存"
     "payroll" -> "工资条"
+    "receivables" -> "应收"
+    "notifications" -> "通知"
     else -> "厘果 CRM"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen() {
+    val session = AppGraph.session
+    val api = AppGraph.api
     var route by rememberSaveable { mutableStateOf("home") }
-    val isTab = tabs.any { it.route == route }
+    val visibleTabs = tabs.filter { session.can(it.permission) }
+    val isTab = visibleTabs.any { it.route == route }
+
+    LaunchedEffect(Unit) {
+        runCatching { session.saveUserInfo(api.userInfo()) }
+    }
 
     BackHandler(enabled = !isTab) { route = "home" }
 
@@ -73,7 +89,7 @@ fun MainScreen() {
         bottomBar = {
             if (isTab) {
                 NavigationBar {
-                    tabs.forEach { tab ->
+                    visibleTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
                             onClick = { route = tab.route },
@@ -95,6 +111,8 @@ fun MainScreen() {
                 "contracts" -> ContractsScreen()
                 "stock" -> StockScreen()
                 "payroll" -> PayrollScreen()
+                "receivables" -> ReceivablesScreen()
+                "notifications" -> NotificationsScreen()
             }
         }
     }

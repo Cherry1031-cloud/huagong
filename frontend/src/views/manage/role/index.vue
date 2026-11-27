@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NAlert, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import {
   assignRoleDataScope,
@@ -8,8 +8,8 @@ import {
   createRole,
   deleteRole,
   fetchDeptTree,
-  fetchMenuTree,
   fetchRoleDetail,
+  fetchRoleMenuTree,
   fetchRolePage,
   updateRole
 } from '@/service/api';
@@ -278,7 +278,7 @@ async function saveMenus() {
 }
 
 onMounted(async () => {
-  const [deptRes, menuRes] = await Promise.all([fetchDeptTree(), fetchMenuTree()]);
+  const [deptRes, menuRes] = await Promise.all([fetchDeptTree(), fetchRoleMenuTree()]);
   if (!deptRes.error && deptRes.data) {
     deptOptions.value = toDeptOptions(deptRes.data);
   }
@@ -370,6 +370,9 @@ onMounted(async () => {
     </NModal>
 
     <NModal v-model:show="menuModal" preset="card" :title="`菜单权限 - ${menuRole?.name || ''}`" style="width: 560px">
+      <NAlert type="info" :bordered="false" class="mb-12px">
+        勾选「移动端」下的菜单，可控制员工在 App / 手机 H5 中看到的功能。
+      </NAlert>
       <NTree
         :data="menuOptions"
         :checked-keys="checkedMenuIds"

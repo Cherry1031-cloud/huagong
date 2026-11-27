@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.menu.dto.MenuNode;
 import com.huagong.erp.platform.menu.entity.SysMenu;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
 import com.huagong.erp.platform.role.dto.DataScopeRequest;
@@ -28,7 +30,7 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class RoleService {
 
-    private static final long SUPER_ROLE_ID = 1L;
+    private static final String SUPER_ROLE_CODE = "R_SUPER";
 
     private final SysRoleMapper roleMapper;
     private final SysRoleMenuMapper roleMenuMapper;
@@ -56,6 +58,31 @@ public class RoleService {
                 .eq(SysRole::getStatus, 1)
                 .orderByAsc(SysRole::getSort)
                 .orderByAsc(SysRole::getId));
+    }
+
+    /** Menu tree that the current workspace may assign to one of its roles. */
+    public List<MenuNode> assignableMenuTree() {
+        boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
+        List<SysMenu> menus = menuMapper.selectList(Wrappers.<SysMenu>lambdaQuery()
+                        .eq(SysMenu::getStatus, 1)
+                        .orderByAsc(SysMenu::getSort)
+                        .orderByAsc(SysMenu::getId))
+                .stream()
+                .filter(menu -> platform || !Integer.valueOf(1).equals(menu.getPlatformOnly()))
+                .toList();
+        return buildMenuChildren(0L, menus);
+    }
+
+    private List<MenuNode> buildMenuChildren(Long parentId, List<SysMenu> all) {
+        return all.stream()
+                .filter(menu -> Objects.equals(menu.getParentId(), parentId))
+                .map(menu -> new MenuNode(
+                        menu.getId(), menu.getParentId(), menu.getRouteName(), menu.getTitle(),
+                        menu.getType(), menu.getPath(), menu.getComponent(), menu.getRedirect(),
+                        menu.getPermission(), menu.getIcon(), menu.getSort(), menu.getVisible(),
+                        menu.getKeepAlive(), menu.getConstant(), menu.getStatus(),
+                        buildMenuChildren(menu.getId(), all)))
+                .toList();
     }
 
     public RoleView view(Long id) {
@@ -86,8 +113,8 @@ public class RoleService {
 
     @Transactional
     public void delete(Long id) {
-        requireRole(id);
-        if (id == SUPER_ROLE_ID) {
+        SysRole role = requireRole(id);
+        if (SUPER_ROLE_CODE.equals(role.getCode())) {
             throw BizException.conflict("超级管理员角色不能删除");
         }
         Integer users = userRoleMapper.countByRoleId(id);
@@ -107,6 +134,11 @@ public class RoleService {
             List<SysMenu> menus = menuMapper.selectBatchIds(menuIds);
             if (menus.size() != menuIds.size()) {
                 throw BizException.badRequest("存在无效的菜单");
+            }
+            boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
+            if (!platform && menus.stream()
+                    .anyMatch(menu -> Integer.valueOf(1).equals(menu.getPlatformOnly()))) {
+                throw BizException.badRequest("存在平台专属菜单");
             }
         }
         roleMenuMapper.deleteByRoleId(id);

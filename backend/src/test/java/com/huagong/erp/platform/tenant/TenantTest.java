@@ -77,6 +77,23 @@ class TenantTest {
                         .header(AUTH, "Bearer " + tenantToken))
                 .andExpect(jsonPath("$.code").value("A0403"));
 
+        mvc.perform(get("/api/v1/system/menus/tree")
+                        .header(AUTH, "Bearer " + tenantToken))
+                .andExpect(jsonPath("$.code").value("A0403"));
+        mvc.perform(get("/api/v1/system/dict-types")
+                        .header(AUTH, "Bearer " + tenantToken))
+                .andExpect(jsonPath("$.code").value("A0403"));
+        mvc.perform(get("/api/v1/system/audit-logs")
+                        .header(AUTH, "Bearer " + tenantToken))
+                .andExpect(jsonPath("$.code").value("A0403"));
+
+        JsonNode roleMenus = getJson("/api/v1/system/roles/menu-tree", tenantToken).path("data");
+        assertThat(roleMenus.isArray()).isTrue();
+        assertThat(roleMenus.size()).isGreaterThan(0);
+        assertThat(roleMenus.toString()).doesNotContain("system_menu");
+        assertThat(roleMenus.toString()).doesNotContain("system_dict");
+        assertThat(roleMenus.toString()).doesNotContain("system_audit");
+
         String customerName = "租户客户_" + suffix();
         mvc.perform(post("/api/v1/crm/customers")
                         .header(AUTH, "Bearer " + tenantToken)

@@ -4,6 +4,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.menu.dto.MenuNode;
 import com.huagong.erp.platform.role.dto.DataScopeRequest;
 import com.huagong.erp.platform.role.dto.IdsRequest;
 import com.huagong.erp.platform.role.dto.RoleQuery;
@@ -41,6 +42,12 @@ public class RoleController {
     @RequiresPermission("system:role:query")
     public Result<List<SysRole>> all() {
         return Result.success(roleService.all());
+    }
+
+    @GetMapping("/menu-tree")
+    @RequiresPermission("system:role:query")
+    public Result<List<MenuNode>> menuTree() {
+        return Result.success(roleService.assignableMenuTree());
     }
 
     @GetMapping("/{id}")
