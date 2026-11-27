@@ -16,6 +16,8 @@ public record CommissionView(
         BigDecimal grossProfit,
         BigDecimal rate,
         BigDecimal amount,
+        BigDecimal originalAmount,
+        BigDecimal reversedAmount,
         String period,
         String status,
         String remark

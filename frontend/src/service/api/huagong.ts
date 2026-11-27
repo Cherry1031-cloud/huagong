@@ -1432,6 +1432,8 @@ export interface CommissionView {
   grossProfit: number;
   rate: number;
   amount: number;
+  originalAmount: number;
+  reversedAmount: number;
   period: string;
   status: string;
   remark: string | null;

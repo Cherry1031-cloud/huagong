@@ -10,6 +10,10 @@ import com.huagong.erp.platform.performance.commission.entity.FinCommissionRule;
 import com.huagong.erp.platform.performance.commission.mapper.FinCommissionMapper;
 import com.huagong.erp.platform.performance.commission.mapper.FinCommissionRuleMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.sreturn.entity.SalReturn;
+import com.huagong.erp.platform.sales.sreturn.entity.SalReturnItem;
+import com.huagong.erp.platform.sales.sreturn.mapper.SalReturnItemMapper;
+import com.huagong.erp.platform.sales.sreturn.mapper.SalReturnMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,40 +36,100 @@ public class CommissionService {
 
     public static final String PENDING = "PENDING";
 
+    private static final BigDecimal ZERO = BigDecimal.ZERO;
+
     private final FinCommissionMapper commissionMapper;
     private final FinCommissionRuleMapper ruleMapper;
+    private final SalReturnMapper returnMapper;
+    private final SalReturnItemMapper returnItemMapper;
     private final SysUserMapper userMapper;
 
     /**
-     * 合同完成时按毛利与阶梯规则生成提成，同一合同只生成一次。
+     * 合同完成时按毛利生成提成；若已有提成则按退货累计毛利重算。
      */
     @Transactional
     public void generateForContract(SalContract contract) {
-        if (contract.getGrossProfit() == null || contract.getGrossProfit().signum() <= 0
-                || contract.getOwnerId() == null) {
+        refreshForContract(contract);
+    }
+
+    /**
+     * 按合同当前毛利扣减已确认销售退货毛利后重算提成，
+     * 差额记入冲回金额。合同未完成且没有历史提成时不生成。
+     */
+    @Transactional
+    public void refreshForContract(SalContract contract) {
+        FinCommission existing = commissionMapper.selectOne(Wrappers.<FinCommission>lambdaQuery()
+                .eq(FinCommission::getContractId, contract.getId())
+                .last("limit 1"));
+        if (existing == null
+                && (contract.getGrossProfit() == null || contract.getGrossProfit().signum() <= 0
+                || contract.getOwnerId() == null)) {
             return;
         }
-        Long count = commissionMapper.selectCount(Wrappers.<FinCommission>lambdaQuery()
-                .eq(FinCommission::getContractId, contract.getId()));
-        if (count != null && count > 0) {
+        BigDecimal returnedProfit = confirmedReturnProfit(contract);
+        BigDecimal effectiveProfit = nz(contract.getGrossProfit()).subtract(returnedProfit).max(ZERO);
+        FinCommissionRule rule = matchRule(effectiveProfit);
+        BigDecimal rate = rule == null
+                ? (existing == null ? null : nz(existing.getRate()))
+                : rule.getRate();
+        if (rate == null) {
             return;
         }
-        FinCommissionRule rule = matchRule(contract.getGrossProfit());
-        if (rule == null) {
+        BigDecimal newAmount = effectiveProfit.multiply(rate).setScale(4, RoundingMode.HALF_UP);
+        if (existing == null) {
+            if (newAmount.signum() <= 0) {
+                return;
+            }
+            FinCommission commission = new FinCommission();
+            commission.setContractId(contract.getId());
+            commission.setContractCode(contract.getCode());
+            commission.setContractTitle(contract.getTitle());
+            commission.setUserId(contract.getOwnerId());
+            commission.setGrossProfit(effectiveProfit);
+            commission.setRate(rate);
+            commission.setAmount(newAmount);
+            commission.setOriginalAmount(newAmount);
+            commission.setReversedAmount(ZERO);
+            commission.setPeriod(YearMonth.now().toString());
+            commission.setStatus(PENDING);
+            commission.setRemark("合同完成自动生成（" + rule.getName() + "）");
+            commissionMapper.insert(commission);
             return;
         }
-        FinCommission commission = new FinCommission();
-        commission.setContractId(contract.getId());
-        commission.setContractCode(contract.getCode());
-        commission.setContractTitle(contract.getTitle());
-        commission.setUserId(contract.getOwnerId());
-        commission.setGrossProfit(contract.getGrossProfit());
-        commission.setRate(rule.getRate());
-        commission.setAmount(contract.getGrossProfit().multiply(rule.getRate()).setScale(4, RoundingMode.HALF_UP));
-        commission.setPeriod(YearMonth.now().toString());
-        commission.setStatus(PENDING);
-        commission.setRemark("合同完成自动生成（" + rule.getName() + "）");
-        commissionMapper.insert(commission);
+        BigDecimal original = nz(existing.getOriginalAmount()).signum() > 0
+                ? existing.getOriginalAmount() : nz(existing.getAmount());
+        existing.setGrossProfit(effectiveProfit);
+        existing.setRate(rate);
+        existing.setAmount(newAmount);
+        existing.setOriginalAmount(original);
+        existing.setReversedAmount(original.subtract(newAmount).max(ZERO));
+        if (returnedProfit.signum() > 0) {
+            existing.setRemark("退货冲回后净提成");
+        }
+        commissionMapper.updateById(existing);
+    }
+
+    /**
+     * 已确认、关联合同的销售退货毛利（不含税金额 - 成本）。
+     */
+    private BigDecimal confirmedReturnProfit(SalContract contract) {
+        List<SalReturn> returns = returnMapper.selectList(Wrappers.<SalReturn>lambdaQuery()
+                .eq(SalReturn::getContractId, contract.getId())
+                .eq(SalReturn::getStatus, "CONFIRMED"));
+        if (returns.isEmpty()) {
+            return ZERO;
+        }
+        List<Long> ids = returns.stream().map(SalReturn::getId).toList();
+        List<SalReturnItem> items = returnItemMapper.selectList(Wrappers.<SalReturnItem>lambdaQuery()
+                .in(SalReturnItem::getReturnId, ids));
+        BigDecimal amount = items.stream().map(SalReturnItem::getAmount).filter(Objects::nonNull)
+                .reduce(ZERO, BigDecimal::add);
+        BigDecimal cost = items.stream()
+                .map(item -> nz(item.getCostPrice()).multiply(nz(item.getQuantity())))
+                .reduce(ZERO, BigDecimal::add);
+        BigDecimal taxRate = nz(contract.getTaxRate());
+        BigDecimal amountExclTax = amount.divide(BigDecimal.ONE.add(taxRate), 4, RoundingMode.HALF_UP);
+        return amountExclTax.subtract(cost).max(ZERO);
     }
 
     public PageResult<CommissionView> page(CommissionQuery query) {
@@ -95,6 +159,10 @@ public class CommissionService {
                 .map(FinCommission::getAmount)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private FinCommissionRule matchRule(BigDecimal profit) {
@@ -129,6 +197,7 @@ public class CommissionService {
                     user == null ? null : user.getUsername(),
                     user == null ? null : user.getRealName(),
                     commission.getGrossProfit(), commission.getRate(), commission.getAmount(),
+                    commission.getOriginalAmount(), commission.getReversedAmount(),
                     commission.getPeriod(), commission.getStatus(), commission.getRemark());
         }).toList();
     }

@@ -13,6 +13,7 @@ import com.huagong.erp.platform.inventory.stock.service.StockLedgerService;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
 import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.entity.SalContractItem;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractItemMapper;
@@ -69,6 +70,7 @@ public class SalesReturnService {
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
     private final PeriodService periodService;
+    private final CommissionService commissionService;
 
     public PageResult<SalesReturnView> page(SalesReturnQuery query) {
         var wrapper = Wrappers.<SalReturn>lambdaQuery();
@@ -188,6 +190,9 @@ public class SalesReturnService {
         }
         doc.setStatus(CONFIRMED);
         returnMapper.updateById(doc);
+        if (contract != null) {
+            commissionService.refreshForContract(contract);
+        }
     }
 
     private void validateQuantities(SalContract contract, List<SalReturnItem> items) {

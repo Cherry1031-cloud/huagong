@@ -26,6 +26,10 @@ public class FinCommission extends BaseEntity {
 
     private BigDecimal amount;
 
+    private BigDecimal originalAmount;
+
+    private BigDecimal reversedAmount;
+
     private String period;
 
     private String status;

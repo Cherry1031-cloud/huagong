@@ -41,7 +41,9 @@ const columns: DataTableColumns<CommissionView> = [
   },
   { title: '合同毛利', key: 'grossProfit', width: 130, render: row => money(row.grossProfit) },
   { title: '提成比例', key: 'rate', width: 110, render: row => percent(row.rate) },
-  { title: '提成金额', key: 'amount', width: 130, render: row => money(row.amount) },
+  { title: '原始提成', key: 'originalAmount', width: 120, render: row => money(row.originalAmount) },
+  { title: '退货冲回', key: 'reversedAmount', width: 120, render: row => money(row.reversedAmount) },
+  { title: '净提成', key: 'amount', width: 130, render: row => money(row.amount) },
   { title: '所属月份', key: 'period', width: 110 },
   {
     title: '状态',

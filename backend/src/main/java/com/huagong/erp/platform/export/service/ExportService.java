@@ -375,10 +375,12 @@ public class ExportService {
             return row(item.getContractCode(), item.getContractTitle(),
                     user == null ? null : (user.getRealName() == null ? user.getUsername() : user.getRealName()),
                     money(item.getGrossProfit()), percent(item.getRate()), money(item.getAmount()),
+                    money(item.getOriginalAmount()), money(item.getReversedAmount()),
                     item.getPeriod(), status(item.getStatus()));
         }).toList();
         ExcelExportUtil.write(response, "提成明细.xlsx",
-                List.of("合同编号", "合同主题", "销售人员", "合同毛利", "提成比例", "提成金额", "月份", "状态"), rows);
+                List.of("合同编号", "合同主题", "销售人员", "合同毛利", "提成比例", "净提成",
+                        "原始提成", "退货冲回", "月份", "状态"), rows);
     }
 
     public void exportPayrolls(PayrollQuery query, HttpServletResponse response) throws IOException {
