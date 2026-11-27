@@ -26,8 +26,14 @@
 - 邮件：HTML 模板使用租户名称、Logo、主题色和账单金额；需要 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD`、`BILLING_MAIL_FROM`
 - 短信：通用 Webhook `SMS_WEBHOOK_URL`（POST `{phone, content}`），可选 `SMS_WEBHOOK_TOKEN`
 - `BILLING_PORTAL_URL` 用于邮件中的“登录系统处理”按钮
-- 发送失败只记录日志，不回滚账单；未配置渠道或未填写联系方式时自动跳过
+- 发送采用**发件箱 + 重试**：账单/逾期先写入 `sys_dunning_message`，由每分钟任务投递
+- 失败按指数退避重试（默认 60s 起，最长 1h），达到 5 次标记 `DEAD`；成功记录 `provider_message_id`
+- 短信网关可通过 `POST /api/v1/public/billing/dunning/receipt` 回执送达状态，签名为
+  `HMAC-SHA256(SMS_WEBHOOK_TOKEN, "messageId|status")`，请求头 `X-Dunning-Signature`
+- 邮件无真实送达回执，SMTP 接受即标记 `DELIVERED`
+- 发送失败不回滚账单；未配置渠道或未填写联系方式时自动跳过
 - 租户管理表单新增“账单邮箱 / 账单手机”
+- 配置：`DUNNING_CRON`、`DUNNING_MAX_ATTEMPTS`、`DUNNING_INITIAL_DELAY_SECONDS`、`DUNNING_BATCH_SIZE`
 
 ## 接口
 
@@ -72,7 +78,8 @@
 
 - 无在线支付/发票开具，收款为平台管理员手工确认
 - 自动续费只生成账单，不自动扣款
-- 催缴邮件/短信为尽力而为，未做发送重试队列与送达回执；短信依赖外部 Webhook 实现
+- 邮件无真实送达回执；短信回执依赖外部网关回调
+- `DEAD` 消息只记录状态，未提供人工重发界面
 - 无滞纳金
 - 全量同步不覆盖科目/字典/参数的已有值，仅增量补齐
 - 计费金额按自然月整月数估算，不按实际天数。

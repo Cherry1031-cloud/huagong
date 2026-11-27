@@ -1,76 +1,100 @@
 package com.huagong.erp.platform.tenant.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.huagong.erp.platform.tenant.entity.SysDunningMessage;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.entity.SysTenantBill;
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
+import com.huagong.erp.platform.tenant.mapper.SysDunningMessageMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Properties;
+import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class DunningNotifierTest {
 
-    private final DunningNotifier notifier = new DunningNotifier(null, new ObjectMapper());
+    private final SysDunningMessageMapper mapper = mock(SysDunningMessageMapper.class);
+    private final DunningTransport transport = mock(DunningTransport.class);
+    private final DunningNotifier notifier = new DunningNotifier(mapper, transport);
 
     @Test
     void rendersBrandedEmailAndEscapesTenantContent() {
         SysTenant tenant = new SysTenant();
         tenant.setName("Acme <script>");
         tenant.setThemeColor("#13a8a8");
-        SysTenantBill bill = bill();
 
-        String html = notifier.html(tenant, bill, false);
+        String html = notifier.html(tenant, bill(), false);
 
         assertThat(html).contains("Acme &lt;script&gt;");
         assertThat(html).doesNotContain("<script>");
-        assertThat(html).contains("#13a8a8");
-        assertThat(html).contains("199.00");
-        assertThat(html).contains("待支付");
+        assertThat(html).contains("#13a8a8").contains("199.00").contains("待支付");
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void sendsEmailWhenSmtpAndRecipientAreConfigured() {
-        JavaMailSender sender = mock(JavaMailSender.class);
-        MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
-        when(sender.createMimeMessage()).thenReturn(message);
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(sender);
+    void enqueuesBothChannelsWhenConfigured() {
+        when(transport.emailEnabled()).thenReturn(true);
+        when(transport.smsEnabled()).thenReturn(true);
+        SysTenant tenant = tenant();
 
-        DunningNotifier configured = new DunningNotifier(provider, new ObjectMapper());
-        ReflectionTestUtils.setField(configured, "mailHost", "smtp.example.com");
-        ReflectionTestUtils.setField(configured, "mailFrom", "billing@example.com");
+        notifier.enqueue(tenant, bill(), true);
 
+        ArgumentCaptor<SysDunningMessage> captor = ArgumentCaptor.forClass(SysDunningMessage.class);
+        verify(mapper, org.mockito.Mockito.times(2)).insert(captor.capture());
+        assertThat(captor.getAllValues()).extracting(SysDunningMessage::getChannel)
+                .containsExactlyInAnyOrder(SysDunningMessage.CHANNEL_EMAIL, SysDunningMessage.CHANNEL_SMS);
+        assertThat(captor.getAllValues()).allMatch(m -> m.getStatus().equals(SysDunningMessage.STATUS_PENDING));
+    }
+
+    @Test
+    void dispatchMarksSentAndStoresProviderId() {
+        SysDunningMessage message = new SysDunningMessage();
+        message.setChannel(SysDunningMessage.CHANNEL_SMS);
+        message.setRecipient("13800000000");
+        message.setContent("content");
+        message.setStatus(SysDunningMessage.STATUS_PENDING);
+        message.setAttempts(0);
+        when(mapper.selectList(any())).thenReturn(List.of(message));
+        when(transport.sendSms(any(), any())).thenReturn("provider-1");
+
+        int sent = notifier.dispatchDue();
+
+        assertThat(sent).isEqualTo(1);
+        assertThat(message.getStatus()).isEqualTo(SysDunningMessage.STATUS_SENT);
+        assertThat(message.getProviderMessageId()).isEqualTo("provider-1");
+    }
+
+    @Test
+    void receiptUpdatesDeliveryStatus() {
+        SysDunningMessage message = new SysDunningMessage();
+        message.setProviderMessageId("provider-1");
+        message.setDeliveryStatus(SysDunningMessage.DELIVERY_PENDING);
+        when(mapper.selectOne(any())).thenReturn(message);
+
+        notifier.recordReceipt("provider-1", SysDunningMessage.DELIVERY_DELIVERED, LocalDateTime.now());
+
+        assertThat(message.getDeliveryStatus()).isEqualTo(SysDunningMessage.DELIVERY_DELIVERED);
+        verify(mapper).updateById(message);
+    }
+
+    private static SysTenant tenant() {
         SysTenant tenant = new SysTenant();
+        tenant.setId(1L);
         tenant.setName("Acme");
         tenant.setBillingEmail("finance@example.com");
-
-        configured.billDue(tenant, bill(), false);
-
-        verify(sender).send(message);
-    }
-
-    @Test
-    void overdueSmsTextMentionsDeadline() {
-        SysTenant tenant = new SysTenant();
-        tenant.setName("Acme");
-        String text = notifier.text(tenant, bill(), true);
-        assertThat(text).contains("已逾期").contains("199.00");
+        tenant.setBillingPhone("13800000000");
+        return tenant;
     }
 
     private static SysTenantBill bill() {
         SysTenantBill bill = new SysTenantBill();
+        bill.setId(2L);
         bill.setBillNo("BL202612010001");
         bill.setPlan("STANDARD");
         bill.setSeats(50);

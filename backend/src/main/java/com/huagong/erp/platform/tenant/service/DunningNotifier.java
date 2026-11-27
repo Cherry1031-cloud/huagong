@@ -1,63 +1,146 @@
 package com.huagong.erp.platform.tenant.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.tenant.entity.SysDunningMessage;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.entity.SysTenantBill;
+import com.huagong.erp.platform.tenant.mapper.SysDunningMessageMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
- * Billing dunning over optional SMTP and an optional generic SMS webhook.
- * Both channels are best-effort: failures are logged and never roll back a bill.
+ * Tenant billing dunning outbox. Messages are persisted first, then delivered
+ * by a scheduler with exponential backoff and delivery-receipt updates.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DunningNotifier {
 
-    private final ObjectProvider<JavaMailSender> mailSenderProvider;
-    private final ObjectMapper objectMapper;
-
-    @Value("${app.billing.mail-from:}")
-    private String mailFrom;
+    private final SysDunningMessageMapper messageMapper;
+    private final DunningTransport transport;
 
     @Value("${app.billing.portal-url:}")
     private String portalUrl;
 
-    @Value("${app.billing.sms-webhook:}")
-    private String smsWebhook;
+    @Value("${app.billing.dunning-max-attempts:5}")
+    private int maxAttempts;
 
-    @Value("${app.billing.sms-token:}")
-    private String smsToken;
+    @Value("${app.billing.dunning-initial-delay-seconds:60}")
+    private long initialDelaySeconds;
 
-    @Value("${spring.mail.host:}")
-    private String mailHost;
+    @Value("${app.billing.dunning-batch-size:50}")
+    private int batchSize;
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(3))
-            .build();
-
-    public void billDue(SysTenant tenant, SysTenantBill bill, boolean overdue) {
+    @Transactional
+    public void enqueue(SysTenant tenant, SysTenantBill bill, boolean overdue) {
         String subject = (overdue ? "【账单逾期】" : "【账单待支付】") + tenant.getName();
         String text = text(tenant, bill, overdue);
-        sendEmail(tenant.getBillingEmail(), subject, html(tenant, bill, overdue));
-        sendSms(tenant.getBillingPhone(), text);
+        if (transport.emailEnabled() && StringUtils.hasText(tenant.getBillingEmail())) {
+            insert(tenant.getId(), bill.getId(), SysDunningMessage.CHANNEL_EMAIL,
+                    tenant.getBillingEmail(), subject, html(tenant, bill, overdue));
+        }
+        if (transport.smsEnabled() && StringUtils.hasText(tenant.getBillingPhone())) {
+            insert(tenant.getId(), bill.getId(), SysDunningMessage.CHANNEL_SMS,
+                    tenant.getBillingPhone(), subject, text);
+        }
+    }
+
+    /**
+     * Sends due messages. Called by the scheduler; safe to run on multiple
+     * instances because each row is claimed optimistically before sending.
+     */
+    @Transactional
+    public int dispatchDue() {
+        LocalDateTime now = LocalDateTime.now();
+        List<SysDunningMessage> due = messageMapper.selectList(
+                Wrappers.<SysDunningMessage>lambdaQuery()
+                        .ne(SysDunningMessage::getStatus, SysDunningMessage.STATUS_DEAD)
+                        .ne(SysDunningMessage::getStatus, SysDunningMessage.STATUS_SENT)
+                        .and(w -> w.isNull(SysDunningMessage::getNextAttemptAt)
+                                .or().le(SysDunningMessage::getNextAttemptAt, now))
+                        .orderByAsc(SysDunningMessage::getId)
+                        .last("limit " + Math.max(1, Math.min(batchSize, 200))));
+        int sent = 0;
+        for (SysDunningMessage message : due) {
+            message.setAttempts((message.getAttempts() == null ? 0 : message.getAttempts()) + 1);
+            try {
+                String providerId = SysDunningMessage.CHANNEL_EMAIL.equals(message.getChannel())
+                        ? transport.sendEmail(message.getRecipient(), message.getSubject(), message.getContent())
+                        : transport.sendSms(message.getRecipient(), message.getContent());
+                message.setStatus(SysDunningMessage.STATUS_SENT);
+                message.setSentAt(LocalDateTime.now());
+                message.setNextAttemptAt(null);
+                message.setLastError(null);
+                message.setProviderMessageId(truncate(providerId, 255));
+                if (SysDunningMessage.CHANNEL_EMAIL.equals(message.getChannel())) {
+                    message.setDeliveryStatus(SysDunningMessage.DELIVERY_DELIVERED);
+                    message.setDeliveredAt(LocalDateTime.now());
+                } else {
+                    message.setDeliveryStatus(SysDunningMessage.DELIVERY_PENDING);
+                }
+                sent++;
+            } catch (Exception ex) {
+                int attempts = message.getAttempts();
+                message.setLastError(truncate(ex.getMessage(), 500));
+                if (attempts >= Math.max(1, maxAttempts)) {
+                    message.setStatus(SysDunningMessage.STATUS_DEAD);
+                    message.setNextAttemptAt(null);
+                    message.setDeliveryStatus(SysDunningMessage.DELIVERY_FAILED);
+                } else {
+                    message.setStatus(SysDunningMessage.STATUS_PENDING);
+                    long delay = Math.min(3600, Math.max(1, initialDelaySeconds) << Math.min(attempts - 1, 10));
+                    message.setNextAttemptAt(LocalDateTime.now().plusSeconds(delay));
+                }
+                log.warn("dunning dispatch failed: channel={}, attempts={}, error={}",
+                        message.getChannel(), attempts, message.getLastError());
+            }
+            messageMapper.updateById(message);
+        }
+        return sent;
+    }
+
+    @Transactional
+    public void recordReceipt(String providerMessageId, String deliveryStatus, LocalDateTime deliveredAt) {
+        if (!StringUtils.hasText(providerMessageId)) {
+            throw BizException.badRequest("providerMessageId 不能为空");
+        }
+        SysDunningMessage message = messageMapper.selectOne(Wrappers.<SysDunningMessage>lambdaQuery()
+                .eq(SysDunningMessage::getProviderMessageId, providerMessageId)
+                .last("limit 1"));
+        if (message == null) {
+            throw BizException.notFound("催缴消息不存在");
+        }
+        String status = SysDunningMessage.DELIVERY_DELIVERED.equals(deliveryStatus)
+                ? SysDunningMessage.DELIVERY_DELIVERED : SysDunningMessage.DELIVERY_FAILED;
+        message.setDeliveryStatus(status);
+        message.setDeliveredAt(deliveredAt == null ? LocalDateTime.now() : deliveredAt);
+        messageMapper.updateById(message);
+    }
+
+    private void insert(Long tenantId, Long billId, String channel,
+                        String recipient, String subject, String content) {
+        SysDunningMessage message = new SysDunningMessage();
+        message.setTenantId(tenantId);
+        message.setBillId(billId);
+        message.setChannel(channel);
+        message.setRecipient(recipient);
+        message.setSubject(subject);
+        message.setContent(content);
+        message.setStatus(SysDunningMessage.STATUS_PENDING);
+        message.setAttempts(0);
+        message.setDeliveryStatus(SysDunningMessage.DELIVERY_PENDING);
+        message.setNextAttemptAt(LocalDateTime.now());
+        messageMapper.insert(message);
     }
 
     String html(SysTenant tenant, SysTenantBill bill, boolean overdue) {
@@ -95,55 +178,6 @@ public class DunningNotifier {
                 + (overdue ? "，已逾期，请尽快处理。" : "，请及时支付。");
     }
 
-    private void sendEmail(String to, String subject, String html) {
-        if (!StringUtils.hasText(to) || !StringUtils.hasText(mailHost) || !StringUtils.hasText(mailFrom)) {
-            log.debug("billing email skipped: missing recipient or SMTP config");
-            return;
-        }
-        JavaMailSender sender = mailSenderProvider.getIfAvailable();
-        if (sender == null) {
-            log.warn("billing email skipped: JavaMailSender unavailable");
-            return;
-        }
-        try {
-            var message = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
-            helper.setFrom(mailFrom);
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(html, true);
-            sender.send(message);
-        } catch (Exception ex) {
-            log.warn("billing email failed for tenant {}: {}", maskRecipient(to), ex.getMessage());
-        }
-    }
-
-    private void sendSms(String phone, String content) {
-        if (!StringUtils.hasText(phone) || !StringUtils.hasText(smsWebhook)) {
-            return;
-        }
-        try {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("phone", phone);
-            body.put("content", content);
-            String json = objectMapper.writeValueAsString(body);
-            var builder = HttpRequest.newBuilder(URI.create(smsWebhook))
-                    .timeout(Duration.ofSeconds(5))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
-            if (StringUtils.hasText(smsToken)) {
-                builder.header("Authorization", "Bearer " + smsToken);
-            }
-            HttpResponse<String> response = httpClient.send(builder.build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() >= 300) {
-                log.warn("billing sms webhook returned {}", response.statusCode());
-            }
-        } catch (Exception ex) {
-            log.warn("billing sms failed: {}", ex.getMessage());
-        }
-    }
-
     private static String escape(String value) {
         if (value == null) {
             return "";
@@ -152,10 +186,10 @@ public class DunningNotifier {
                 .replace("\"", "&quot;").replace("'", "&#39;");
     }
 
-    private static String maskRecipient(String value) {
-        if (value == null || value.length() <= 3) {
-            return "***";
+    private static String truncate(String value, int max) {
+        if (value == null || value.length() <= max) {
+            return value;
         }
-        return value.substring(0, 2) + "***" + value.substring(value.length() - 2);
+        return value.substring(0, max);
     }
 }

@@ -75,6 +75,10 @@ app:
     portal-url: ${BILLING_PORTAL_URL:}
     sms-webhook: ${SMS_WEBHOOK_URL:}
     sms-token: ${SMS_WEBHOOK_TOKEN:}
+    dunning-cron: "${DUNNING_CRON:0 * * * * *}"
+    dunning-max-attempts: ${DUNNING_MAX_ATTEMPTS:5}
+    dunning-initial-delay-seconds: ${DUNNING_INITIAL_DELAY_SECONDS:60}
+    dunning-batch-size: ${DUNNING_BATCH_SIZE:50}
   jwt:
     # Change in production via the JWT_SECRET env var (minimum 32 bytes).
     secret: ${JWT_SECRET:huagong-erp-dev-secret-change-me-please-32bytes}

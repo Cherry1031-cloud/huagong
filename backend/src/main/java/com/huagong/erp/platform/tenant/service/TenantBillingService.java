@@ -91,7 +91,7 @@ public class TenantBillingService {
                 request.periodStart(), request.periodEnd(), request.remark());
         billMapper.insert(bill);
         notificationService.notifyTenantBill(bill, tenant.getName(), false);
-        dunningNotifier.billDue(tenant, bill, false);
+        dunningNotifier.enqueue(tenant, bill, false);
         return bill.getId();
     }
 
@@ -153,7 +153,7 @@ public class TenantBillingService {
             SysTenantBill bill = buildBill(tenant.getId(), plan, seats, start, end, "自动续费");
             billMapper.insert(bill);
             notificationService.notifyTenantBill(bill, tenant.getName(), false);
-            dunningNotifier.billDue(tenant, bill, false);
+            dunningNotifier.enqueue(tenant, bill, false);
             created++;
         }
         return created;
@@ -178,7 +178,7 @@ public class TenantBillingService {
             String tenantName = tenant == null ? "租户" : tenant.getName();
             notificationService.notifyTenantBill(bill, tenantName, true);
             if (tenant != null) {
-                dunningNotifier.billDue(tenant, bill, true);
+                dunningNotifier.enqueue(tenant, bill, true);
             }
         }
         return bills.size();

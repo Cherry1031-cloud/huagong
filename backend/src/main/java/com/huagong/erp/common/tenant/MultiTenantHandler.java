@@ -20,6 +20,7 @@ public class MultiTenantHandler implements TenantLineHandler {
     public boolean ignoreTable(String tableName) {
         return "sys_tenant".equalsIgnoreCase(tableName)
                 || "sys_tenant_bill".equalsIgnoreCase(tableName)
+                || "sys_dunning_message".equalsIgnoreCase(tableName)
                 || tableName.toLowerCase().startsWith("flyway_");
     }
 }
