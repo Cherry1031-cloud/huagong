@@ -87,7 +87,9 @@
 
 `MfaCipherTest` 覆盖新旧密钥并行解密与旧密钥停用后的拒绝。
 
-Playwright 覆盖完整的“密码 → 动态码 → 首页”登录流程。
+`WebAuthnTest` 覆盖注册 options 与未注册 Passkey 的登录拒绝。
+
+Playwright 使用 Chrome 虚拟认证器覆盖“注册 Passkey → 退出 → 无密码登录”，并保留“密码 → 动态码 → 首页”用例；后端全量 163 个测试通过。
 
 ## 已知限制
 
