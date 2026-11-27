@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
-import type { DataTableColumns, SelectOption } from 'naive-ui';
+import type { DataTableColumns, SelectOption, UploadFileInfo } from 'naive-ui';
 import dayjs from 'dayjs';
+import { downloadFile } from '@/utils/download';
 import {
   autoMatchBankStatements,
+  bankStatementTemplateUrl,
   createBankStatement,
   deleteBankStatement,
   fetchBankAccountOptions,
   fetchBankMatchCandidates,
   fetchBankStatementPage,
   fetchBankSummary,
+  importBankStatements,
   matchBankStatement,
   unmatchBankStatement
 } from '@/service/api';
@@ -19,7 +22,8 @@ import type {
   BankMatchCandidate,
   BankStatementPayload,
   BankStatementView,
-  BankSummaryView
+  BankSummaryView,
+  ImportResult
 } from '@/service/api';
 
 defineOptions({
@@ -142,6 +146,12 @@ const showModal = ref(false);
 const saving = ref(false);
 const form = reactive<StatementForm>(emptyForm());
 
+const importVisible = ref(false);
+const importing = ref(false);
+const importFile = ref<File | null>(null);
+const importFileList = ref<UploadFileInfo[]>([]);
+const importResult = ref<ImportResult | null>(null);
+
 const candidateVisible = ref(false);
 const candidateLoading = ref(false);
 const candidates = ref<BankMatchCandidate[]>([]);
@@ -237,6 +247,49 @@ async function submit() {
   await load();
 }
 
+function openImport() {
+  if (!accountId.value) {
+    message.error('请先选择银行账户');
+    return;
+  }
+  importVisible.value = true;
+  importFile.value = null;
+  importFileList.value = [];
+  importResult.value = null;
+}
+
+function onImportFileChange(options: { fileList: UploadFileInfo[] }) {
+  importFileList.value = options.fileList.slice(-1);
+  importFile.value = importFileList.value[0]?.file ?? null;
+  importResult.value = null;
+}
+
+async function downloadTemplate() {
+  try {
+    await downloadFile(bankStatementTemplateUrl(), '银行流水导入模板.xlsx');
+  } catch {
+    message.error('模板下载失败');
+  }
+}
+
+async function submitImport() {
+  if (!accountId.value || !importFile.value) {
+    message.error('请选择 Excel 文件');
+    return;
+  }
+  importing.value = true;
+  const res = await importBankStatements(accountId.value, importFile.value);
+  importing.value = false;
+  if (res.error || !res.data) return;
+  importResult.value = res.data;
+  if (res.data.success > 0) {
+    message.success(`成功导入 ${res.data.success} 条流水`);
+    await load();
+  } else {
+    message.error('导入失败，请按错误提示修改后重试');
+  }
+}
+
 async function runAutoMatch() {
   if (!accountId.value) return;
   const res = await autoMatchBankStatements(accountId.value);
@@ -309,6 +362,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
         <NButton @click="runAutoMatch">自动匹配</NButton>
+        <NButton @click="openImport">导入流水</NButton>
         <NButton type="primary" @click="openCreate">新增流水</NButton>
       </div>
 
@@ -392,6 +446,40 @@ onMounted(async () => {
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="importVisible" preset="card" title="导入银行流水" style="width: 640px">
+      <NAlert type="info" :bordered="false" class="mb-16px">
+        列名：交易日期、收支方向、金额、对方单位、摘要；方向填“收入/支出”或 IN/OUT；存在错误行时整批不导入。
+      </NAlert>
+      <div class="flex items-center gap-12px">
+        <NButton @click="downloadTemplate">下载模板</NButton>
+        <NUpload
+          :default-upload="false"
+          :max="1"
+          accept=".xlsx,.xls"
+          :file-list="importFileList"
+          @change="onImportFileChange"
+        >
+          <NButton>选择文件</NButton>
+        </NUpload>
+      </div>
+      <template v-if="importResult">
+        <NAlert class="mt-16px" :type="importResult.success > 0 ? 'success' : 'error'" :bordered="false">
+          共 {{ importResult.total }} 行，成功 {{ importResult.success }} 行，错误 {{ importResult.errors.length }} 行
+        </NAlert>
+        <div v-if="importResult.errors.length" class="mt-12px max-h-220px overflow-y-auto">
+          <div v-for="err in importResult.errors" :key="`${err.row}-${err.message}`" class="text-13px text-#d03050">
+            第 {{ err.row }} 行：{{ err.message }}
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="importVisible = false">关闭</NButton>
+          <NButton type="primary" :loading="importing" @click="submitImport">开始导入</NButton>
         </div>
       </template>
     </NModal>

@@ -1,5 +1,6 @@
 package com.huagong.erp.platform.finance;
 
+import com.alibaba.excel.EasyExcel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,9 +10,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -120,6 +124,55 @@ class BankReconTest {
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));
         assertThat(summary().path("unmatchedCount").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void importsBankStatementExcel() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        EasyExcel.write(out, com.huagong.erp.platform.finance.bank.dto.BankStatementImportRow.class)
+                .sheet("流水")
+                .doWrite(List.of(
+                        importRow("2027-07-15", "收入", "300", "客户A", "回款"),
+                        importRow("2027-07-15", "支出", "100", "供应商B", "付款")));
+        MockMultipartFile file = new MockMultipartFile("file", "bank.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", out.toByteArray());
+        mvc.perform(multipart("/api/v1/finance/bank-recon/statements/import")
+                        .file(file)
+                        .param("bankAccountId", bankAccountId)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.success").value(2));
+        assertThat(summary().path("statementBalance").decimalValue()).isEqualByComparingTo("200");
+    }
+
+    @Test
+    void importRejectsInvalidRows() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        EasyExcel.write(out, com.huagong.erp.platform.finance.bank.dto.BankStatementImportRow.class)
+                .sheet("流水")
+                .doWrite(List.of(importRow("bad-date", "其他", "0", "客户", "错误")));
+        MockMultipartFile file = new MockMultipartFile("file", "bank.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", out.toByteArray());
+        mvc.perform(multipart("/api/v1/finance/bank-recon/statements/import")
+                        .file(file)
+                        .param("bankAccountId", bankAccountId)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.success").value(0))
+                .andExpect(jsonPath("$.data.errors.length()").value(3));
+    }
+
+    private com.huagong.erp.platform.finance.bank.dto.BankStatementImportRow importRow(
+            String date, String direction, String amount, String counterparty, String summary) {
+        var row = new com.huagong.erp.platform.finance.bank.dto.BankStatementImportRow();
+        row.setTransactionDate(date);
+        row.setDirection(direction);
+        row.setAmount(new BigDecimal(amount));
+        row.setCounterparty(counterparty);
+        row.setSummary(summary);
+        return row;
     }
 
     @Test

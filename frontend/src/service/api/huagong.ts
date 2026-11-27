@@ -2908,3 +2908,30 @@ export function issueEinvoice(data: EinvoicePayload) {
 export function voidEinvoice(id: string) {
   return request<void>({ url: `/finance/einvoices/${id}/void`, method: 'post' });
 }
+
+export function bankStatementTemplateUrl() {
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/finance/bank-recon/statements/template`;
+}
+
+export async function importBankStatements(bankAccountId: string, file: File) {
+  const data = new FormData();
+  data.append('file', file);
+  const token = localStg.get('token');
+  try {
+    const response = await fetch(
+      `${import.meta.env.VITE_SERVICE_BASE_URL}/finance/bank-recon/statements/import?bankAccountId=${encodeURIComponent(bankAccountId)}`,
+      {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: data
+      }
+    );
+    const json = await response.json();
+    if (json.code !== '0000') {
+      return { data: null, error: json };
+    }
+    return { data: json.data as ImportResult, error: null };
+  } catch {
+    return { data: null, error: { code: 'NETWORK', msg: '导入失败', traceId: '' } };
+  }
+}

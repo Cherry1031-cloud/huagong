@@ -1,10 +1,14 @@
 package com.huagong.erp.platform.finance.bank.service;
 
+import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.finance.bank.dto.BankMatchCandidate;
+import com.huagong.erp.platform.dataimport.dto.ImportError;
+import com.huagong.erp.platform.dataimport.dto.ImportResult;
+import com.huagong.erp.platform.finance.bank.dto.BankStatementImportRow;
 import com.huagong.erp.platform.finance.bank.dto.BankStatementQuery;
 import com.huagong.erp.platform.finance.bank.dto.BankStatementRequest;
 import com.huagong.erp.platform.finance.bank.dto.BankStatementView;
@@ -18,11 +22,16 @@ import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherEntryMapper;
 import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -139,6 +148,94 @@ public class BankReconService {
         statement.setMatchedNo(null);
         statement.setMatchedAt(null);
         statementMapper.updateById(statement);
+    }
+
+    @Transactional
+    public ImportResult importStatements(Long bankAccountId, MultipartFile file) {
+        bankAccountService.require(bankAccountId);
+        List<BankStatementImportRow> rows;
+        try (InputStream input = file.getInputStream()) {
+            rows = EasyExcel.read(input).head(BankStatementImportRow.class).sheet().doReadSync();
+        } catch (IOException e) {
+            throw BizException.badRequest("读取银行流水文件失败");
+        }
+        List<ImportError> errors = new ArrayList<>();
+        List<FinBankStatement> valid = new ArrayList<>();
+        int total = 0;
+        int rowNo = 1;
+        for (BankStatementImportRow row : rows) {
+            rowNo++;
+            if (isBlankRow(row)) {
+                continue;
+            }
+            total++;
+            LocalDate date = parseImportDate(row.getTransactionDate());
+            if (date == null) {
+                errors.add(new ImportError(rowNo, "交易日期格式应为 yyyy-MM-dd"));
+            }
+            String direction = parseDirection(row.getDirection());
+            if (direction == null) {
+                errors.add(new ImportError(rowNo, "收支方向应为 收入/支出 或 IN/OUT"));
+            }
+            BigDecimal amount = row.getAmount();
+            if (amount == null || amount.signum() <= 0) {
+                errors.add(new ImportError(rowNo, "金额必须大于 0"));
+            }
+            if (date == null || direction == null || amount == null || amount.signum() <= 0) {
+                continue;
+            }
+            FinBankStatement statement = new FinBankStatement();
+            statement.setBankAccountId(bankAccountId);
+            statement.setTransactionDate(date);
+            statement.setDirection(direction);
+            statement.setAmount(amount);
+            statement.setCounterparty(row.getCounterparty());
+            statement.setSummary(row.getSummary());
+            statement.setStatus(UNMATCHED);
+            valid.add(statement);
+        }
+        if (!errors.isEmpty()) {
+            return new ImportResult(total, 0, errors);
+        }
+        for (FinBankStatement statement : valid) {
+            statementMapper.insert(statement);
+        }
+        return new ImportResult(total, valid.size(), List.of());
+    }
+
+    private boolean isBlankRow(BankStatementImportRow row) {
+        return !StringUtils.hasText(row.getTransactionDate())
+                && !StringUtils.hasText(row.getDirection())
+                && row.getAmount() == null;
+    }
+
+    private LocalDate parseImportDate(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String text = value.trim();
+        if (text.length() > 10) {
+            text = text.substring(0, 10);
+        }
+        try {
+            return LocalDate.parse(text.replace('/', '-'));
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private String parseDirection(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String text = value.trim().toUpperCase();
+        if (IN.equals(text) || "收入".equals(value.trim())) {
+            return IN;
+        }
+        if (OUT.equals(text) || "支出".equals(value.trim())) {
+            return OUT;
+        }
+        return null;
     }
 
     @Transactional
