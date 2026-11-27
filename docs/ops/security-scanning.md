@@ -44,10 +44,13 @@ docker run --rm -v "$PWD:/repo" aquasec/trivy:latest fs \
 
 - `pnpm audit --registry=https://registry.npmjs.org --prod`：修复前 1 critical / 8 high；已清理模板演示用的 `xlsx`、`wangeditor`，升级 `vue-i18n` 11.4.14，并通过 pnpm overrides 固定 `minimist 1.2.8`、`follow-redirects 1.16.2`、`lodash 4.18.1`；复跑后 **0 high / 0 critical**（仅 4 个 low/moderate）。
 - 同时把 `vite-plus`、`typescript-native-bridge` 从 `latest` 固定为当前版本，避免每次安装漂移。
-- Trivy 本地执行因漏洞库 OCI 源在当前网络被拒绝而未能完成；CI 中由 GitHub 托管网络下载 TB 级漏洞库后执行。
+- `osv-scanner 2.7.1` 扫描后端 Maven 依赖：修复前 8 critical / 7 high；已在 `pom.xml` 覆盖 Tomcat 10.1.59、Jackson 2.21.7、Netty 4.1.137.Final、log4j 2.25.5、commons-lang3 3.18.0、POI 5.4.0、commons-compress 1.27.1，复扫后仅剩 2 个 Spring Framework 6.2 SSE 漏洞（6.x 无修复版本）。
+- `.trivyignore.yaml` 暂缓这两项并设置 2027-03-31 到期，理由为本系统未暴露 SSE；根治需要升级 Spring Boot 4 / Spring 7，已列入后续升级计划。
+- 前端 OSV 扫描的 5 个 high 均来自构建/测试开发依赖；生产依赖 `pnpm audit --prod` 为 0 high / 0 critical。
+- Trivy 本地执行因漏洞库 OCI 源在当前网络被拒绝而未能完成；CI 中由 GitHub 托管网络下载漏洞库后执行。
 - CI 增加 CycloneDX SBOM 产物上传，以及后端/前端最终镜像的 Trivy image 扫描任务。
 
-已知限制：Trivy 依赖漏洞库更新；SBOM 仅在 CI 产物中，不提交仓库；镜像扫描只覆盖 HIGH/CRITICAL 且有修复版本的漏洞。
+已知限制：Trivy 依赖漏洞库更新；SBOM 仅在 CI 产物中，不提交仓库；镜像扫描只覆盖 HIGH/CRITICAL 且有修复版本的漏洞；Spring Boot 4 迁移完成前，两项 Spring 6.2 SSE 漏洞处于有期限的例外。
 
 ## 3. 端到端测试（Playwright）
 
