@@ -1,9 +1,12 @@
 package com.huagong.erp.platform.auth.security;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.auth.mfa.entity.SysUserMfa;
+import com.huagong.erp.platform.auth.mfa.mapper.SysUserMfaMapper;
 import com.huagong.erp.platform.menu.mapper.SysMenuMapper;
 import com.huagong.erp.platform.tenant.entity.SysTenant;
 import com.huagong.erp.platform.tenant.mapper.SysTenantMapper;
@@ -40,6 +43,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final LoginUserService loginUserService;
     private final SysMenuMapper menuMapper;
     private final SysTenantMapper tenantMapper;
+    private final SysUserMfaMapper mfaMapper;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -85,6 +89,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (Integer.valueOf(1).equals(tenant.getRequireMfa())
+                && !mfaEnrolled(userId)
+                && !isMfaEnrollmentPath(request.getRequestURI())) {
+            writeJson(response, Result.fail(ErrorCode.MFA_REQUIRED));
+            return;
+        }
+
         List<SimpleGrantedAuthority> authorities = menuMapper.selectPermissionsByUserId(userId).stream()
                 .map(SimpleGrantedAuthority::new)
                 .toList();
@@ -99,6 +110,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private boolean mfaEnrolled(Long userId) {
+        Long count = mfaMapper.selectCount(Wrappers.<SysUserMfa>lambdaQuery()
+                .eq(SysUserMfa::getUserId, userId)
+                .eq(SysUserMfa::getEnabled, 1));
+        return count != null && count > 0;
+    }
+
+    private static boolean isMfaEnrollmentPath(String uri) {
+        return uri.startsWith("/api/v1/auth/")
+                || uri.startsWith("/api/v1/route/")
+                || uri.startsWith("/api/v1/public/");
     }
 
     private void writeJson(HttpServletResponse response, Result<?> body) throws IOException {

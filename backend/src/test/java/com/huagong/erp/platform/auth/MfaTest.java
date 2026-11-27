@@ -172,6 +172,52 @@ class MfaTest {
         assertThat(login(username, PASSWORD).path("token").asText()).isNotBlank();
     }
 
+    @Test
+    void tenantRequiringMfaBlocksBusinessApisUntilEnrollment() throws Exception {
+        String platformToken = login("admin", "Admin@123").path("token").asText();
+        String code = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        mvc.perform(post("/api/v1/system/tenants")
+                        .header(AUTH, "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", code,
+                                "name", "强制2FA租户_" + suffix(),
+                                "adminUsername", "admin",
+                                "adminPassword", "Admin@123",
+                                "requireMfa", true,
+                                "status", 1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode loginData = loginData(code, "admin", "Admin@123");
+        assertThat(loginData.path("mfaSetupRequired").asBoolean()).isTrue();
+        String token = loginData.path("token").asText();
+
+        mvc.perform(get("/api/v1/auth/profile").header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(get("/api/v1/crm/customers").header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0411"));
+
+        String secret = postForData("/api/v1/auth/mfa/setup", token, Map.of())
+                .path("secret").asText();
+        postForData("/api/v1/auth/mfa/enable", token, Map.of(
+                "code", currentCode(secret), "password", "Admin@123"));
+
+        mvc.perform(get("/api/v1/crm/customers").header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+    }
+
+    private JsonNode loginData(String tenantCode, String username, String password) throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", password, "tenantCode", tenantCode))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data");
+    }
+
     private String createUser() {
         String username = "mfa_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         SysUser user = new SysUser();
@@ -204,6 +250,10 @@ class MfaTest {
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response).path("data");
+    }
+
+    private static String suffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
     }
 
     private String currentCode(String secret) {

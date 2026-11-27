@@ -30,6 +30,9 @@ public class ProductionSecretCheck implements ApplicationRunner {
     @Value("${app.security.mfa-secret-key:}")
     private String mfaKey;
 
+    @Value("${app.security.mfa-secret-keys:}")
+    private String mfaKeys;
+
     @Value("${spring.datasource.password:}")
     private String dbPassword;
 
@@ -46,11 +49,14 @@ public class ProductionSecretCheck implements ApplicationRunner {
                 || jwtProperties.getSecret().contains("change-me")) {
             throw new IllegalStateException("生产环境必须通过 JWT_SECRET 配置至少 32 字节的独立密钥");
         }
-        if (!StringUtils.hasText(mfaKey) || DEV_MFA_KEY.equals(mfaKey) || mfaKey.contains("change-me")) {
-            throw new IllegalStateException("生产环境必须通过 MFA_SECRET_KEY 配置独立的 MFA 加密密钥");
+        String primaryMfaKey = StringUtils.hasText(mfaKeys) ? mfaKeys.split(",")[0].trim() : mfaKey;
+        if (!StringUtils.hasText(primaryMfaKey)
+                || DEV_MFA_KEY.equals(primaryMfaKey)
+                || primaryMfaKey.contains("change-me")) {
+            throw new IllegalStateException("生产环境必须通过 MFA_SECRET_KEY(S) 配置独立的 MFA 加密密钥");
         }
-        if (jwtProperties.getSecret().equals(mfaKey)) {
-            throw new IllegalStateException("JWT_SECRET 与 MFA_SECRET_KEY 不能相同");
+        if (jwtProperties.getSecret().equals(primaryMfaKey)) {
+            throw new IllegalStateException("JWT_SECRET 与 MFA 加密密钥不能相同");
         }
         if (!StringUtils.hasText(dbPassword)) {
             log.warn("生产环境数据库密码为空，请确认使用 IAM/证书认证或配置 DB_PASSWORD");

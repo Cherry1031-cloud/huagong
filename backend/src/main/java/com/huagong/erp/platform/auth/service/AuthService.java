@@ -111,8 +111,9 @@ public class AuthService {
             userMapper.updateById(user);
             writeLoginLog(username, ip, ua, true, "登录成功");
 
+            boolean setupRequired = Integer.valueOf(1).equals(tenant.getRequireMfa());
             return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser));
+                    jwtService.createRefreshToken(loginUser), setupRequired);
         } finally {
             TenantContext.clear();
         }
