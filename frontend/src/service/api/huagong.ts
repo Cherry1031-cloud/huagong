@@ -3682,3 +3682,106 @@ export function deleteTenantCompany(id: string) {
 export function deleteTenant(id: string) {
   return request<void>({ url: `/system/tenants/${id}`, method: 'delete' });
 }
+
+export interface Employee {
+  id: string;
+  employeeNo: string;
+  name: string;
+  gender: string | null;
+  phone: string | null;
+  email: string | null;
+  idCard: string | null;
+  companyId: string | null;
+  companyName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  postId: string | null;
+  postName: string | null;
+  userId: string | null;
+  hireDate: string | null;
+  status: string;
+  address: string | null;
+  emergencyContact: string | null;
+  emergencyPhone: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface EmployeePayload {
+  employeeNo: string;
+  name: string;
+  gender?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  idCard?: string | null;
+  companyId?: string | null;
+  deptId?: string | null;
+  postId?: string | null;
+  userId?: string | null;
+  hireDate?: string | null;
+  status?: string;
+  address?: string | null;
+  emergencyContact?: string | null;
+  emergencyPhone?: string | null;
+  remark?: string | null;
+}
+
+export interface EmployeeContract {
+  id: string;
+  employeeId: string;
+  contractNo: string;
+  contractType: string;
+  startDate: string | null;
+  endDate: string | null;
+  status: string;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface EmployeeChange {
+  id: string;
+  employeeId: string;
+  changeType: string;
+  effectiveDate: string | null;
+  fromDeptId: string | null;
+  toDeptId: string | null;
+  fromPostId: string | null;
+  toPostId: string | null;
+  reason: string | null;
+  status: string;
+  createdAt: string;
+}
+
+export function fetchEmployeePage(params: { current: number; size: number; keyword?: string; status?: string }) {
+  return request<PageResult<Employee>>({ url: '/hr/employees', method: 'get', params });
+}
+export function createEmployee(data: EmployeePayload) {
+  return request<string>({ url: '/hr/employees', method: 'post', data });
+}
+export function updateEmployee(id: string, data: EmployeePayload) {
+  return request<void>({ url: `/hr/employees/${id}`, method: 'put', data });
+}
+export function deleteEmployee(id: string) {
+  return request<void>({ url: `/hr/employees/${id}`, method: 'delete' });
+}
+export function fetchEmployeeContracts(id: string) {
+  return request<EmployeeContract[]>({ url: `/hr/employees/${id}/contracts` });
+}
+export function createEmployeeContract(id: string, data: Omit<EmployeeContract, 'id' | 'employeeId' | 'createdAt'>) {
+  return request<string>({ url: `/hr/employees/${id}/contracts`, method: 'post', data });
+}
+export function fetchEmployeeChanges(id: string) {
+  return request<EmployeeChange[]>({ url: `/hr/employees/${id}/changes` });
+}
+export function createEmployeeChange(
+  id: string,
+  data: {
+    changeType: string;
+    effectiveDate?: string | null;
+    toDeptId?: string | null;
+    toPostId?: string | null;
+    reason?: string | null;
+  }
+) {
+  return request<string>({ url: `/hr/employees/${id}/changes`, method: 'post', data });
+}

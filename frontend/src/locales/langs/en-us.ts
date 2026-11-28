@@ -300,6 +300,7 @@ const local: App.I18n.Schema = {
     performance_payroll: 'Payroll',
     performance_attendance: 'Attendance',
     performance_leave: 'Leave ledger',
+    performance_employee: 'Employees',
     mobile: 'Mobile',
     mobile_home: 'Mobile Workbench',
     mobile_approvals: 'Approvals',
