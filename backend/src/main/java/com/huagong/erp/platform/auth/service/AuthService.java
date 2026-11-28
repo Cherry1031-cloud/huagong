@@ -235,7 +235,14 @@ public class AuthService {
                 .map(SysRole::getCode)
                 .toList();
         List<String> buttons = menuMapper.selectPermissionsByUserId(userId);
-        return new UserInfoResponse(String.valueOf(userId), user.getUsername(), roles, buttons);
+        SysTenant tenant = tenantMapper.selectById(user.getTenantId());
+        return new UserInfoResponse(
+                String.valueOf(userId),
+                user.getUsername(),
+                roles,
+                buttons,
+                String.valueOf(user.getTenantId()),
+                tenant == null ? null : tenant.getCode());
     }
 
     public ProfileResponse profile(Long userId) {

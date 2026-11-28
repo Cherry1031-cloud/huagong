@@ -29,7 +29,9 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     userId: '',
     userName: '',
     roles: [],
-    buttons: []
+    buttons: [],
+    tenantId: '',
+    tenantCode: null
   });
 
   /** is super role in static route */

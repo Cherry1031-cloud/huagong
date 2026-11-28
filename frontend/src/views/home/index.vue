@@ -14,6 +14,7 @@ const brandingStore = useBrandingStore();
 
 const brandName = computed(() => brandingStore.name || '厘果 CRM');
 const userName = computed(() => authStore.userInfo.userName || '用户');
+const isPlatformWorkspace = computed(() => authStore.userInfo.tenantId === '1');
 const summary = ref<DashboardSummary | null>(null);
 const insights = ref<DashboardInsights | null>(null);
 
@@ -240,7 +241,7 @@ onMounted(async () => {
     </NGrid>
 
     <NGrid class="mt-16px" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <NGi span="24">
+      <NGi v-if="isPlatformWorkspace" span="24">
         <NCard title="当前进度" :bordered="false" class="card-wrapper">
           <NSteps :current="7">
             <NStep title="M0 平台基座" status="finish" />
