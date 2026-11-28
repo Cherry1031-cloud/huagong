@@ -3785,3 +3785,51 @@ export function createEmployeeChange(
 ) {
   return request<string>({ url: `/hr/employees/${id}/changes`, method: 'post', data });
 }
+
+export interface Lead {
+  id: string;
+  companyId: string | null;
+  companyName: string | null;
+  name: string;
+  contact: string | null;
+  phone: string | null;
+  email: string | null;
+  source: string | null;
+  status: string;
+  ownerId: string | null;
+  ownerName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  nextFollowTime: string | null;
+  convertedCustomerId: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface LeadPayload {
+  name: string;
+  contact?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  source?: string | null;
+  status?: string;
+  companyId?: string | null;
+  nextFollowTime?: string | null;
+  remark?: string | null;
+}
+
+export function fetchLeadPage(params: { current: number; size: number; keyword?: string; status?: string }) {
+  return request<PageResult<Lead>>({ url: '/crm/leads', method: 'get', params });
+}
+export function createLead(data: LeadPayload) {
+  return request<string>({ url: '/crm/leads', method: 'post', data });
+}
+export function updateLead(id: string, data: LeadPayload) {
+  return request<void>({ url: `/crm/leads/${id}`, method: 'put', data });
+}
+export function deleteLead(id: string) {
+  return request<void>({ url: `/crm/leads/${id}`, method: 'delete' });
+}
+export function convertLead(id: string) {
+  return request<string>({ url: `/crm/leads/${id}/convert`, method: 'post' });
+}

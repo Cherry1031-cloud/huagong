@@ -282,6 +282,7 @@ const local: App.I18n.Schema = {
     crm: 'CRM',
     crm_customer: 'Customer List',
     crm_followup: 'Follow-up Records',
+    crm_lead: 'Leads',
     sales: 'Sales',
     sales_contract: 'Contracts',
     sales_return: 'Sales Returns',

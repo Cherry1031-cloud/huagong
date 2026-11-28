@@ -1,0 +1,298 @@
+<script setup lang="ts">
+import { h, onMounted, reactive, ref } from 'vue';
+import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import type { DataTableColumns, SelectOption } from 'naive-ui';
+import { convertLead, createLead, deleteLead, fetchLeadPage, fetchMyCompanies, updateLead } from '@/service/api';
+import type { Company, Lead, LeadPayload } from '@/service/api';
+
+defineOptions({ name: 'CrmLead' });
+
+const message = useMessage();
+const loading = ref(false);
+const rows = ref<Lead[]>([]);
+const total = ref(0);
+const query = reactive({ current: 1, size: 10, keyword: '', status: null as string | null });
+const companies = ref<Company[]>([]);
+const companyOptions = ref<SelectOption[]>([]);
+
+const statusOptions: SelectOption[] = [
+  { label: '新线索', value: 'NEW' },
+  { label: '跟进中', value: 'FOLLOWING' },
+  { label: '已确认', value: 'QUALIFIED' },
+  { label: '已转客户', value: 'CONVERTED' },
+  { label: '无效', value: 'INVALID' }
+];
+function statusText(status: string) {
+  return statusOptions.find(item => item.value === status)?.label || status;
+}
+
+const columns: DataTableColumns<Lead> = [
+  { title: '线索名称', key: 'name', minWidth: 160 },
+  { title: '联系人', key: 'contact', width: 100, render: row => row.contact || '-' },
+  { title: '电话', key: 'phone', width: 120, render: row => row.phone || '-' },
+  { title: '公司', key: 'companyName', width: 120, render: row => row.companyName || '-' },
+  { title: '来源', key: 'source', width: 100, render: row => row.source || '-' },
+  { title: '负责人', key: 'ownerName', width: 100, render: row => row.ownerName || '-' },
+  {
+    title: '下次跟进',
+    key: 'nextFollowTime',
+    width: 150,
+    render: row => (row.nextFollowTime ? row.nextFollowTime.replace('T', ' ').slice(0, 16) : '-')
+  },
+  {
+    title: '状态',
+    key: 'status',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.status === 'CONVERTED' ? 'success' : 'default' },
+        { default: () => statusText(row.status) }
+      )
+  },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 240,
+    fixed: 'right',
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              { default: () => '编辑' }
+            ),
+            row.status !== 'CONVERTED'
+              ? h(
+                  NPopconfirm,
+                  { onPositiveClick: () => convert(row) },
+                  {
+                    trigger: () =>
+                      h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '转客户' }),
+                    default: () => '确认把该线索转为客户？'
+                  }
+                )
+              : null,
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => remove(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                default: () => '确认删除该线索？'
+              }
+            )
+          ]
+        }
+      )
+  }
+];
+
+interface LeadForm {
+  id: string;
+  name: string;
+  contact: string;
+  phone: string;
+  email: string;
+  source: string;
+  status: string;
+  companyId: string | null;
+  nextFollowTime: string | null;
+  remark: string;
+}
+function emptyForm(): LeadForm {
+  return {
+    id: '',
+    name: '',
+    contact: '',
+    phone: '',
+    email: '',
+    source: '',
+    status: 'NEW',
+    companyId: null,
+    nextFollowTime: null,
+    remark: ''
+  };
+}
+const showModal = ref(false);
+const editing = ref(false);
+const saving = ref(false);
+const form = reactive<LeadForm>(emptyForm());
+
+async function load() {
+  loading.value = true;
+  const params: { current: number; size: number; keyword?: string; status?: string } = {
+    current: query.current,
+    size: query.size
+  };
+  if (query.keyword) params.keyword = query.keyword;
+  if (query.status) params.status = query.status;
+  const { data, error } = await fetchLeadPage(params);
+  loading.value = false;
+  if (!error && data) {
+    rows.value = data.records;
+    total.value = data.total;
+  }
+}
+function openCreate() {
+  Object.assign(form, emptyForm());
+  if (companies.value.length === 1) form.companyId = companies.value[0].id;
+  editing.value = false;
+  showModal.value = true;
+}
+function openEdit(row: Lead) {
+  Object.assign(form, {
+    ...row,
+    contact: row.contact || '',
+    phone: row.phone || '',
+    email: row.email || '',
+    source: row.source || '',
+    remark: row.remark || '',
+    nextFollowTime: row.nextFollowTime
+  });
+  editing.value = true;
+  showModal.value = true;
+}
+async function submit() {
+  if (!form.name.trim()) {
+    message.error('线索名称必填');
+    return;
+  }
+  saving.value = true;
+  const payload: LeadPayload = { ...form };
+  const res = editing.value ? await updateLead(form.id, payload) : await createLead(payload);
+  saving.value = false;
+  if (res.error) return;
+  message.success('保存成功');
+  showModal.value = false;
+  await load();
+}
+async function convert(row: Lead) {
+  const res = await convertLead(row.id);
+  if (!res.error) {
+    message.success(`已转为客户，客户ID：${res.data}`);
+    await load();
+  }
+}
+async function remove(row: Lead) {
+  const res = await deleteLead(row.id);
+  if (!res.error) {
+    message.success('已删除');
+    await load();
+  }
+}
+
+onMounted(async () => {
+  const { data } = await fetchMyCompanies();
+  if (data) {
+    companies.value = data;
+    companyOptions.value = data.map(item => ({ label: item.name, value: item.id }));
+  }
+  await load();
+});
+</script>
+
+<template>
+  <div class="p-16px">
+    <NCard :bordered="false" class="card-wrapper">
+      <div class="mb-16px flex flex-wrap items-center gap-12px">
+        <NInput
+          v-model:value="query.keyword"
+          class="w-220px"
+          placeholder="线索 / 联系人 / 电话"
+          clearable
+          @keyup.enter="
+            query.current = 1;
+            load();
+          "
+        />
+        <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <NButton
+          type="primary"
+          @click="
+            query.current = 1;
+            load();
+          "
+        >
+          查询
+        </NButton>
+        <div class="flex-1"></div>
+        <NButton type="primary" @click="openCreate">新增线索</NButton>
+      </div>
+      <NDataTable
+        :columns="columns"
+        :data="rows"
+        :loading="loading"
+        :row-key="row => row.id"
+        :pagination="false"
+        :scroll-x="1150"
+      />
+      <div class="mt-16px flex justify-end">
+        <NPagination
+          :page="query.current"
+          :page-size="query.size"
+          :item-count="total"
+          @update:page="
+            page => {
+              query.current = page;
+              load();
+            }
+          "
+        />
+      </div>
+    </NCard>
+
+    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑线索' : '新增线索'" style="width: 620px">
+      <NForm label-placement="left" label-width="90">
+        <NGrid :cols="2" :x-gap="12">
+          <NGi>
+            <NFormItem label="线索名称" required><NInput v-model:value="form.name" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="联系人"><NInput v-model:value="form.contact" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="电话"><NInput v-model:value="form.phone" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="邮箱"><NInput v-model:value="form.email" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="来源">
+              <NInput v-model:value="form.source" placeholder="电话/展会/网络/转介绍" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" clearable />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="状态"><NSelect v-model:value="form.status" :options="statusOptions" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="下次跟进">
+              <NDatePicker
+                v-model:formatted-value="form.nextFollowTime"
+                type="datetime"
+                value-format="yyyy-MM-dd HH:mm:ss"
+                class="w-full"
+                clearable
+              />
+            </NFormItem>
+          </NGi>
+        </NGrid>
+        <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="showModal = false">取消</NButton>
+          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+  </div>
+</template>

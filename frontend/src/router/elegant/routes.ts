@@ -159,6 +159,15 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'crm_followup',
           i18nKey: 'route.crm_followup'
         }
+      },
+      {
+        name: 'crm_lead',
+        path: '/crm/lead',
+        component: 'view.crm_lead',
+        meta: {
+          title: 'crm_lead',
+          i18nKey: 'route.crm_lead'
+        }
       }
     ]
   },

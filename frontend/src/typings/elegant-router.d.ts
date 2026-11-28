@@ -47,6 +47,7 @@ declare module "@elegant-router/types" {
     "crm": "/crm";
     "crm_customer": "/crm/customer";
     "crm_followup": "/crm/followup";
+    "crm_lead": "/crm/lead";
     "finance": "/finance";
     "finance_accounts": "/finance/accounts";
     "finance_bank": "/finance/bank";
@@ -272,6 +273,7 @@ declare module "@elegant-router/types" {
     | "billing_my"
     | "crm_customer"
     | "crm_followup"
+    | "crm_lead"
     | "finance_accounts"
     | "finance_bank_accounts"
     | "finance_bank_channels"
