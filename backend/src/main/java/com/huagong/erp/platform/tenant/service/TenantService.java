@@ -120,6 +120,24 @@ public class TenantService {
     }
 
     @Transactional
+    public void delete(Long id) {
+        assertPlatform();
+        if (id == null || id == TenantContext.DEFAULT_TENANT_ID) {
+            throw BizException.conflict("平台租户不能删除");
+        }
+        int updated = jdbc.update("""
+                UPDATE sys_tenant
+                SET deleted_at = NOW(3),
+                    status = 0,
+                    code = CONCAT(code, '__deleted_', id)
+                WHERE id = ? AND deleted_at IS NULL
+                """, id);
+        if (updated == 0) {
+            throw BizException.notFound("租户不存在");
+        }
+    }
+
+    @Transactional
     public void resetAdminPassword(Long id, String password) {
         assertPlatform();
         SysTenant tenant = tenantMapper.selectById(id);

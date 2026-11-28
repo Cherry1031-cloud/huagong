@@ -3676,3 +3676,7 @@ export function updateTenantCompany(id: string, data: CompanyPayload) {
 export function deleteTenantCompany(id: string) {
   return request<void>({ url: `/system/companies/${id}`, method: 'delete' });
 }
+
+export function deleteTenant(id: string) {
+  return request<void>({ url: `/system/tenants/${id}`, method: 'delete' });
+}

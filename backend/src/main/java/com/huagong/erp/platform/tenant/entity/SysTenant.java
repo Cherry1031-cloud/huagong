@@ -2,6 +2,7 @@ package com.huagong.erp.platform.tenant.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Getter;
 import lombok.Setter;
@@ -52,4 +53,7 @@ public class SysTenant {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    @TableLogic(value = "null", delval = "now()")
+    private LocalDateTime deletedAt;
 }

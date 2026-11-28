@@ -19,6 +19,7 @@ import com.huagong.erp.platform.tenant.service.TenantService;
 import com.huagong.erp.platform.tenant.service.TenantUpgradeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -65,6 +66,14 @@ public class TenantController {
     @RequiresPermission("system:tenant:query")
     public Result<List<TenantPlanView>> plans() {
         return Result.success(billingService.plans());
+    }
+
+    @DeleteMapping("/{id}")
+    @AuditLog(module = "tenant", action = "delete")
+    @RequiresPermission("system:tenant:update")
+    public Result<Void> delete(@PathVariable Long id) {
+        tenantService.delete(id);
+        return Result.success();
     }
 
     @PostMapping("/{id}/reset-admin-password")

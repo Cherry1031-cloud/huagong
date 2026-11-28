@@ -8,6 +8,7 @@ import {
   createTenantBill,
   createTenantCompany,
   createTenantPaymentOrder,
+  deleteTenant,
   deleteTenantCompany,
   fetchTenantCompanies,
   fetchTenantBills,
@@ -110,7 +111,7 @@ const columns: DataTableColumns<TenantView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 420,
+    width: 500,
     fixed: 'right',
     render: row =>
       h(
@@ -126,6 +127,14 @@ const columns: DataTableColumns<TenantView> = [
             h(NButton, { size: 'small', onClick: () => openBills(row) }, { default: () => '账单' }),
             h(NButton, { size: 'small', onClick: () => openResetPassword(row) }, { default: () => '重置密码' }),
             h(NButton, { size: 'small', onClick: () => openCompanies(row) }, { default: () => '公司' }),
+            h(
+              NPopconfirm,
+              { onPositiveClick: () => removeTenant(row) },
+              {
+                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                default: () => '删除后该租户无法登录，数据保留但列表不再显示。确认删除？'
+              }
+            ),
             h(
               NPopconfirm,
               { onPositiveClick: () => syncOne(row) },
@@ -308,6 +317,13 @@ async function submitResetPassword() {
   if (res.error) return;
   message.success('租户管理员密码已重置');
   resetModal.value = false;
+}
+
+async function removeTenant(row: TenantView) {
+  const res = await deleteTenant(row.id);
+  if (res.error) return;
+  message.success('租户已删除');
+  await load();
 }
 
 const companyModal = ref(false);
