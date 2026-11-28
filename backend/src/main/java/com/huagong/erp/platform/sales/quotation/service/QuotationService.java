@@ -85,7 +85,15 @@ public class QuotationService {
             wrapper.eq(SalQuotation::getOwnerId, query.getOwnerId());
         }
         if (CompanyContext.get() != null) {
+            companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());
+        } else if (!companyService.isSuperUser()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(SalQuotation::getCompanyId, allowed);
+            }
         }
         dataScopeService.apply(wrapper, SalQuotation::getDeptId, SalQuotation::getOwnerId);
         wrapper.orderByDesc(SalQuotation::getCreatedAt).orderByDesc(SalQuotation::getId);
@@ -207,7 +215,15 @@ public class QuotationService {
     private SalQuotation requireVisible(Long id) {
         var wrapper = Wrappers.<SalQuotation>lambdaQuery().eq(SalQuotation::getId, id);
         if (CompanyContext.get() != null) {
+            companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());
+        } else if (!companyService.isSuperUser()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(SalQuotation::getCompanyId, allowed);
+            }
         }
         dataScopeService.apply(wrapper, SalQuotation::getDeptId, SalQuotation::getOwnerId);
         SalQuotation quotation = quotationMapper.selectOne(wrapper);

@@ -130,7 +130,15 @@ public class ContractService {
             wrapper.eq(SalContract::getOwnerId, query.getOwnerId());
         }
         if (CompanyContext.get() != null) {
+            companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalContract::getCompanyId, CompanyContext.get());
+        } else if (!companyService.isSuperUser()) {
+            Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(SalContract::getCompanyId, allowed);
+            }
         }
         dataScopeService.apply(wrapper, SalContract::getDeptId, SalContract::getOwnerId);
         wrapper.orderByDesc(SalContract::getCreatedAt).orderByDesc(SalContract::getId);

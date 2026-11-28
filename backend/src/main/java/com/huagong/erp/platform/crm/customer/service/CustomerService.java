@@ -105,7 +105,15 @@ public class CustomerService {
             }
         }
         if (CompanyContext.get() != null) {
+            companyService.assertAccess(CompanyContext.get());
             wrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
+        } else if (!companyService.isSuperUser()) {
+            Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(CrmCustomer::getCompanyId, allowed);
+            }
         }
         dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         wrapper.orderByDesc(CrmCustomer::getCreatedAt).orderByDesc(CrmCustomer::getId);

@@ -77,7 +77,15 @@ public class OrderService {
             wrapper.eq(PurOrder::getStatus, query.getStatus());
         }
         if (CompanyContext.get() != null) {
+            companyService.assertAccess(CompanyContext.get());
             wrapper.eq(PurOrder::getCompanyId, CompanyContext.get());
+        } else if (!companyService.isSuperUser()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(PurOrder::getCompanyId, allowed);
+            }
         }
         wrapper.orderByDesc(PurOrder::getCreatedAt).orderByDesc(PurOrder::getId);
 

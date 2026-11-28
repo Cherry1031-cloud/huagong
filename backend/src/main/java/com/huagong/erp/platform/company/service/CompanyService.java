@@ -3,6 +3,8 @@ package com.huagong.erp.platform.company.service;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.company.dto.CompanyRequest;
 import com.huagong.erp.platform.company.dto.CompanyView;
@@ -25,12 +27,48 @@ public class CompanyService {
     private final SysCompanyMapper companyMapper;
     private final JdbcTemplate jdbc;
 
-    /** Companies visible in the current tenant workspace. */
+    /** Companies visible to the current user in this tenant. */
     public List<CompanyView> mine() {
-        return companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery()
-                        .orderByAsc(SysCompany::getSort)
-                        .orderByAsc(SysCompany::getId))
-                .stream().map(this::toView).toList();
+        List<SysCompany> all = companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery()
+                .orderByAsc(SysCompany::getSort)
+                .orderByAsc(SysCompany::getId));
+        if (isSuperUser()) {
+            return all.stream().map(this::toView).toList();
+        }
+        java.util.Set<Long> allowed = accessibleCompanyIds();
+        return all.stream().filter(company -> allowed.contains(company.getId()))
+                .map(this::toView).toList();
+    }
+
+    public java.util.Set<Long> accessibleCompanyIds() {
+        LoginUser user = CurrentUser.require();
+        if (user.roles() != null && user.roles().contains("R_SUPER")) {
+            return companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery())
+                    .stream().map(SysCompany::getId).collect(java.util.stream.Collectors.toSet());
+        }
+        List<Long> ids = jdbc.queryForList(
+                "SELECT company_id FROM sys_user_company WHERE tenant_id = ? AND user_id = ?",
+                Long.class, user.tenantId(), user.id());
+        if (!ids.isEmpty()) {
+            return new java.util.HashSet<>(ids);
+        }
+        return companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery())
+                .stream().map(SysCompany::getId).collect(java.util.stream.Collectors.toSet());
+    }
+
+    public void assertAccess(Long companyId) {
+        if (companyId == null || isSuperUser()) {
+            return;
+        }
+        if (!accessibleCompanyIds().contains(companyId)) {
+            throw new BizException(com.huagong.erp.common.exception.ErrorCode.FORBIDDEN,
+                    "没有该公司的权限");
+        }
+    }
+
+    public boolean isSuperUser() {
+        LoginUser user = CurrentUser.get();
+        return user != null && user.roles() != null && user.roles().contains("R_SUPER");
     }
 
     /** Platform management list for one tenant. */
@@ -131,6 +169,7 @@ public class CompanyService {
     public Long resolveForCreate() {
         Long selected = CompanyContext.get();
         if (selected != null && companyMapper.selectById(selected) != null) {
+            assertAccess(selected);
             return selected;
         }
         Long defaultId = defaultId();
@@ -141,17 +180,19 @@ public class CompanyService {
     }
 
     public Long defaultId() {
+        java.util.Set<Long> allowed = isSuperUser() ? null : accessibleCompanyIds();
         SysCompany company = companyMapper.selectOne(Wrappers.<SysCompany>lambdaQuery()
                 .eq(SysCompany::getIsDefault, 1)
                 .last("limit 1"));
-        if (company != null) {
+        if (company != null && (allowed == null || allowed.contains(company.getId()))) {
             return company.getId();
         }
         return companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery()
                         .orderByAsc(SysCompany::getSort)
-                        .orderByAsc(SysCompany::getId)
-                        .last("limit 1"))
-                .stream().findFirst().map(SysCompany::getId).orElse(null);
+                        .orderByAsc(SysCompany::getId))
+                .stream()
+                .filter(item -> allowed == null || allowed.contains(item.getId()))
+                .findFirst().map(SysCompany::getId).orElse(null);
     }
 
     private Map<String, Object> requireRow(Long id) {

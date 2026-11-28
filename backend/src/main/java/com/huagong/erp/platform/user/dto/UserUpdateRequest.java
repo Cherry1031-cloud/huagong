@@ -13,6 +13,7 @@ public record UserUpdateRequest(
         Long deptId,
         Long postId,
         Integer status,
-        List<Long> roleIds
+        List<Long> roleIds,
+        List<Long> companyIds
 ) {
 }

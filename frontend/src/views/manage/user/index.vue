@@ -7,6 +7,7 @@ import {
   deleteUser,
   fetchAllRoles,
   fetchDeptTree,
+  fetchMyCompanies,
   fetchPosts,
   fetchUserPage,
   resetUserMfa,
@@ -14,7 +15,7 @@ import {
   updateUser,
   updateUserStatus
 } from '@/service/api';
-import type { DeptNode, Post, Role, UserPayload, UserView } from '@/service/api';
+import type { Company, DeptNode, Post, Role, UserPayload, UserView } from '@/service/api';
 
 defineOptions({
   name: 'SystemUser'
@@ -35,6 +36,7 @@ const query = reactive({
 const depts = ref<DeptNode[]>([]);
 const posts = ref<Post[]>([]);
 const roles = ref<Role[]>([]);
+const companies = ref<Company[]>([]);
 
 const statusOptions: SelectOption[] = [
   { label: '正常', value: 1 },
@@ -53,6 +55,9 @@ const deptOptions = computed<TreeSelectOption[]>(() => toDeptOptions(depts.value
 const postOptions = computed<SelectOption[]>(() => posts.value.map(item => ({ label: item.name, value: item.id })));
 const roleOptions = computed<SelectOption[]>(() =>
   roles.value.map(item => ({ label: `${item.name} (${item.code})`, value: item.id }))
+);
+const companyOptions = computed<SelectOption[]>(() =>
+  companies.value.map(item => ({ label: item.name, value: item.id }))
 );
 
 const columns: DataTableColumns<UserView> = [
@@ -155,6 +160,7 @@ interface UserForm {
   postId: string | null;
   status: number;
   roleIds: string[];
+  companyIds: string[];
 }
 
 function emptyForm(): UserForm {
@@ -169,7 +175,8 @@ function emptyForm(): UserForm {
     deptId: null,
     postId: null,
     status: 1,
-    roleIds: []
+    roleIds: [],
+    companyIds: []
   };
 }
 
@@ -196,7 +203,8 @@ function openEdit(row: UserView) {
     deptId: row.deptId,
     postId: row.postId,
     status: row.status,
-    roleIds: row.roles.map(role => role.id)
+    roleIds: row.roles.map(role => role.id),
+    companyIds: row.companyIds || []
   });
   editing.value = true;
   showModal.value = true;
@@ -259,7 +267,8 @@ async function submit() {
     deptId: form.deptId,
     postId: form.postId,
     status: form.status,
-    roleIds: form.roleIds
+    roleIds: form.roleIds,
+    companyIds: form.companyIds
   };
   const res = editing.value
     ? await updateUser(form.id, payload)
@@ -324,7 +333,12 @@ async function toggleStatus(row: UserView) {
 }
 
 onMounted(async () => {
-  const [deptRes, postRes, roleRes] = await Promise.all([fetchDeptTree(), fetchPosts(), fetchAllRoles()]);
+  const [deptRes, postRes, roleRes, companyRes] = await Promise.all([
+    fetchDeptTree(),
+    fetchPosts(),
+    fetchAllRoles(),
+    fetchMyCompanies()
+  ]);
   if (!deptRes.error && deptRes.data) {
     depts.value = deptRes.data;
   }
@@ -333,6 +347,9 @@ onMounted(async () => {
   }
   if (!roleRes.error && roleRes.data) {
     roles.value = roleRes.data;
+  }
+  if (!companyRes.error && companyRes.data) {
+    companies.value = companyRes.data;
   }
   await load();
 });
@@ -403,6 +420,15 @@ onMounted(async () => {
         </NFormItem>
         <NFormItem label="角色">
           <NSelect v-model:value="form.roleIds" :options="roleOptions" multiple clearable placeholder="选择角色" />
+        </NFormItem>
+        <NFormItem label="可见公司">
+          <NSelect
+            v-model:value="form.companyIds"
+            :options="companyOptions"
+            multiple
+            clearable
+            placeholder="不选则可见全部公司"
+          />
         </NFormItem>
         <NFormItem label="状态">
           <NSelect v-model:value="form.status" :options="statusOptions" />

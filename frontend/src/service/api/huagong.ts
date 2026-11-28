@@ -27,6 +27,7 @@ export interface UserView {
   postName: string | null;
   status: number;
   roles: RoleRef[];
+  companyIds: string[];
   createdAt: string;
 }
 
@@ -49,6 +50,7 @@ export interface UserPayload {
   postId?: string | null;
   status?: number;
   roleIds?: string[];
+  companyIds?: string[];
 }
 
 export interface DeptNode {

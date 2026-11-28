@@ -200,6 +200,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     // 1. stored in the localStorage, the later requests need it in headers
     localStg.set('token', loginToken.token);
     localStg.set('refreshToken', loginToken.refreshToken);
+    localStg.set('companyId', 'ALL');
 
     // 2. get user info
     const pass = await getUserInfo();

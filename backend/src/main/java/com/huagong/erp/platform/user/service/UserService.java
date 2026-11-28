@@ -27,6 +27,7 @@ import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import com.huagong.erp.platform.user.mapper.SysUserRoleMapper;
 import com.huagong.erp.platform.user.mapper.UserRoleRow;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,7 @@ public class UserService {
     private final SysPostMapper postMapper;
     private final DeptScopeService deptScopeService;
     private final PasswordEncoder passwordEncoder;
+    private final JdbcTemplate jdbc;
 
     public PageResult<UserView> page(UserQuery query) {
         var wrapper = Wrappers.<SysUser>lambdaQuery();
@@ -109,6 +111,7 @@ public class UserService {
         userMapper.insert(user);
 
         assignRoles(user.getId(), request.roleIds());
+        assignCompanies(user.getId(), request.companyIds());
         return user.getId();
     }
 
@@ -128,6 +131,9 @@ public class UserService {
 
         if (request.roleIds() != null) {
             assignRoles(id, request.roleIds());
+        }
+        if (request.companyIds() != null) {
+            assignCompanies(id, request.companyIds());
         }
     }
 
@@ -195,6 +201,24 @@ public class UserService {
         }
     }
 
+    private void assignCompanies(Long userId, List<Long> companyIds) {
+        Long tenantId = TenantContext.getOrDefault();
+        List<Long> all = jdbc.queryForList(
+                "SELECT id FROM sys_company WHERE tenant_id = ? AND deleted_at IS NULL",
+                Long.class, tenantId);
+        List<Long> target = companyIds == null || companyIds.isEmpty()
+                ? all
+                : companyIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (!all.containsAll(target)) {
+            throw BizException.badRequest("存在无效的公司");
+        }
+        jdbc.update("DELETE FROM sys_user_company WHERE user_id = ?", userId);
+        for (Long companyId : target) {
+            jdbc.update("INSERT INTO sys_user_company (tenant_id, user_id, company_id) VALUES (?,?,?)",
+                    tenantId, userId, companyId);
+        }
+    }
+
     private List<UserView> toViews(List<SysUser> users) {
         if (users.isEmpty()) {
             return List.of();
@@ -220,6 +244,16 @@ public class UserService {
                 : postMapper.selectBatchIds(postIds).stream()
                         .collect(Collectors.toMap(SysPost::getId, post -> post));
 
+        String placeholders = userIds.stream().map(id -> "?").collect(Collectors.joining(","));
+        Map<Long, List<Long>> companyIdsByUser = jdbc.queryForList(
+                        "SELECT user_id, company_id FROM sys_user_company WHERE user_id IN (" + placeholders + ")",
+                        userIds.toArray())
+                .stream()
+                .collect(Collectors.groupingBy(
+                        row -> ((Number) row.get("user_id")).longValue(),
+                        Collectors.mapping(row -> ((Number) row.get("company_id")).longValue(),
+                                Collectors.toList())));
+
         return users.stream().map(user -> new UserView(
                 user.getId(),
                 user.getUsername(),
@@ -238,6 +272,7 @@ public class UserService {
                         .sorted((a, b) -> a.getId().compareTo(b.getId()))
                         .map(role -> new UserView.RoleRef(role.getId(), role.getCode(), role.getName()))
                         .toList(),
+                companyIdsByUser.getOrDefault(user.getId(), List.of()),
                 user.getCreatedAt())).toList();
     }
 
