@@ -58,6 +58,8 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun userInfo(): UserInfo = decode(execute("GET", "auth/getUserInfo"))
 
+    suspend fun companies(): List<Company> = decode(execute("GET", "system/companies/my"))
+
     suspend fun profile(): Profile = decode(execute("GET", "auth/profile"))
 
     suspend fun dashboard(): DashboardSummary = decode(execute("GET", "dashboard/summary"))
@@ -204,6 +206,9 @@ class ApiClient(private val session: SessionStore) {
         val builder = Request.Builder().url(url)
         if (auth && session.token.isNotBlank()) {
             builder.header("Authorization", "Bearer ${session.token}")
+        }
+        if (auth && session.companyId.isNotBlank() && session.companyId != "ALL") {
+            builder.header("X-Company-Id", session.companyId)
         }
 
         val requestBody = body?.toRequestBody(mediaType)

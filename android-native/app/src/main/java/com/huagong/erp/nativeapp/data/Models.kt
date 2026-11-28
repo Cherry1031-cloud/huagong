@@ -45,6 +45,17 @@ data class MfaBody(
 data class RefreshBody(val refreshToken: String)
 
 @Serializable
+data class Company(
+    val id: String,
+    val tenantId: String? = null,
+    val code: String? = null,
+    val name: String? = null,
+    val sort: Int? = null,
+    val status: Int? = null,
+    val isDefault: Boolean = false
+)
+
+@Serializable
 data class UserInfo(
     val userId: String? = null,
     val userName: String? = null,

@@ -1,6 +1,7 @@
 package com.huagong.erp.nativeapp.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +19,6 @@ fun AppRoot() {
             onSaved = { editingServer = false }
         )
         !session.isLoggedIn -> LoginScreen(onChangeServer = { editingServer = true })
-        else -> MainScreen()
+        else -> key(session.companyId) { MainScreen() }
     }
 }

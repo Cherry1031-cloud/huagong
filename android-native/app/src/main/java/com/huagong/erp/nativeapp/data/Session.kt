@@ -24,6 +24,8 @@ class SessionStore(context: Context) {
         private set
     var permissions by mutableStateOf<Set<String>?>(null)
         private set
+    var companyId by mutableStateOf(prefs.getString(KEY_COMPANY, "ALL").orEmpty().ifBlank { "ALL" })
+        private set
 
     val isLoggedIn: Boolean get() = token.isNotBlank()
 
@@ -46,6 +48,11 @@ class SessionStore(context: Context) {
         }
         serverUrl = base
         prefs.edit().putString(KEY_SERVER, base).apply()
+    }
+
+    fun saveCompany(value: String) {
+        companyId = value.ifBlank { "ALL" }
+        prefs.edit().putString(KEY_COMPANY, companyId).apply()
     }
 
     fun saveTenantCode(value: String) {
@@ -95,5 +102,6 @@ class SessionStore(context: Context) {
         const val KEY_REFRESH = "refresh_token"
         const val KEY_USER_NAME = "user_name"
         const val KEY_TENANT_CODE = "tenant_code"
+        const val KEY_COMPANY = "company_id"
     }
 }

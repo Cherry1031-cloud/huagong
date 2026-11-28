@@ -12,6 +12,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,15 +21,18 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.huagong.erp.nativeapp.AppGraph
+import com.huagong.erp.nativeapp.data.Company
 
 private data class Tab(
     val route: String,
@@ -65,11 +70,24 @@ fun MainScreen() {
     val session = AppGraph.session
     val api = AppGraph.api
     var route by rememberSaveable { mutableStateOf("home") }
+    var companies by remember { mutableStateOf<List<Company>>(emptyList()) }
+    var companyMenu by remember { mutableStateOf(false) }
     val visibleTabs = tabs.filter { session.can(it.permission) }
     val isTab = visibleTabs.any { it.route == route }
+    val currentCompanyName = if (session.companyId == "ALL") {
+        "全部公司"
+    } else {
+        companies.firstOrNull { it.id == session.companyId }?.name ?: "全部公司"
+    }
 
     LaunchedEffect(Unit) {
         runCatching { session.saveUserInfo(api.userInfo()) }
+        runCatching { api.companies() }.onSuccess { list ->
+            companies = list
+            if (session.companyId != "ALL" && list.none { it.id == session.companyId }) {
+                session.saveCompany("ALL")
+            }
+        }
     }
 
     BackHandler(enabled = !isTab) { route = "home" }
@@ -82,6 +100,36 @@ fun MainScreen() {
                     if (!isTab) {
                         IconButton(onClick = { route = "home" }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        }
+                    }
+                },
+                actions = {
+                    if (companies.size > 1) {
+                        Box {
+                            TextButton(onClick = { companyMenu = true }) {
+                                Text(currentCompanyName)
+                            }
+                            DropdownMenu(
+                                expanded = companyMenu,
+                                onDismissRequest = { companyMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("全部公司") },
+                                    onClick = {
+                                        companyMenu = false
+                                        session.saveCompany("ALL")
+                                    }
+                                )
+                                companies.forEach { company ->
+                                    DropdownMenuItem(
+                                        text = { Text(company.name ?: company.code ?: "公司") },
+                                        onClick = {
+                                            companyMenu = false
+                                            session.saveCompany(company.id)
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
