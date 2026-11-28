@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { localStg } from '@/utils/storage';
+import { fetchMyCompanies } from '@/service/api';
+import type { Company } from '@/service/api';
 import { useBrandingStore } from '@/store/modules/branding';
 import { useAuth } from '@/hooks/business/auth';
 
@@ -25,6 +28,29 @@ const visibleTabs = computed(() => tabs.filter(tab => !tab.auth || hasAuth(tab.a
 
 const activePath = computed(() => route.path);
 
+const companies = ref<Company[]>([]);
+const companyId = ref(localStg.get('companyId') || '');
+const companyOptions = computed(() => companies.value.map(item => ({ label: item.name, value: item.id })));
+
+async function loadCompanies() {
+  const { data, error } = await fetchMyCompanies();
+  if (error || !data?.length) return;
+  companies.value = data;
+  if (!data.some(item => item.id === companyId.value)) {
+    const preferred = data.find(item => item.isDefault) || data[0];
+    companyId.value = preferred.id;
+    localStg.set('companyId', preferred.id);
+    window.location.reload();
+  }
+}
+
+function changeCompany(value: string) {
+  localStg.set('companyId', value);
+  window.location.reload();
+}
+
+onMounted(loadCompanies);
+
 function go(path: string) {
   if (path !== route.path) router.push(path);
 }
@@ -41,7 +67,17 @@ function toDesktop() {
         <div class="text-17px font-600">{{ title }}</div>
         <div class="text-11px text-gray-400">{{ branding.name || '厘果 CRM' }} · 移动端</div>
       </div>
-      <NButton text type="primary" size="small" @click="toDesktop">桌面版</NButton>
+      <div class="flex items-center gap-6px">
+        <NSelect
+          v-if="companies.length > 1"
+          :value="companyId"
+          :options="companyOptions"
+          size="small"
+          class="w-110px"
+          @update:value="changeCompany"
+        />
+        <NButton text type="primary" size="small" @click="toDesktop">桌面版</NButton>
+      </div>
     </header>
 
     <main class="px-12px py-12px">

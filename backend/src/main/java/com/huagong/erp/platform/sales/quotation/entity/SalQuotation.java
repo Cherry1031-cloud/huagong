@@ -28,6 +28,8 @@ public class SalQuotation extends BaseEntity {
 
     private Long deptId;
 
+    private Long companyId;
+
     private String currency;
 
     private BigDecimal taxRate;

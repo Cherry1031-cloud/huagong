@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.crm.customer.dto.ContactRequest;
@@ -45,6 +47,7 @@ public class CustomerService {
     private final DeptScopeService deptScopeService;
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
+    private final CompanyService companyService;
 
     public PageResult<CustomerView> page(CustomerQuery query) {
         Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), buildQuery(query));
@@ -101,6 +104,9 @@ public class CustomerService {
                 wrapper.in(CrmCustomer::getDeptId, deptIds);
             }
         }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         wrapper.orderByDesc(CrmCustomer::getCreatedAt).orderByDesc(CrmCustomer::getId);
         return wrapper;
@@ -146,6 +152,7 @@ public class CustomerService {
         apply(customer, request);
         customer.setOwnerId(owner.id());
         customer.setDeptId(owner.deptId());
+        customer.setCompanyId(companyService.resolveForCreate());
         customerMapper.insert(customer);
         return customer.getId();
     }

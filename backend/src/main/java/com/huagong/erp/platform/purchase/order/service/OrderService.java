@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.finance.payable.service.PayableService;
@@ -60,6 +62,7 @@ public class OrderService {
     private final StockInService stockInService;
     private final PayableService payableService;
     private final ApprovalService approvalService;
+    private final CompanyService companyService;
 
     public PageResult<OrderView> page(OrderQuery query) {
         var wrapper = Wrappers.<PurOrder>lambdaQuery();
@@ -72,6 +75,9 @@ public class OrderService {
         }
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(PurOrder::getStatus, query.getStatus());
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(PurOrder::getCompanyId, CompanyContext.get());
         }
         wrapper.orderByDesc(PurOrder::getCreatedAt).orderByDesc(PurOrder::getId);
 
@@ -91,6 +97,7 @@ public class OrderService {
         PurOrder order = new PurOrder();
         order.setCode(numberRuleService.next("PURCHASE_ORDER"));
         order.setSupplierId(request.supplierId());
+        order.setCompanyId(companyService.resolveForCreate());
         order.setOrderDate(request.orderDate() == null ? LocalDate.now() : request.orderDate());
         order.setExpectedDate(request.expectedDate());
         order.setStatus(DRAFT);

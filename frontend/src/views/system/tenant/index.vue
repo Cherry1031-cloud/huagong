@@ -6,7 +6,10 @@ import dayjs from 'dayjs';
 import {
   createTenant,
   createTenantBill,
+  createTenantCompany,
   createTenantPaymentOrder,
+  deleteTenantCompany,
+  fetchTenantCompanies,
   fetchTenantBills,
   fetchTenantDunning,
   fetchTenantPage,
@@ -14,6 +17,7 @@ import {
   payTenantBill,
   resetTenantAdminPassword,
   retryTenantDunning,
+  updateTenantCompany,
   syncAllTenants,
   syncAllTenantsFull,
   syncTenant,
@@ -22,6 +26,7 @@ import {
   voidTenantBill
 } from '@/service/api';
 import type {
+  Company,
   DunningMessage,
   TenantBill,
   TenantPayload,
@@ -120,6 +125,7 @@ const columns: DataTableColumns<TenantView> = [
             ),
             h(NButton, { size: 'small', onClick: () => openBills(row) }, { default: () => '账单' }),
             h(NButton, { size: 'small', onClick: () => openResetPassword(row) }, { default: () => '重置密码' }),
+            h(NButton, { size: 'small', onClick: () => openCompanies(row) }, { default: () => '公司' }),
             h(
               NPopconfirm,
               { onPositiveClick: () => syncOne(row) },
@@ -302,6 +308,73 @@ async function submitResetPassword() {
   if (res.error) return;
   message.success('租户管理员密码已重置');
   resetModal.value = false;
+}
+
+const companyModal = ref(false);
+const companyTenant = ref<TenantView | null>(null);
+const companyRows = ref<Company[]>([]);
+const companyLoading = ref(false);
+const companySaving = ref(false);
+const companyForm = reactive({ id: '', code: '', name: '', sort: 0, status: 1 });
+
+function resetCompanyForm() {
+  companyForm.id = '';
+  companyForm.code = '';
+  companyForm.name = '';
+  companyForm.sort = 0;
+  companyForm.status = 1;
+}
+
+async function loadCompanies() {
+  if (!companyTenant.value) return;
+  companyLoading.value = true;
+  const res = await fetchTenantCompanies(companyTenant.value.id);
+  companyLoading.value = false;
+  if (!res.error && res.data) companyRows.value = res.data;
+}
+
+function openCompanies(row: TenantView) {
+  companyTenant.value = row;
+  resetCompanyForm();
+  companyModal.value = true;
+  loadCompanies();
+}
+
+function editCompany(row: Company) {
+  companyForm.id = row.id;
+  companyForm.code = row.code;
+  companyForm.name = row.name;
+  companyForm.sort = row.sort;
+  companyForm.status = row.status;
+}
+
+async function saveCompany() {
+  if (!companyTenant.value || !companyForm.code.trim() || !companyForm.name.trim()) {
+    message.error('请填写公司编码和名称');
+    return;
+  }
+  companySaving.value = true;
+  const payload = {
+    tenantId: companyTenant.value.id,
+    code: companyForm.code.trim(),
+    name: companyForm.name.trim(),
+    sort: companyForm.sort,
+    status: companyForm.status
+  };
+  const res = companyForm.id ? await updateTenantCompany(companyForm.id, payload) : await createTenantCompany(payload);
+  companySaving.value = false;
+  if (res.error) return;
+  message.success(companyForm.id ? '公司已更新' : '公司已新增');
+  resetCompanyForm();
+  await loadCompanies();
+}
+
+async function removeCompany(row: Company) {
+  const res = await deleteTenantCompany(row.id);
+  if (res.error) return;
+  message.success('公司已删除');
+  if (companyForm.id === row.id) resetCompanyForm();
+  await loadCompanies();
 }
 
 const syncing = ref(false);
@@ -859,6 +932,80 @@ onMounted(load);
       <div class="flex justify-end">
         <NButton type="primary" :loading="billSaving" @click="generateBill">生成账单</NButton>
       </div>
+    </NModal>
+
+    <NModal
+      v-model:show="companyModal"
+      preset="card"
+      :title="`公司管理 - ${companyTenant?.name || ''}`"
+      class="w-620px max-w-94vw"
+    >
+      <div class="mb-12px flex items-center justify-between">
+        <span class="text-13px text-#888">客户内部的多个公司，用于区分客户、合同、报价和采购订单。</span>
+        <NButton size="small" type="primary" @click="resetCompanyForm">新增公司</NButton>
+      </div>
+      <NSpin :show="companyLoading">
+        <div v-if="!companyRows.length" class="py-20px text-center text-13px text-#999">暂无公司</div>
+        <div
+          v-for="item in companyRows"
+          :key="item.id"
+          class="mb-8px flex items-center gap-12px border-b border-#f0f0f0 pb-8px"
+        >
+          <div class="flex-1">
+            <span class="font-500">{{ item.name }}</span>
+            <span class="ml-8px text-12px text-#888">{{ item.code }}</span>
+            <NTag v-if="item.isDefault" class="ml-8px" size="small" type="success">默认</NTag>
+            <NTag v-if="item.status !== 1" class="ml-8px" size="small">停用</NTag>
+          </div>
+          <NButton text type="primary" size="small" @click="editCompany(item)">编辑</NButton>
+          <NPopconfirm v-if="!item.isDefault" @positive-click="removeCompany(item)">
+            <template #trigger>
+              <NButton text type="error" size="small">删除</NButton>
+            </template>
+            确认删除该公司？
+          </NPopconfirm>
+        </div>
+      </NSpin>
+
+      <NDivider />
+      <NForm label-placement="left" label-width="80">
+        <NGrid :cols="2" :x-gap="12">
+          <NGi>
+            <NFormItem label="公司编码" required>
+              <NInput v-model:value="companyForm.code" placeholder="小写字母/数字" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="公司名称" required>
+              <NInput v-model:value="companyForm.name" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="排序">
+              <NInputNumber v-model:value="companyForm.sort" :min="0" class="w-full" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="状态">
+              <NSelect
+                v-model:value="companyForm.status"
+                :options="[
+                  { label: '正常', value: 1 },
+                  { label: '停用', value: 0 }
+                ]"
+              />
+            </NFormItem>
+          </NGi>
+        </NGrid>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="companyModal = false">关闭</NButton>
+          <NButton type="primary" :loading="companySaving" @click="saveCompany">
+            {{ companyForm.id ? '保存公司' : '新增公司' }}
+          </NButton>
+        </div>
+      </template>
     </NModal>
 
     <NModal

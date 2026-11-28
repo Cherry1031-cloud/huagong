@@ -7,6 +7,8 @@ import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
@@ -65,6 +67,7 @@ public class QuotationService {
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final ContractService contractService;
+    private final CompanyService companyService;
 
     public PageResult<QuotationView> page(QuotationQuery query) {
         var wrapper = Wrappers.<SalQuotation>lambdaQuery();
@@ -80,6 +83,9 @@ public class QuotationService {
         }
         if (query.getOwnerId() != null) {
             wrapper.eq(SalQuotation::getOwnerId, query.getOwnerId());
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());
         }
         dataScopeService.apply(wrapper, SalQuotation::getDeptId, SalQuotation::getOwnerId);
         wrapper.orderByDesc(SalQuotation::getCreatedAt).orderByDesc(SalQuotation::getId);
@@ -102,6 +108,7 @@ public class QuotationService {
         quotation.setStatus(DRAFT);
         quotation.setOwnerId(owner.id());
         quotation.setDeptId(owner.deptId());
+        quotation.setCompanyId(companyService.resolveForCreate());
         apply(quotation, request, calculated);
         quotationMapper.insert(quotation);
         saveItems(quotation.getId(), calculated.items());
@@ -199,6 +206,9 @@ public class QuotationService {
 
     private SalQuotation requireVisible(Long id) {
         var wrapper = Wrappers.<SalQuotation>lambdaQuery().eq(SalQuotation::getId, id);
+        if (CompanyContext.get() != null) {
+            wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(wrapper, SalQuotation::getDeptId, SalQuotation::getOwnerId);
         SalQuotation quotation = quotationMapper.selectOne(wrapper);
         if (quotation == null) {

@@ -33,6 +33,8 @@ public class SalContract extends BaseEntity {
 
     private Long deptId;
 
+    private Long companyId;
+
     private String currency;
 
     private BigDecimal exchangeRate;

@@ -12,6 +12,8 @@ import com.huagong.erp.platform.performance.commission.service.CommissionService
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
@@ -73,6 +75,7 @@ public class ContractService {
     private final ApprovalService approvalService;
     private final CreditService creditService;
     private final CurrencyService currencyService;
+    private final CompanyService companyService;
 
     public PageResult<ContractView> page(ContractQuery query) {
         Page<SalContract> page = contractMapper.selectPage(query.toPage(), buildQuery(query));
@@ -126,6 +129,9 @@ public class ContractService {
         if (query.getOwnerId() != null) {
             wrapper.eq(SalContract::getOwnerId, query.getOwnerId());
         }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(SalContract::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(wrapper, SalContract::getDeptId, SalContract::getOwnerId);
         wrapper.orderByDesc(SalContract::getCreatedAt).orderByDesc(SalContract::getId);
         return wrapper;
@@ -146,6 +152,7 @@ public class ContractService {
         contract.setStatus(DRAFT);
         contract.setOwnerId(owner.id());
         contract.setDeptId(owner.deptId());
+        contract.setCompanyId(companyService.resolveForCreate());
         apply(contract, request, calculated);
         contractMapper.insert(contract);
         saveItems(contract.getId(), calculated.items());

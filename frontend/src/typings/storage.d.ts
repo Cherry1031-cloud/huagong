@@ -39,5 +39,7 @@ declare namespace StorageType {
     };
     /** The last login user id */
     lastLoginUserId: string;
+    /** The selected company in the current tenant */
+    companyId: string;
   }
 }

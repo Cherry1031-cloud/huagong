@@ -3638,3 +3638,41 @@ export function deleteDelivery(id: string) {
 export function confirmDelivery(id: string) {
   return request<void>({ url: `/sales/deliveries/${id}/confirm`, method: 'post' });
 }
+
+export interface Company {
+  id: string;
+  tenantId: string;
+  code: string;
+  name: string;
+  sort: number;
+  status: number;
+  isDefault: boolean;
+}
+
+export interface CompanyPayload {
+  tenantId?: string;
+  code: string;
+  name: string;
+  sort?: number;
+  status?: number;
+}
+
+export function fetchMyCompanies() {
+  return request<Company[]>({ url: '/system/companies/my' });
+}
+
+export function fetchTenantCompanies(tenantId: string) {
+  return request<Company[]>({ url: '/system/companies', params: { tenantId } });
+}
+
+export function createTenantCompany(data: CompanyPayload) {
+  return request<string>({ url: '/system/companies', method: 'post', data });
+}
+
+export function updateTenantCompany(id: string, data: CompanyPayload) {
+  return request<void>({ url: `/system/companies/${id}`, method: 'put', data });
+}
+
+export function deleteTenantCompany(id: string) {
+  return request<void>({ url: `/system/companies/${id}`, method: 'delete' });
+}

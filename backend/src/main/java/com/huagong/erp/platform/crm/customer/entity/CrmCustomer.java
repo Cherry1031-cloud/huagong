@@ -34,6 +34,8 @@ public class CrmCustomer extends BaseEntity {
 
     private Long deptId;
 
+    private Long companyId;
+
     private String phone;
 
     private String email;

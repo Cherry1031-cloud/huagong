@@ -44,6 +44,10 @@ export const request = createFlatRequest(
     async onRequest(config) {
       const Authorization = getAuthorization();
       Object.assign(config.headers, { Authorization });
+      const companyId = localStg.get('companyId');
+      if (companyId) {
+        config.headers['X-Company-Id'] = companyId;
+      }
       if (!config.headers['Idempotency-Key']) {
         const key = buildIdempotencyKey(config);
         if (key) config.headers['Idempotency-Key'] = key;

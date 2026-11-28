@@ -24,6 +24,7 @@ public class TenantProvisionService {
     private final PasswordEncoder passwordEncoder;
 
     public void provision(Long tenantId, String adminUsername, String adminPassword) {
+        createDefaultCompany(tenantId);
         Map<Long, Long> deptMap = cloneDepts(tenantId);
         Map<Long, Long> postMap = clonePosts(tenantId);
         Map<Long, Long> menuMap = cloneMenus(tenantId);
@@ -36,6 +37,14 @@ public class TenantProvisionService {
         cloneCommissionRules(tenantId);
         cloneNumberRules(tenantId);
         createAdmin(tenantId, adminUsername, adminPassword, deptMap, postMap, roleMap);
+    }
+
+    private void createDefaultCompany(Long tenantId) {
+        String name = jdbc.queryForObject(
+                "SELECT name FROM sys_tenant WHERE id = ?", String.class, tenantId);
+        jdbc.update("INSERT INTO sys_company (id, tenant_id, code, name, sort, status, is_default, "
+                        + "created_at, updated_at, version) VALUES (?,?,?,?,?,?,?,NOW(3),NOW(3),0)",
+                IdWorker.getId(), tenantId, "default", name, 0, 1, 1);
     }
 
     private Map<Long, Long> cloneDepts(Long tenantId) {

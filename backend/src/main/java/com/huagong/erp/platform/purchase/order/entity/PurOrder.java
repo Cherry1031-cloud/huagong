@@ -17,6 +17,8 @@ public class PurOrder extends BaseEntity {
 
     private Long supplierId;
 
+    private Long companyId;
+
     private LocalDate orderDate;
 
     private LocalDate expectedDate;

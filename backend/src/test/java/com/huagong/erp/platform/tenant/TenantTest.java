@@ -173,6 +173,47 @@ class TenantTest {
     }
 
     @Test
+    void companyScopesCustomersPerCompany() throws Exception {
+        String code = "c" + suffix();
+        String tenantId = postForId("/api/v1/system/tenants", Map.of(
+                "code", code,
+                "name", "多公司租户_" + suffix(),
+                "adminUsername", "admin",
+                "adminPassword", "Tenant@123",
+                "status", 1));
+        String companyId = postForId("/api/v1/system/companies", Map.of(
+                "tenantId", tenantId,
+                "code", "gz",
+                "name", "广州公司"));
+        String otherCompanyId = postForId("/api/v1/system/companies", Map.of(
+                "tenantId", tenantId,
+                "code", "sh",
+                "name", "上海公司"));
+
+        String tenantToken = login(code, "admin", "Tenant@123");
+        String customerName = "广州客户_" + suffix();
+        mvc.perform(post("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + tenantToken)
+                        .header("X-Company-Id", companyId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", customerName, "status", 1))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(get("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + tenantToken)
+                        .header("X-Company-Id", companyId)
+                        .param("keyword", customerName))
+                .andExpect(jsonPath("$.data.total").value(1));
+
+        mvc.perform(get("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + tenantToken)
+                        .header("X-Company-Id", otherCompanyId)
+                        .param("keyword", customerName))
+                .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
     void platformCanResetTenantAdminPassword() throws Exception {
         String code = "r" + suffix();
         String tenantId = postForId("/api/v1/system/tenants", Map.of(

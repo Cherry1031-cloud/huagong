@@ -2,6 +2,7 @@ package com.huagong.erp.platform.dashboard.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.platform.auth.security.DataScopeService;
+import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.dashboard.dto.AgingBucket;
@@ -57,6 +58,9 @@ public class DashboardService {
 
     public DashboardSummary summary() {
         var customerWrapper = Wrappers.<CrmCustomer>lambdaQuery();
+        if (CompanyContext.get() != null) {
+            customerWrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(customerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         List<CrmCustomer> visibleCustomers = customerMapper.selectList(customerWrapper);
         long customerCount = visibleCustomers.size();
@@ -66,10 +70,16 @@ public class DashboardService {
         LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         var newCustomerWrapper = Wrappers.<CrmCustomer>lambdaQuery()
                 .ge(CrmCustomer::getCreatedAt, monthStart);
+        if (CompanyContext.get() != null) {
+            newCustomerWrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(newCustomerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         long newCustomerCount = customerMapper.selectCount(newCustomerWrapper);
 
         var contractWrapper = Wrappers.<SalContract>lambdaQuery();
+        if (CompanyContext.get() != null) {
+            contractWrapper.eq(SalContract::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
         long contractCount = contracts.size();
@@ -127,6 +137,9 @@ public class DashboardService {
                 .toList();
 
         var contractWrapper = Wrappers.<SalContract>lambdaQuery();
+        if (CompanyContext.get() != null) {
+            contractWrapper.eq(SalContract::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
 
@@ -188,6 +201,9 @@ public class DashboardService {
         BigDecimal overdue60 = BigDecimal.ZERO;
         BigDecimal overdue90 = BigDecimal.ZERO;
         var insightCustomerWrapper = Wrappers.<CrmCustomer>lambdaQuery();
+        if (CompanyContext.get() != null) {
+            insightCustomerWrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
+        }
         dataScopeService.apply(insightCustomerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         Set<Long> visibleCustomerIds = customerMapper.selectList(insightCustomerWrapper).stream()
                 .map(CrmCustomer::getId).collect(Collectors.toSet());
