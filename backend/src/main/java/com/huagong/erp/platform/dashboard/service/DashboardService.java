@@ -179,9 +179,13 @@ public class DashboardService {
 
         Map<String, BigDecimal> purchaseByMonth = zeroMonths(months);
         BigDecimal monthPurchase = BigDecimal.ZERO;
-        List<PurOrder> orders = purchaseOrderMapper.selectList(Wrappers.<PurOrder>lambdaQuery()
+        var purchaseWrapper = Wrappers.<PurOrder>lambdaQuery()
                 .ne(PurOrder::getStatus, "CANCELLED")
-                .isNotNull(PurOrder::getOrderDate));
+                .isNotNull(PurOrder::getOrderDate);
+        if (CompanyContext.get() != null) {
+            purchaseWrapper.eq(PurOrder::getCompanyId, CompanyContext.get());
+        }
+        List<PurOrder> orders = purchaseOrderMapper.selectList(purchaseWrapper);
         for (PurOrder order : orders) {
             String month = YearMonth.from(order.getOrderDate()).toString();
             BigDecimal amount = order.getTotalAmount() == null ? BigDecimal.ZERO : order.getTotalAmount();
