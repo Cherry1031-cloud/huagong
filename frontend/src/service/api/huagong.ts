@@ -3576,6 +3576,8 @@ export interface DeliveryPayload {
   contractId: string;
   warehouseId: string;
   deliveryDate?: string | null;
+  logisticsCompany?: string | null;
+  trackingNo?: string | null;
   remark?: string | null;
   items: DeliveryItemPayload[];
 }
@@ -3602,6 +3604,12 @@ export interface DeliveryView {
   warehouseId: string;
   warehouseName: string | null;
   deliveryDate: string | null;
+  logisticsCompany: string | null;
+  trackingNo: string | null;
+  shippedAt: string | null;
+  receivedAt: string | null;
+  receiver: string | null;
+  logisticsStatus: string;
   status: string;
   totalQuantity: number;
   totalAmount: number;
@@ -3639,6 +3647,14 @@ export function deleteDelivery(id: string) {
 
 export function confirmDelivery(id: string) {
   return request<void>({ url: `/sales/deliveries/${id}/confirm`, method: 'post' });
+}
+
+export function shipDelivery(id: string, logisticsCompany: string, trackingNo: string) {
+  return request<void>({ url: `/sales/deliveries/${id}/ship`, method: 'post', data: { logisticsCompany, trackingNo } });
+}
+
+export function receiveDelivery(id: string, receiver: string) {
+  return request<void>({ url: `/sales/deliveries/${id}/receive`, method: 'post', data: { receiver } });
 }
 
 export interface Company {

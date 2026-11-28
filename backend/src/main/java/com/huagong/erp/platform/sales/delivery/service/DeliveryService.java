@@ -85,6 +85,9 @@ public class DeliveryService {
         delivery.setContractId(request.contractId());
         delivery.setWarehouseId(request.warehouseId());
         delivery.setDeliveryDate(request.deliveryDate() == null ? LocalDate.now() : request.deliveryDate());
+        delivery.setLogisticsCompany(request.logisticsCompany());
+        delivery.setTrackingNo(request.trackingNo());
+        delivery.setLogisticsStatus("PENDING");
         delivery.setStatus(DRAFT);
         delivery.setTotalQuantity(built.totalQuantity());
         delivery.setTotalAmount(built.totalAmount());
@@ -105,6 +108,8 @@ public class DeliveryService {
         delivery.setContractId(request.contractId());
         delivery.setWarehouseId(request.warehouseId());
         delivery.setDeliveryDate(request.deliveryDate() == null ? LocalDate.now() : request.deliveryDate());
+        delivery.setLogisticsCompany(request.logisticsCompany());
+        delivery.setTrackingNo(request.trackingNo());
         delivery.setTotalQuantity(built.totalQuantity());
         delivery.setTotalAmount(built.totalAmount());
         delivery.setRemark(request.remark());
@@ -121,6 +126,25 @@ public class DeliveryService {
         }
         deliveryMapper.deleteById(id);
         itemMapper.delete(Wrappers.<SalDeliveryItem>lambdaQuery().eq(SalDeliveryItem::getDeliveryId, id));
+    }
+
+    @Transactional
+    public void ship(Long id, String logisticsCompany, String trackingNo) {
+        SalDelivery delivery = require(id);
+        delivery.setLogisticsCompany(logisticsCompany);
+        delivery.setTrackingNo(trackingNo);
+        delivery.setShippedAt(java.time.LocalDateTime.now());
+        delivery.setLogisticsStatus("SHIPPED");
+        deliveryMapper.updateById(delivery);
+    }
+
+    @Transactional
+    public void receive(Long id, String receiver) {
+        SalDelivery delivery = require(id);
+        delivery.setReceiver(receiver);
+        delivery.setReceivedAt(java.time.LocalDateTime.now());
+        delivery.setLogisticsStatus("RECEIVED");
+        deliveryMapper.updateById(delivery);
     }
 
     @Transactional
@@ -262,7 +286,10 @@ public class DeliveryService {
                         .collect(Collectors.toMap(InvWarehouse::getId, InvWarehouse::getName));
         return deliveries.stream().map(delivery -> new DeliveryView(delivery.getId(), delivery.getCode(),
                 delivery.getContractId(), contractCodes.get(delivery.getContractId()), delivery.getWarehouseId(),
-                warehouseNames.get(delivery.getWarehouseId()), delivery.getDeliveryDate(), delivery.getStatus(),
+                warehouseNames.get(delivery.getWarehouseId()), delivery.getDeliveryDate(),
+                delivery.getLogisticsCompany(), delivery.getTrackingNo(), delivery.getShippedAt(),
+                delivery.getReceivedAt(), delivery.getReceiver(), delivery.getLogisticsStatus(),
+                delivery.getStatus(),
                 delivery.getTotalQuantity(), delivery.getTotalAmount(), delivery.getTotalCost(),
                 delivery.getRemark(), delivery.getCreatedAt(),
                 includeItems ? loadItems(delivery.getId()).stream()

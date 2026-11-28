@@ -21,6 +21,18 @@ public class SalDelivery extends BaseEntity {
 
     private LocalDate deliveryDate;
 
+    private String logisticsCompany;
+
+    private String trackingNo;
+
+    private java.time.LocalDateTime shippedAt;
+
+    private java.time.LocalDateTime receivedAt;
+
+    private String receiver;
+
+    private String logisticsStatus;
+
     private String status;
 
     private BigDecimal totalQuantity;

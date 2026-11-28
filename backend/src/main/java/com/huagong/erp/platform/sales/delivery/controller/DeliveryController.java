@@ -5,6 +5,8 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.sales.delivery.dto.DeliveryQuery;
+import com.huagong.erp.platform.sales.delivery.dto.DeliveryReceiveRequest;
+import com.huagong.erp.platform.sales.delivery.dto.DeliveryShipRequest;
 import com.huagong.erp.platform.sales.delivery.dto.DeliveryRequest;
 import com.huagong.erp.platform.sales.delivery.dto.DeliveryView;
 import com.huagong.erp.platform.sales.delivery.service.DeliveryService;
@@ -58,6 +60,24 @@ public class DeliveryController {
     @RequiresPermission("sal:delivery:delete")
     public Result<Void> delete(@PathVariable Long id) {
         deliveryService.delete(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/ship")
+    @AuditLog(module = "sales_delivery", action = "ship")
+    @RequiresPermission("sal:delivery:update")
+    public Result<Void> ship(@PathVariable Long id,
+                             @Valid @RequestBody DeliveryShipRequest request) {
+        deliveryService.ship(id, request.logisticsCompany(), request.trackingNo());
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/receive")
+    @AuditLog(module = "sales_delivery", action = "receive")
+    @RequiresPermission("sal:delivery:update")
+    public Result<Void> receive(@PathVariable Long id,
+                                @Valid @RequestBody DeliveryReceiveRequest request) {
+        deliveryService.receive(id, request.receiver());
         return Result.success();
     }
 

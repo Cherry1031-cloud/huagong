@@ -12,6 +12,8 @@ import {
   fetchDelivery,
   fetchDeliveryPage,
   fetchWarehousePage,
+  receiveDelivery,
+  shipDelivery,
   updateDelivery
 } from '@/service/api';
 import type { ContractView, DeliveryItemView, DeliveryPayload, DeliveryView, Warehouse } from '@/service/api';
@@ -71,6 +73,17 @@ const columns: DataTableColumns<DeliveryView> = [
         { default: () => statusLabels[row.status] || row.status }
       )
   },
+  {
+    title: '物流',
+    key: 'logisticsStatus',
+    width: 160,
+    render: row =>
+      row.logisticsStatus === 'RECEIVED'
+        ? `已签收 ${row.receiver || ''}`
+        : row.logisticsStatus === 'SHIPPED'
+          ? `${row.logisticsCompany || '已发货'} ${row.trackingNo || ''}`
+          : '待发货'
+  },
   { title: '数量', key: 'totalQuantity', width: 100, render: row => quantity(row.totalQuantity) },
   { title: '金额', key: 'totalAmount', width: 120, render: row => money(row.totalAmount) },
   { title: '成本', key: 'totalCost', width: 120, render: row => money(row.totalCost) },
@@ -111,6 +124,20 @@ const columns: DataTableColumns<DeliveryView> = [
                         h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '确认出库' }),
                       default: () => '确认后将扣减库存并归集实际成本，是否继续？'
                     }
+                  )
+                : null,
+              row.status === 'CONFIRMED' && row.logisticsStatus === 'PENDING'
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'warning', ghost: true, onClick: () => shipRow(row) },
+                    { default: () => '发货' }
+                  )
+                : null,
+              row.status === 'CONFIRMED' && row.logisticsStatus === 'SHIPPED'
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'success', ghost: true, onClick: () => receiveRow(row) },
+                    { default: () => '签收' }
                   )
                 : null,
               row.status === 'DRAFT'
@@ -282,6 +309,28 @@ async function submit() {
   message.success('保存成功');
   showModal.value = false;
   await load();
+}
+
+async function shipRow(row: DeliveryView) {
+  const company = window.prompt('物流公司', row.logisticsCompany || '');
+  if (company === null) return;
+  const trackingNo = window.prompt('运单号', row.trackingNo || '');
+  if (trackingNo === null) return;
+  const res = await shipDelivery(row.id, company, trackingNo);
+  if (!res.error) {
+    message.success('已登记发货');
+    await load();
+  }
+}
+
+async function receiveRow(row: DeliveryView) {
+  const receiver = window.prompt('签收人', row.receiver || '');
+  if (receiver === null) return;
+  const res = await receiveDelivery(row.id, receiver);
+  if (!res.error) {
+    message.success('已登记签收');
+    await load();
+  }
 }
 
 async function runConfirm(row: DeliveryView) {
