@@ -3849,3 +3849,51 @@ export function deleteLead(id: string) {
 export function convertLead(id: string) {
   return request<string>({ url: `/crm/leads/${id}/convert`, method: 'post' });
 }
+
+export interface AfterSale {
+  id: string;
+  companyId: string | null;
+  companyName: string | null;
+  ticketNo: string;
+  customerId: string | null;
+  customerName: string | null;
+  contractId: string | null;
+  contractCode: string | null;
+  type: string;
+  status: string;
+  description: string | null;
+  resolution: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  createdAt: string;
+}
+
+export interface AfterSalePayload {
+  ticketNo: string;
+  customerId?: string | null;
+  contractId?: string | null;
+  type?: string;
+  status?: string;
+  description?: string | null;
+  resolution?: string | null;
+  companyId?: string | null;
+}
+
+export function fetchAfterSalePage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  status?: string;
+  type?: string;
+}) {
+  return request<PageResult<AfterSale>>({ url: '/sales/after-sales', method: 'get', params });
+}
+export function createAfterSale(data: AfterSalePayload) {
+  return request<string>({ url: '/sales/after-sales', method: 'post', data });
+}
+export function updateAfterSale(id: string, data: AfterSalePayload) {
+  return request<void>({ url: `/sales/after-sales/${id}`, method: 'put', data });
+}
+export function deleteAfterSale(id: string) {
+  return request<void>({ url: `/sales/after-sales/${id}`, method: 'delete' });
+}

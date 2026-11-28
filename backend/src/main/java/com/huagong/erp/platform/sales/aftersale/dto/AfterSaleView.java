@@ -1,0 +1,25 @@
+package com.huagong.erp.platform.sales.aftersale.dto;
+
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.ToStringSerializer;
+
+import java.time.LocalDateTime;
+
+public record AfterSaleView(
+        @JsonSerialize(using = ToStringSerializer.class) Long id,
+        @JsonSerialize(using = ToStringSerializer.class) Long companyId,
+        String companyName,
+        String ticketNo,
+        @JsonSerialize(using = ToStringSerializer.class) Long customerId,
+        String customerName,
+        @JsonSerialize(using = ToStringSerializer.class) Long contractId,
+        String contractCode,
+        String type,
+        String status,
+        String description,
+        String resolution,
+        @JsonSerialize(using = ToStringSerializer.class) Long ownerId,
+        String ownerName,
+        LocalDateTime createdAt
+) {
+}

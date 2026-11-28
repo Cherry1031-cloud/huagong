@@ -1288,6 +1288,25 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'sales_after',
+        path: '/sales/after',
+        meta: {
+          title: 'sales_after',
+          i18nKey: 'route.sales_after'
+        },
+        children: [
+          {
+            name: 'sales_after_sale',
+            path: '/sales/after/sale',
+            component: 'view.sales_after_sale',
+            meta: {
+              title: 'sales_after_sale',
+              i18nKey: 'route.sales_after_sale'
+            }
+          }
+        ]
+      },
+      {
         name: 'sales_channel',
         path: '/sales/channel',
         meta: {

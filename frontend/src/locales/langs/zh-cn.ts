@@ -286,6 +286,8 @@ const local: App.I18n.Schema = {
     'sales_price-policy': '价格策略',
     sales_channel_orders: '渠道订单',
     sales_delivery: '销售出库',
+    sales_after: '售后服务',
+    sales_after_sale: '售后服务',
     sales_channel: '渠道',
     approval: '审批中心',
     approval_center: '待办审批',

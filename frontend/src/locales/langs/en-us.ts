@@ -290,6 +290,8 @@ const local: App.I18n.Schema = {
     'sales_price-policy': 'Price Policies',
     sales_channel_orders: 'Channel Orders',
     sales_delivery: 'Sales Delivery',
+    sales_after: 'After Sales',
+    sales_after_sale: 'After Sales',
     sales_channel: 'Channel',
     approval: 'Approvals',
     approval_center: 'Approval Inbox',
