@@ -29,17 +29,20 @@ const visibleTabs = computed(() => tabs.filter(tab => !tab.auth || hasAuth(tab.a
 const activePath = computed(() => route.path);
 
 const companies = ref<Company[]>([]);
-const companyId = ref(localStg.get('companyId') || '');
-const companyOptions = computed(() => companies.value.map(item => ({ label: item.name, value: item.id })));
+const companyId = ref(localStg.get('companyId') || 'ALL');
+const companyOptions = computed(() => [
+  { label: '全部公司', value: 'ALL' },
+  ...companies.value.map(item => ({ label: item.name, value: item.id }))
+]);
 
 async function loadCompanies() {
   const { data, error } = await fetchMyCompanies();
   if (error || !data?.length) return;
   companies.value = data;
+  if (companyId.value === 'ALL') return;
   if (!data.some(item => item.id === companyId.value)) {
-    const preferred = data.find(item => item.isDefault) || data[0];
-    companyId.value = preferred.id;
-    localStg.set('companyId', preferred.id);
+    companyId.value = 'ALL';
+    localStg.set('companyId', 'ALL');
     window.location.reload();
   }
 }

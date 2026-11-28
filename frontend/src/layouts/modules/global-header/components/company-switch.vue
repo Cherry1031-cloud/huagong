@@ -5,15 +5,16 @@ import { fetchMyCompanies } from '@/service/api';
 import type { Company } from '@/service/api';
 
 const companies = ref<Company[]>([]);
-const currentId = ref(localStg.get('companyId') || '');
+const currentId = ref(localStg.get('companyId') || 'ALL');
 const loading = ref(false);
 
-const options = computed(() =>
-  companies.value.map(item => ({
+const options = computed(() => [
+  { label: '全部公司', value: 'ALL' },
+  ...companies.value.map(item => ({
     label: item.name,
     value: item.id
   }))
-);
+]);
 
 const visible = computed(() => companies.value.length > 1);
 
@@ -23,11 +24,11 @@ async function load() {
   loading.value = false;
   if (error || !data?.length) return;
   companies.value = data;
+  if (currentId.value === 'ALL') return;
   const exists = data.some(item => item.id === currentId.value);
   if (!exists) {
-    const preferred = data.find(item => item.isDefault) || data[0];
-    currentId.value = preferred.id;
-    localStg.set('companyId', preferred.id);
+    currentId.value = 'ALL';
+    localStg.set('companyId', 'ALL');
     window.location.reload();
   }
 }
