@@ -83,6 +83,7 @@ declare module "@elegant-router/types" {
     "iframe-page": "/iframe-page/:url";
     "inventory": "/inventory";
     "inventory_batch": "/inventory/batch";
+    "inventory_location": "/inventory/location";
     "inventory_product": "/inventory/product";
     "inventory_stock": "/inventory/stock";
     "inventory_stockin": "/inventory/stockin";
@@ -303,6 +304,7 @@ declare module "@elegant-router/types" {
     | "function_toggle-auth"
     | "home"
     | "inventory_batch"
+    | "inventory_location"
     | "inventory_product"
     | "inventory_stock"
     | "inventory_stockin"

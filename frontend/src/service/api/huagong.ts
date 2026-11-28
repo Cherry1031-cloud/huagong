@@ -3897,3 +3897,36 @@ export function updateAfterSale(id: string, data: AfterSalePayload) {
 export function deleteAfterSale(id: string) {
   return request<void>({ url: `/sales/after-sales/${id}`, method: 'delete' });
 }
+
+export interface InventoryLocation {
+  id: string;
+  warehouseId: string;
+  warehouseName: string | null;
+  code: string;
+  name: string;
+  status: number;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchLocationPage(params: { current: number; size: number; keyword?: string; warehouseId?: string }) {
+  return request<PageResult<InventoryLocation>>({ url: '/inventory/locations', method: 'get', params });
+}
+export function createLocation(data: {
+  warehouseId: string;
+  code: string;
+  name: string;
+  status?: number;
+  remark?: string;
+}) {
+  return request<string>({ url: '/inventory/locations', method: 'post', data });
+}
+export function updateLocation(
+  id: string,
+  data: { warehouseId: string; code: string; name: string; status?: number; remark?: string }
+) {
+  return request<void>({ url: `/inventory/locations/${id}`, method: 'put', data });
+}
+export function deleteLocation(id: string) {
+  return request<void>({ url: `/inventory/locations/${id}`, method: 'delete' });
+}

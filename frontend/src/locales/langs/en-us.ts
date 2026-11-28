@@ -342,6 +342,7 @@ const local: App.I18n.Schema = {
     purchase_return: 'Purchase Returns',
     inventory: 'Inventory',
     inventory_batch: 'Batches',
+    inventory_location: 'Locations',
     inventory_product: 'Products',
     inventory_stockin: 'Stock In',
     inventory_stockout: 'Stock Out',

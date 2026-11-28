@@ -528,6 +528,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'inventory_location',
+        path: '/inventory/location',
+        component: 'view.inventory_location',
+        meta: {
+          title: 'inventory_location',
+          i18nKey: 'route.inventory_location'
+        }
+      },
+      {
         name: 'inventory_product',
         path: '/inventory/product',
         component: 'view.inventory_product',

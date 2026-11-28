@@ -338,6 +338,7 @@ const local: App.I18n.Schema = {
     purchase_return: '采购退货',
     inventory: '库存管理',
     inventory_batch: '批次库存',
+    inventory_location: '库位管理',
     inventory_product: '产品列表',
     inventory_stockin: '入库单',
     inventory_stockout: '出库单',
