@@ -107,6 +107,17 @@ Phase 2 为 identity 增加了独立 Schema 开通能力，默认关闭
 
 细节见 `docs/architecture/tenant-schema-routing.md`。
 
+## 租户升级与存量迁移（2026-12-03，Phase 3a）
+
+- 升级作业：扫描 SCHEMA 租户逐租户 Flyway 升级，`sys_tenant_migration`
+  台账记录版本/状态/尝试次数；失败租户暂停登录，重试成功自动恢复；支持
+  `repair` 清理失败历史
+- 存量迁移：SHARED → SCHEMA，预检（dry-run 默认）→ 建库迁移 → 按 tenant_id
+  复制 → 行数/金额/关键表校验 → 切换 isolation_mode/db_name；失败回滚 SHARED
+- 所有开关默认关闭，内部接口需要 `X-Internal-Token`
+
+细节见 `docs/architecture/tenant-schema-routing.md`。
+
 ## 迁移顺序
 
 1. identity 只读租户目录（已完成）

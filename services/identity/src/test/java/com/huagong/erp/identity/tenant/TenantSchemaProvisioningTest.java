@@ -247,8 +247,21 @@ class TenantSchemaProvisioningTest {
     void rollsBackSchemaAndControlRowWhenMigrationFails() {
         List<String> before = schemas();
 
-        TenantSchemaMigrator failingMigrator = schemaName -> {
-            throw new IllegalStateException("simulated migration failure");
+        TenantSchemaMigrator failingMigrator = new TenantSchemaMigrator() {
+            @Override
+            public MigrationOutcome migrate(String schemaName) {
+                throw new IllegalStateException("simulated migration failure");
+            }
+
+            @Override
+            public SchemaState inspect(String schemaName) {
+                throw new IllegalStateException("simulated migration failure");
+            }
+
+            @Override
+            public void repair(String schemaName) {
+                throw new IllegalStateException("simulated migration failure");
+            }
         };
         TenantProvisioningService failing = new TenantProvisioningService(
                 provisioningProperties, tenants, schemaAdmin, failingMigrator,

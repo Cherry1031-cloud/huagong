@@ -51,6 +51,41 @@ public class TenantRepository {
         return rows.stream().findFirst();
     }
 
+    public List<TenantDescriptor> findAll() {
+        return jdbc.query("""
+                SELECT id, code, name, status, isolation_mode, db_name, require_mfa, expire_at
+                FROM sys_tenant
+                WHERE deleted_at IS NULL
+                ORDER BY id
+                """, MAPPER);
+    }
+
+    /**
+     * Commit point of a SHARED-to-SCHEMA migration: the control plane starts
+     * routing the tenant to its own schema.
+     */
+    public int switchToSchema(long id, String dbName, int status) {
+        return jdbc.update("""
+                UPDATE sys_tenant
+                SET isolation_mode = 'SCHEMA', db_name = ?, status = ?,
+                    updated_at = NOW(3), version = version + 1
+                WHERE id = ? AND deleted_at IS NULL
+                """, dbName, status, id);
+    }
+
+    /**
+     * Rolls a failed migration back to the shared schema. The tenant's rows in
+     * the shared tables were never touched.
+     */
+    public int restoreShared(long id, int status) {
+        return jdbc.update("""
+                UPDATE sys_tenant
+                SET isolation_mode = 'SHARED', db_name = NULL, status = ?,
+                    updated_at = NOW(3), version = version + 1
+                WHERE id = ? AND deleted_at IS NULL
+                """, status, id);
+    }
+
     public boolean codeExists(String code) {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_tenant WHERE code = ?", Integer.class, code);

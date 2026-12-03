@@ -99,10 +99,49 @@ POST /internal/tenants/{code}/restore {backup}
   RDS MySQL
 - 镜像构建上下文改为仓库根目录（需要把迁移脚本打进镜像）
 
+## 租户升级与存量迁移（Phase 3a）
+
+所有开关默认关闭：
+
+```text
+IDENTITY_TENANT_UPGRADE_ENABLED=false
+IDENTITY_SHARED_MIGRATION_ENABLED=false        # dry-run 也必须先开启
+IDENTITY_SHARED_MIGRATION_APPLY_ENABLED=false  # 实际迁移额外要求
+TENANT_SHARED_SOURCE_SCHEMA=                   # 空=SELECT DATABASE()
+```
+
+内部接口（`X-Internal-Token`）：
+
+```text
+GET  /internal/tenants/migrations
+GET  /internal/tenants/{code}/migration
+POST /internal/tenants/{code}/upgrade?repair=false
+POST /internal/tenants/upgrade?codes=a,b&repair=false
+POST /internal/tenants/{code}/shared-migration {dryRun:true}
+```
+
+升级作业：
+
+- 扫描所有 SCHEMA 租户，逐租户 Flyway 升级
+- 台账 `sys_tenant_migration` 记录状态、当前/目标版本、尝试次数、错误
+- 失败租户 `status=0` 暂停登录；重试成功自动恢复
+- 可重复触发；已是最新版本跳过；`repair=true` 清理 Flyway 失败历史
+- 单个失败不中断整批任务；同一租户不要并发执行开通/升级/存量迁移
+
+存量 SHARED → SCHEMA：
+
+- `dry-run` 默认：只读预检，输出逐表行数/金额报告，不建库、不切换
+- 实际迁移：建库 → 全量迁移 → 清种子 → 按 tenant_id 复制 → 行数/金额/关键表
+  校验 → 切换 isolation_mode 和 db_name
+- 任一步失败自动删目标 Schema 并回滚为 SHARED，共享库原数据不动
+- 共享库旧行保留；未实现双写/增量同步，执行需要停写维护窗口
+- 租户库账号在迁移期间还需要共享库的 SELECT 权限（跨 Schema 复制）
+
 ## 当前限制
 
 - gateway 目前把 `/api/**` 转发到旧单体，`/api/v1/auth` 可按开关切到 identity
 - identity 尚未实现 MFA 绑定、WebAuthn、getUserInfo/profile
-- 租户 Schema 开通只支持新租户；存量 SHARED 租户迁移与 DATABASE 隔离未实现
+- 租户升级/迁移工具默认关闭；实际存量迁移需要维护窗口
+- DATABASE 独立实例隔离未实现
 - 租户 Schema 备份是实例内快照，不是异地备份
 - 生产仍由现有单体提供服务

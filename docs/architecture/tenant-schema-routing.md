@@ -136,11 +136,91 @@ POST /internal/tenants/{code}/restore
   SCHEMA 返回按 `db_name` 缓存的 Hikari 池，恢复前可 `evict`
 - 约束保持：一个事务只属于一个租户，禁止跨 Schema JOIN
 
+## 实现（2026-12-03，Phase 3a）
+
+### 开关
+
+```text
+identity.migration.upgrade-enabled       默认 false
+identity.migration.shared-enabled        默认 false（dry-run 也要求开启）
+identity.migration.shared-apply-enabled  默认 false（实际迁移额外要求）
+identity.migration.source-schema         空=SELECT DATABASE()
+```
+
+### 迁移台账
+
+identity 启动时执行 `CREATE TABLE IF NOT EXISTS sys_tenant_migration`（控制面）：
+
+```text
+tenant_id, tenant_code, db_name, status
+current_version, target_version, pending_count
+attempts, last_error, paused_by_migration
+last_started_at, last_finished_at, updated_at
+```
+
+状态接口同时返回实时 `liveVersion / livePending / liveFailed`。Flyway 的
+失败迁移不会出现在 pending 中，因此存在 failed 记录时升级会明确失败，必须
+带 `repair=true` 后才能重试。
+
+状态为 `RUNNING / SUCCESS / FAILED`，每次执行 attempts+1。升级失败时：
+
+1. 台账记 FAILED 和错误
+2. 若租户原本是启用状态，则 `sys_tenant.status=0` 暂停登录（旧单体每次请求
+   都会校验租户状态），并标记 `paused_by_migration=1`
+3. 重试成功或检测到已是最新版本时自动恢复 `status=1` 并清除标记
+
+`upgradeAll` 逐租户执行，单个失败不影响后续租户；重复触发会跳过已是最新
+版本的租户，失败租户可再次触发。迁移在中途失败时 Flyway 会留下失败记录，
+重试可带 `repair=true` 先清理失败历史；repair 不会回滚已经执行的 DDL，
+部分 DDL 需要人工清理。
+
+同一租户的开通、升级、存量迁移不要并发执行；进程内按租户加锁，但多副本
+之间没有分布式锁，Flyway 自身会串行化同一 Schema 的迁移。
+
+### 升级接口
+
+```text
+GET  /internal/tenants/migrations              全部租户台账 + 实时版本
+GET  /internal/tenants/{code}/migration        单租户（含 pending/failed）
+POST /internal/tenants/{code}/upgrade?repair=false
+POST /internal/tenants/upgrade?codes=a,b&repair=false   codes 为空=全部 SCHEMA
+```
+
+### 存量 SHARED → SCHEMA 迁移
+
+```text
+POST /internal/tenants/{code}/shared-migration  {dryRun:true}   默认 dry-run
+```
+
+流程：
+
+1. 预检：源库迁移版本、租户是否 SHARED、租户是否至少有一个用户、关键表是否
+   存在、目标 Schema 是否残留、逐表行数与 DECIMAL 汇总
+2. `status=0` 暂停租户
+3. 删除残留目标 Schema → 建库 → Flyway 全量迁移 → 清空迁移种子行
+4. 按 `tenant_id` 从共享库复制所有含 `tenant_id` 的表
+   （排除 `sys_tenant_bill`、`sys_tenant_payment_order`、`sys_dunning_message`、
+   `sys_tenant_migration`）
+5. 校验：逐表行数一致 + 所有 DECIMAL 列汇总一致；关键表（用户/角色/菜单/
+   客户/合同/凭证/发票/库存）存在
+6. 校验通过后原子切换 `isolation_mode=SCHEMA, db_name=tenant_<id>`
+7. 任一步失败：删目标 Schema、恢复 `isolation_mode=SHARED, db_name=NULL`、
+   恢复原 status；共享库数据从未被修改
+
+注意事项：
+
+- 复制使用租户库账号做跨 Schema `INSERT ... SELECT`，该账号在迁移期间需要
+  共享库的 SELECT 权限；这是受控迁移操作，不是运行时 JOIN
+- 切换前暂停登录，但后台任务/已连接会话不会被强制中断；实际执行需维护窗口
+- 共享库中的旧行保留，不做删除；未实现双写和增量同步，切换窗口内的写入
+  需要停写保证
+- 默认只做 dry-run；实际执行需要同时打开 `shared-enabled` 和
+  `shared-apply-enabled`
+
 ### 未实现
 
-- 存量 SHARED 租户迁移到 SCHEMA（需要全表按 tenant_id 复制与双写切换）
+- SHARED → SCHEMA 的双写/增量同步与自动回滚窗口
 - DATABASE 独立实例（需要 DSN/Secret 引用）
-- 租户 Schema 升级作业与迁移版本台账
 
 ## 观察指标
 

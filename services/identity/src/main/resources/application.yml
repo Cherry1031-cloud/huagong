@@ -58,6 +58,14 @@ identity:
     enabled: ${IDENTITY_TENANT_PROVISIONING_ENABLED:false}
     migration-locations: ${TENANT_MIGRATION_LOCATIONS:classpath:db/tenant-migration}
     backup-retention-days: ${TENANT_BACKUP_RETENTION_DAYS:7}
+  migration:
+    # Schema upgrade job; admin-triggered.
+    upgrade-enabled: ${IDENTITY_TENANT_UPGRADE_ENABLED:false}
+    # SHARED-to-SCHEMA tool. Dry-run needs shared-enabled; actual execution
+    # additionally needs shared-apply-enabled (both default false).
+    shared-enabled: ${IDENTITY_SHARED_MIGRATION_ENABLED:false}
+    shared-apply-enabled: ${IDENTITY_SHARED_MIGRATION_APPLY_ENABLED:false}
+    source-schema: ${TENANT_SHARED_SOURCE_SCHEMA:}
 
 management:
   endpoints:

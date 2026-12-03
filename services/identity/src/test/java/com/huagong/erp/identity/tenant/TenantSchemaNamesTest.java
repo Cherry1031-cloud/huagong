@@ -46,6 +46,17 @@ class TenantSchemaNamesTest {
     }
 
     @Test
+    void migrationSwitchesDefaultToOff() {
+        TenantMigrationProperties properties =
+                new TenantMigrationProperties(false, false, false, null);
+
+        assertThat(properties.upgradeEnabled()).isFalse();
+        assertThat(properties.sharedEnabled()).isFalse();
+        assertThat(properties.sharedApplyEnabled()).isFalse();
+        assertThat(properties.hasSourceSchema()).isFalse();
+    }
+
+    @Test
     void provisioningServiceRefusesWhenSwitchIsOff() {
         TenantProvisioningService service = new TenantProvisioningService(
                 new TenantProvisioningProperties(false, null, 0),

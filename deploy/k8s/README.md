@@ -84,9 +84,28 @@ TENANT_BACKUP_RETENTION_DAYS=7
   `tenant_%` 前缀
 - 租户备份是同实例内 Schema 快照，整实例/异地备份仍由 `deploy/backup.sh`
   负责
-- 存量 SHARED 租户保持不变；迁移工具尚未提供
 - 当前 NetworkPolicy 只允许 gateway 访问 identity；若由旧单体调用
   `/internal/tenants/**`，需要增加 backend → identity:8080 的入站规则
+
+### 升级与存量迁移
+
+Phase 3a 的开关默认全部关闭：
+
+```text
+IDENTITY_TENANT_UPGRADE_ENABLED=false
+IDENTITY_SHARED_MIGRATION_ENABLED=false
+IDENTITY_SHARED_MIGRATION_APPLY_ENABLED=false
+TENANT_SHARED_SOURCE_SCHEMA=          # 空=SELECT DATABASE()
+```
+
+- 控制面账号需要 `sys_tenant_migration` 的建表权限（identity 启动时
+  `CREATE TABLE IF NOT EXISTS`），或由 DBA 预先建表
+- 存量迁移期间租户库账号需要共享库的 SELECT 权限，用于跨 Schema
+  `INSERT ... SELECT`
+- 升级作业建议用 K8s CronJob 调用
+  `POST /internal/tenants/upgrade`，失败租户留在台账中等待重试
+- 存量迁移默认 dry-run；实际执行前需停写并打开两个开关，切换/回滚细节见
+  `docs/architecture/tenant-schema-routing.md`
 
 ## 待办
 
