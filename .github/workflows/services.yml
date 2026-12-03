@@ -1,0 +1,26 @@
+name: Services
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "services/**"
+      - ".github/workflows/services.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [gateway, identity]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Build ${{ matrix.service }}
+        run: mvn -B -f services/${{ matrix.service }}/pom.xml -DskipTests package
+      - name: Build image ${{ matrix.service }}
+        run: docker build -t huagong/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
