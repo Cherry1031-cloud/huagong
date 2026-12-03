@@ -41,6 +41,8 @@ spec:
                 secretKeyRef:
                   name: huagong-secrets
                   key: identity-internal-token
+            - name: IDENTITY_AUTH_UPSTREAM
+              value: "http://backend.huagong.svc.cluster.local:8080"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

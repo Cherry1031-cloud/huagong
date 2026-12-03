@@ -8,7 +8,7 @@
 | 服务 | 状态 |
 |---|---|
 | gateway | JWT 校验 + 反向代理（当前转发旧单体） |
-| identity | 骨架 |
+| identity | 租户目录 + auth 过渡代理 |
 | crm / sales / inventory / purchase / finance / hr | 待拆 |
 | approval / notification / report / file | 待拆 |
 
@@ -32,6 +32,6 @@ mvn -f services/identity/pom.xml -DskipTests package
 ## 当前限制
 
 - gateway 目前把 `/api/**` 全部转发到旧单体，后续再按前缀切服务
-- identity 还没有接管现有登录
+- identity 的 `/api/v1/auth/**` 目前代理到旧单体，原生登录后续替换
 - 租户 Schema 路由还未接入
 - 生产仍由现有单体提供服务

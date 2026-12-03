@@ -13,6 +13,8 @@ spring:
 
 identity:
   internal-token: ${IDENTITY_INTERNAL_TOKEN:change-me-internal-token}
+  # Temporary: auth facade delegates to the monolith until native auth lands.
+  auth-upstream: ${IDENTITY_AUTH_UPSTREAM:http://backend:8080}
 
 management:
   endpoints:
