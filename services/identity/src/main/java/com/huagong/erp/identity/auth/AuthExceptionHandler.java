@@ -18,6 +18,12 @@ public class AuthExceptionHandler {
         return ApiResult.fail(ex.code(), ex.getMessage());
     }
 
+    @ExceptionHandler(com.huagong.erp.identity.tenant.TenantProvisioningException.class)
+    public ApiResult<Void> handleProvisioning(com.huagong.erp.identity.tenant.TenantProvisioningException ex) {
+        log.error("tenant provisioning error in phase {}: {}", ex.phase(), ex.getMessage());
+        return ApiResult.fail(AuthErrorCodes.INTERNAL_ERROR, ex.getMessage());
+    }
+
     @ExceptionHandler(WebExchangeBindException.class)
     public ApiResult<Void> handleValidation(WebExchangeBindException ex) {
         String msg = ex.getFieldErrors().stream()

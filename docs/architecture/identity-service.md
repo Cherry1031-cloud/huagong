@@ -94,6 +94,19 @@ gateway.auth-native.uri       (env IDENTITY_SERVICE_URI)          默认 http://
 启用前必须保证 identity 与 gateway/旧单体使用相同 `JWT_SECRET`，并配置
 `MFA_SECRET_KEYS` 和可用的 Redis（多副本共享撤销/限流状态）。
 
+## 租户 Schema 开通（2026-12-03）
+
+Phase 2 为 identity 增加了独立 Schema 开通能力，默认关闭
+（`IDENTITY_TENANT_PROVISIONING_ENABLED=false`）：
+
+- 新租户：建库 → 每租户 Flyway → 从平台租户复制菜单/角色/字典/编号规则/
+  会计科目 → 创建指定管理员 → 激活
+- 失败：删库并删除未激活的 `sys_tenant` 行
+- 备份/恢复：实例内 `tenant_<id>__bak_*` 快照，恢复前自动 safety 快照
+- 存量 SHARED 租户不变；尚未提供 SHARED→SCHEMA 迁移工具
+
+细节见 `docs/architecture/tenant-schema-routing.md`。
+
 ## 迁移顺序
 
 1. identity 只读租户目录（已完成）

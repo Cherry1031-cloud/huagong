@@ -1,42 +1,42 @@
 package com.huagong.erp.identity;
 
+import com.huagong.erp.identity.tenant.TenantDbProperties;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.annotation.PreDestroy;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Resolves the data source for a tenant. SHARED tenants use the primary
  * control-plane data source; SCHEMA tenants get a cached pool per schema.
  * DATABASE isolation is intentionally rejected until secret-backed DSNs are
  * wired in.
+ *
+ * <p>Every tenant-scoped read/write (login, provisioning verification,
+ * backup/restore) goes through this registry, so schema names and pool
+ * lifecycle stay in one place.</p>
  */
 @Component
 public class TenantDataSourceRegistry {
 
+    private static final Pattern SCHEMA_NAME = Pattern.compile("[A-Za-z0-9_]+");
+
     private final DataSource primary;
     private final TenantRepository tenants;
-    private final String urlTemplate;
-    private final String username;
-    private final String password;
+    private final TenantDbProperties dbProperties;
     private final Map<String, HikariDataSource> pools = new ConcurrentHashMap<>();
 
-    public TenantDataSourceRegistry(
-            DataSource primary,
-            TenantRepository tenants,
-            @Value("${identity.tenant-db.url-template:jdbc:mysql://localhost:3306/%s?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}") String urlTemplate,
-            @Value("${identity.tenant-db.username:root}") String username,
-            @Value("${identity.tenant-db.password:}") String password) {
+    public TenantDataSourceRegistry(DataSource primary, TenantRepository tenants,
+                                    TenantDbProperties dbProperties) {
         this.primary = primary;
         this.tenants = tenants;
-        this.urlTemplate = urlTemplate;
-        this.username = username;
-        this.password = password;
+        this.dbProperties = dbProperties;
     }
 
     public DataSource forTenant(String code) {
@@ -56,16 +56,48 @@ public class TenantDataSourceRegistry {
         if (dbName == null || dbName.isBlank()) {
             throw new IllegalStateException("tenant schema name is empty: " + tenant.code());
         }
-        return pools.computeIfAbsent(dbName, name -> {
-            HikariConfig config = new HikariConfig();
-            config.setPoolName("tenant-" + name);
-            config.setJdbcUrl(String.format(urlTemplate, name));
-            config.setUsername(username);
-            config.setPassword(password);
-            config.setMaximumPoolSize(5);
-            config.setMinimumIdle(1);
-            return new HikariDataSource(config);
-        });
+        if (!SCHEMA_NAME.matcher(dbName).matches()) {
+            throw new IllegalStateException("invalid tenant schema name: " + dbName);
+        }
+        return pools.computeIfAbsent(dbName, this::createPool);
+    }
+
+    /**
+     * Used by provisioning to obtain a template over the tenant's new schema.
+     */
+    public JdbcTemplate jdbcFor(TenantDescriptor tenant) {
+        return new JdbcTemplate(forTenant(tenant));
+    }
+
+    /**
+     * Closes and forgets the pool for a schema. Must be called before dropping
+     * or replacing a tenant schema during restore.
+     */
+    public void evict(String dbName) {
+        if (dbName == null) {
+            return;
+        }
+        HikariDataSource pool = pools.remove(dbName);
+        if (pool != null) {
+            pool.close();
+        }
+    }
+
+    public boolean isShared(TenantDescriptor tenant) {
+        return "SHARED".equals(tenant.isolationMode());
+    }
+
+    private HikariDataSource createPool(String name) {
+        HikariConfig config = new HikariConfig();
+        config.setPoolName("tenant-" + name);
+        config.setJdbcUrl(dbProperties.jdbcUrl(name));
+        config.setUsername(dbProperties.username());
+        config.setPassword(dbProperties.password());
+        config.setMaximumPoolSize(dbProperties.maxPoolSize());
+        config.setMinimumIdle(1);
+        config.setConnectionTimeout(10_000);
+        config.setValidationTimeout(5_000);
+        return new HikariDataSource(config);
     }
 
     @PreDestroy

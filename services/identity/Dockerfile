@@ -1,9 +1,13 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
-COPY pom.xml .
-RUN mvn -q -DskipTests dependency:go-offline
-COPY src src
-RUN mvn -q -DskipTests package
+
+# Build context is the repository root because the tenant migration scripts
+# still live in the monolith until services own their tables.
+COPY services/identity/pom.xml services/identity/pom.xml
+COPY backend/src/main/resources/db/migration backend/src/main/resources/db/migration
+RUN mvn -q -f services/identity/pom.xml -DskipTests dependency:go-offline
+COPY services/identity/src services/identity/src
+RUN mvn -q -f services/identity/pom.xml -DskipTests package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
@@ -11,7 +15,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -r -u 10001 appuser
-COPY --from=build /build/target/*.jar /app/app.jar
+COPY --from=build /build/services/identity/target/*.jar /app/app.jar
 USER appuser
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \

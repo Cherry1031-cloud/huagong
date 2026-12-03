@@ -37,6 +37,10 @@ public class AuthException extends RuntimeException {
         return new AuthException(AuthErrorCodes.CONFLICT, message);
     }
 
+    public static AuthException notFound(String message) {
+        return new AuthException(AuthErrorCodes.NOT_FOUND, message);
+    }
+
     public static AuthException logout() {
         return new AuthException(AuthErrorCodes.LOGOUT, "登录状态已失效，请重新登录");
     }

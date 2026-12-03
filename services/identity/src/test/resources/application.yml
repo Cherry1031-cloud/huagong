@@ -12,6 +12,8 @@ spring:
   sql:
     init:
       mode: always
+  flyway:
+    enabled: false
 
 identity:
   internal-token: test-internal-token

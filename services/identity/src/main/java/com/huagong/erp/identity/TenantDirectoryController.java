@@ -1,6 +1,6 @@
 package com.huagong.erp.identity;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.huagong.erp.identity.tenant.InternalTokenGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,18 +19,17 @@ import java.util.Map;
 public class TenantDirectoryController {
 
     private final JdbcTemplate jdbc;
-    private final String internalToken;
+    private final InternalTokenGuard tokenGuard;
 
-    public TenantDirectoryController(JdbcTemplate jdbc,
-                                     @Value("${identity.internal-token}") String internalToken) {
+    public TenantDirectoryController(JdbcTemplate jdbc, InternalTokenGuard tokenGuard) {
         this.jdbc = jdbc;
-        this.internalToken = internalToken;
+        this.tokenGuard = tokenGuard;
     }
 
     @GetMapping("/{code}")
     public ResponseEntity<?> byCode(@PathVariable String code,
                                     @RequestHeader(value = "X-Internal-Token", required = false) String token) {
-        if (!internalToken.equals(token)) {
+        if (!tokenGuard.isValid(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("code", "A0403", "msg", "invalid internal token"));
         }

@@ -51,6 +51,59 @@ public class TenantRepository {
         return rows.stream().findFirst();
     }
 
+    public boolean codeExists(String code) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_tenant WHERE code = ?", Integer.class, code);
+        return count != null && count > 0;
+    }
+
+    /**
+     * Inserts the control-plane row in a non-active state. Login rejects
+     * non-active tenants, so the tenant is unreachable until provisioning
+     * finishes and {@link #activate(long)} runs.
+     */
+    public void insertProvisioningTenant(long id, String code, String name, String schemaName,
+                                         LocalDate expireAt, String remark) {
+        jdbc.update("""
+                INSERT INTO sys_tenant
+                    (id, code, name, status, isolation_mode, db_name, expire_at, remark,
+                     created_at, updated_at, version)
+                VALUES (?, ?, ?, 0, 'SCHEMA', ?, ?, ?, NOW(3), NOW(3), 0)
+                """, id, code, name, schemaName, expireAt, remark);
+    }
+
+    public void activate(long id) {
+        jdbc.update("""
+                UPDATE sys_tenant
+                SET status = 1, updated_at = NOW(3), version = version + 1
+                WHERE id = ? AND deleted_at IS NULL
+                """, id);
+    }
+
+    public void updateStatus(long id, int status) {
+        jdbc.update("""
+                UPDATE sys_tenant
+                SET status = ?, updated_at = NOW(3), version = version + 1
+                WHERE id = ? AND deleted_at IS NULL
+                """, status, id);
+    }
+
+    /**
+     * Removes a half-provisioned row. Only rows that never became active are
+     * deleted so an operational mistake cannot drop a live tenant.
+     */
+    public int deleteProvisioningRow(long id) {
+        return jdbc.update(
+                "DELETE FROM sys_tenant WHERE id = ? AND status = 0", id);
+    }
+
+    public boolean isProvisioning(long id) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_tenant WHERE id = ? AND status = 0 AND deleted_at IS NULL",
+                Integer.class, id);
+        return count != null && count > 0;
+    }
+
     private static Integer getNullableInt(java.sql.ResultSet rs, String column) {
         try {
             int value = rs.getInt(column);

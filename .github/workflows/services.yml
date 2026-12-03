@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "services/**"
+      # identity embeds these migrations for tenant provisioning.
+      - "backend/src/main/resources/db/migration/**"
       - ".github/workflows/services.yml"
 
 jobs:
@@ -23,7 +25,16 @@ jobs:
       - name: Build ${{ matrix.service }}
         run: mvn -B -f services/${{ matrix.service }}/pom.xml -DskipTests package
       - name: Build image ${{ matrix.service }}
-        run: docker build -t huagong/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
+        run: |
+          if [ "${{ matrix.service }}" = "identity" ]; then
+            # identity packages the monolith's Flyway migrations for tenant
+            # provisioning, so it builds from the repository root.
+            docker build -f services/identity/Dockerfile \
+              -t huagong/identity:${{ github.sha }} .
+          else
+            docker build -t huagong/${{ matrix.service }}:${{ github.sha }} \
+              services/${{ matrix.service }}
+          fi
 
       - name: Push to ACR
         if: vars.ACR_REGISTRY != ''

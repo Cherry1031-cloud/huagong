@@ -61,11 +61,32 @@ identity 代理到 backend，可整段回滚。
 
 ## 租户 Schema
 
-- 每个租户一个 database
-- 迁移任务按租户执行
+- 每个租户一个 database（`tenant_<tenantId>`）
+- 迁移任务按租户执行；迁移脚本已打入 identity 镜像
 - 新租户开通时自动建库、执行迁移、初始化数据
 - 备份按租户或按实例策略
 - 大客户可切换到独立 RDS 实例；控制面只改 DSN 引用
+
+### 开通启用前置条件
+
+`IDENTITY_TENANT_PROVISIONING_ENABLED` 默认 false。开启前：
+
+```text
+IDENTITY_TENANT_PROVISIONING_ENABLED=true
+TENANT_DB_URL_TEMPLATE=jdbc:mysql://<rds-host>:3306/%s?...
+TENANT_DB_USERNAME / TENANT_DB_PASSWORD   需要 CREATE/DROP DATABASE 权限
+TENANT_BACKUP_RETENTION_DAYS=7
+```
+
+- identity 镜像必须从仓库根目录构建（包含 `backend/.../db/migration`），
+  CI 已按此处理
+- 数据库账号需要对新建租户 Schema 具备 DDL/DML 权限；建议限定到
+  `tenant_%` 前缀
+- 租户备份是同实例内 Schema 快照，整实例/异地备份仍由 `deploy/backup.sh`
+  负责
+- 存量 SHARED 租户保持不变；迁移工具尚未提供
+- 当前 NetworkPolicy 只允许 gateway 访问 identity；若由旧单体调用
+  `/internal/tenants/**`，需要增加 backend → identity:8080 的入站规则
 
 ## 待办
 

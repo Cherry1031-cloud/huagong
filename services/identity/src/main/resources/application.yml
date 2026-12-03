@@ -17,6 +17,10 @@ spring:
       password: ${REDIS_PASSWORD:}
       timeout: 2s
       connect-timeout: 2s
+  flyway:
+    # Identity runs Flyway per tenant schema programmatically. The control
+    # plane is still migrated by the monolith, so auto-migration must stay off.
+    enabled: false
 
 identity:
   internal-token: ${IDENTITY_INTERNAL_TOKEN:change-me-internal-token}
@@ -48,6 +52,12 @@ identity:
     url-template: ${TENANT_DB_URL_TEMPLATE:jdbc:mysql://localhost:3306/%s?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${TENANT_DB_USERNAME:root}
     password: ${TENANT_DB_PASSWORD:}
+    max-pool-size: ${TENANT_DB_MAX_POOL_SIZE:5}
+  provisioning:
+    # New tenants stay SHARED in the monolith until this switch is enabled.
+    enabled: ${IDENTITY_TENANT_PROVISIONING_ENABLED:false}
+    migration-locations: ${TENANT_MIGRATION_LOCATIONS:classpath:db/tenant-migration}
+    backup-retention-days: ${TENANT_BACKUP_RETENTION_DAYS:7}
 
 management:
   endpoints:
