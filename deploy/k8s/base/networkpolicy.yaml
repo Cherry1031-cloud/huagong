@@ -50,6 +50,9 @@ spec:
         - podSelector:
             matchLabels:
               app: gateway
+        - podSelector:
+            matchLabels:
+              app: backend
       ports:
         - protocol: TCP
           port: 8080
