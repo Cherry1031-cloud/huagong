@@ -24,7 +24,13 @@ public class ProxyController {
     public Mono<Void> proxy(ServerWebExchange exchange) {
         String path = exchange.getRequest().getURI().getRawPath();
         String query = exchange.getRequest().getURI().getRawQuery();
-        String target = properties.upstream().replaceAll("/+$", "")
+        String upstream = properties.routes().entrySet().stream()
+                .filter(entry -> path.startsWith(entry.getKey()))
+                .filter(entry -> entry.getValue() != null && !entry.getValue().isBlank())
+                .max(java.util.Comparator.comparingInt(entry -> entry.getKey().length()))
+                .map(java.util.Map.Entry::getValue)
+                .orElse(properties.upstream());
+        String target = upstream.replaceAll("/+$", "")
                 + path + (query == null ? "" : "?" + query);
 
         return client.method(exchange.getRequest().getMethod())

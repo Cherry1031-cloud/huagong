@@ -9,6 +9,8 @@ gateway:
   # Strangler gateway: initially proxy everything to the existing monolith.
   upstream: ${GATEWAY_UPSTREAM:http://backend:8080}
   jwt-secret: ${JWT_SECRET:change-me-at-least-32-bytes-long-for-gateway}
+  # Longest-prefix route overrides. Leave empty to keep everything on upstream.
+  routes: {}
 
 management:
   endpoints:
