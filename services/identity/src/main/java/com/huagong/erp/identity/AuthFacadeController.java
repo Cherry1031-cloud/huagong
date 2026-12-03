@@ -12,8 +12,10 @@ import reactor.core.publisher.Mono;
 
 /**
  * Temporary auth facade. The identity service owns the auth path while the
- * existing monolith still performs login, MFA, refresh and passkey flows.
- * Replace the upstream calls with native identity logic incrementally.
+ * existing monolith still performs the flows not yet ported. When native auth
+ * is enabled, the exact mappings in {@code AuthController} (login, mfa/verify,
+ * refreshToken, logout) take precedence and only the remaining paths reach
+ * this catch-all proxy.
  */
 @RestController
 public class AuthFacadeController {

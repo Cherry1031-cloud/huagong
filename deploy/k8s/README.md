@@ -44,6 +44,21 @@ registry.cn-beijing.aliyuncs.com/huagong/crm:<git-sha>
 - 生产：滚动更新 + 金丝雀
 - 回滚：按服务回滚到上一个镜像 tag
 
+## identity 原生登录启用前置条件
+
+原生登录已实现但默认关闭（`IDENTITY_NATIVE_AUTH_ENABLED=false`、
+`GATEWAY_AUTH_NATIVE_ENABLED=false`）。正式切换前，identity Deployment 需要补齐：
+
+```text
+JWT_SECRET          与 gateway/backend 相同的密钥（见 huagong-secrets/jwt-secret）
+MFA_SECRET_KEYS     与 backend 相同的 TOTP 密钥轮换列表
+REDIS_HOST/PORT     云 Redis，多副本共享 refresh 黑名单与登录限流
+```
+
+同时确认 NetworkPolicy 允许 identity 访问 Redis 端口，再打开两个开关。
+其余 `/api/v1/auth/**`（getUserInfo、profile、MFA 绑定、WebAuthn）仍由
+identity 代理到 backend，可整段回滚。
+
 ## 租户 Schema
 
 - 每个租户一个 database

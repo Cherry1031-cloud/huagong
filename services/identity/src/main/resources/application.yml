@@ -10,11 +10,40 @@ spring:
     password: ${DB_PASSWORD:huagong_dev_root}
     hikari:
       maximum-pool-size: 5
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+      connect-timeout: 2s
 
 identity:
   internal-token: ${IDENTITY_INTERNAL_TOKEN:change-me-internal-token}
+  # Native login is opt-in. While false, /api/v1/auth/** is proxied to the
+  # monolith exactly as before.
+  native-auth-enabled: ${IDENTITY_NATIVE_AUTH_ENABLED:false}
+  # Set false only for single-instance/dev runs without Redis.
+  redis-enabled: ${IDENTITY_REDIS_ENABLED:true}
   # Temporary: auth facade delegates to the monolith until native auth lands.
   auth-upstream: ${IDENTITY_AUTH_UPSTREAM:http://backend:8080}
+  jwt:
+    secret: ${JWT_SECRET:change-me-at-least-32-bytes-long-for-gateway}
+    issuer: ${JWT_ISSUER:huagong-erp}
+    access-ttl: ${JWT_ACCESS_TTL:2h}
+    refresh-ttl: ${JWT_REFRESH_TTL:7d}
+    remember-ttl: ${JWT_REMEMBER_TTL:30d}
+    mfa-ttl: ${JWT_MFA_TTL:5m}
+  mfa:
+    # Comma-separated AES keys; the first encrypts new secrets, all decrypt.
+    secret-keys: ${MFA_SECRET_KEYS:}
+    secret-key: ${MFA_SECRET_KEY:huagong-erp-dev-mfa-key-change-me}
+    issuer: ${MFA_ISSUER:厘果CRM}
+  security:
+    max-login-failures: ${MAX_LOGIN_FAILURES:5}
+    lock-minutes: ${LOCK_MINUTES:15}
+    ip-failure-limit: ${IP_FAILURE_LIMIT:30}
+    ip-failure-window-seconds: ${IP_FAILURE_WINDOW_SECONDS:60}
   tenant-db:
     url-template: ${TENANT_DB_URL_TEMPLATE:jdbc:mysql://localhost:3306/%s?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${TENANT_DB_USERNAME:root}

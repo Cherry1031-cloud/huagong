@@ -67,11 +67,38 @@ POST /internal/token/revoke
 
 只允许网关和其他内部服务访问，使用 `X-Internal-Token` 或 mTLS。
 
+## 原生登录实现（2026-12-03）
+
+已实现并通过测试，但默认关闭：
+
+- `POST /api/v1/auth/login` 密码登录，按 `tenantCode` 路由到租户数据源
+- `POST /api/v1/auth/mfa/verify` TOTP（RFC 6238，±1 窗口）或恢复码
+- `POST /api/v1/auth/refreshToken` 轮换 refresh token，旧 token 立即拉黑
+- `POST /api/v1/auth/logout` 拉黑 access + refresh token
+- 登录限流：IP 失败窗口 + 账号连续失败锁定；Redis Key 与旧单体一致
+- 登录日志写入租户 Schema 的 `sys_login_log`
+- Token 与旧单体同构：相同 `JWT_SECRET`、issuer、claim 名称
+
+开关：
+
+```text
+identity.native-auth-enabled  (env IDENTITY_NATIVE_AUTH_ENABLED)  默认 false
+gateway.auth-native.enabled   (env GATEWAY_AUTH_NATIVE_ENABLED)   默认 false
+gateway.auth-native.uri       (env IDENTITY_SERVICE_URI)          默认 http://identity:8080
+```
+
+未实现的原生路径（getUserInfo、profile、MFA 绑定、WebAuthn）在开关打开后
+仍由 `AuthFacadeController` 代理到旧单体，因此网关可以整段切换
+`/api/v1/auth/**`。回滚只需关闭两个开关。
+
+启用前必须保证 identity 与 gateway/旧单体使用相同 `JWT_SECRET`，并配置
+`MFA_SECRET_KEYS` 和可用的 Redis（多副本共享撤销/限流状态）。
+
 ## 迁移顺序
 
 1. identity 只读租户目录（已完成）
-2. identity 原生登录，与旧单体双写登录日志
-3. 网关把 `/api/v1/auth` 切到 identity
+2. identity 原生登录（已实现，开关默认关闭；登录日志由实际处理登录的服务写入）
+3. 网关把 `/api/v1/auth` 切到 identity（开关已就绪，默认关闭）
 4. 旧单体登录接口转为兼容代理
 5. 下线旧登录逻辑
 

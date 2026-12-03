@@ -13,10 +13,10 @@ import reactor.core.publisher.Mono;
 public class ProxyController {
 
     private final WebClient client;
-    private final GatewayProperties properties;
+    private final UpstreamRouter router;
 
-    public ProxyController(GatewayProperties properties) {
-        this.properties = properties;
+    public ProxyController(UpstreamRouter router) {
+        this.router = router;
         this.client = WebClient.builder().build();
     }
 
@@ -24,12 +24,7 @@ public class ProxyController {
     public Mono<Void> proxy(ServerWebExchange exchange) {
         String path = exchange.getRequest().getURI().getRawPath();
         String query = exchange.getRequest().getURI().getRawQuery();
-        String upstream = properties.routes().entrySet().stream()
-                .filter(entry -> path.startsWith(entry.getKey()))
-                .filter(entry -> entry.getValue() != null && !entry.getValue().isBlank())
-                .max(java.util.Comparator.comparingInt(entry -> entry.getKey().length()))
-                .map(java.util.Map.Entry::getValue)
-                .orElse(properties.upstream());
+        String upstream = router.resolve(path);
         String target = upstream.replaceAll("/+$", "")
                 + path + (query == null ? "" : "?" + query);
 

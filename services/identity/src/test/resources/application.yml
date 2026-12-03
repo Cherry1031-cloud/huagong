@@ -1,0 +1,31 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: huagong-identity
+  datasource:
+    url: jdbc:h2:mem:identity;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: always
+
+identity:
+  internal-token: test-internal-token
+  native-auth-enabled: true
+  redis-enabled: false
+  auth-upstream: http://127.0.0.1:1
+  jwt:
+    secret: identity-test-secret-at-least-32-bytes!!
+    issuer: huagong-erp
+  mfa:
+    secret-key: identity-test-mfa-key
+    issuer: 厘果CRM
+  security:
+    max-login-failures: 5
+    lock-minutes: 15
+    ip-failure-limit: 1000
+    ip-failure-window-seconds: 60
