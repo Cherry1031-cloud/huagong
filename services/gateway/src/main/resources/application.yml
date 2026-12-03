@@ -11,6 +11,7 @@ gateway:
   jwt-secret: ${JWT_SECRET:change-me-at-least-32-bytes-long-for-gateway}
   # Longest-prefix route overrides. Leave empty to keep everything on upstream.
   routes: {}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,https://localhost,capacitor://localhost}
 
 management:
   endpoints:
