@@ -21,6 +21,13 @@ spec:
           env:
             - name: JAVA_OPTS
               value: "-Xms256m -Xmx512m"
+            - name: GATEWAY_UPSTREAM
+              value: "http://backend.huagong.svc.cluster.local:8080"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: jwt-secret
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

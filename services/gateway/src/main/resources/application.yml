@@ -5,6 +5,11 @@ spring:
   application:
     name: huagong-gateway
 
+gateway:
+  # Strangler gateway: initially proxy everything to the existing monolith.
+  upstream: ${GATEWAY_UPSTREAM:http://backend:8080}
+  jwt-secret: ${JWT_SECRET:change-me-at-least-32-bytes-long-for-gateway}
+
 management:
   endpoints:
     web:
