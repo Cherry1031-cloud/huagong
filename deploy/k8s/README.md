@@ -59,6 +59,9 @@ registry.cn-beijing.aliyuncs.com/huagong/crm:<git-sha>
 - [ ] RDS MySQL / Redis / OSS 申请
 - [ ] 域名、证书、WAF
 - [ ] 环境仓库与 Argo CD
-- [ ] 每个服务的 Deployment/Service/HPA 模板
+- [x] gateway/identity Deployment/Service/HPA/PDB
+- [ ] 其余服务的 Deployment/Service/HPA 模板
 - [ ] 租户 Schema 迁移 Job 模板
+- [ ] NetworkPolicy
+- [ ] HPA 指标从 CPU 扩展到 QPS
 - [ ] 监控与日志接入
