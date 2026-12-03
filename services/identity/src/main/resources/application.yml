@@ -4,6 +4,15 @@ server:
 spring:
   application:
     name: huagong-identity
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/huagong_erp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:huagong_dev_root}
+    hikari:
+      maximum-pool-size: 5
+
+identity:
+  internal-token: ${IDENTITY_INTERNAL_TOKEN:change-me-internal-token}
 
 management:
   endpoints:

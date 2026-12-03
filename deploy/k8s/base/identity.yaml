@@ -21,6 +21,26 @@ spec:
           env:
             - name: JAVA_OPTS
               value: "-Xms256m -Xmx512m"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-db-url
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-db-password
+            - name: IDENTITY_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-internal-token
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
