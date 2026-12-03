@@ -24,3 +24,15 @@ jobs:
         run: mvn -B -f services/${{ matrix.service }}/pom.xml -DskipTests package
       - name: Build image ${{ matrix.service }}
         run: docker build -t huagong/${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
+
+      - name: Push to ACR
+        if: vars.ACR_REGISTRY != ''
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" -u "$ACR_USERNAME" --password-stdin
+          IMAGE="$ACR_REGISTRY/huagong/${{ matrix.service }}:${{ github.sha }}"
+          docker tag "huagong/${{ matrix.service }}:${{ github.sha }}" "$IMAGE"
+          docker push "$IMAGE"

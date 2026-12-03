@@ -7,6 +7,11 @@ metadata:
     # Replace with the Alibaba Cloud ALB Ingress Controller annotations.
     alb.ingress.kubernetes.io/address-type: internet
     alb.ingress.kubernetes.io/healthcheck-path: /actuator/health
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "true"
+    # Replace with the certificate ID created in Alibaba Cloud Certificate Management.
+    alb.ingress.kubernetes.io/certificate-id: "replace-with-certificate-id"
 spec:
   ingressClassName: alb
   rules:
