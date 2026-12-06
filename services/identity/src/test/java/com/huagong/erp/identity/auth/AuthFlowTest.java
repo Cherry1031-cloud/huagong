@@ -65,6 +65,9 @@ class AuthFlowTest {
     @Autowired
     private TotpService totpService;
 
+    @Autowired
+    private SessionRegistryService sessions;
+
     private WebTestClient client;
 
     @BeforeEach
@@ -77,6 +80,8 @@ class AuthFlowTest {
         jdbc.update("DELETE FROM sys_user_role");
         jdbc.update("DELETE FROM sys_user");
         jdbc.update("DELETE FROM sys_role");
+        sessions.list(1L).forEach(session ->
+                sessions.delete(1L, session.sessionId()));
         jdbc.update("DELETE FROM sys_tenant WHERE id <> 1");
         jdbc.update("INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status) "
                 + "VALUES (1, 1, 'R_SUPER', '超级管理员', 'ALL', 1, 1)");
@@ -100,6 +105,17 @@ class AuthFlowTest {
         assertThat(jwt.isolationModeOf(claims)).isEqualTo("SHARED");
         assertThat(jwt.typeOf(claims)).isEqualTo(JwtTokenService.TYPE_ACCESS);
         assertThat(jwt.rolesOf(claims)).containsExactly("R_SUPER");
+
+        String sessionId = jwt.sessionIdOf(claims);
+        assertThat(sessionId).isNotBlank();
+        assertThat(jwt.sessionIdOf(jwt.parse(data.path("refreshToken").asText())))
+                .isEqualTo(sessionId);
+        SessionRegistryService.SessionRecord session = sessions.find(1L, sessionId)
+                .orElseThrow();
+        assertThat(session.userId()).isEqualTo(1001L);
+        assertThat(session.username()).isEqualTo("alice");
+        assertThat(sessions.list(1L)).extracting(SessionRegistryService.SessionRecord::sessionId)
+                .contains(sessionId);
 
         List<Map<String, Object>> logs = jdbc.queryForList(
                 "SELECT success, message FROM sys_login_log WHERE username = 'alice'");
@@ -213,6 +229,7 @@ class AuthFlowTest {
 
         JsonNode data = login("rotator", PASSWORD);
         String firstRefresh = data.path("refreshToken").asText();
+        String sessionId = jwt.sessionIdOf(jwt.parse(data.path("token").asText()));
 
         JsonNode refreshed = post("/api/v1/auth/refreshToken",
                 Map.of("refreshToken", firstRefresh));
@@ -220,6 +237,11 @@ class AuthFlowTest {
         assertThat(refreshed.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
         String secondRefresh = refreshed.path("data").path("refreshToken").asText();
         assertThat(secondRefresh).isNotBlank().isNotEqualTo(firstRefresh);
+        assertThat(jwt.sessionIdOf(jwt.parse(
+                refreshed.path("data").path("token").asText()))).isEqualTo(sessionId);
+        SessionRegistryService.SessionRecord rotated = sessions.find(1L, sessionId)
+                .orElseThrow();
+        assertThat(rotated.refreshJti()).isEqualTo(jwt.parse(secondRefresh).getId());
 
         JsonNode reuse = post("/api/v1/auth/refreshToken",
                 Map.of("refreshToken", firstRefresh));
@@ -248,10 +270,67 @@ class AuthFlowTest {
         assertThat(logout.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
         assertThat(revocation.isRevoked(jwt.parse(accessToken).getId())).isTrue();
         assertThat(revocation.isRevoked(jwt.parse(refreshToken).getId())).isTrue();
+        String sessionId = jwt.sessionIdOf(jwt.parse(accessToken));
+        assertThat(sessions.find(1L, sessionId)).isEmpty();
 
         JsonNode refreshAfterLogout = post("/api/v1/auth/refreshToken",
                 Map.of("refreshToken", refreshToken));
         assertThat(refreshAfterLogout.path("code").asText()).isEqualTo(AuthErrorCodes.LOGOUT);
+    }
+
+    @Test
+    void listsAndKicksOnlineSessions() throws Exception {
+        createUser(1010, "online");
+        JsonNode login1 = login("online", PASSWORD);
+        JsonNode login2 = login("online", PASSWORD);
+        String sessionId = jwt.sessionIdOf(jwt.parse(login1.path("token").asText()));
+        String firstRefresh = login1.path("refreshToken").asText();
+
+        JsonNode listed = internalGet("/internal/sessions?tenantId=1");
+        assertThat(listed.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        java.util.List<String> sessionIds = new java.util.ArrayList<>();
+        listed.path("data").forEach(node -> sessionIds.add(node.path("sessionId").asText()));
+        assertThat(sessionIds).contains(sessionId,
+                jwt.sessionIdOf(jwt.parse(login2.path("token").asText())));
+
+        JsonNode kicked = internalPost("/internal/sessions/" + sessionId
+                + "/kick?tenantId=1");
+        assertThat(kicked.path("data").asBoolean()).isTrue();
+        assertThat(sessions.find(1L, sessionId)).isEmpty();
+
+        JsonNode refreshAfterKick = post("/api/v1/auth/refreshToken",
+                Map.of("refreshToken", firstRefresh));
+        assertThat(refreshAfterKick.path("code").asText()).isEqualTo(AuthErrorCodes.LOGOUT);
+
+        JsonNode kickedUser = internalPost("/internal/sessions/kick-user"
+                + "?tenantId=1&userId=1010");
+        assertThat(kickedUser.path("data").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(sessions.list(1L).stream()
+                .filter(session -> session.userId() == 1010L).toList()).isEmpty();
+
+        client.post().uri("/internal/sessions/kick-user?tenantId=1&userId=1010")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    private JsonNode internalGet(String uri) {
+        String body = client.get().uri(uri)
+                .header("X-Internal-Token", "test-internal-token")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        return read(body);
+    }
+
+    private JsonNode internalPost(String uri) {
+        String body = client.post().uri(uri)
+                .header("X-Internal-Token", "test-internal-token")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        return read(body);
     }
 
     @Test

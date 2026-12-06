@@ -38,12 +38,22 @@ public class JwtTokenService {
     }
 
     public String createAccessToken(AuthPrincipal principal) {
-        return create(principal, TYPE_ACCESS, properties.accessTtl(), null);
+        return createAccessToken(principal, null);
+    }
+
+    public String createAccessToken(AuthPrincipal principal, String sessionId) {
+        return create(principal, TYPE_ACCESS, properties.accessTtl(), null, sessionId);
     }
 
     public String createRefreshToken(AuthPrincipal principal, boolean rememberMe) {
+        return createRefreshToken(principal, rememberMe, null);
+    }
+
+    public String createRefreshToken(AuthPrincipal principal, boolean rememberMe,
+                                     String sessionId) {
         return create(principal, TYPE_REFRESH,
-                rememberMe ? properties.rememberTtl() : properties.refreshTtl(), rememberMe);
+                rememberMe ? properties.rememberTtl() : properties.refreshTtl(),
+                rememberMe, sessionId);
     }
 
     /**
@@ -51,7 +61,11 @@ public class JwtTokenService {
      * factor is verified. It is rejected as an access token.
      */
     public String createMfaToken(AuthPrincipal principal, boolean rememberMe) {
-        return create(principal, TYPE_MFA, properties.mfaTtl(), rememberMe);
+        return create(principal, TYPE_MFA, properties.mfaTtl(), rememberMe, null);
+    }
+
+    public Duration refreshTtl(boolean rememberMe) {
+        return rememberMe ? properties.rememberTtl() : properties.refreshTtl();
     }
 
     public Claims parse(String token) {
@@ -84,13 +98,18 @@ public class JwtTokenService {
         return Boolean.TRUE.equals(claims.get("remember", Boolean.class));
     }
 
+    public String sessionIdOf(Claims claims) {
+        return claims.get("sid", String.class);
+    }
+
     @SuppressWarnings("unchecked")
     public List<String> rolesOf(Claims claims) {
         Object value = claims.get("roles");
         return value instanceof List<?> list ? (List<String>) list : List.of();
     }
 
-    private String create(AuthPrincipal principal, String type, Duration ttl, Boolean rememberMe) {
+    private String create(AuthPrincipal principal, String type, Duration ttl,
+                          Boolean rememberMe, String sessionId) {
         Instant now = Instant.now();
         var builder = Jwts.builder()
                 .issuer(properties.issuer())
@@ -106,6 +125,9 @@ public class JwtTokenService {
                 .expiration(Date.from(now.plus(ttl)));
         if (rememberMe != null) {
             builder.claim("remember", rememberMe);
+        }
+        if (sessionId != null && !sessionId.isBlank()) {
+            builder.claim("sid", sessionId);
         }
         return builder.signWith(key).compact();
     }

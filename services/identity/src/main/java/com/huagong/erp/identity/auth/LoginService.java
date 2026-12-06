@@ -43,6 +43,7 @@ public class LoginService {
     private final LoginAttemptService attempts;
     private final LoginRateLimitService rateLimit;
     private final IdGenerator idGenerator;
+    private final SessionRegistryService sessions;
 
     public LoginService(
             TenantRepository tenantRepository,
@@ -54,7 +55,8 @@ public class LoginService {
             TokenRevocationService revocation,
             LoginAttemptService attempts,
             LoginRateLimitService rateLimit,
-            IdGenerator idGenerator) {
+            IdGenerator idGenerator,
+            SessionRegistryService sessions) {
         this.tenantRepository = tenantRepository;
         this.dataSourceRegistry = dataSourceRegistry;
         this.repository = repository;
@@ -65,6 +67,7 @@ public class LoginService {
         this.attempts = attempts;
         this.rateLimit = rateLimit;
         this.idGenerator = idGenerator;
+        this.sessions = sessions;
     }
 
     public LoginResponse login(LoginRequest request, ClientInfo client) {
@@ -106,10 +109,8 @@ public class LoginService {
 
         touchLogin(context, user.id(), client.ip());
         writeLoginLog(context, username, client, true, "登录成功");
-        return LoginResponse.tokens(
-                jwt.createAccessToken(principal),
-                jwt.createRefreshToken(principal, rememberMe),
-                tenant.mfaRequired());
+        Issued issued = issueSessionTokens(context, user, principal, rememberMe, client, null);
+        return LoginResponse.tokens(issued.access(), issued.refresh(), tenant.mfaRequired());
     }
 
     public LoginResponse verifyMfa(MfaVerifyRequest request, ClientInfo client) {
@@ -145,9 +146,8 @@ public class LoginService {
 
         AuthPrincipal principal = principalOf(context, user);
         boolean rememberMe = jwt.rememberMeOf(claims);
-        return LoginResponse.tokens(
-                jwt.createAccessToken(principal),
-                jwt.createRefreshToken(principal, rememberMe));
+        Issued issued = issueSessionTokens(context, user, principal, rememberMe, client, null);
+        return LoginResponse.tokens(issued.access(), issued.refresh());
     }
 
     public LoginResponse refresh(String refreshToken) {
@@ -165,17 +165,68 @@ public class LoginService {
                 .filter(account -> account.status() == 1)
                 .orElseThrow(AuthException::logout);
 
+        String sessionId = jwt.sessionIdOf(claims);
+        if (sessionId != null) {
+            SessionRegistryService.SessionRecord session = sessions
+                    .find(tenantId, sessionId)
+                    .orElseThrow(AuthException::logout);
+            if (!claims.getId().equals(session.refreshJti())) {
+                throw AuthException.logout();
+            }
+        }
+
         // Rotation: the presented refresh token is single-use.
         revocation.revoke(claims.getId(), claims.getExpiration());
         AuthPrincipal principal = principalOf(context, user);
-        return LoginResponse.tokens(
-                jwt.createAccessToken(principal),
-                jwt.createRefreshToken(principal, jwt.rememberMeOf(claims)));
+        boolean rememberMe = jwt.rememberMeOf(claims);
+        Issued issued = issueSessionTokens(context, user, principal, rememberMe, null, sessionId);
+        return LoginResponse.tokens(issued.access(), issued.refresh());
     }
 
     public void logout(String accessToken, String refreshToken) {
+        deleteSessionQuietly(accessToken);
+        deleteSessionQuietly(refreshToken);
         revokeQuietly(accessToken);
         revokeQuietly(refreshToken);
+    }
+
+    private Issued issueSessionTokens(JdbcContext context, UserAccount user,
+                                      AuthPrincipal principal, boolean rememberMe,
+                                      ClientInfo client, String existingSessionId) {
+        String sessionId = existingSessionId == null
+                ? java.util.UUID.randomUUID().toString() : existingSessionId;
+        String access = jwt.createAccessToken(principal, sessionId);
+        String refresh = jwt.createRefreshToken(principal, rememberMe, sessionId);
+        String refreshJti = jwt.parse(refresh).getId();
+        if (existingSessionId == null) {
+            sessions.create(context.tenant.id(), user.id(), user.username(),
+                    client == null ? null : client.ip(),
+                    client == null ? null : client.userAgent(),
+                    refreshJti, jwt.refreshTtl(rememberMe), sessionId);
+        } else {
+            sessions.updateRefresh(context.tenant.id(), existingSessionId, refreshJti,
+                    jwt.refreshTtl(rememberMe));
+        }
+        return new Issued(access, refresh);
+    }
+
+    private void deleteSessionQuietly(String token) {
+        if (token == null || token.isBlank()) {
+            return;
+        }
+        try {
+            Claims claims = jwt.parse(token);
+            String sessionId = jwt.sessionIdOf(claims);
+            long tenantId = jwt.tenantIdOf(claims);
+            if (sessionId != null && tenantId > 0) {
+                sessions.delete(tenantId, sessionId);
+            }
+        } catch (JwtException | IllegalArgumentException ignored) {
+            // Expired or malformed tokens have no session to delete.
+        }
+    }
+
+    private record Issued(String access, String refresh) {
     }
 
     private AuthPrincipal principalOf(JdbcContext context, UserAccount user) {

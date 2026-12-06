@@ -1,0 +1,254 @@
+package com.huagong.erp.identity.auth;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Session registry used by online-user listing and kick-out. Redis is the
+ * multi-replica source of truth; an in-memory map keeps single-instance/dev
+ * runs (and tests with identity.redis-enabled=false) working.
+ */
+@Service
+public class SessionRegistryService {
+
+    private static final Logger log = LoggerFactory.getLogger(SessionRegistryService.class);
+    private static final String SESSION_PREFIX = "huagong:session:";
+    private static final String USER_PREFIX = "huagong:session:user:";
+    private static final String TENANT_PREFIX = "huagong:session:tenant:";
+
+    private final IdentityProperties properties;
+    private final StringRedisTemplate redis;
+    private final Map<String, SessionRecord> fallback = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> fallbackIndex = new ConcurrentHashMap<>();
+
+    public SessionRegistryService(IdentityProperties properties, StringRedisTemplate redis) {
+        this.properties = properties;
+        this.redis = redis;
+    }
+
+    public SessionRecord create(long tenantId, long userId, String username, String ip,
+                                String userAgent, String refreshJti, Duration ttl) {
+        return create(tenantId, userId, username, ip, userAgent, refreshJti, ttl,
+                UUID.randomUUID().toString());
+    }
+
+    public SessionRecord create(long tenantId, long userId, String username, String ip,
+                                String userAgent, String refreshJti, Duration ttl,
+                                String sessionId) {
+        Instant now = Instant.now();
+        SessionRecord record = new SessionRecord(tenantId, sessionId, userId, username,
+                truncate(ip, 64), truncate(userAgent, 500), now, now, refreshJti,
+                now.plus(ttl));
+        persist(record, ttl);
+        return record;
+    }
+
+    public Optional<SessionRecord> find(long tenantId, String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return Optional.empty();
+        }
+        SessionRecord record = read(tenantId, sessionId);
+        if (record == null) {
+            return Optional.empty();
+        }
+        if (record.expiresAt().isBefore(Instant.now())) {
+            delete(tenantId, sessionId);
+            return Optional.empty();
+        }
+        return Optional.of(record);
+    }
+
+    public boolean updateRefresh(long tenantId, String sessionId, String refreshJti,
+                                 Duration ttl) {
+        Optional<SessionRecord> existing = find(tenantId, sessionId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        SessionRecord old = existing.get();
+        Instant now = Instant.now();
+        SessionRecord updated = new SessionRecord(old.tenantId(), old.sessionId(),
+                old.userId(), old.username(), old.ip(), old.userAgent(), old.loginAt(),
+                now, refreshJti, now.plus(ttl));
+        persist(updated, ttl);
+        return true;
+    }
+
+    public void delete(long tenantId, String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        SessionRecord record = read(tenantId, sessionId);
+        if (properties.redisEnabled()) {
+            try {
+                redis.delete(sessionKey(tenantId, sessionId));
+                if (record != null) {
+                    redis.opsForSet().remove(userKey(tenantId, record.userId()), sessionId);
+                }
+                redis.opsForSet().remove(tenantKey(tenantId), sessionId);
+                fallback.remove(sessionKey(tenantId, sessionId));
+                return;
+            } catch (RuntimeException ex) {
+                log.warn("redis unavailable, deleting session in memory only: {}",
+                        ex.getMessage());
+            }
+        }
+        SessionRecord removed = fallback.remove(sessionKey(tenantId, sessionId));
+        if (removed != null) {
+            Set<String> userIndex = fallbackIndex.get(userKey(tenantId, removed.userId()));
+            if (userIndex != null) {
+                userIndex.remove(sessionId);
+            }
+            Set<String> tenantIndex = fallbackIndex.get(tenantKey(tenantId));
+            if (tenantIndex != null) {
+                tenantIndex.remove(sessionId);
+            }
+        }
+    }
+
+    public List<SessionRecord> list(long tenantId) {
+        List<SessionRecord> records = new ArrayList<>();
+        if (properties.redisEnabled()) {
+            try {
+                Set<String> ids = redis.opsForSet().members(tenantKey(tenantId));
+                if (ids != null) {
+                    for (String id : ids) {
+                        SessionRecord record = read(tenantId, id);
+                        if (record != null) {
+                            records.add(record);
+                        }
+                    }
+                }
+            } catch (RuntimeException ex) {
+                log.warn("redis unavailable, listing sessions from memory: {}",
+                        ex.getMessage());
+                records.addAll(fallbackForTenant(tenantId));
+            }
+        } else {
+            records.addAll(fallbackForTenant(tenantId));
+        }
+        Instant now = Instant.now();
+        records.removeIf(record -> record.expiresAt().isBefore(now));
+        records.sort(Comparator.comparing(SessionRecord::lastSeenAt).reversed());
+        return records;
+    }
+
+    private List<SessionRecord> fallbackForTenant(long tenantId) {
+        return fallback.values().stream()
+                .filter(record -> record.tenantId() == tenantId)
+                .toList();
+    }
+
+    private void persist(SessionRecord record, Duration ttl) {
+        String key = sessionKey(record.tenantId(), record.sessionId());
+        String userIndex = userKey(record.tenantId(), record.userId());
+        String tenantIndex = tenantKey(record.tenantId());
+        if (properties.redisEnabled()) {
+            try {
+                redis.opsForHash().putAll(key, toMap(record));
+                redis.expire(key, ttl);
+                redis.opsForSet().add(userIndex, record.sessionId());
+                redis.expire(userIndex, ttl);
+                redis.opsForSet().add(tenantIndex, record.sessionId());
+                redis.expire(tenantIndex, ttl);
+                fallback.put(key, record);
+                fallbackIndex.computeIfAbsent(userIndex,
+                        ignored -> ConcurrentHashMap.newKeySet()).add(record.sessionId());
+                fallbackIndex.computeIfAbsent(tenantIndex,
+                        ignored -> ConcurrentHashMap.newKeySet()).add(record.sessionId());
+                return;
+            } catch (RuntimeException ex) {
+                log.warn("redis unavailable, storing session in memory only: {}",
+                        ex.getMessage());
+            }
+        }
+        fallback.put(key, record);
+        fallbackIndex.computeIfAbsent(userIndex, ignored -> ConcurrentHashMap.newKeySet())
+                .add(record.sessionId());
+        fallbackIndex.computeIfAbsent(tenantIndex, ignored -> ConcurrentHashMap.newKeySet())
+                .add(record.sessionId());
+    }
+
+    private SessionRecord read(long tenantId, String sessionId) {
+        String key = sessionKey(tenantId, sessionId);
+        if (properties.redisEnabled()) {
+            try {
+                Map<Object, Object> data = redis.opsForHash().entries(key);
+                if (!data.isEmpty()) {
+                    return fromMap(data);
+                }
+            } catch (RuntimeException ex) {
+                log.warn("redis unavailable, reading session from memory: {}", ex.getMessage());
+            }
+        }
+        return fallback.get(key);
+    }
+
+    private static Map<String, String> toMap(SessionRecord record) {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("tenantId", String.valueOf(record.tenantId()));
+        map.put("sessionId", record.sessionId());
+        map.put("userId", String.valueOf(record.userId()));
+        map.put("username", record.username());
+        map.put("ip", record.ip() == null ? "" : record.ip());
+        map.put("userAgent", record.userAgent() == null ? "" : record.userAgent());
+        map.put("loginAt", String.valueOf(record.loginAt().toEpochMilli()));
+        map.put("lastSeenAt", String.valueOf(record.lastSeenAt().toEpochMilli()));
+        map.put("refreshJti", record.refreshJti());
+        map.put("expiresAt", String.valueOf(record.expiresAt().toEpochMilli()));
+        return map;
+    }
+
+    private static SessionRecord fromMap(Map<Object, Object> data) {
+        return new SessionRecord(
+                Long.parseLong(String.valueOf(data.get("tenantId"))),
+                String.valueOf(data.get("sessionId")),
+                Long.parseLong(String.valueOf(data.get("userId"))),
+                String.valueOf(data.get("username")),
+                String.valueOf(data.get("ip")),
+                String.valueOf(data.get("userAgent")),
+                Instant.ofEpochMilli(Long.parseLong(String.valueOf(data.get("loginAt")))),
+                Instant.ofEpochMilli(Long.parseLong(String.valueOf(data.get("lastSeenAt")))),
+                String.valueOf(data.get("refreshJti")),
+                Instant.ofEpochMilli(Long.parseLong(String.valueOf(data.get("expiresAt")))));
+    }
+
+    private static String sessionKey(long tenantId, String sessionId) {
+        return SESSION_PREFIX + tenantId + ":" + sessionId;
+    }
+
+    private static String userKey(long tenantId, long userId) {
+        return USER_PREFIX + tenantId + ":" + userId;
+    }
+
+    private static String tenantKey(long tenantId) {
+        return TENANT_PREFIX + tenantId;
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength);
+    }
+
+    public record SessionRecord(
+            long tenantId, String sessionId, long userId, String username,
+            String ip, String userAgent, Instant loginAt, Instant lastSeenAt,
+            String refreshJti, Instant expiresAt
+    ) {
+    }
+}

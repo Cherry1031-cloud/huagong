@@ -43,9 +43,42 @@ type       access
 
 - accessToken 短期
 - refreshToken 长期、可撤销
-- Redis 存 refreshToken 白名单/黑名单
-- 退出时拉黑当前 accessToken 和 refreshToken
+- access/refresh 携带 `sid`（会话 id）；MFA challenge token 不带 sid
+- Redis 存 refreshToken 黑名单与会话注册表
+- 退出时删除会话并拉黑当前 accessToken 和 refreshToken
 - MFA challenge token 单独类型，只能调 MFA 验证接口
+
+## 会话模型（2026-12-06，Phase 10n-1/10n-2）
+
+Redis：
+
+```text
+huagong:session:{tenantId}:{sessionId}      hash：userId, username, ip, ua,
+                                            loginAt, lastSeenAt, refreshJti, expiresAt
+huagong:session:user:{tenantId}:{userId}    set<sessionId>（按用户踢下线）
+huagong:session:tenant:{tenantId}           set<sessionId>（在线列表）
+```
+
+- TTL 与 refresh token 一致：默认 7 天，记住我 30 天；刷新时续期并更新
+  `refreshJti`、`lastSeenAt`
+- 登录成功（含 MFA 二次验证）创建会话并签发带 `sid` 的 access/refresh
+- 刷新时校验会话存在且 `refreshJti` 匹配；旧 refresh 已轮换/失效则拒绝
+- 退出删除会话并拉黑两个 token
+- 旧 token 无 `sid`：过渡期放行，刷新时自动补建新会话；后续网关强制校验可
+  收紧
+- `identity.redis-enabled=false` 时退化为单实例内存会话（仅开发/测试）
+
+内部接口（`X-Internal-Token`）：
+
+```text
+GET  /internal/sessions?tenantId=
+POST /internal/sessions/{sessionId}/kick?tenantId=
+POST /internal/sessions/kick-user?tenantId=&userId=
+```
+
+- 踢下线删除 Redis 会话并拉黑 refresh JTI；在网关键权开关打开前，已签发的
+  access token 仍会用到自身过期（默认 2h）
+- 尚未实现：`sys_user_session` 审计表、网关键权、权限模板/变更追踪
 
 ## 数据归属
 
@@ -63,6 +96,9 @@ GET /internal/tenants/{code}
 GET /internal/tenants/by-domain/{domain}
 POST /internal/token/verify
 POST /internal/token/revoke
+GET  /internal/sessions?tenantId=
+POST /internal/sessions/{sessionId}/kick?tenantId=
+POST /internal/sessions/kick-user?tenantId=&userId=
 ```
 
 只允许网关和其他内部服务访问，使用 `X-Internal-Token` 或 mTLS。

@@ -27,6 +27,8 @@
 | Phase 10k | 采购到货→暂估应付、采购发票入账与自动冲暂估 | `ae4db0c` |
 | Phase 10l | 销售发货→收入/成本凭证（发货确认收入） | `abd2311` |
 | Phase 10m | 消费失败补偿队列：失败记录、重放后自动解决、人工 resolve | `b24cbd4` |
+| Phase 10n-1 | 会话模型：sid、Redis 会话注册表、登录/MFA/刷新/退出接入 | `待记录` |
+| Phase 10n-2 | 在线会话列表、单会话/按用户踢下线（网关键权未接） | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -36,7 +38,7 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
+identity:        47 tests, 0 failures（含 2 个 Testcontainers MySQL 类、会话模型）
 gateway:         12 tests, 0 failures
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
@@ -97,14 +99,20 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
   确认点为发货（产品已决策）
 - 10m 消费失败补偿队列：独立事务记录失败事件、支持 outbox 重放、重试成功后
   自动 RESOLVED，并提供人工 resolve 接口
+- 10n-1 会话模型：access/refresh 带 sid，Redis 会话注册表（内存回退），
+  登录/MFA/刷新/退出全生命周期接入，旧 token 过渡放行
+- 10n-2 在线会话列表与踢下线：`/internal/sessions` 列表、单会话踢出、
+  按用户批量踢出，并拉黑 refresh JTI
 
 仍未实现，不能宣称 Phase 10 完成：
 
+- 网关会话强校验（踢下线后旧 access token 仍可用到过期，默认 ≤2h）
+- 权限模板/权限变更追踪、`sys_user_session` 审计表
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账
 - 审批流可视化设计器
 - 回收站保留期/批量操作/审计，除 CRM 客户外的子表级联清理
-- 在线用户、权限模板/权限变更追踪、字段级权限
+- 网关键权开关、权限模板/权限变更追踪、字段级权限
 - 抽样方案/AQL、检验标准库、COA 模板联动、与采购/库存自动触发
 - 委外、工序/工艺路线、排产、与库存自动扣料/入库、成本归集
 - 批次追溯、特殊仓储
@@ -126,6 +134,8 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 
 1. **密钥**：`JWT_SECRET`（gateway/identity/backend 一致）、`MFA_SECRET_KEY(S)`、
    `IDENTITY_INTERNAL_TOKEN`、`DB_*`、`TENANT_DB_*`，全部放 Secret，不入库。
+   多副本 identity 必须启用 Redis（`IDENTITY_REDIS_ENABLED=true`），会话与
+   踢下线依赖 Redis；关闭时只在单实例内存生效。
 2. **账号权限**：
    - 控制面 `DB_USERNAME`：`sys_tenant`、`sys_tenant_migration` 读写/建表；
      共享库迁移期间需要 SELECT。
