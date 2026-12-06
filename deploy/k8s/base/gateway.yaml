@@ -42,6 +42,10 @@ spec:
               value: "false"
             - name: CRM_SERVICE_URI
               value: "http://crm.huagong.svc.cluster.local"
+            - name: GATEWAY_SALES_ENABLED
+              value: "false"
+            - name: SALES_SERVICE_URI
+              value: "http://sales.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

@@ -118,6 +118,7 @@ TENANT_SHARED_SOURCE_SCHEMA=          # 空=SELECT DATABASE()
 
 ```text
 crm    deploy/k8s/base/crm.yaml    GATEWAY_CRM_ENABLED=false
+sales  deploy/k8s/base/sales.yaml  GATEWAY_SALES_ENABLED=false
 ```
 
 CRM 运行所需 Secret：
@@ -134,6 +135,8 @@ identity-internal-token              服务级迁移接口
 ```text
 CRM_MIGRATION_ENABLED=false
 CRM_MIGRATION_APPLY_ENABLED=false
+SALES_MIGRATION_ENABLED=false
+SALES_MIGRATION_APPLY_ENABLED=false
 ```
 
 ## 待办

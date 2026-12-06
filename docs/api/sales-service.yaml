@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: huagong Sales service
+  version: 0.1.0
+  description: |
+    Phase 5 sales extraction: quotations, contracts, payment plans, deliveries,
+    returns, after-sales and price policies. Gateway-authenticated; tenant and
+    user headers are supplied by the gateway. Responses use {code,msg,data}.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/sales/quotations:
+    get:
+      summary: Page quotations
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: customerId, schema: { type: integer, format: int64 } }
+      responses: { '200': { description: Quotation page } }
+    post:
+      summary: Create a quotation with line items
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QuotationRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/sales/quotations/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Quotation detail, responses: { '200': { description: Quotation } } }
+    put:
+      summary: Update a draft quotation
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QuotationRequest' } } }
+      responses: { '200': { description: OK } }
+    delete: { summary: Delete a draft quotation, responses: { '200': { description: OK } } }
+  /api/v1/sales/quotations/{id}/convert:
+    post:
+      summary: Convert a quotation into a draft contract
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Created contract id } }
+  /api/v1/sales/contracts:
+    get:
+      summary: Page contracts
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: customerId, schema: { type: integer, format: int64 } }
+      responses: { '200': { description: Contract page } }
+    post:
+      summary: Create a contract with line items
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContractRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/sales/contracts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Contract detail, responses: { '200': { description: Contract } } }
+    put:
+      summary: Update a draft contract
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContractRequest' } } }
+      responses: { '200': { description: OK } }
+    delete: { summary: Delete a draft contract, responses: { '200': { description: OK } } }
+  /api/v1/sales/contracts/{id}/confirm:
+    post:
+      summary: Confirm a contract and emit the finance-boundary event
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/sales/contracts/{id}/payment-plans:
+    get:
+      summary: List payment plans
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Plans } }
+    post:
+      summary: Add a payment plan
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planDate]
+              properties:
+                seq: { type: integer }
+                planDate: { type: string, format: date }
+                ratio: { type: number }
+                amount: { type: number }
+                remark: { type: string }
+      responses: { '200': { description: Created id } }
+  /api/v1/sales/contracts/{id}/payment-plans/{planId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { $ref: '#/components/parameters/PlanId' }
+    put: { summary: Update a plan, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a plan, responses: { '200': { description: OK } } }
+  /api/v1/sales/deliveries:
+    get:
+      summary: Page deliveries
+      responses: { '200': { description: Delivery page } }
+    post:
+      summary: Create a draft delivery
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/sales/deliveries/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Delivery detail, responses: { '200': { description: Delivery } } }
+    put: { summary: Update a draft delivery, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft delivery, responses: { '200': { description: OK } } }
+  /api/v1/sales/deliveries/{id}/confirm:
+    post:
+      summary: Confirm delivery and emit delivery.confirmed for inventory/finance
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/sales/returns:
+    get: { summary: Page returns, responses: { '200': { description: Return page } } }
+    post:
+      summary: Create a draft return
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReturnRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/sales/returns/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Return detail, responses: { '200': { description: Return } } }
+    put: { summary: Update a draft return, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft return, responses: { '200': { description: OK } } }
+  /api/v1/sales/returns/{id}/confirm:
+    post:
+      summary: Confirm return and emit return.confirmed
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/sales/after-sales:
+    get: { summary: Page after-sales tickets, responses: { '200': { description: Ticket page } } }
+    post:
+      summary: Create an after-sales ticket
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AfterSaleRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/sales/after-sales/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Ticket detail, responses: { '200': { description: Ticket } } }
+    put:
+      summary: Update ticket status/resolution
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AfterSaleRequest' } } }
+      responses: { '200': { description: OK } }
+    delete: { summary: Delete a ticket, responses: { '200': { description: OK } } }
+  /api/v1/sales/price-policies:
+    get: { summary: Page price policies, responses: { '200': { description: Policy page } } }
+    post:
+      summary: Create a price policy
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PricePolicyRequest' } } }
+      responses: { '200': { description: Created id } }
+  /internal/service-migration/{op}:
+    post:
+      summary: Per-service tenant schema dry-run/apply/backup/restore
+      parameters:
+        - { in: path, name: op, required: true, schema: { type: string } }
+        - { in: header, name: X-Tenant-Id, required: true, schema: { type: integer, format: int64 } }
+        - { in: header, name: X-Tenant-Isolation, required: true, schema: { type: string, enum: [SCHEMA] } }
+        - { in: header, name: X-Internal-Token, required: true, schema: { type: string } }
+      responses: { '200': { description: Migration report } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+    PlanId:
+      in: path
+      name: planId
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    Item:
+      type: object
+      required: [productName, quantity]
+      properties:
+        lineNo: { type: integer }
+        productId: { type: integer, format: int64 }
+        contractItemId: { type: integer, format: int64 }
+        productName: { type: string }
+        spec: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        taxRate: { type: number }
+        discountRate: { type: number }
+        costPrice: { type: number }
+        remark: { type: string }
+    QuotationRequest:
+      type: object
+      required: [customerId, title, items]
+      properties:
+        customerId: { type: integer, format: int64 }
+        title: { type: string }
+        status: { type: string }
+        validUntil: { type: string, format: date }
+        currency: { type: string }
+        taxRate: { type: number }
+        discountAmount: { type: number }
+        freightAmount: { type: number }
+        paymentTerms: { type: string }
+        deliveryAddress: { type: string }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Item' }
+    ContractRequest:
+      allOf:
+        - $ref: '#/components/schemas/QuotationRequest'
+        - type: object
+          properties:
+            type: { type: string }
+            signDate: { type: string, format: date }
+            startDate: { type: string, format: date }
+            endDate: { type: string, format: date }
+            deliveryDate: { type: string, format: date }
+    DeliveryRequest:
+      type: object
+      required: [contractId, warehouseId, items]
+      properties:
+        contractId: { type: integer, format: int64 }
+        warehouseId: { type: integer, format: int64 }
+        deliveryDate: { type: string, format: date }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Item' }
+    ReturnRequest:
+      type: object
+      required: [customerId, warehouseId, items]
+      properties:
+        customerId: { type: integer, format: int64 }
+        contractId: { type: integer, format: int64 }
+        warehouseId: { type: integer, format: int64 }
+        returnDate: { type: string, format: date }
+        reason: { type: string }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Item' }
+    AfterSaleRequest:
+      type: object
+      properties:
+        customerId: { type: integer, format: int64 }
+        contractId: { type: integer, format: int64 }
+        type: { type: string }
+        status: { type: string }
+        description: { type: string }
+        resolution: { type: string }
+    PricePolicyRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        customerId: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        discountRate: { type: number }
+        minQuantity: { type: number }
+        priority: { type: integer }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        status: { type: integer }
+        remark: { type: string }

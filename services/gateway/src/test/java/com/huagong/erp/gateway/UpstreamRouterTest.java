@@ -48,6 +48,17 @@ class UpstreamRouterTest {
     }
 
     @Test
+    void salesSwitchMovesSalesPrefix() {
+        String sales = "http://sales:8080";
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("sales", new GatewayProperties.ServiceSwitch(true, sales))));
+
+        assertThat(router.resolve("/api/v1/sales/contracts")).isEqualTo(sales);
+        assertThat(router.resolve("/api/v1/sales/returns")).isEqualTo(sales);
+        assertThat(router.resolve("/api/v1/crm/customers")).isEqualTo(MONOLITH);
+    }
+
+    @Test
     void serviceSwitchDefaultsOff() {
         UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
                 Map.of("crm", new GatewayProperties.ServiceSwitch(false, CRM))));

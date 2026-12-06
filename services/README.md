@@ -10,7 +10,8 @@
 | gateway | JWT 校验 + 反向代理（auth/CRM 可切流，默认关闭） |
 | identity | 租户目录 + 原生登录 + 租户 Schema 开通/备份/升级（开关默认关闭） |
 | crm | 客户、联系人、线索、跟进 + Outbox（切流开关默认关闭） |
-| sales / inventory / purchase / finance / hr | 待拆 |
+| sales | 报价、合同、收款计划、发货、退货、售后、价格策略 + Outbox |
+| inventory / purchase / finance / hr | 待拆 |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -141,6 +142,41 @@ CRM_SERVICE_URI=http://crm:8080
 用户/部门名称联查、客户信用已用/逾期金额、公司权限过滤、编号规则生成
 （当前使用 `C<id>`）。这些需要 identity/CRM/财务之间的 API 或读模型，
 后续阶段补齐。
+
+## Sales 服务（Phase 5）
+
+`services/sales` 拥有报价、合同、收款计划、发货、退货、售后和价格策略：
+
+```text
+/api/v1/sales/quotations[...]          报价（含明细、转合同）
+/api/v1/sales/contracts[...]           合同（含明细、确认、收款计划）
+/api/v1/sales/deliveries[...]          出库（含明细、确认）
+/api/v1/sales/returns[...]             销售退货（含明细、确认）
+/api/v1/sales/after-sales[...]         售后工单
+/api/v1/sales/price-policies[...]      价格策略
+```
+
+财务与库存边界：
+
+- 合同确认只发 `contract.confirmed`（客户、币种、金额、税额、签订日期），
+  不写应收/凭证表；finance-service 消费该事件后建应收
+- 发货/退货确认只发 `delivery.confirmed` / `return.confirmed`（商品、数量、
+  成本），不写库存表；inventory-service 负责扣减/回补
+- 当前事件中继是日志/可选 webhook，MQ 消费端未接入（阻塞项）
+- 明细金额由数量、单价、税率、折扣在服务内计算；合同/报价总额同样由服务
+  内计算，不依赖单体
+- 价格策略只做档案 CRUD；报价取价逻辑仍待接入（当前客户端传单价）
+
+网关开关：
+
+```text
+GATEWAY_SALES_ENABLED=false
+SALES_SERVICE_URI=http://sales:8080
+```
+
+未完全对齐：按钮级权限、数据权限、客户/产品名称联查（当前保存 ID 与名称
+快照）、合同履约进度（delivered_quantity 未随出库回写）、渠道订单/收款
+记录（归属财务后续阶段）。
 
 ## 租户升级与存量迁移（Phase 3a）
 
