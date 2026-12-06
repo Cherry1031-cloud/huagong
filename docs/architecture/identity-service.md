@@ -76,9 +76,35 @@ POST /internal/sessions/{sessionId}/kick?tenantId=
 POST /internal/sessions/kick-user?tenantId=&userId=
 ```
 
-- 踢下线删除 Redis 会话并拉黑 refresh JTI；在网关键权开关打开前，已签发的
-  access token 仍会用到自身过期（默认 2h）
-- 尚未实现：`sys_user_session` 审计表、网关键权、权限模板/变更追踪
+- 踢下线删除 Redis 会话并拉黑 refresh JTI
+
+## 网关键权（2026-12-06，Phase 10n-2b）
+
+网关在解析 JWT 后、透传租户头前检查：
+
+```text
+sid 存在：Redis huagong:session:{tenantId}:{sid} 必须存在，否则 401 A0403
+sid 缺失：strict-sid=false 时过渡放行；true 时 401
+Redis 异常：fail-open=false 时返回 503 / 8888；true 时放行（仅开发/应急）
+```
+
+开关（默认关闭）：
+
+```text
+GATEWAY_SESSION_CHECK_ENABLED=false
+GATEWAY_SESSION_STRICT_SID=false
+GATEWAY_SESSION_FAIL_OPEN=false
+GATEWAY_SESSION_CACHE_MS=1000
+```
+
+- 结果本地缓存 1 秒，踢下线最多 1 秒后生效
+- Redis 地址/密码通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 注入，
+  NetworkPolicy 放行 gateway/identity → Redis 6379
+- 上线顺序：先部署带会话的 identity 与关闭开关的 gateway → 打开
+  `SESSION_CHECK`（strict=false）观察 401/503 → 旧 token 退出后打开
+  `STRICT_SID` → 生产保持 `FAIL_OPEN=false`
+
+尚未实现：`sys_user_session` 审计表、前端在线用户页面、权限模板/变更追踪。
 
 ## 数据归属
 

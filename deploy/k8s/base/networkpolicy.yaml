@@ -32,6 +32,16 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+    # session check: in-cluster or managed Redis
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 6379
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -78,3 +88,13 @@ spec:
       ports:
         - protocol: TCP
           port: 3306
+    # Redis sessions / token blacklist
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 6379

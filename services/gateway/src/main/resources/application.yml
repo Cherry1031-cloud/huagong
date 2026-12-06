@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: huagong-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+      connect-timeout: 2s
 
 gateway:
   # Strangler gateway: initially proxy everything to the existing monolith.
@@ -44,6 +51,14 @@ gateway:
   auth-native:
     enabled: ${GATEWAY_AUTH_NATIVE_ENABLED:false}
     uri: ${IDENTITY_SERVICE_URI:http://identity:8080}
+  # Session enforcement. Off by default; when on, a token's sid must exist in
+  # Redis. Legacy tokens without sid are allowed unless strict-sid is on.
+  session-check:
+    enabled: ${GATEWAY_SESSION_CHECK_ENABLED:false}
+    strict-sid: ${GATEWAY_SESSION_STRICT_SID:false}
+    # Production should keep fail-open=false; Redis outages then return 503.
+    fail-open: ${GATEWAY_SESSION_FAIL_OPEN:false}
+    cache-ms: ${GATEWAY_SESSION_CACHE_MS:1000}
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,https://localhost,capacitor://localhost}
 
 management:

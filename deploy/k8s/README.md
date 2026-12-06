@@ -137,7 +137,12 @@ identity-db-url/username/password    共享库（SHARED 租户）
 tenant-db-url-template               如 jdbc:mysql://rds/%s?...
 tenant-db-username/password          租户库账号（SCHEMA 租户）
 identity-internal-token              服务级迁移接口
+redis-host/port/password             identity 会话与网关键权（必填）
 ```
+
+网关会话开关默认关闭；打开前先确认 Redis 可达，生产保持
+`GATEWAY_SESSION_FAIL_OPEN=false`。NetworkPolicy 已放行 gateway/identity →
+Redis 6379。
 
 服务级迁移开关（默认关闭）：
 

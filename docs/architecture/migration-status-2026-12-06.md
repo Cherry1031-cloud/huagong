@@ -29,6 +29,7 @@
 | Phase 10m | 消费失败补偿队列：失败记录、重放后自动解决、人工 resolve | `b24cbd4` |
 | Phase 10n-1 | 会话模型：sid、Redis 会话注册表、登录/MFA/刷新/退出接入 | `48d1cf1` |
 | Phase 10n-2 | 在线会话列表、单会话/按用户踢下线（网关键权未接） | `48d1cf1` |
+| Phase 10n-2b | 网关键权：sid 强校验、1s 缓存、失败关闭、Redis 容器测试 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -38,8 +39,8 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-identity:        47 tests, 0 failures（含 2 个 Testcontainers MySQL 类、会话模型）
-gateway:         12 tests, 0 failures
+identity:        49 tests, 0 failures（含 MySQL + Redis Testcontainers、会话模型）
+gateway:         18 tests, 0 failures（含网关键权过滤器）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
@@ -103,16 +104,20 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
   登录/MFA/刷新/退出全生命周期接入，旧 token 过渡放行
 - 10n-2 在线会话列表与踢下线：`/internal/sessions` 列表、单会话踢出、
   按用户批量踢出，并拉黑 refresh JTI
+- 10n-2b 网关键权：sid 存在性校验、旧 token 过渡/严格模式、1 秒本地缓存、
+  Redis 故障失败关闭（503/8888）；Redis Testcontainers 覆盖登录写入、刷新
+  轮换、多实例共享与踢出
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 网关会话强校验（踢下线后旧 access token 仍可用到过期，默认 ≤2h）
-- 权限模板/权限变更追踪、`sys_user_session` 审计表
+- 前端在线用户页面（列表/踢人）、`sys_user_session` 审计表
+- 权限模板/权限变更追踪
+- 网关键权默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账
 - 审批流可视化设计器
 - 回收站保留期/批量操作/审计，除 CRM 客户外的子表级联清理
-- 网关键权开关、权限模板/权限变更追踪、字段级权限
+- 前端在线用户页面、权限模板/权限变更追踪、字段级权限
 - 抽样方案/AQL、检验标准库、COA 模板联动、与采购/库存自动触发
 - 委外、工序/工艺路线、排产、与库存自动扣料/入库、成本归集
 - 批次追溯、特殊仓储
@@ -152,6 +157,10 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 6. **验证阶梯**（每级先测试环境、再灰度、可回滚）：
    - auth：先开 identity 开关和 gateway auth 开关，运行
      `tools/auth-switch-smoke.sh`；异常立即关开关。
+   - 会话强校验：identity 启用 Redis 后，先保持
+     `GATEWAY_SESSION_CHECK_ENABLED=false` 部署 gateway；再打开开关
+     （`STRICT_SID=false`）观察 401/503；旧 token 过期后改
+     `STRICT_SID=true`。生产保持 `FAIL_OPEN=false`，Redis 故障返回 503。
    - CRM → Sales → Inventory → Purchase → Finance → HR → Approval → Quality →
      Manufacturing：逐个打开 `GATEWAY_*_ENABLED`，观察错误率/延迟/库存与金额
      校验，再放量。
