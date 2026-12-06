@@ -22,6 +22,8 @@
 | Phase 10f | Quality 服务：质检、COA、MSDS、危化品资质 | `06f4927` |
 | Phase 10g | Manufacturing 服务：BOM、工单、领料、完工 | `5f5d508` |
 | Phase 10h | 通用回收站（所有业务服务实体注册） | `965f281`、`03632a2` |
+| Phase 10i | 事件消费端：inbox 幂等、HTTP 路由、重试/死信、合同→应收、自动凭证 | `60ada8a` |
+| Phase 10j | 库存事件联动：采购到货/销售发货/退货/采购退货自动出入库 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -34,13 +36,14 @@
 identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
 gateway:         12 tests, 0 failures
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
-sales/inventory/purchase/hr:
+sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
-finance:         5 个 Testcontainers 集成测试（含预收预付/退款/发票查验/暂估应付）
+inventory:       4 个 Testcontainers 集成测试（含事件自动出入库）
+finance:         6 个 Testcontainers 集成测试（含事件消费、预收预付/退款/自动凭证）
 approval:        3 个 Testcontainers 集成测试
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
-                 合计 32 tests，0 failures
+                 合计 34 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 ```
 
@@ -49,9 +52,9 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 
 ## 跨服务与架构缺口（未完成）
 
-1. **消息队列未接入**：Outbox 已持久化，但中继默认写日志/可选 webhook；
-   销售合同到财务应收、采购到货到库存入库、发货到库存扣减等消费端未实现，
-   当前需要手工或内部接口补充。
+1. **消息队列未接入**：当前使用 Outbox → 内部 HTTP 投递 + 消费方 inbox 幂等，
+   已接通合同→应收、到货→入库、发货→出库、退货→出入库；仍无 Broker 的
+   分区/顺序/消费位点，采购到货→暂估应付、发货→收入凭证等消费端未实现。
 2. **权限与数据权限未迁移**：服务只校验网关认证与租户头；按钮级权限、部门/
    本人数据范围、公司权限过滤仍在旧单体。
 3. **跨服务读模型缺失**：CRM 客户信用已用/逾期为 0；Sales/Purchase 保存 ID 与
@@ -81,10 +84,13 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 - 10g Manufacturing：BOM、工单、物料需求快照、领料、完工
 - 10h 回收站：通用列表/恢复/彻底删除，所有业务服务注册主要实体，CRM 客户
   彻底删除级联清理联系人和跟进
+- 10i 事件消费端：内部 HTTP 投递、消费方 inbox 幂等、失败重试/死信与重放、
+  合同生效自动生成应收、退款/暂估自动凭证
+- 10j 库存联动：采购到货入库、销售发货出库、销售退货入库、采购退货出库
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 采购到货/销售事件自动生成财务单据、暂估成本自动结转
+- 采购到货自动生成暂估应付、销售发货自动生成收入凭证、库存不足的补偿流程
 - 审批流可视化设计器
 - 回收站保留期/批量操作/审计，除 CRM 客户外的子表级联清理
 - 在线用户、权限模板/权限变更追踪、字段级权限
@@ -130,6 +136,10 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
      校验，再放量。
    - Finance 发票查验：生产保持 `FINANCE_INVOICE_VERIFY_MODE=MANUAL`；接入
      真实税务/第三方查验接口并验收后才能改为自动查验。
+   - 事件消费：先确认 finance/inventory 已部署且 `/internal/events` 可用，再
+     设置 `SALES_OUTBOX_ROUTES`、`PURCHASE_OUTBOX_ROUTES`（默认空=只写日志）。
+     打开后检查 `GET /internal/outbox/summary` 的 PENDING/FAILED；FAILED 用
+     `POST /internal/outbox/retry?eventId=...` 重放。
 7. **备份**：整实例 `deploy/backup.sh` + 每租户 `__bak_` 快照；执行一次恢复
    演练后再切流。
 8. **观测**：Prometheus/Grafana/Loki、慢查询、连接池、Outbox 积压、

@@ -30,6 +30,9 @@ service:
     relay-delay-ms: ${SALES_OUTBOX_RELAY_MS:5000}
     poll-schema-tenants: true
     sink-url: ${OUTBOX_SINK_URL:}
+    # e.g. contract.confirmed=http://finance:8080/internal/events;
+    #      delivery.confirmed=http://inventory:8080/internal/events
+    routes: ${SALES_OUTBOX_ROUTES:}
   internal-token: ${SERVICE_INTERNAL_TOKEN:change-me-internal-token}
 
 management:

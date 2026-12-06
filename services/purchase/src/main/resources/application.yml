@@ -30,6 +30,8 @@ service:
     relay-delay-ms: ${PURCHASE_OUTBOX_RELAY_MS:5000}
     poll-schema-tenants: true
     sink-url: ${OUTBOX_SINK_URL:}
+    # e.g. purchase_order.received=http://inventory:8080/internal/events
+    routes: ${PURCHASE_OUTBOX_ROUTES:}
   internal-token: ${SERVICE_INTERNAL_TOKEN:change-me-internal-token}
 
 management:

@@ -67,6 +67,9 @@ spec:
               value: "false"
             - name: SALES_MIGRATION_APPLY_ENABLED
               value: "false"
+            # Cutover: contract.confirmed -> finance, delivery/return -> inventory
+            - name: SALES_OUTBOX_ROUTES
+              value: ""
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -133,3 +136,13 @@ spec:
       ports:
         - protocol: TCP
           port: 3306
+    # Event delivery to finance and inventory
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [finance, inventory]
+      ports:
+        - protocol: TCP
+          port: 8080

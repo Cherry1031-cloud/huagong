@@ -116,6 +116,9 @@ spec:
         - podSelector:
             matchLabels:
               app: gateway
+        - podSelector:
+            matchLabels:
+              app: sales
       ports:
         - protocol: TCP
           port: 8080

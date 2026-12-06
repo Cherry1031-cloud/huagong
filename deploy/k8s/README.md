@@ -111,8 +111,10 @@ TENANT_SHARED_SOURCE_SCHEMA=          # 空=SELECT DATABASE()
 
 - 每个服务独立镜像、独立 Deployment/Service/HPA/PDB/NetworkPolicy
 - 构建上下文为仓库根目录（依赖 `services/common`）
-- 服务只接收网关流量；NetworkPolicy 只放行 gateway → service 和
-  service → RDS
+- 默认只接收网关流量；事件消费打开后，sales → finance/inventory、
+  purchase → inventory 的 8080 已在 NetworkPolicy 放行
+- 事件路由默认空：`SALES_OUTBOX_ROUTES`、`PURCHASE_OUTBOX_ROUTES`，启用前先
+  部署消费方并验证 `/internal/events`
 
 已拆分：
 

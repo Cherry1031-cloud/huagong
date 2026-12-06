@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -208,6 +210,88 @@ class InventoryApiTest {
         JsonNode other = data(auth(get("/api/v1/inventory/stocks"),
                 OTHER_TENANT, "SHARED", 9502L));
         assertThat(other.path("total").asLong()).isZero();
+    }
+
+    @Test
+    void purchaseAndSalesEventsCreateConfirmedStockDocuments() throws Exception {
+        long tenant = 7521L;
+        long userId = 9521L;
+        String productId = data(auth(post("/api/v1/inventory/products"), tenant,
+                "SHARED", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "产品E", "unit", "件")))).asText();
+        String warehouseId = data(auth(post("/api/v1/inventory/warehouses"), tenant,
+                "SHARED", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "事件仓")))).asText();
+
+        String purchasePayload = json.writeValueAsString(Map.of(
+                "id", "8001", "code", "CG-EVT", "supplierId", "6001",
+                "warehouseId", warehouseId,
+                "lines", List.of(Map.of("productId", productId,
+                        "productName", "产品E", "quantity", 10, "unitPrice", 5))));
+        Map<String, Object> received = Map.of(
+                "sourceService", "purchase", "eventId", 600001L,
+                "eventType", "purchase_order.received", "aggregateType", "PURCHASE_ORDER",
+                "aggregateId", "8001", "payload", purchasePayload);
+        assertThat(sendEvent(tenant, userId, received).asBoolean()).isTrue();
+        assertThat(sendEvent(tenant, userId, received).asBoolean()).isFalse();
+
+        JsonNode afterIn = data(auth(get("/api/v1/inventory/stocks")
+                .param("productId", productId), tenant, "SHARED", userId));
+        assertDecimal(afterIn.path("records").get(0).path("quantity"), "10");
+
+        String deliveryPayload = json.writeValueAsString(Map.of(
+                "id", "9001", "code", "FH-EVT", "contractId", "7001",
+                "warehouseId", warehouseId,
+                "lines", List.of(Map.of("contractItemId", "1",
+                        "productId", productId, "quantity", 4, "costAmount", 20))));
+        Map<String, Object> delivered = Map.of(
+                "sourceService", "sales", "eventId", 600002L,
+                "eventType", "delivery.confirmed", "aggregateType", "DELIVERY",
+                "aggregateId", "9001", "payload", deliveryPayload);
+        assertThat(sendEvent(tenant, userId, delivered).asBoolean()).isTrue();
+
+        String returnPayload = json.writeValueAsString(Map.of(
+                "id", "9101", "code", "TH-EVT", "customerId", "5001",
+                "warehouseId", warehouseId,
+                "lines", List.of(Map.of("productId", productId,
+                        "quantity", 1, "amount", 10))));
+        Map<String, Object> returned = Map.of(
+                "sourceService", "sales", "eventId", 600003L,
+                "eventType", "return.confirmed", "aggregateType", "SALES_RETURN",
+                "aggregateId", "9101", "payload", returnPayload);
+        assertThat(sendEvent(tenant, userId, returned).asBoolean()).isTrue();
+
+        JsonNode finalStock = data(auth(get("/api/v1/inventory/stocks")
+                .param("productId", productId), tenant, "SHARED", userId));
+        assertDecimal(finalStock.path("records").get(0).path("quantity"), "7");
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Integer confirmedIns = shared.queryForObject(
+                "SELECT COUNT(*) FROM inv_stock_in WHERE tenant_id = ? AND status = 'CONFIRMED'",
+                Integer.class, tenant);
+        Integer confirmedOuts = shared.queryForObject(
+                "SELECT COUNT(*) FROM inv_stock_out WHERE tenant_id = ? AND status = 'CONFIRMED'",
+                Integer.class, tenant);
+        Integer inbox = shared.queryForObject(
+                "SELECT COUNT(*) FROM inventory_event_inbox WHERE tenant_id = ?",
+                Integer.class, tenant);
+        assertThat(confirmedIns).isEqualTo(2);
+        assertThat(confirmedOuts).isEqualTo(1);
+        assertThat(inbox).isEqualTo(3);
+    }
+
+    private JsonNode sendEvent(long tenant, long userId, Map<String, Object> envelope)
+            throws Exception {
+        return data(post("/internal/events")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(envelope)));
     }
 
     @Test
