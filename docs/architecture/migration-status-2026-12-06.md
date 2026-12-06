@@ -1,0 +1,104 @@
+# 架构迁移状态（2026-12-06）
+
+本文件记录本轮连续执行的阶段、真实测试结果、未完成项和生产部署前置条件。
+**Phase 10 未完成，Phase 11 未执行**；不得把本文件当作全部迁移完成的证明。
+
+## 已完成并有提交
+
+| 阶段 | 内容 | 提交 |
+|---|---|---|
+| Phase 3b | auth 测试编排、17 项冒烟断言（原生登录、facade、轮换、退出、MFA、开关回退） | `a9a0ae6` |
+| Phase 4 | CRM 服务：客户/联系人/线索/跟进、Outbox、网关切流开关、K8s/CI | `655463b` |
+| Phase 5 | Sales：报价/合同/收款计划/发货/退货/售后/价格策略、边界事件 | `1ba7de3` |
+| Phase 6 | Inventory：产品/仓库/库位/出入库/调拨/盘点/批次/序列号档案 | `0af6b5f` |
+| Phase 7 | Purchase：供应商/采购订单/部分到货/采购退货、边界事件 | `0f95328` |
+| Phase 8 | Finance 核心：科目/应收/应付/发票/费用/凭证/余额表/月结 | `315ab1b` |
+| Phase 9 | HR：员工/合同/异动/请假/考勤/薪资/工资单/提成 | `9cfafa4` |
+
+公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
+每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
+
+所有网关切流开关默认关闭，生产仍由旧单体承载。
+
+## 测试结果（本轮实际执行）
+
+```text
+identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
+gateway:         10 tests, 0 failures
+crm/sales/inventory/purchase/finance/hr:
+                 每个服务 3 个 Testcontainers 集成测试，共 18 tests，0 failures
+auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
+```
+
+每个服务的集成测试均覆盖 SHARED CRUD、SCHEMA 迁移开通、租户隔离；核心服务
+额外覆盖事件/金额/库存/过账/工资等业务不变量。
+
+## 跨服务与架构缺口（未完成）
+
+1. **消息队列未接入**：Outbox 已持久化，但中继默认写日志/可选 webhook；
+   销售合同到财务应收、采购到货到库存入库、发货到库存扣减等消费端未实现，
+   当前需要手工或内部接口补充。
+2. **权限与数据权限未迁移**：服务只校验网关认证与租户头；按钮级权限、部门/
+   本人数据范围、公司权限过滤仍在旧单体。
+3. **跨服务读模型缺失**：CRM 客户信用已用/逾期为 0；Sales/Purchase 保存 ID 与
+   名称快照；报表读模型未建。
+4. **服务级租户 Schema 台账分散**：每个服务用自己的 `/internal/service-migration`
+   维护 Flyway；identity 的租户台账只覆盖 identity Schema，尚无统一编排。
+5. Finance 缺口：销售/采购事件自动生成应收/应付、银行账户/流水/对账、期初
+   余额、多币种、电子发票查验、发票-收付款匹配、财务报表、固定资产。
+6. HR 缺口：WiFi/移动打卡、节假日、审批流对接、个税累计预扣、银行代发、
+   员工附件、组织架构历史。
+7. 服务级迁移的备份是实例内快照；整实例/异地备份仍依赖 `deploy/backup.sh`。
+
+## Phase 10：未完成（明确记录）
+
+以下产品能力没有在本轮实现，不能宣称完成：
+
+- 预收款/预付款、销售/采购退款审批、发票查验、暂估入库/成本
+- 自定义字段、打印模板设计器、审批流可视化设计器
+- 回收站、在线用户、权限模板/权限变更追踪、字段级权限
+- 来料检/过程检/出货检、COA、MSDS、危化品资质校验
+- 生产工单/BOM/委外、批次追溯、特殊仓储
+- 300+ 报表、报表订阅/导出、移动端推送/iOS/鸿蒙
+
+这些不是云资源阻塞，而是需要产品设计、排期和大量开发，超出本轮窗口。
+
+## Phase 11：未执行，阻塞项
+
+生产切换依赖以下云/生产操作，本轮不得执行：
+
+- ACK 集群、ALB Ingress、ACR、RDS MySQL、云 Redis、OSS
+- 域名、ICP 备案、TLS 证书、WAF
+- Argo CD/环境仓库、镜像拉取密钥
+- 全链路压测、备份恢复演练、灰度租户、回滚演练
+- 生产数据库账号授权与迁移窗口
+
+## 一次性部署清单（资源就绪后）
+
+1. **密钥**：`JWT_SECRET`（gateway/identity/backend 一致）、`MFA_SECRET_KEY(S)`、
+   `IDENTITY_INTERNAL_TOKEN`、`DB_*`、`TENANT_DB_*`，全部放 Secret，不入库。
+2. **账号权限**：
+   - 控制面 `DB_USERNAME`：`sys_tenant`、`sys_tenant_migration` 读写/建表；
+     共享库迁移期间需要 SELECT。
+   - 租户库 `TENANT_DB_USERNAME`：`CREATE/DROP DATABASE` + `tenant_%` DDL/DML；
+     共享迁移期间需要共享库 SELECT。
+3. **镜像**：CI 构建并推送 gateway、identity、crm、sales、inventory、purchase、
+   finance、hr；identity/新服务镜像从仓库根目录构建。
+4. **K8s**：应用 `deploy/k8s/base`，确认 HPA/PDB/NetworkPolicy/Secret 引用。
+5. **服务级 Schema**：对每个 SCHEMA 租户逐个服务调用
+   `POST /internal/service-migration/upgrade?apply=true`
+   （Header: `X-Internal-Token`、`X-Tenant-Id`、`X-Tenant-Isolation: SCHEMA`）。
+   SHARED 租户继续使用共享库，不需要建服务级 Schema。
+6. **验证阶梯**（每级先测试环境、再灰度、可回滚）：
+   - auth：先开 identity 开关和 gateway auth 开关，运行
+     `tools/auth-switch-smoke.sh`；异常立即关开关。
+   - CRM → Sales → Inventory → Purchase → Finance → HR：逐个打开
+     `GATEWAY_*_ENABLED`，观察错误率/延迟/库存与金额校验，再放量。
+7. **备份**：整实例 `deploy/backup.sh` + 每租户 `__bak_` 快照；执行一次恢复
+   演练后再切流。
+8. **观测**：Prometheus/Grafana/Loki、慢查询、连接池、Outbox 积压、
+   迁移失败数、网关 5xx/延迟告警。
+9. **回滚**：任一服务异常，关闭对应 `GATEWAY_*_ENABLED` 回到旧单体；SCHEMA
+   租户的数据切换需按 `tenant-schema-routing.md` 的备份/恢复流程处理。
+
+Phase 10 功能未实现，部署清单只覆盖已完成的服务拆分与 auth 切换。

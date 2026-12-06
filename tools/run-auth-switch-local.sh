@@ -37,7 +37,8 @@ docker compose -f deploy/docker-compose.auth-test.yml up -d --wait mysql redis
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   echo "== build jars =="
   (cd backend && ./mvnw -q -DskipTests package)
-  "$MVN" -q -f services/pom.xml -pl identity,gateway -DskipTests package
+  "$MVN" -q -f services/identity/pom.xml -DskipTests package
+  "$MVN" -q -f services/gateway/pom.xml -DskipTests package
 fi
 
 echo "== backend =="
