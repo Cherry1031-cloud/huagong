@@ -18,7 +18,7 @@
 | Phase 10b | Finance 扩展：预收预付/核销、退款申请状态机、发票查验接口 | `e032740` |
 | Phase 10c | Finance 暂估应付与发票核销 | `b70ac70` |
 | Phase 10d | 自定义字段通用能力（所有业务服务） | `5255a05` |
-| Phase 10e | 打印模板通用能力（存储 + 转义渲染） | `待记录` |
+| Phase 10e | 打印模板通用能力（存储 + 转义渲染） | `6600511` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
