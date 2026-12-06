@@ -376,9 +376,24 @@ Phase 10c 追加暂估应付：
   校验、停用与租户隔离
 - 前端字段设计器、业务表单动态渲染、按自定义字段筛选/报表尚未实现
 
-Phase 10 其余能力（打印模板、回收站/在线用户/权限模板、
-质检/COA/MSDS/危化品、生产/BOM、300+ 报表）仍未实现；本服务只是 Phase 10
-的一部分。
+## 打印模板（Phase 10e）
+
+`services/common` 提供跨服务打印模板存储与渲染：
+
+```text
+/api/v1/{service}/print-templates[...]        模板 CRUD（bizType + code 唯一）
+/api/v1/{service}/print-templates/{id}/render {{placeholder}} 渲染
+```
+
+- 占位符 `{{key}}`，替换值做 HTML 转义；缺失字段返回 `missingKeys`
+- 模板内容按原样保存，需由受信管理员维护；内容上限 200000 字符
+- 表 `<service>_print_template` 首次访问时创建，与自定义字段同一模式
+- 合同细节见 `docs/api/print-templates.md`；CRM 集成测试覆盖重复、渲染转义、
+  缺失字段、停用与租户隔离
+- 可视化设计器、PDF/Word 导出、条码/分页样式尚未实现
+
+Phase 10 其余能力（回收站/在线用户/权限模板、质检/COA/MSDS/危化品、
+生产/BOM、300+ 报表）仍未实现；本服务只是 Phase 10 的一部分。
 
 ## 租户升级与存量迁移（Phase 3a）
 

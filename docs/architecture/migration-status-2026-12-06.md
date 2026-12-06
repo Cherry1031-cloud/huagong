@@ -18,6 +18,7 @@
 | Phase 10b | Finance 扩展：预收预付/核销、退款申请状态机、发票查验接口 | `e032740` |
 | Phase 10c | Finance 暂估应付与发票核销 | `b70ac70` |
 | Phase 10d | 自定义字段通用能力（所有业务服务） | `5255a05` |
+| Phase 10e | 打印模板通用能力（存储 + 转义渲染） | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -29,12 +30,12 @@
 ```text
 identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
 gateway:         10 tests, 0 failures
-crm:             4 个 Testcontainers 集成测试（含自定义字段）
+crm:             5 个 Testcontainers 集成测试（含自定义字段、打印模板）
 sales/inventory/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
 finance:         5 个 Testcontainers 集成测试（含预收预付/退款/发票查验/暂估应付）
 approval:        3 个 Testcontainers 集成测试
-                 合计 24 tests，0 failures
+                 合计 25 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 ```
 
@@ -70,11 +71,12 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 - 10c Finance：暂估应付与发票核销（按来源单据唯一；采购事件自动生成未实现）
 - 10d 自定义字段：所有业务服务共享定义/值接口与类型校验；前端设计器和
   动态表单渲染未实现
+- 10e 打印模板：模板 CRUD 与 HTML 转义渲染；可视化设计器和 PDF 导出未实现
 
 仍未实现，不能宣称 Phase 10 完成：
 
 - 采购到货/销售事件自动生成财务单据、暂估成本自动结转
-- 打印模板设计器、审批流可视化设计器
+- 审批流可视化设计器
 - 回收站、在线用户、权限模板/权限变更追踪、字段级权限
 - 来料检/过程检/出货检、COA、MSDS、危化品资质校验
 - 生产工单/BOM/委外、批次追溯、特殊仓储

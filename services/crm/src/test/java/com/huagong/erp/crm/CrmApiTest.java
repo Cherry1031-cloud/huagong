@@ -317,6 +317,64 @@ class CrmApiTest {
     }
 
     @Test
+    void printTemplateRenderAndIsolation() throws Exception {
+        long tenant = 7004L;
+        String templateId = data(post("/api/v1/crm/print-templates")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("bizType", "SALES_CONTRACT", "code", "default",
+                        "name", "销售合同默认模板",
+                        "content", "<h1>{{customer}}</h1><p>{{amount}}</p>")))).asText();
+
+        JsonNode duplicate = read(mvc.perform(post("/api/v1/crm/print-templates")
+                        .header("X-Tenant-Id", tenant)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("bizType", "SALES_CONTRACT", "code", "default",
+                                "name", "重复模板", "content", "x"))))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(duplicate.path("code").asText()).isEqualTo("A0409");
+
+        JsonNode rendered = data(post("/api/v1/crm/print-templates/" + templateId + "/render")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("data", Map.of(
+                        "customer", "<script>alert(1)</script>")))));
+        assertThat(rendered.path("content").asText())
+                .contains("&lt;script&gt;alert(1)&lt;/script&gt;");
+        assertThat(rendered.path("content").asText()).doesNotContain("<script>");
+        assertThat(rendered.path("missingKeys").get(0).asText()).isEqualTo("amount");
+
+        JsonNode list = data(get("/api/v1/crm/print-templates")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .param("bizType", "SALES_CONTRACT"));
+        assertThat(list.size()).isEqualTo(1);
+
+        data(delete("/api/v1/crm/print-templates/" + templateId)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+        JsonNode afterDisable = data(get("/api/v1/crm/print-templates")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+        assertThat(afterDisable.size()).isZero();
+
+        JsonNode otherTenant = data(get("/api/v1/crm/print-templates")
+                .header("X-Tenant-Id", OTHER_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", 9002));
+        assertThat(otherTenant.size()).isZero();
+    }
+
+    @Test
     void schemaTenantDryRunApplyBackupAndRestore() throws Exception {
         JsonNode dryRun = read(mvc.perform(post("/internal/service-migration/upgrade")
                         .header("X-Internal-Token", TOKEN)
