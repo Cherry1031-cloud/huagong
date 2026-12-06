@@ -90,4 +90,14 @@ spec:
   selector:
     matchLabels:
       app: sales
-
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: inventory
+  namespace: huagong
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: inventory

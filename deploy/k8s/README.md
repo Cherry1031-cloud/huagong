@@ -117,8 +117,9 @@ TENANT_SHARED_SOURCE_SCHEMA=          # 空=SELECT DATABASE()
 已拆分：
 
 ```text
-crm    deploy/k8s/base/crm.yaml    GATEWAY_CRM_ENABLED=false
-sales  deploy/k8s/base/sales.yaml  GATEWAY_SALES_ENABLED=false
+crm        deploy/k8s/base/crm.yaml         GATEWAY_CRM_ENABLED=false
+sales      deploy/k8s/base/sales.yaml       GATEWAY_SALES_ENABLED=false
+inventory  deploy/k8s/base/inventory.yaml   GATEWAY_INVENTORY_ENABLED=false
 ```
 
 CRM 运行所需 Secret：
@@ -137,6 +138,8 @@ CRM_MIGRATION_ENABLED=false
 CRM_MIGRATION_APPLY_ENABLED=false
 SALES_MIGRATION_ENABLED=false
 SALES_MIGRATION_APPLY_ENABLED=false
+INVENTORY_MIGRATION_ENABLED=false
+INVENTORY_MIGRATION_APPLY_ENABLED=false
 ```
 
 ## 待办

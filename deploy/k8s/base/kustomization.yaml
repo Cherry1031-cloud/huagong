@@ -6,6 +6,7 @@ resources:
   - identity.yaml
   - crm.yaml
   - sales.yaml
+  - inventory.yaml
   - ingress.yaml
   - hpa.yaml
   - pdb.yaml

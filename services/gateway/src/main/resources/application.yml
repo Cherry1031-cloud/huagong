@@ -19,6 +19,9 @@ gateway:
     sales:
       enabled: ${GATEWAY_SALES_ENABLED:false}
       uri: ${SALES_SERVICE_URI:http://sales:8080}
+    inventory:
+      enabled: ${GATEWAY_INVENTORY_ENABLED:false}
+      uri: ${INVENTORY_SERVICE_URI:http://inventory:8080}
   # Feature switch: route /api/v1/auth/** to identity-service. Off by default.
   auth-native:
     enabled: ${GATEWAY_AUTH_NATIVE_ENABLED:false}

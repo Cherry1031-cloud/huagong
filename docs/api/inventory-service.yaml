@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: huagong Inventory service
+  version: 0.1.0
+  description: |
+    Phase 6 inventory extraction. Gateway-authenticated; tenant/user headers
+    come from the gateway. Responses use {code,msg,data} with HTTP 200.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/inventory/products:
+    get: { summary: Page products, responses: { '200': { description: Product page } } }
+    post:
+      summary: Create a product
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProductRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/products/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update a product, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a product, responses: { '200': { description: OK } } }
+  /api/v1/inventory/warehouses:
+    get: { summary: Page warehouses, responses: { '200': { description: Warehouse page } } }
+    post:
+      summary: Create a warehouse
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WarehouseRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/warehouses/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update a warehouse, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a warehouse, responses: { '200': { description: OK } } }
+  /api/v1/inventory/locations:
+    get:
+      summary: List locations of a warehouse
+      parameters:
+        - { in: query, name: warehouseId, required: true, schema: { type: integer, format: int64 } }
+      responses: { '200': { description: Locations } }
+    post:
+      summary: Create a location
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LocationRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/locations/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update a location, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a location, responses: { '200': { description: OK } } }
+  /api/v1/inventory/stock-ins:
+    get: { summary: Page stock-in documents, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft stock-in
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StockInRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/stock-ins/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Stock-in detail, responses: { '200': { description: Document } } }
+    put: { summary: Update a draft stock-in, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft stock-in, responses: { '200': { description: OK } } }
+  /api/v1/inventory/stock-ins/{id}/confirm:
+    post:
+      summary: Confirm stock-in; updates balance, batch and transaction
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/inventory/stock-outs:
+    get: { summary: Page stock-out documents, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft stock-out
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StockOutRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/stock-outs/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Stock-out detail, responses: { '200': { description: Document } } }
+    put: { summary: Update a draft stock-out, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft stock-out, responses: { '200': { description: OK } } }
+  /api/v1/inventory/stock-outs/{id}/confirm:
+    post:
+      summary: Confirm stock-out; rejects insufficient stock/batch
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/inventory/transfers:
+    get: { summary: Page transfers, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft transfer
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TransferRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/transfers/{id}/confirm:
+    post:
+      summary: Confirm transfer
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/inventory/stocktakes:
+    get: { summary: Page stocktakes, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft stocktake (records book quantity)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StocktakeRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/stocktakes/{id}/confirm:
+    post:
+      summary: Confirm stocktake and adjust balances
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/inventory/stocks:
+    get: { summary: Inventory balances, responses: { '200': { description: Balance page } } }
+  /api/v1/inventory/transactions:
+    get: { summary: Inventory transaction ledger, responses: { '200': { description: Transaction page } } }
+  /api/v1/inventory/batches:
+    get: { summary: Batch balances, responses: { '200': { description: Batch page } } }
+  /api/v1/inventory/serials:
+    get: { summary: Page serial numbers, responses: { '200': { description: Serial page } } }
+    post:
+      summary: Register a serial number
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SerialRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/inventory/serials/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update a serial, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a serial, responses: { '200': { description: OK } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    ProductRequest:
+      type: object
+      required: [name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        spec: { type: string }
+        category: { type: string }
+        unit: { type: string }
+        barcode: { type: string }
+        purchasePrice: { type: number }
+        salePrice: { type: number }
+        safetyStock: { type: number }
+        status: { type: integer }
+        remark: { type: string }
+    WarehouseRequest:
+      type: object
+      required: [name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        address: { type: string }
+        manager: { type: string }
+        phone: { type: string }
+        status: { type: integer }
+        remark: { type: string }
+    LocationRequest:
+      type: object
+      required: [warehouseId, code, name]
+      properties:
+        warehouseId: { type: integer, format: int64 }
+        code: { type: string }
+        name: { type: string }
+        status: { type: integer }
+        remark: { type: string }
+    StockItem:
+      type: object
+      required: [productId, productName, quantity]
+      properties:
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        batchNo: { type: string }
+        productionDate: { type: string, format: date }
+        expiryDate: { type: string, format: date }
+        unit: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        remark: { type: string }
+    StockInRequest:
+      type: object
+      required: [warehouseId, items]
+      properties:
+        warehouseId: { type: integer, format: int64 }
+        bizDate: { type: string, format: date }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StockItem' }
+    StockOutRequest:
+      allOf: [ { $ref: '#/components/schemas/StockInRequest' } ]
+    TransferRequest:
+      type: object
+      required: [fromWarehouseId, toWarehouseId, items]
+      properties:
+        fromWarehouseId: { type: integer, format: int64 }
+        toWarehouseId: { type: integer, format: int64 }
+        bizDate: { type: string, format: date }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StockItem' }
+    StocktakeRequest:
+      type: object
+      required: [warehouseId, items]
+      properties:
+        warehouseId: { type: integer, format: int64 }
+        bizDate: { type: string, format: date }
+        remark: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [productId, productName, actualQty]
+            properties:
+              productId: { type: integer, format: int64 }
+              productName: { type: string }
+              unit: { type: string }
+              actualQty: { type: number }
+              unitPrice: { type: number }
+              remark: { type: string }
+    SerialRequest:
+      type: object
+      required: [productId, warehouseId, serialNo]
+      properties:
+        productId: { type: integer, format: int64 }
+        warehouseId: { type: integer, format: int64 }
+        batchNo: { type: string }
+        serialNo: { type: string }
+        status: { type: string }
+        sourceBizType: { type: string }
+        sourceBizId: { type: integer, format: int64 }

@@ -11,7 +11,8 @@
 | identity | 租户目录 + 原生登录 + 租户 Schema 开通/备份/升级（开关默认关闭） |
 | crm | 客户、联系人、线索、跟进 + Outbox（切流开关默认关闭） |
 | sales | 报价、合同、收款计划、发货、退货、售后、价格策略 + Outbox |
-| inventory / purchase / finance / hr | 待拆 |
+| inventory | 产品、仓库、库位、出入库、调拨、盘点、批次、序列号档案 + Outbox |
+| purchase / finance / hr | 待拆 |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -177,6 +178,41 @@ SALES_SERVICE_URI=http://sales:8080
 未完全对齐：按钮级权限、数据权限、客户/产品名称联查（当前保存 ID 与名称
 快照）、合同履约进度（delivered_quantity 未随出库回写）、渠道订单/收款
 记录（归属财务后续阶段）。
+
+## Inventory 服务（Phase 6）
+
+`services/inventory` 拥有产品、仓库、库位、库存余额、出入库、调拨、盘点、批次和
+序列号档案：
+
+```text
+/api/v1/inventory/products[...]       产品
+/api/v1/inventory/warehouses[...]     仓库
+/api/v1/inventory/locations[...]      库位
+/api/v1/inventory/stock-ins[...]      入库单（草稿/确认）
+/api/v1/inventory/stock-outs[...]     出库单（草稿/确认，库存不足拒绝）
+/api/v1/inventory/transfers[...]      调拨单（确认后移动库存）
+/api/v1/inventory/stocktakes[...]     盘点单（确认后按实盘调整）
+/api/v1/inventory/stocks              库存余额
+/api/v1/inventory/transactions        库存事务流水
+/api/v1/inventory/batches             批次库存
+/api/v1/inventory/serials[...]        序列号档案
+```
+
+- 确认入库/出库/调拨/盘点使用行锁 (`SELECT ... FOR UPDATE`) 更新余额、批次和
+  流水，事务失败整体回滚
+- 出库和调拨在余额/批次不足时返回冲突，不产生负库存
+- 所有确认动作写 `inventory_outbox`（stock_in/out/transfer/stocktake.confirmed），
+  供财务成本、销售履约等消费；不写销售/财务表
+- 网关开关：
+
+```text
+GATEWAY_INVENTORY_ENABLED=false
+INVENTORY_SERVICE_URI=http://inventory:8080
+```
+
+未完成：序列号与出入库单据的自动绑定（当前只有档案与手工维护）、批次先进先出/
+近效期分配（当前按显式批次扣减）、库位级库存余额（余额仍按产品+仓库，库位是
+档案）、库存预留/可用量与成本期间结转运算。
 
 ## 租户升级与存量迁移（Phase 3a）
 
