@@ -62,7 +62,7 @@
 SALES_OUTBOX_ROUTES=contract.confirmed=http://finance:8080/internal/events;delivery.confirmed=http://inventory:8080/internal/events;return.confirmed=http://inventory:8080/internal/events
 
 # purchase
-PURCHASE_OUTBOX_ROUTES=purchase_order.received=http://inventory:8080/internal/events;purchase_return.confirmed=http://inventory:8080/internal/events
+PURCHASE_OUTBOX_ROUTES=purchase_order.received=http://inventory:8080/internal/events|http://finance:8080/internal/events;purchase_return.confirmed=http://inventory:8080/internal/events
 ```
 
 多个目标用 `|` 分隔。所有目标成功才算发布成功；消费方幂等保证重试安全。
@@ -73,6 +73,7 @@ PURCHASE_OUTBOX_ROUTES=purchase_order.received=http://inventory:8080/internal/ev
 |---|---|---|
 | `contract.confirmed` | finance | 生成应收单（sourceType=CONTRACT，按 sourceId 去重） |
 | `purchase_order.received` | inventory | 生成并确认采购入库单 |
+| `purchase_order.received` | finance | 按到货行金额生成暂估应付（sourceId=事件 id，可多次部分到货） |
 | `delivery.confirmed` | inventory | 生成并确认销售出库单 |
 | `return.confirmed` | inventory | 生成并确认销售退货入库单 |
 | `purchase_return.confirmed` | inventory | 生成并确认采购退货出库单 |
@@ -83,7 +84,12 @@ Finance 内部自动凭证（同步，不经 HTTP）：
 |---|---|
 | 退款 `refund.paid` | 借 6001 主营业务收入 / 贷 1001 库存现金 |
 | 暂估应付创建 | 借 1405 库存商品 / 贷 2203 暂估应付账款 |
-| 暂估应付核销 | 借 2203 暂估应付账款 / 贷 2202 应付账款 |
+| 暂估应付核销 | 借 2203 暂估应付账款 / 贷 1405 库存商品（冲回暂估入库） |
+| 采购发票创建（IN 且有采购订单） | 借 1405 库存商品 / 贷 2202 应付账款；并按发票金额自动冲暂估 |
+
+发票冲暂估顺序：先记实际发票入账凭证，再按采购订单未关闭的暂估应付逐笔
+核销（每笔核销生成冲回凭证）。发票金额小于暂估余额时，剩余暂估保持 OPEN，
+待后续发票或人工调整。
 
 默认科目表新增 `2203 暂估应付账款`；已有租户在访问科目列表时会自动补齐缺失
 科目。

@@ -223,6 +223,7 @@ public class PurchaseService {
         event("PURCHASE_ORDER", id, "purchase_order.received", Map.of(
                 "id", String.valueOf(id), "code", order.code(),
                 "supplierId", String.valueOf(order.supplierId()),
+                "supplierName", supplierName(order.supplierId()),
                 "warehouseId", String.valueOf(request.warehouseId()),
                 "lines", received));
     }
@@ -435,6 +436,14 @@ public class PurchaseService {
 
     private static BigDecimal nz(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private String supplierName(long supplierId) {
+        List<String> names = jdbc.queryForList(
+                "SELECT name FROM pur_supplier WHERE tenant_id = ? AND id = ?"
+                        + " AND deleted_at IS NULL",
+                String.class, TenantContext.tenantId(), supplierId);
+        return names.isEmpty() ? "供应商" + supplierId : names.get(0);
     }
 
     private static String nullableId(Long value) {

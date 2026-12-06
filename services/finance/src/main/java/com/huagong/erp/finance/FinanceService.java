@@ -148,6 +148,49 @@ public class FinanceService {
                 "合同生效自动生成"));
     }
 
+    /**
+     * Idempotent consumer entry for `purchase_order.received`: one estimated
+     * payable per receipt event, keyed by the source event id.
+     */
+    @Transactional
+    public void createEstimatedFromReceipt(long receiptEventId, long purchaseOrderId,
+                                           String orderCode, long supplierId,
+                                           String supplierName, BigDecimal amount) {
+        createEstimatedPayable(new FinanceDtos.EstimatedPayableRequest(
+                "PURCHASE_RECEIPT", receiptEventId, purchaseOrderId, orderCode,
+                supplierId, supplierName, amount, "采购到货自动暂估"));
+    }
+
+    private void applyInvoiceToEstimated(long invoiceId, long purchaseOrderId,
+                                         BigDecimal invoiceAmount) {
+        if (invoiceAmount.signum() <= 0) {
+            return;
+        }
+        List<EstimatedRecord> rows = jdbc.query("""
+                SELECT id, amount, offset_amount, status FROM fin_estimated_payable
+                WHERE tenant_id = ? AND purchase_order_id = ? AND status <> 'CLOSED'
+                  AND deleted_at IS NULL
+                ORDER BY created_at, id
+                """, (rs, rowNum) -> new EstimatedRecord(rs.getLong("id"),
+                rs.getBigDecimal("amount"), rs.getBigDecimal("offset_amount"),
+                rs.getString("status")),
+                TenantContext.tenantId(), purchaseOrderId);
+        BigDecimal remaining = invoiceAmount;
+        for (EstimatedRecord row : rows) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+            BigDecimal balance = row.amount().subtract(row.offsetAmount());
+            if (balance.signum() <= 0) {
+                continue;
+            }
+            BigDecimal offset = balance.min(remaining);
+            offsetEstimatedPayable(row.id(), new FinanceDtos.EstimatedOffsetRequest(
+                    invoiceId, offset, "发票自动冲暂估"));
+            remaining = remaining.subtract(offset);
+        }
+    }
+
     // ------------------------------------------------------------ receivables
 
     public PageResult<FinanceDtos.ReceivableView> receivables(FinanceQuery query) {
@@ -397,6 +440,16 @@ public class FinanceService {
         event("INVOICE", id, "invoice.created", Map.of(
                 "id", String.valueOf(id), "direction", request.direction(),
                 "totalAmount", nz(request.totalAmount())));
+        if ("IN".equalsIgnoreCase(request.direction()) && request.purchaseOrderId() != null
+                && nz(request.totalAmount()).signum() > 0) {
+            autoVoucher("INVOICE", id, request.invoiceNo(), LocalDate.now(),
+                    List.of(new FinanceDtos.VoucherEntryRequest(accountId("1405"),
+                                    "采购发票入账", nz(request.totalAmount()), null),
+                            new FinanceDtos.VoucherEntryRequest(accountId("2202"),
+                                    "采购发票入账", null, nz(request.totalAmount()))),
+                    "采购发票自动凭证");
+            applyInvoiceToEstimated(id, request.purchaseOrderId(), nz(request.totalAmount()));
+        }
         return id;
     }
 
@@ -1170,7 +1223,7 @@ public class FinanceService {
                 List.of(new FinanceDtos.VoucherEntryRequest(
                                 accountId("2203"), "暂估应付核销", request.amount(), null),
                         new FinanceDtos.VoucherEntryRequest(
-                                accountId("2202"), "转入应付账款", null, request.amount())),
+                                accountId("1405"), "冲回暂估入库", null, request.amount())),
                 "暂估核销自动凭证");
         BigDecimal offset = record.offsetAmount().add(request.amount());
         String status = offset.compareTo(record.amount()) >= 0 ? "CLOSED" : "PARTIAL";

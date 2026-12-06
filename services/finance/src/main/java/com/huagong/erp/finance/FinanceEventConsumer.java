@@ -23,11 +23,16 @@ public class FinanceEventConsumer implements EventConsumer {
 
     @Override
     public boolean supports(String eventType) {
-        return "contract.confirmed".equals(eventType);
+        return "contract.confirmed".equals(eventType)
+                || "purchase_order.received".equals(eventType);
     }
 
     @Override
     public void consume(EventEnvelope event) {
+        if ("purchase_order.received".equals(event.eventType())) {
+            consumePurchaseReceived(event);
+            return;
+        }
         JsonNode payload = json.readTree(event.payload());
         long contractId = requiredLong(payload, "id");
         long customerId = requiredLong(payload, "customerId");
@@ -37,6 +42,45 @@ public class FinanceEventConsumer implements EventConsumer {
         }
         service.createContractReceivable(contractId, payload.path("code").asText(""),
                 customerId, totalAmount);
+    }
+
+    private void consumePurchaseReceived(EventEnvelope event) {
+        JsonNode payload = json.readTree(event.payload());
+        long orderId = requiredLong(payload, "id");
+        long supplierId = requiredLong(payload, "supplierId");
+        BigDecimal amount = BigDecimal.ZERO;
+        for (JsonNode line : payload.path("lines")) {
+            BigDecimal quantity = decimal(line, "quantity");
+            BigDecimal unitPrice = decimal(line, "unitPrice");
+            amount = amount.add(quantity.multiply(unitPrice));
+        }
+        if (amount.signum() < 0) {
+            throw BizException.badRequest("采购到货金额不能为负数");
+        }
+        if (amount.signum() == 0) {
+            return;
+        }
+        String supplierName = payload.path("supplierName").asText("");
+        if (supplierName.isBlank()) {
+            supplierName = "供应商" + supplierId;
+        }
+        service.createEstimatedFromReceipt(event.eventId(), orderId,
+                payload.path("code").asText(""), supplierId, supplierName, amount);
+    }
+
+    private BigDecimal decimal(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return BigDecimal.ZERO;
+        }
+        if (value.isNumber()) {
+            return value.decimalValue();
+        }
+        try {
+            return new BigDecimal(value.asText());
+        } catch (NumberFormatException ex) {
+            throw BizException.badRequest("事件字段不是数字: " + field);
+        }
     }
 
     private long requiredLong(JsonNode payload, String field) {

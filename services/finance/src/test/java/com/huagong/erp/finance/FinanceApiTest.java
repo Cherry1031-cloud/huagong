@@ -417,6 +417,90 @@ class FinanceApiTest {
     }
 
     @Test
+    void purchaseReceivedCreatesEstimatedPayableAndInvoiceOffsets() throws Exception {
+        long tenant = 7741L;
+        long userId = 9741L;
+        long eventId = 700001L;
+        String payload = json.writeValueAsString(Map.of(
+                "id", "8002", "code", "CG-EVT2", "supplierId", "6001",
+                "supplierName", "供应商E", "warehouseId", "3001",
+                "lines", List.of(
+                        Map.of("productId", "5001", "productName", "原料X",
+                                "quantity", 10, "unitPrice", 5),
+                        Map.of("productId", "5002", "productName", "原料Y",
+                                "quantity", 5, "unitPrice", 10))));
+        Map<String, Object> envelope = Map.of(
+                "sourceService", "purchase", "eventId", eventId,
+                "eventType", "purchase_order.received",
+                "aggregateType", "PURCHASE_ORDER", "aggregateId", "8002",
+                "payload", payload);
+
+        assertThat(sendEvent(tenant, userId, envelope).asBoolean()).isTrue();
+        JsonNode estimated = data(auth(get("/api/v1/finance/estimated-payables")
+                .param("keyword", "CG-EVT2"), tenant, "SHARED", userId));
+        assertThat(estimated.path("total").asLong()).isEqualTo(1);
+        assertDecimal(estimated.path("records").get(0).path("amount"), "100");
+        assertThat(estimated.path("records").get(0).path("status").asText())
+                .isEqualTo("OPEN");
+
+        String invoiceId = data(auth(post("/api/v1/finance/invoices"), tenant,
+                "SHARED", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("direction", "IN", "invoiceNo", "INV-EVT",
+                        "partnerId", 6001, "partnerName", "供应商E",
+                        "invoiceDate", "2026-12-06", "totalAmount", 100,
+                        "purchaseOrderId", 8002)))).asText();
+        assertThat(invoiceId).isNotBlank();
+
+        JsonNode closed = data(auth(get("/api/v1/finance/estimated-payables")
+                .param("keyword", "CG-EVT2"), tenant, "SHARED", userId));
+        assertThat(closed.path("records").get(0).path("status").asText())
+                .isEqualTo("CLOSED");
+        assertDecimal(closed.path("records").get(0).path("offsetAmount"), "100");
+
+        assertThat(sendEvent(tenant, userId, envelope).asBoolean()).isFalse();
+        JsonNode stillOne = data(auth(get("/api/v1/finance/estimated-payables")
+                .param("keyword", "CG-EVT2"), tenant, "SHARED", userId));
+        assertThat(stillOne.path("total").asLong()).isEqualTo(1);
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        List<String> vouchers = shared.queryForList(
+                "SELECT source_type FROM fin_voucher WHERE tenant_id = ?"
+                        + " AND status = 'POSTED' AND deleted_at IS NULL",
+                String.class, tenant);
+        assertThat(vouchers).contains("ESTIMATED_PAYABLE", "INVOICE",
+                "ESTIMATED_OFFSET");
+        Map<String, BigDecimal> entries = new java.util.HashMap<>();
+        shared.query("""
+                SELECT a.code, e.debit, e.credit FROM fin_voucher v
+                JOIN fin_voucher_entry e ON e.voucher_id = v.id
+                  AND e.tenant_id = v.tenant_id
+                JOIN fin_account a ON a.id = e.account_id
+                  AND a.tenant_id = e.tenant_id
+                WHERE v.tenant_id = ? AND v.source_type = 'ESTIMATED_OFFSET'
+                """, rs -> {
+                    entries.put(rs.getString("code") + ":debit",
+                            rs.getBigDecimal("debit"));
+                    entries.put(rs.getString("code") + ":credit",
+                            rs.getBigDecimal("credit"));
+                }, tenant);
+        assertThat(entries.get("2203:debit")).isEqualByComparingTo("100");
+        assertThat(entries.get("1405:credit")).isEqualByComparingTo("100");
+    }
+
+    private JsonNode sendEvent(long tenant, long userId, Map<String, Object> envelope)
+            throws Exception {
+        return data(post("/internal/events")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(envelope)));
+    }
+
+    @Test
     void schemaTenantMigrationAndDefaultChart() throws Exception {
         JsonNode applied = data(post("/internal/service-migration/upgrade")
                 .header("X-Internal-Token", TOKEN)

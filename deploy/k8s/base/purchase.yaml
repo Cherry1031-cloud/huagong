@@ -67,7 +67,7 @@ spec:
               value: "false"
             - name: PURCHASE_MIGRATION_APPLY_ENABLED
               value: "false"
-            # Cutover: purchase_order.received -> inventory
+            # Cutover: purchase_order.received -> inventory|finance
             - name: PURCHASE_OUTBOX_ROUTES
               value: ""
           readinessProbe:
