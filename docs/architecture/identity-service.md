@@ -98,6 +98,8 @@ GATEWAY_SESSION_CACHE_MS=1000
 ```
 
 - 结果本地缓存 1 秒，踢下线最多 1 秒后生效
+- gateway 侧有真实 Redis Testcontainers：会话命中/缺失、缓存过期后踢出生效、
+  两个副本共享同一 Redis、Redis 不可达时的 503 与 fail-open 行为
 - Redis 地址/密码通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 注入，
   NetworkPolicy 放行 gateway/identity → Redis 6379
 - 上线顺序：先部署带会话的 identity 与关闭开关的 gateway → 打开

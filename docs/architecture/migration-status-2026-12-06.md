@@ -30,6 +30,7 @@
 | Phase 10n-1 | 会话模型：sid、Redis 会话注册表、登录/MFA/刷新/退出接入 | `48d1cf1` |
 | Phase 10n-2 | 在线会话列表、单会话/按用户踢下线（网关键权未接） | `48d1cf1` |
 | Phase 10n-2b | 网关键权：sid 强校验、1s 缓存、失败关闭、Redis 容器测试 | `cb564d7` |
+| Phase 10n-2c | gateway 真实 Redis 集成测试（会话、缓存、多副本、故障） | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -40,7 +41,7 @@
 
 ```text
 identity:        49 tests, 0 failures（含 MySQL + Redis Testcontainers、会话模型）
-gateway:         18 tests, 0 failures（含网关键权过滤器）
+gateway:         23 tests, 0 failures（含网关键权过滤器与 Redis Testcontainers）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
@@ -107,6 +108,8 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 - 10n-2b 网关键权：sid 存在性校验、旧 token 过渡/严格模式、1 秒本地缓存、
   Redis 故障失败关闭（503/8888）；Redis Testcontainers 覆盖登录写入、刷新
   轮换、多实例共享与踢出
+- 10n-2c gateway 真实 Redis 集成测试：会话存在/缺失、缓存过期后踢出生效、
+  双副本共享、Redis 故障失败关闭与 fail-open 开关
 
 仍未实现，不能宣称 Phase 10 完成：
 
