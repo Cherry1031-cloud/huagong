@@ -59,6 +59,17 @@ class UpstreamRouterTest {
     }
 
     @Test
+    void qualitySwitchMovesQualityPrefix() {
+        String quality = "http://quality:8080";
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("quality", new GatewayProperties.ServiceSwitch(true, quality))));
+
+        assertThat(router.resolve("/api/v1/quality/inspections")).isEqualTo(quality);
+        assertThat(router.resolve("/api/v1/quality/coas")).isEqualTo(quality);
+        assertThat(router.resolve("/api/v1/finance/invoices")).isEqualTo(MONOLITH);
+    }
+
+    @Test
     void serviceSwitchDefaultsOff() {
         UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
                 Map.of("crm", new GatewayProperties.ServiceSwitch(false, CRM))));

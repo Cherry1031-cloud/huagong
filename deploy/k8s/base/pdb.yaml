@@ -96,3 +96,14 @@ spec:
   selector:
     matchLabels:
       app: approval
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: quality
+  namespace: huagong
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: quality

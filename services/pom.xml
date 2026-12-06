@@ -19,5 +19,6 @@
         <module>finance</module>
         <module>hr</module>
         <module>approval</module>
+        <module>quality</module>
     </modules>
 </project>

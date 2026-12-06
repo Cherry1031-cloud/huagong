@@ -124,6 +124,7 @@ purchase   deploy/k8s/base/purchase.yaml    GATEWAY_PURCHASE_ENABLED=false
 finance    deploy/k8s/base/finance.yaml     GATEWAY_FINANCE_ENABLED=false
 hr         deploy/k8s/base/hr.yaml          GATEWAY_HR_ENABLED=false
 approval   deploy/k8s/base/approval.yaml    GATEWAY_APPROVAL_ENABLED=false
+quality    deploy/k8s/base/quality.yaml     GATEWAY_QUALITY_ENABLED=false
 ```
 
 CRM 运行所需 Secret：

@@ -23,7 +23,8 @@ public class UpstreamRouter {
             "purchase", List.of("/api/v1/purchase/"),
             "finance", List.of("/api/v1/finance/"),
             "hr", List.of("/api/v1/hr/", "/api/v1/performance/"),
-            "approval", List.of("/api/v1/approval/"));
+            "approval", List.of("/api/v1/approval/"),
+            "quality", List.of("/api/v1/quality/"));
 
     private final GatewayProperties properties;
 

@@ -1,0 +1,171 @@
+openapi: 3.0.3
+info:
+  title: huagong Quality service
+  version: 0.1.0
+  description: |
+    Phase 10f quality: incoming/process/outgoing inspections, COA,
+    MSDS and hazardous chemical credentials.
+    Gateway-authenticated; responses use {code,msg,data}.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/quality/inspections:
+    get:
+      summary: Page inspection lots
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string, enum: [PENDING, PASSED, FAILED] } }
+        - { in: query, name: page, schema: { type: integer, default: 1 } }
+        - { in: query, name: size, schema: { type: integer, default: 10 } }
+      responses: { '200': { description: Page } }
+    post:
+      summary: Create a pending inspection lot
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InspectionRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/quality/inspections/{id}:
+    get:
+      summary: Inspection detail with items
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Inspection } }
+  /api/v1/quality/inspections/{id}/items:
+    put:
+      summary: Replace inspection items (PASS/FAIL)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InspectionItemsRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/quality/inspections/{id}/complete:
+    post:
+      summary: Complete inspection (any FAIL => FAILED)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/quality/coas:
+    get: { summary: Page COAs, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft COA from a passed inspection
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CoaRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/quality/coas/{id}:
+    get:
+      summary: COA detail
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: COA } }
+  /api/v1/quality/coas/{id}/issue:
+    post:
+      summary: Issue a draft COA
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/quality/msds:
+    get: { summary: Page MSDS documents, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft MSDS
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MsdsRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/quality/msds/{id}:
+    put:
+      summary: Update a draft MSDS
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MsdsRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/quality/msds/{id}/publish:
+    post:
+      summary: Publish a draft MSDS
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/quality/hazard-credentials:
+    get:
+      summary: Page hazardous chemical credentials
+      parameters:
+        - { in: query, name: expiringDays, schema: { type: integer } }
+        - { in: query, name: keyword, schema: { type: string } }
+      responses: { '200': { description: Page } }
+    post:
+      summary: Create a credential
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HazardCredentialRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/quality/hazard-credentials/{id}:
+    put:
+      summary: Update a credential
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/HazardCredentialRequest' } } }
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    InspectionRequest:
+      type: object
+      required: [inspectionType, productName]
+      properties:
+        inspectionType: { type: string, enum: [INCOMING, PROCESS, OUTGOING] }
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        batchNo: { type: string }
+        supplierId: { type: integer, format: int64 }
+        purchaseOrderId: { type: integer, format: int64 }
+        quantity: { type: number }
+        remark: { type: string }
+    InspectionItemRequest:
+      type: object
+      required: [itemName, conclusion]
+      properties:
+        itemName: { type: string }
+        standard: { type: string }
+        resultValue: { type: string }
+        conclusion: { type: string, enum: [PASS, FAIL] }
+        remark: { type: string }
+    InspectionItemsRequest:
+      type: object
+      required: [items]
+      properties:
+        conclusion: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InspectionItemRequest' }
+    CoaRequest:
+      type: object
+      required: [lotId, code, content]
+      properties:
+        lotId: { type: integer, format: int64 }
+        code: { type: string }
+        content: { type: string }
+    MsdsRequest:
+      type: object
+      required: [productName, version, content]
+      properties:
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        version: { type: string }
+        content: { type: string }
+    HazardCredentialRequest:
+      type: object
+      required: [holderName, credentialType, licenseNo]
+      properties:
+        holderName: { type: string }
+        credentialType: { type: string }
+        licenseNo: { type: string }
+        validFrom: { type: string, format: date }
+        validTo: { type: string, format: date }
+        status: { type: string }
+        remark: { type: string }

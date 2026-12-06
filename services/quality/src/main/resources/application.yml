@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: huagong-quality
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: never
+
+service:
+  tenant:
+    service-name: quality
+    shared-url: ${DB_URL:jdbc:mysql://localhost:3307/huagong_erp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    shared-username: ${DB_USERNAME:root}
+    shared-password: ${DB_PASSWORD:huagong_dev_root}
+    url-template: ${TENANT_DB_URL_TEMPLATE:jdbc:mysql://localhost:3306/%s?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${TENANT_DB_USERNAME:root}
+    password: ${TENANT_DB_PASSWORD:}
+    max-pool-size: ${TENANT_DB_MAX_POOL_SIZE:5}
+  migration:
+    enabled: ${QUALITY_MIGRATION_ENABLED:false}
+    apply-enabled: ${QUALITY_MIGRATION_APPLY_ENABLED:false}
+    backup-before-upgrade: true
+    backup-retention-days: ${QUALITY_BACKUP_RETENTION_DAYS:7}
+  outbox:
+    enabled: ${QUALITY_OUTBOX_ENABLED:true}
+    relay-delay-ms: ${QUALITY_OUTBOX_RELAY_MS:5000}
+    poll-schema-tenants: true
+    sink-url: ${OUTBOX_SINK_URL:}
+  internal-token: ${SERVICE_INTERNAL_TOKEN:change-me-internal-token}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    db:
+      enabled: false
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-}]"

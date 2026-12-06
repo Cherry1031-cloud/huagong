@@ -16,6 +16,7 @@
 | finance | 科目、应收/收款、应付/付款、发票/查验、费用、凭证、月结、预收预付、退款 + Outbox |
 | hr | 员工/合同/异动、考勤、请假、薪资、工资单、提成 + Outbox |
 | approval | 审批流定义/实例/任务（顺序多级审批）+ Outbox |
+| quality | 来料/过程/出货质检、COA、MSDS、危化品资质 + Outbox |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -394,6 +395,33 @@ Phase 10c 追加暂估应付：
 
 Phase 10 其余能力（回收站/在线用户/权限模板、质检/COA/MSDS/危化品、
 生产/BOM、300+ 报表）仍未实现；本服务只是 Phase 10 的一部分。
+
+## Quality 服务（Phase 10f）
+
+`services/quality` 提供质量与合规能力：
+
+```text
+/api/v1/quality/inspections[...]             来料/过程/出货质检单 + items/complete
+/api/v1/quality/coas[...]                    COA 草稿、签发
+/api/v1/quality/msds[...]                    MSDS 草稿、发布
+/api/v1/quality/hazard-credentials[...]      危化品资质、到期预警
+```
+
+- 质检单 PENDING → PASSED/FAILED：任一质检项 FAIL 即整单 FAILED；完结后不可
+  再改项目
+- COA 只能从 PASSED 质检单出具，DRAFT → ISSUED；MSDS DRAFT → PUBLISHED
+- 危化品资质按 `expiringDays` 过滤到期/临期证书，返回 `daysRemaining` 与
+  `expiring`
+- 所有写操作进入 `quality_outbox`；合同见 `docs/api/quality-service.yaml`
+- 网关开关：
+
+```text
+GATEWAY_QUALITY_ENABLED=false
+QUALITY_SERVICE_URI=http://quality:8080
+```
+
+- 尚未实现：抽样方案/AQL、检验标准库、附件报告、COA 模板联动打印、与采购
+  到货/库存批次的自动触发
 
 ## 租户升级与存量迁移（Phase 3a）
 
