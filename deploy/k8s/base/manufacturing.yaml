@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manufacturing
+  namespace: huagong
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: manufacturing
+  template:
+    metadata:
+      labels:
+        app: manufacturing
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: manufacturing
+      containers:
+        - name: manufacturing
+          image: registry.cn-beijing.aliyuncs.com/huagong/manufacturing:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: JAVA_OPTS
+              value: "-Xms256m -Xmx512m"
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-db-url
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-db-password
+            - name: TENANT_DB_URL_TEMPLATE
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: tenant-db-url-template
+            - name: TENANT_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: tenant-db-username
+            - name: TENANT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: tenant-db-password
+            - name: SERVICE_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: huagong-secrets
+                  key: identity-internal-token
+            - name: MANUFACTURING_MIGRATION_ENABLED
+              value: "false"
+            - name: MANUFACTURING_MIGRATION_APPLY_ENABLED
+              value: "false"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 40
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: manufacturing
+  namespace: huagong
+spec:
+  selector:
+    app: manufacturing
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: manufacturing
+  namespace: huagong
+spec:
+  podSelector:
+    matchLabels:
+      app: manufacturing
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # RDS MySQL (replace with the actual security group/network policy)
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 3306

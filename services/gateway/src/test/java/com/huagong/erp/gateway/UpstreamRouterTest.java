@@ -70,6 +70,19 @@ class UpstreamRouterTest {
     }
 
     @Test
+    void manufacturingSwitchMovesManufacturingPrefix() {
+        String manufacturing = "http://manufacturing:8080";
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("manufacturing",
+                        new GatewayProperties.ServiceSwitch(true, manufacturing))));
+
+        assertThat(router.resolve("/api/v1/manufacturing/boms")).isEqualTo(manufacturing);
+        assertThat(router.resolve("/api/v1/manufacturing/work-orders"))
+                .isEqualTo(manufacturing);
+        assertThat(router.resolve("/api/v1/quality/inspections")).isEqualTo(MONOLITH);
+    }
+
+    @Test
     void serviceSwitchDefaultsOff() {
         UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
                 Map.of("crm", new GatewayProperties.ServiceSwitch(false, CRM))));

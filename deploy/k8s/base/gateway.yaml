@@ -70,6 +70,10 @@ spec:
               value: "false"
             - name: QUALITY_SERVICE_URI
               value: "http://quality.huagong.svc.cluster.local"
+            - name: GATEWAY_MANUFACTURING_ENABLED
+              value: "false"
+            - name: MANUFACTURING_SERVICE_URI
+              value: "http://manufacturing.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

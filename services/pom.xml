@@ -20,5 +20,6 @@
         <module>hr</module>
         <module>approval</module>
         <module>quality</module>
+        <module>manufacturing</module>
     </modules>
 </project>

@@ -12,6 +12,7 @@ resources:
   - hr.yaml
   - approval.yaml
   - quality.yaml
+  - manufacturing.yaml
   - ingress.yaml
   - hpa.yaml
   - pdb.yaml

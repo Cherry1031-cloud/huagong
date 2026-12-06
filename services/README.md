@@ -17,6 +17,7 @@
 | hr | 员工/合同/异动、考勤、请假、薪资、工资单、提成 + Outbox |
 | approval | 审批流定义/实例/任务（顺序多级审批）+ Outbox |
 | quality | 来料/过程/出货质检、COA、MSDS、危化品资质 + Outbox |
+| manufacturing | BOM、生产工单、物料需求/领料、完工 + Outbox |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -422,6 +423,34 @@ QUALITY_SERVICE_URI=http://quality:8080
 
 - 尚未实现：抽样方案/AQL、检验标准库、附件报告、COA 模板联动打印、与采购
   到货/库存批次的自动触发
+
+## Manufacturing 服务（Phase 10g）
+
+`services/manufacturing` 提供生产与 BOM 能力：
+
+```text
+/api/v1/manufacturing/boms[...]                     BOM + activate/deactivate
+/api/v1/manufacturing/work-orders[...]              生产工单
+/api/v1/manufacturing/work-orders/{id}/release      下达并快照物料需求
+/api/v1/manufacturing/work-orders/{id}/issues       领料
+/api/v1/manufacturing/work-orders/{id}/complete     完工
+```
+
+- BOM 草稿可改，启用需至少一个物料；同一产品启用新 BOM 会自动停用旧版本
+- 工单只能由 ACTIVE BOM 创建；下达时按 `数量 × BOM 用量 × (1 + 损耗率)` 快照
+  物料需求
+- 状态机：DRAFT → RELEASED → IN_PROGRESS → COMPLETED；DRAFT/RELEASED 可取消
+- 领料不能超过需求数量，逐笔记录 `mfg_material_issue`；完工数量不能超过计划
+- 所有写操作进入 `manufacturing_outbox`；合同见
+  `docs/api/manufacturing-service.yaml`
+- 网关开关：
+
+```text
+GATEWAY_MANUFACTURING_ENABLED=false
+MANUFACTURING_SERVICE_URI=http://manufacturing:8080
+```
+
+- 尚未实现：委外、工序/工艺路线、工单排产、与库存自动扣料/入库、成本归集
 
 ## 租户升级与存量迁移（Phase 3a）
 

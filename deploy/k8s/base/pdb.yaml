@@ -107,3 +107,14 @@ spec:
   selector:
     matchLabels:
       app: quality
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: manufacturing
+  namespace: huagong
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: manufacturing

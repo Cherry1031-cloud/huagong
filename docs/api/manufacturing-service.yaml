@@ -1,0 +1,148 @@
+openapi: 3.0.3
+info:
+  title: huagong Manufacturing service
+  version: 0.1.0
+  description: |
+    Phase 10g manufacturing: BOMs, work orders, material issues and
+    completion. Gateway-authenticated; responses use {code,msg,data}.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/manufacturing/boms:
+    get:
+      summary: Page BOMs
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string, enum: [DRAFT, ACTIVE, INACTIVE] } }
+      responses: { '200': { description: Page } }
+    post:
+      summary: Create a draft BOM with items
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BomRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/manufacturing/boms/{id}:
+    get:
+      summary: BOM detail with items
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: BOM } }
+    put:
+      summary: Replace a draft BOM and its items
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BomRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/boms/{id}/activate:
+    post:
+      summary: Activate a draft BOM (deactivates the previous active BOM for the product)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/boms/{id}/deactivate:
+    post:
+      summary: Deactivate an active BOM
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/work-orders:
+    get:
+      summary: Page work orders
+      parameters:
+        - { in: query, name: keyword, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string, enum: [DRAFT, RELEASED, IN_PROGRESS, COMPLETED, CANCELLED] } }
+      responses: { '200': { description: Page } }
+    post:
+      summary: Create a draft work order from an active BOM
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WorkOrderRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/manufacturing/work-orders/{id}:
+    get:
+      summary: Work order detail with material requirements
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Work order } }
+  /api/v1/manufacturing/work-orders/{id}/release:
+    post:
+      summary: Release a draft order and snapshot BOM materials
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/work-orders/{id}/start:
+    post:
+      summary: Start production
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/work-orders/{id}/issues:
+    post:
+      summary: Issue material (cannot exceed the required quantity)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IssueRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/work-orders/{id}/complete:
+    post:
+      summary: Complete production with the completed quantity
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CompleteRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/manufacturing/work-orders/{id}/cancel:
+    post:
+      summary: Cancel a draft or released order
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    BomItemRequest:
+      type: object
+      required: [componentName, quantity]
+      properties:
+        componentId: { type: integer, format: int64 }
+        componentName: { type: string }
+        quantity: { type: number }
+        lossRate: { type: number, description: 'fraction, 0.1 = 10%' }
+        remark: { type: string }
+    BomRequest:
+      type: object
+      required: [code, productName, version, items]
+      properties:
+        code: { type: string }
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        version: { type: string }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BomItemRequest' }
+    WorkOrderRequest:
+      type: object
+      required: [bomId, plannedQuantity]
+      properties:
+        bomId: { type: integer, format: int64 }
+        plannedQuantity: { type: number }
+        plannedStart: { type: string, format: date }
+        plannedEnd: { type: string, format: date }
+        remark: { type: string }
+    IssueRequest:
+      type: object
+      required: [componentId, quantity]
+      properties:
+        componentId: { type: integer, format: int64 }
+        quantity: { type: number }
+        remark: { type: string }
+    CompleteRequest:
+      type: object
+      required: [completedQuantity]
+      properties:
+        completedQuantity: { type: number }
