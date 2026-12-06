@@ -237,6 +237,86 @@ class CrmApiTest {
     }
 
     @Test
+    void customFieldDefinitionsAndValues() throws Exception {
+        long tenant = 7003L;
+        String defId = data(post("/api/v1/crm/custom-fields")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("entityType", "CUSTOMER", "fieldKey", "taxNo",
+                        "label", "税号", "fieldType", "TEXT", "required", true)))).asText();
+        data(post("/api/v1/crm/custom-fields")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("entityType", "CUSTOMER", "fieldKey", "grade",
+                        "label", "客户等级", "fieldType", "SELECT",
+                        "options", java.util.List.of("A", "B")))));
+
+        JsonNode definitions = data(get("/api/v1/crm/custom-fields")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .param("entityType", "CUSTOMER"));
+        assertThat(definitions.size()).isEqualTo(2);
+
+        data(put("/api/v1/crm/custom-fields/values")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("entityType", "CUSTOMER", "entityId", "123",
+                        "values", Map.of("taxNo", "91310000TEST", "grade", "A")))));
+        JsonNode values = data(get("/api/v1/crm/custom-fields/values")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .param("entityType", "CUSTOMER")
+                .param("entityId", "123"));
+        assertThat(values.path("values").path("taxNo").asText()).isEqualTo("91310000TEST");
+        assertThat(values.path("values").path("grade").asText()).isEqualTo("A");
+
+        JsonNode missingRequired = read(mvc.perform(put("/api/v1/crm/custom-fields/values")
+                        .header("X-Tenant-Id", tenant)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("entityType", "CUSTOMER", "entityId", "123",
+                                "values", Map.of("grade", "A")))))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(missingRequired.path("code").asText()).isEqualTo("A0400");
+
+        JsonNode badOption = read(mvc.perform(put("/api/v1/crm/custom-fields/values")
+                        .header("X-Tenant-Id", tenant)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("entityType", "CUSTOMER", "entityId", "123",
+                                "values", Map.of("taxNo", "T", "grade", "Z")))))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(badOption.path("code").asText()).isEqualTo("A0400");
+
+        data(delete("/api/v1/crm/custom-fields/" + defId)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+        JsonNode afterDisable = data(get("/api/v1/crm/custom-fields")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .param("entityType", "CUSTOMER"));
+        assertThat(afterDisable.size()).isEqualTo(1);
+
+        JsonNode otherTenant = data(get("/api/v1/crm/custom-fields")
+                .header("X-Tenant-Id", OTHER_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", 9002));
+        assertThat(otherTenant.size()).isZero();
+    }
+
+    @Test
     void schemaTenantDryRunApplyBackupAndRestore() throws Exception {
         JsonNode dryRun = read(mvc.perform(post("/internal/service-migration/upgrade")
                         .header("X-Internal-Token", TOKEN)

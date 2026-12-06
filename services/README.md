@@ -359,7 +359,24 @@ Phase 10c 追加暂估应付：
 - 事件：`estimated_payable.created`、`estimated_payable.offset`
 - 采购到货事件自动生成暂估仍未实现，当前由采购侧或财务手工发起
 
-Phase 10 其余能力（自定义字段、打印模板、回收站/在线用户/权限模板、
+## 自定义字段（Phase 10d）
+
+`services/common` 提供跨服务通用自定义字段能力，接口路径随服务名变化：
+
+```text
+/api/v1/{service}/custom-fields[...]         字段定义（TEXT/NUMBER/DATE/SELECT/BOOLEAN）
+/api/v1/{service}/custom-fields/values       实体字段值（整体替换）
+```
+
+- 定义按 `tenant_id + entityType + fieldKey` 唯一，停用后不可再写值
+- 值为整体替换，必填与类型（数字/日期/布尔/选项）在写入时校验
+- 表 `<service>_custom_field_definition` / `<service>_custom_field_value` 在
+  路由后的数据库中首次访问时创建，与 outbox 表同一模式；备份/克隆会包含
+- 合同细节见 `docs/api/custom-fields.md`；CRM 集成测试覆盖定义、必填、选项
+  校验、停用与租户隔离
+- 前端字段设计器、业务表单动态渲染、按自定义字段筛选/报表尚未实现
+
+Phase 10 其余能力（打印模板、回收站/在线用户/权限模板、
 质检/COA/MSDS/危化品、生产/BOM、300+ 报表）仍未实现；本服务只是 Phase 10
 的一部分。
 
