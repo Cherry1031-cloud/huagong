@@ -1,0 +1,137 @@
+# Test-only orchestration for the Phase 3b auth cutover.
+# All credentials here are disposable test values; never use them in production.
+name: huagong-auth-test
+
+services:
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "13316:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: auth_test_root
+      MYSQL_DATABASE: huagong_auth_test
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pauth_test_root --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ../backend
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/huagong_auth_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: auth_test_root
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      MFA_SECRET_KEY: auth-test-mfa-key
+      FLYWAY_ENABLED: "true"
+      PAYMENT_CHANNEL: none
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+
+  identity:
+    build:
+      context: ..
+      dockerfile: services/identity/Dockerfile
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/huagong_auth_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: auth_test_root
+      TENANT_DB_URL_TEMPLATE: jdbc:mysql://mysql:3306/%s?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      TENANT_DB_USERNAME: root
+      TENANT_DB_PASSWORD: auth_test_root
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      MFA_SECRET_KEY: auth-test-mfa-key
+      IDENTITY_INTERNAL_TOKEN: auth-test-internal-token
+      IDENTITY_NATIVE_AUTH_ENABLED: "true"
+      IDENTITY_AUTH_UPSTREAM: http://backend:8080
+      IDENTITY_TENANT_PROVISIONING_ENABLED: "false"
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 20
+
+  gateway-auth:
+    build:
+      context: ../services/gateway
+    ports:
+      - "18080:8080"
+    environment:
+      GATEWAY_UPSTREAM: http://backend:8080
+      GATEWAY_AUTH_NATIVE_ENABLED: "true"
+      IDENTITY_SERVICE_URI: http://identity:8080
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  gateway-legacy:
+    build:
+      context: ../services/gateway
+    ports:
+      - "18090:8080"
+    environment:
+      GATEWAY_UPSTREAM: http://backend:8080
+      GATEWAY_AUTH_NATIVE_ENABLED: "false"
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
