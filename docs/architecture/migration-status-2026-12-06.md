@@ -23,7 +23,7 @@
 | Phase 10g | Manufacturing 服务：BOM、工单、领料、完工 | `5f5d508` |
 | Phase 10h | 通用回收站（所有业务服务实体注册） | `965f281`、`03632a2` |
 | Phase 10i | 事件消费端：inbox 幂等、HTTP 路由、重试/死信、合同→应收、自动凭证 | `60ada8a` |
-| Phase 10j | 库存事件联动：采购到货/销售发货/退货/采购退货自动出入库 | `待记录` |
+| Phase 10j | 库存事件联动：采购到货/销售发货/退货/采购退货自动出入库 | `aa3371d` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
