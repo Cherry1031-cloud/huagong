@@ -270,6 +270,7 @@ const local: App.I18n.Schema = {
     manage_dept: '部门管理',
     manage_dict: '字典管理',
     manage_audit: '审计日志',
+    manage_session: '在线用户',
     system_webhook: '通知集成',
     system_open_api: '开放平台',
     system_tenant: '租户管理',

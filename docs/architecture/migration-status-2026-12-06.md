@@ -32,6 +32,7 @@
 | Phase 10n-2b | 网关键权：sid 强校验、1s 缓存、失败关闭、Redis 容器测试 | `cb564d7` |
 | Phase 10n-2c | gateway 真实 Redis 集成测试（会话、缓存、多副本、故障） | `24b12cd` |
 | Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `92ebea2` |
+| Phase 10n-2e | 前端在线用户页面 + 菜单 + sessions 网关开关 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -53,6 +54,7 @@ quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品�
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
                  合计 37 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
+frontend:        pnpm typecheck 通过（含在线用户页面）
 ```
 
 每个服务的集成测试均覆盖 SHARED CRUD、SCHEMA 迁移开通、租户隔离；核心服务
@@ -114,10 +116,12 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 - 10n-2d 在线用户对外 API：identity 自行解析 JWT，平台/租户超管分级，
   租户范围强制取 JWT，踢人写 `sys_session_audit`；网关新增 sessions 开关，
   外部 `/internal/**` 拒绝
+- 10n-2e 前端在线用户页面：菜单迁移 V86（仅 R_SUPER）、平台租户筛选、
+  单会话/按用户踢出、跨租户原因必填、二次确认、30 秒自动刷新；
+  `pnpm typecheck` 通过
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 前端在线用户页面（列表/踢人）
 - 登录/退出/过期全量会话审计（目前踢人审计已落库）
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
@@ -169,9 +173,12 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
      `GATEWAY_SESSION_CHECK_ENABLED=false` 部署 gateway；再打开开关
      （`STRICT_SID=false`）观察 401/503；旧 token 过期后改
      `STRICT_SID=true`。生产保持 `FAIL_OPEN=false`，Redis 故障返回 503。
-   - 在线用户 API：确认 identity 新版本与 Redis 正常后，再打开
-     `GATEWAY_SESSIONS_ENABLED=true`；仅 `R_SUPER` 可访问，平台超管跨租户、
-     租户超管限本租户；踢人审计写入 `sys_session_audit`。
+   - 在线用户 API 与页面：确认 identity、Redis、菜单迁移正常后，先打开
+     `GATEWAY_SESSION_CHECK_ENABLED=true`，再打开
+     `GATEWAY_SESSIONS_ENABLED=true`；两个开关必须同时开启，踢下线才会立即
+     生效（只开 sessions 时旧 access token 仍可用到过期）。回滚顺序相反。
+     仅 `R_SUPER` 可访问；平台超管跨租户、租户超管限本租户；踢人审计写入
+     `sys_session_audit`。
    - CRM → Sales → Inventory → Purchase → Finance → HR → Approval → Quality →
      Manufacturing：逐个打开 `GATEWAY_*_ENABLED`，观察错误率/延迟/库存与金额
      校验，再放量。

@@ -274,6 +274,7 @@ const local: App.I18n.Schema = {
     manage_dept: 'Department Manage',
     manage_dict: 'Dictionary Manage',
     manage_audit: 'Audit Logs',
+    manage_session: 'Online Users',
     system_webhook: 'Webhook Integrations',
     system_open_api: 'Open Platform',
     system_tenant: 'Tenants',

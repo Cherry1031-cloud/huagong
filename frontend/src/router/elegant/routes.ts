@@ -678,6 +678,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'manage_session',
+        path: '/manage/session',
+        component: 'view.manage_session',
+        meta: {
+          title: 'manage_session',
+          i18nKey: 'route.manage_session'
+        }
+      },
+      {
         name: 'manage_user',
         path: '/manage/user',
         component: 'view.manage_user',

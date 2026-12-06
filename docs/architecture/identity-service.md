@@ -127,8 +127,22 @@ POST /api/v1/system/sessions/kick-user?tenantId=&userId=&reason=
 - 网关开关 `GATEWAY_SESSIONS_ENABLED=false`（默认关闭）；关闭时
   `/api/v1/system/sessions` 继续走旧单体；网关拒绝外部访问 `/internal/**`
 
-尚未实现：前端在线用户页面、登录/退出/过期全量审计（目前踢人有审计）、
-权限模板/变更追踪。
+## 前端在线用户页面（Phase 10n-2e）
+
+- 菜单：后端迁移 `V86__system_online_sessions_menu.sql` 新增
+  `/system/sessions`（`view.manage_session`，权限码
+  `system:session:query` / `system:session:kick`），仅授予 `R_SUPER`
+- 页面：`frontend/src/views/manage/session/index.vue`
+  - 平台超管显示租户筛选；租户超管不显示，固定本租户
+  - 列表：用户、租户、IP、UA、登录/最近活跃/过期时间
+  - 单会话踢出、按用户踢出、跨租户必填原因、二次确认、30 秒自动刷新
+  - 网关 HTTP 401 与业务码 A0401/A0403 分别提示
+- 安全前提：踢下线立即生效需要**同时**打开
+  `GATEWAY_SESSION_CHECK_ENABLED=true` 与 `GATEWAY_SESSIONS_ENABLED=true`。
+  只开 sessions 只能查到/删除 Redis 会话，旧 access token 仍可用到过期。
+  启用顺序：先 check，再 sessions；回滚反向。
+
+尚未实现：登录/退出/过期全量审计（目前踢人有审计）、权限模板/变更追踪。
 
 ## 数据归属
 

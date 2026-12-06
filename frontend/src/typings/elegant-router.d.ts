@@ -98,6 +98,7 @@ declare module "@elegant-router/types" {
     "manage_dict": "/manage/dict";
     "manage_menu": "/manage/menu";
     "manage_role": "/manage/role";
+    "manage_session": "/manage/session";
     "manage_user": "/manage/user";
     "manage_user-detail": "/manage/user-detail/:id";
     "mobile": "/mobile";
@@ -317,6 +318,7 @@ declare module "@elegant-router/types" {
     | "manage_dict"
     | "manage_menu"
     | "manage_role"
+    | "manage_session"
     | "manage_user-detail"
     | "manage_user"
     | "mobile_approvals"
