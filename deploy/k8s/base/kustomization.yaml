@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - gateway.yaml
   - identity.yaml
+  - crm.yaml
   - ingress.yaml
   - hpa.yaml
   - pdb.yaml

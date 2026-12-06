@@ -21,6 +21,23 @@ class GatewayPropertiesTest {
                     GatewayProperties properties = context.getBean(GatewayProperties.class);
                     assertThat(properties.authNative().enabled()).isFalse();
                     assertThat(properties.routes()).isEmpty();
+                    assertThat(properties.services()).isEmpty();
+                });
+    }
+
+    @Test
+    void bindsServiceCutoverSwitch() {
+        runner.withPropertyValues(
+                        "gateway.upstream=http://backend:8080",
+                        "gateway.jwt-secret=test-secret-at-least-32-bytes-long",
+                        "gateway.services.crm.enabled=true",
+                        "gateway.services.crm.uri=http://crm:8080")
+                .run(context -> {
+                    GatewayProperties properties = context.getBean(GatewayProperties.class);
+                    GatewayProperties.ServiceSwitch crm = properties.services().get("crm");
+                    assertThat(crm).isNotNull();
+                    assertThat(crm.enabled()).isTrue();
+                    assertThat(crm.uri()).isEqualTo("http://crm:8080");
                 });
     }
 

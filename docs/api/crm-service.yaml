@@ -1,0 +1,383 @@
+openapi: 3.0.3
+info:
+  title: huagong CRM service
+  version: 0.1.0
+  description: |
+    Phase 4 CRM extraction. Requests are authenticated by the gateway; the
+    gateway forwards X-Tenant-Id, X-Tenant-Code, X-Tenant-Isolation, X-User-Id
+    and X-User-Roles. Business responses use {code,msg,data} with HTTP 200.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/crm/customers:
+    get:
+      summary: Page customers
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: size
+          schema: { type: integer, default: 10, maximum: 200 }
+        - in: query
+          name: keyword
+          schema: { type: string }
+        - in: query
+          name: type
+          schema: { type: string }
+        - in: query
+          name: level
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: integer }
+        - in: query
+          name: ownerId
+          schema: { type: integer, format: int64 }
+        - in: query
+          name: deptId
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { description: Customer page }
+    post:
+      summary: Create a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRequest' }
+      responses:
+        '200': { description: Created id }
+  /api/v1/crm/customers/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      summary: Customer detail
+      responses:
+        '200': { description: Customer }
+    put:
+      summary: Update a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRequest' }
+      responses:
+        '200': { description: OK }
+    delete:
+      summary: Soft-delete a customer and its contacts
+      responses:
+        '200': { description: OK }
+  /api/v1/crm/customers/{id}/credit:
+    get:
+      summary: Credit snapshot (limit only until finance integration)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { description: Credit view }
+  /api/v1/crm/customers/{id}/contacts:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      summary: List contacts
+      responses:
+        '200': { description: Contacts }
+    post:
+      summary: Add a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactRequest' }
+      responses:
+        '200': { description: Created contact id }
+  /api/v1/crm/customers/{id}/contacts/{contactId}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+      - in: path
+        name: contactId
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      summary: Update a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactRequest' }
+      responses:
+        '200': { description: OK }
+    delete:
+      summary: Soft-delete a contact
+      responses:
+        '200': { description: OK }
+  /api/v1/crm/leads:
+    get:
+      summary: Page leads
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: size
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: keyword
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: ownerId
+          schema: { type: integer, format: int64 }
+        - in: query
+          name: companyId
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { description: Lead page }
+    post:
+      summary: Create a lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadRequest' }
+      responses:
+        '200': { description: Created lead id }
+  /api/v1/crm/leads/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      summary: Lead detail
+      responses:
+        '200': { description: Lead }
+    put:
+      summary: Update a lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadRequest' }
+      responses:
+        '200': { description: OK }
+    delete:
+      summary: Soft-delete a lead
+      responses:
+        '200': { description: OK }
+  /api/v1/crm/leads/{id}/convert:
+    post:
+      summary: Convert a lead into a CRM customer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { description: Created customer id }
+  /api/v1/crm/customers/{customerId}/follow-ups:
+    get:
+      summary: Page customer follow-ups
+      parameters:
+        - in: path
+          name: customerId
+          required: true
+          schema: { type: integer, format: int64 }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: size
+          schema: { type: integer, default: 10 }
+      responses:
+        '200': { description: Follow-up page }
+  /api/v1/crm/follow-ups/reminders:
+    get:
+      summary: Follow-up reminders
+      parameters:
+        - in: query
+          name: scope
+          schema: { type: string, enum: [TODAY, OVERDUE, WEEK], default: TODAY }
+      responses:
+        '200': { description: Reminder page }
+  /api/v1/crm/follow-ups:
+    post:
+      summary: Create a follow-up
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FollowUpRequest' }
+      responses:
+        '200': { description: Created follow-up id }
+  /api/v1/crm/follow-ups/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      summary: Update a follow-up
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FollowUpRequest' }
+      responses:
+        '200': { description: OK }
+    delete:
+      summary: Soft-delete a follow-up
+      responses:
+        '200': { description: OK }
+  /internal/service-migration/status:
+    get:
+      summary: Per-service tenant schema version
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TenantIsolation'
+        - $ref: '#/components/parameters/InternalToken'
+      responses:
+        '200': { description: Status }
+  /internal/service-migration/upgrade:
+    post:
+      summary: Dry-run or apply the service schema migration
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TenantIsolation'
+        - $ref: '#/components/parameters/InternalToken'
+        - in: query
+          name: apply
+          schema: { type: boolean, default: false }
+        - in: query
+          name: repair
+          schema: { type: boolean, default: false }
+      responses:
+        '200': { description: Migration report }
+  /internal/service-migration/backup:
+    post:
+      summary: Snapshot the tenant's CRM schema
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TenantIsolation'
+        - $ref: '#/components/parameters/InternalToken'
+      responses:
+        '200': { description: Backup schema name }
+  /internal/service-migration/backups:
+    get:
+      summary: List backups
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TenantIsolation'
+        - $ref: '#/components/parameters/InternalToken'
+      responses:
+        '200': { description: Backup schema names }
+  /internal/service-migration/restore:
+    post:
+      summary: Restore a backup
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/TenantIsolation'
+        - $ref: '#/components/parameters/InternalToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [backup]
+              properties:
+                backup: { type: string }
+      responses:
+        '200': { description: Restored }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    TenantId:
+      in: header
+      name: X-Tenant-Id
+      required: true
+      schema: { type: integer, format: int64 }
+    TenantIsolation:
+      in: header
+      name: X-Tenant-Isolation
+      required: true
+      schema: { type: string, enum: [SHARED, SCHEMA] }
+    InternalToken:
+      in: header
+      name: X-Internal-Token
+      required: true
+      schema: { type: string }
+  schemas:
+    CustomerRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        shortName: { type: string }
+        type: { type: string }
+        category: { type: string }
+        level: { type: string }
+        source: { type: string }
+        industry: { type: string }
+        region: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        taxNo: { type: string }
+        address: { type: string }
+        creditLimit: { type: number }
+        status: { type: integer }
+        remark: { type: string }
+    ContactRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        gender: { type: string }
+        title: { type: string }
+        phone: { type: string }
+        mobile: { type: string }
+        email: { type: string }
+        wechat: { type: string }
+        isPrimary: { type: integer, enum: [0, 1] }
+        remark: { type: string }
+    LeadRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        contact: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        source: { type: string }
+        status: { type: string }
+        nextFollowTime: { type: string, format: date-time }
+        remark: { type: string }
+    FollowUpRequest:
+      type: object
+      required: [customerId, content]
+      properties:
+        customerId: { type: integer, format: int64 }
+        contactId: { type: integer, format: int64 }
+        type: { type: string }
+        content: { type: string, maxLength: 2000 }
+        nextTime: { type: string, format: date-time }

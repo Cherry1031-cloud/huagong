@@ -7,9 +7,10 @@
 
 | 服务 | 状态 |
 |---|---|
-| gateway | JWT 校验 + 反向代理（`/api/v1/auth` 可切到 identity，默认关闭） |
-| identity | 租户目录 + 原生登录 + 租户 Schema 开通/备份（两个开关默认关闭） |
-| crm / sales / inventory / purchase / finance / hr | 待拆 |
+| gateway | JWT 校验 + 反向代理（auth/CRM 可切流，默认关闭） |
+| identity | 租户目录 + 原生登录 + 租户 Schema 开通/备份/升级（开关默认关闭） |
+| crm | 客户、联系人、线索、跟进 + Outbox（切流开关默认关闭） |
+| sales / inventory / purchase / finance / hr | 待拆 |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -27,6 +28,11 @@
 ```bash
 mvn -f services/gateway/pom.xml -DskipTests package
 mvn -f services/identity/pom.xml -DskipTests package
+# business services share services/common
+mvn -f services/pom.xml -pl crm -am -DskipTests package
+# tests (Testcontainers MySQL)
+mvn -f services/pom.xml -pl crm -am -Dtest=CrmApiTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
 ## 原生登录开关
@@ -98,6 +104,43 @@ POST /internal/tenants/{code}/restore {backup}
 - `TENANT_DB_URL_TEMPLATE`、`TENANT_DB_USERNAME`、`TENANT_DB_PASSWORD` 指向
   RDS MySQL
 - 镜像构建上下文改为仓库根目录（需要把迁移脚本打进镜像）
+
+## CRM 服务（Phase 4）
+
+`services/crm` 已从单体拆出客户、联系人、线索、跟进：
+
+```text
+GET/POST        /api/v1/crm/customers
+GET/PUT/DELETE  /api/v1/crm/customers/{id}
+GET/POST        /api/v1/crm/customers/{id}/contacts
+PUT/DELETE      /api/v1/crm/customers/{id}/contacts/{contactId}
+GET             /api/v1/crm/customers/{id}/credit
+GET/POST        /api/v1/crm/leads
+GET/PUT/DELETE  /api/v1/crm/leads/{id}
+POST            /api/v1/crm/leads/{id}/convert
+GET             /api/v1/crm/customers/{customerId}/follow-ups
+GET             /api/v1/crm/follow-ups/reminders
+POST/PUT/DELETE /api/v1/crm/follow-ups[/{id}]
+```
+
+- 公共能力在 `services/common`：租户头解析、SHARED/SCHEMA 数据源路由、
+  每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入与中继
+- SCHEMA 租户使用 `tenant_<id>_crm`；SHARED 租户使用单体现有 CRM 表
+- 写操作在同一事务内写 `crm_outbox`；中继默认日志/可选 webhook，MQ 适配
+  仍未接入（阻塞项）
+- 服务级迁移接口 `/internal/service-migration/**`，默认 dry-run，
+  `CRM_MIGRATION_ENABLED`/`CRM_MIGRATION_APPLY_ENABLED` 默认 false
+- 网关开关：
+
+```text
+GATEWAY_CRM_ENABLED=false
+CRM_SERVICE_URI=http://crm:8080
+```
+
+未完全对齐的既有能力（诚实记录）：按钮级权限、数据权限（部门/本人）、
+用户/部门名称联查、客户信用已用/逾期金额、公司权限过滤、编号规则生成
+（当前使用 `C<id>`）。这些需要 identity/CRM/财务之间的 API 或读模型，
+后续阶段补齐。
 
 ## 租户升级与存量迁移（Phase 3a）
 

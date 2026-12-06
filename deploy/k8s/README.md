@@ -107,6 +107,35 @@ TENANT_SHARED_SOURCE_SCHEMA=          # 空=SELECT DATABASE()
 - 存量迁移默认 dry-run；实际执行前需停写并打开两个开关，切换/回滚细节见
   `docs/architecture/tenant-schema-routing.md`
 
+## 业务服务（Phase 4+）
+
+- 每个服务独立镜像、独立 Deployment/Service/HPA/PDB/NetworkPolicy
+- 构建上下文为仓库根目录（依赖 `services/common`）
+- 服务只接收网关流量；NetworkPolicy 只放行 gateway → service 和
+  service → RDS
+
+已拆分：
+
+```text
+crm    deploy/k8s/base/crm.yaml    GATEWAY_CRM_ENABLED=false
+```
+
+CRM 运行所需 Secret：
+
+```text
+identity-db-url/username/password    共享库（SHARED 租户）
+tenant-db-url-template               如 jdbc:mysql://rds/%s?...
+tenant-db-username/password          租户库账号（SCHEMA 租户）
+identity-internal-token              服务级迁移接口
+```
+
+服务级迁移开关（默认关闭）：
+
+```text
+CRM_MIGRATION_ENABLED=false
+CRM_MIGRATION_APPLY_ENABLED=false
+```
+
 ## 待办
 
 - [ ] ACK 集群与 ALB Ingress 创建

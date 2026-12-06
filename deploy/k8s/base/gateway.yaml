@@ -37,6 +37,11 @@ spec:
                   key: jwt-secret
             - name: CORS_ALLOWED_ORIGINS
               value: "https://erp.example.com,http://localhost:*,https://localhost,capacitor://localhost"
+            # Per-service cutover switches, off until the phase is verified.
+            - name: GATEWAY_CRM_ENABLED
+              value: "false"
+            - name: CRM_SERVICE_URI
+              value: "http://crm.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

@@ -11,6 +11,11 @@ gateway:
   jwt-secret: ${JWT_SECRET:change-me-at-least-32-bytes-long-for-gateway}
   # Longest-prefix route overrides. Leave empty to keep everything on upstream.
   routes: {}
+  # Per-service cutover switches. Off by default; each phase flips one.
+  services:
+    crm:
+      enabled: ${GATEWAY_CRM_ENABLED:false}
+      uri: ${CRM_SERVICE_URI:http://crm:8080}
   # Feature switch: route /api/v1/auth/** to identity-service. Off by default.
   auth-native:
     enabled: ${GATEWAY_AUTH_NATIVE_ENABLED:false}

@@ -19,3 +19,14 @@ spec:
   selector:
     matchLabels:
       app: identity
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: crm
+  namespace: huagong
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: crm

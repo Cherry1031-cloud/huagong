@@ -222,6 +222,34 @@ POST /internal/tenants/{code}/shared-migration  {dryRun:true}   默认 dry-run
 - SHARED → SCHEMA 的双写/增量同步与自动回滚窗口
 - DATABASE 独立实例（需要 DSN/Secret 引用）
 
+## 服务级租户 Schema（Phase 4+）
+
+业务服务拆分后，每个服务拥有自己的租户 Schema，避免多个服务共享一个库：
+
+```text
+identity/平台租户数据   tenant_<id>        （身份、用户、菜单等）
+crm                    tenant_<id>_crm
+sales                  tenant_<id>_sales
+...
+```
+
+- Schema 名由 `tenant_<id>_<service>` 推导，不拼接用户输入
+- SCHEMA 租户：服务使用 `TenantDataSourceFactory` 按请求头
+  `X-Tenant-Isolation=SCHEMA` 路由到自己的 Schema，事务只属于一个租户
+- SHARED 租户：服务退回共享库，读写单体已有表，仍按 `tenant_id` 过滤；
+  迁移期间与单体双跑
+- 网关注入 `X-Tenant-Id`、`X-Tenant-Code`、`X-Tenant-Isolation`、
+  `X-User-Id`、`X-User-Roles`；服务不反查用户表
+- 每个服务自带 Flyway 迁移，接口为 `/internal/service-migration/**`：
+  - `status`：当前/最新版本、pending/failed
+  - `upgrade`：默认 dry-run；`apply=true` 需要服务开关
+  - `backup` / `backups` / `restore`：实例内 Schema 快照，升级前自动备份，
+    失败回滚到备份
+- 每个服务写自己的 `<service>_outbox`；SHARED 行在共享库，SCHEMA 行在
+  各租户服务 Schema，中继通过 `information_schema` 枚举并发布
+- 禁止跨服务表访问；跨域字段通过 API/事件读模型补齐（当前 CRM 的信用
+  已用金额、用户/部门名称尚未接入）
+
 ## 观察指标
 
 - 每租户连接池使用

@@ -10,6 +10,7 @@ class UpstreamRouterTest {
 
     private static final String MONOLITH = "http://backend:8080";
     private static final String IDENTITY = "http://identity:8080";
+    private static final String CRM = "http://crm:8080";
 
     @Test
     void authStaysOnMonolithByDefault() {
@@ -37,6 +38,24 @@ class UpstreamRouterTest {
     }
 
     @Test
+    void serviceSwitchMovesOnlyItsPrefix() {
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("crm", new GatewayProperties.ServiceSwitch(true, CRM))));
+
+        assertThat(router.resolve("/api/v1/crm/customers")).isEqualTo(CRM);
+        assertThat(router.resolve("/api/v1/crmx/customers")).isEqualTo(MONOLITH);
+        assertThat(router.resolve("/api/v1/sales/contracts")).isEqualTo(MONOLITH);
+    }
+
+    @Test
+    void serviceSwitchDefaultsOff() {
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("crm", new GatewayProperties.ServiceSwitch(false, CRM))));
+
+        assertThat(router.resolve("/api/v1/crm/customers")).isEqualTo(MONOLITH);
+    }
+
+    @Test
     void longestPrefixRouteStillWinsOutsideAuth() {
         UpstreamRouter router = router(true, Map.of(
                 "/api/v1/report/", "http://report:8080",
@@ -47,10 +66,17 @@ class UpstreamRouterTest {
     }
 
     private static UpstreamRouter router(boolean authNativeEnabled, Map<String, String> routes) {
-        return new UpstreamRouter(new GatewayProperties(
+        return new UpstreamRouter(properties(authNativeEnabled, routes, Map.of()));
+    }
+
+    private static GatewayProperties properties(boolean authNativeEnabled,
+                                                Map<String, String> routes,
+                                                Map<String, GatewayProperties.ServiceSwitch> services) {
+        return new GatewayProperties(
                 MONOLITH,
                 "test-secret-at-least-32-bytes-long",
                 routes,
-                new GatewayProperties.AuthNative(authNativeEnabled, IDENTITY)));
+                new GatewayProperties.AuthNative(authNativeEnabled, IDENTITY),
+                services);
     }
 }

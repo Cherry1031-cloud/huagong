@@ -63,13 +63,27 @@ public class JwtGatewayFilter implements WebFilter {
             return unauthorized(exchange);
         }
         Object tenantId = claims.get("tenantId");
+        String tenantCode = claims.get("tenantCode", String.class);
+        String isolationMode = claims.get("isolationMode", String.class);
+        Object roles = claims.get("roles");
         ServerWebExchange mutated = exchange.mutate()
                 .request(builder -> builder.headers(headers -> {
                     if (tenantId != null) {
                         headers.set("X-Tenant-Id", String.valueOf(tenantId));
                     }
+                    if (tenantCode != null) {
+                        headers.set("X-Tenant-Code", tenantCode);
+                    }
+                    if (isolationMode != null) {
+                        headers.set("X-Tenant-Isolation", isolationMode);
+                    }
                     if (claims.getSubject() != null) {
                         headers.set("X-User-Id", claims.getSubject());
+                    }
+                    if (roles instanceof java.util.List<?> list) {
+                        headers.set("X-User-Roles", list.stream()
+                                .map(String::valueOf)
+                                .collect(java.util.stream.Collectors.joining(",")));
                     }
                 }))
                 .build();

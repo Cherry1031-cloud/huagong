@@ -1,0 +1,338 @@
+package com.huagong.erp.crm;
+
+import com.huagong.erp.common.outbox.OutboxRelay;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@AutoConfigureMockMvc
+class CrmApiTest {
+
+    private static final String TOKEN = "test-internal-token";
+    private static final long SHARED_TENANT = 7001L;
+    private static final long OTHER_TENANT = 7002L;
+    private static final long SCHEMA_TENANT = 7101L;
+    private static final long USER = 9001L;
+
+    @Container
+    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0")
+            .withDatabaseName("control")
+            .withUsername("tenant_test")
+            .withPassword("tenant_test")
+            .withCommand("--character-set-server=utf8mb4",
+                    "--collation-server=utf8mb4_0900_ai_ci");
+
+    static String jdbcUrl(String database) {
+        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306)
+                + "/" + database
+                + "?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+                + "&allowPublicKeyRetrieval=true&useSSL=false";
+    }
+
+    @BeforeAll
+    static void prepare() throws Exception {
+        String sql = "GRANT ALL PRIVILEGES ON *.* TO 'tenant_test'@'%' "
+                + "WITH GRANT OPTION; FLUSH PRIVILEGES;";
+        var result = MYSQL.execInContainer(
+                "mysql", "-uroot", "-p" + MYSQL.getPassword(), "-e", sql);
+        if (result.getExitCode() != 0) {
+            result = MYSQL.execInContainer("mysql", "-uroot", "-e", sql);
+        }
+        if (result.getExitCode() != 0) {
+            throw new IllegalStateException("cannot grant: " + result.getStderr());
+        }
+        Flyway.configure()
+                .dataSource(jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword())
+                .locations("classpath:db/migration")
+                .load()
+                .migrate();
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("service.tenant.service-name", () -> "crm");
+        registry.add("service.tenant.shared-url", () -> jdbcUrl("control"));
+        registry.add("service.tenant.shared-username", MYSQL::getUsername);
+        registry.add("service.tenant.shared-password", MYSQL::getPassword);
+        registry.add("service.tenant.url-template", () -> jdbcUrl("%s"));
+        registry.add("service.tenant.username", MYSQL::getUsername);
+        registry.add("service.tenant.password", MYSQL::getPassword);
+        registry.add("service.migration.enabled", () -> "true");
+        registry.add("service.migration.apply-enabled", () -> "true");
+        registry.add("service.migration.backup-before-upgrade", () -> "true");
+        registry.add("service.outbox.relay-delay-ms", () -> "3600000");
+        registry.add("service.internal-token", () -> TOKEN);
+        registry.add("SERVICE_NODE_ID", () -> "1");
+        registry.add("spring.flyway.enabled", () -> "false");
+        registry.add("spring.sql.init.mode", () -> "never");
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Autowired
+    private OutboxRelay relay;
+
+    @Test
+    void sharedTenantCrudOutboxAndIsolation() throws Exception {
+        String customerId = data(post("/api/v1/crm/customers")
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .header("X-User-Roles", "R_SUPER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "name", "Acme 客户",
+                        "phone", "13800000001",
+                        "creditLimit", 10000,
+                        "level", "A"))))
+                .asText();
+
+        JsonNode page = read(mvc.perform(get("/api/v1/crm/customers")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .param("keyword", "Acme"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(page.path("code").asText()).isEqualTo("0000");
+        assertThat(page.path("data").path("total").asLong()).isEqualTo(1);
+        assertThat(page.path("data").path("records").get(0).path("name").asText())
+                .isEqualTo("Acme 客户");
+
+        JsonNode credit = read(mvc.perform(get("/api/v1/crm/customers/" + customerId + "/credit")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(new java.math.BigDecimal(
+                credit.path("data").path("creditLimit").asText()))
+                .isEqualByComparingTo("10000");
+
+        // Update and contact creation.
+        mvc.perform(put("/api/v1/crm/customers/" + customerId)
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("name", "Acme 客户-更新", "level", "B"))))
+                .andExpect(status().isOk());
+        String contactId = data(post("/api/v1/crm/customers/" + customerId + "/contacts")
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "张三", "mobile", "13900000000",
+                        "isPrimary", 1)))).asText();
+        JsonNode contacts = read(mvc.perform(get("/api/v1/crm/customers/" + customerId
+                        + "/contacts")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(contacts.path("data").size()).isEqualTo(1);
+        assertThat(contacts.path("data").get(0).path("id").asText()).isEqualTo(contactId);
+
+        // Lead conversion.
+        String leadId = data(post("/api/v1/crm/leads")
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "线索客户", "phone", "13700000000",
+                        "source", "WEB")))).asText();
+        JsonNode converted = read(mvc.perform(post("/api/v1/crm/leads/" + leadId + "/convert")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(converted.path("code").asText()).isEqualTo("0000");
+        assertThat(converted.path("data").asText()).isNotBlank();
+        JsonNode lead = read(mvc.perform(get("/api/v1/crm/leads/" + leadId)
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(lead.path("data").path("status").asText()).isEqualTo("CONVERTED");
+
+        // Follow-up.
+        mvc.perform(post("/api/v1/crm/follow-ups")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("customerId", customerId, "type", "PHONE",
+                                "content", "电话回访"))))
+                .andExpect(status().isOk());
+        JsonNode followUps = read(mvc.perform(get("/api/v1/crm/customers/" + customerId
+                        + "/follow-ups")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(followUps.path("data").path("total").asLong()).isEqualTo(1);
+
+        // Tenant isolation: another tenant does not see this customer.
+        JsonNode other = read(mvc.perform(get("/api/v1/crm/customers")
+                        .header("X-Tenant-Id", OTHER_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", 9002))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(other.path("data").path("total").asLong()).isZero();
+
+        // Outbox rows are written and can be relayed.
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Integer pending = shared.queryForObject(
+                "SELECT COUNT(*) FROM crm_outbox WHERE tenant_id = ? AND status = 'PENDING'",
+                Integer.class, SHARED_TENANT);
+        assertThat(pending).isGreaterThan(0);
+        relay.relayOnce();
+        Integer published = shared.queryForObject(
+                "SELECT COUNT(*) FROM crm_outbox WHERE tenant_id = ? AND status = 'PUBLISHED'",
+                Integer.class, SHARED_TENANT);
+        assertThat(published).isGreaterThan(0);
+
+        mvc.perform(delete("/api/v1/crm/customers/" + customerId)
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER))
+                .andExpect(status().isOk());
+        JsonNode afterDelete = read(mvc.perform(get("/api/v1/crm/customers")
+                        .header("X-Tenant-Id", SHARED_TENANT)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .header("X-User-Id", USER)
+                        .param("keyword", "Acme"))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(afterDelete.path("data").path("total").asLong()).isZero();
+    }
+
+    @Test
+    void schemaTenantDryRunApplyBackupAndRestore() throws Exception {
+        JsonNode dryRun = read(mvc.perform(post("/internal/service-migration/upgrade")
+                        .header("X-Internal-Token", TOKEN)
+                        .header("X-Tenant-Id", SCHEMA_TENANT)
+                        .header("X-Tenant-Isolation", "SCHEMA"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(dryRun.path("code").asText()).isEqualTo("0000");
+        assertThat(dryRun.path("data").path("dryRun").asBoolean()).isTrue();
+        assertThat(dryRun.path("data").path("schemaExisted").asBoolean()).isFalse();
+
+        JsonNode applied = read(mvc.perform(post("/internal/service-migration/upgrade")
+                        .param("apply", "true")
+                        .header("X-Internal-Token", TOKEN)
+                        .header("X-Tenant-Id", SCHEMA_TENANT)
+                        .header("X-Tenant-Isolation", "SCHEMA"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(applied.path("code").asText()).isEqualTo("0000");
+        assertThat(applied.path("data").path("success").asBoolean()).isTrue();
+        assertThat(applied.path("data").path("schema").asText())
+                .isEqualTo("tenant_" + SCHEMA_TENANT + "_crm");
+
+        JsonNode status = read(mvc.perform(get("/internal/service-migration/status")
+                        .header("X-Internal-Token", TOKEN)
+                        .header("X-Tenant-Id", SCHEMA_TENANT)
+                        .header("X-Tenant-Isolation", "SCHEMA"))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(status.path("data").path("currentVersion").asText()).isEqualTo("1");
+
+        String first = data(post("/api/v1/crm/customers")
+                .header("X-Tenant-Id", SCHEMA_TENANT)
+                .header("X-Tenant-Isolation", "SCHEMA")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "SCHEMA 客户一")))).asText();
+
+        String backup = data(post("/internal/service-migration/backup")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", SCHEMA_TENANT)
+                .header("X-Tenant-Isolation", "SCHEMA")).asText();
+        assertThat(backup).startsWith("tenant_" + SCHEMA_TENANT + "_crm__bak_");
+
+        data(post("/api/v1/crm/customers")
+                .header("X-Tenant-Id", SCHEMA_TENANT)
+                .header("X-Tenant-Isolation", "SCHEMA")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "SCHEMA 客户二"))));
+
+        JsonNode restored = read(mvc.perform(post("/internal/service-migration/restore")
+                        .header("X-Internal-Token", TOKEN)
+                        .header("X-Tenant-Id", SCHEMA_TENANT)
+                        .header("X-Tenant-Isolation", "SCHEMA")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("backup", backup))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(restored.path("code").asText()).isEqualTo("0000");
+
+        JsonNode page = read(mvc.perform(get("/api/v1/crm/customers")
+                        .header("X-Tenant-Id", SCHEMA_TENANT)
+                        .header("X-Tenant-Isolation", "SCHEMA")
+                        .header("X-User-Id", USER))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(page.path("data").path("total").asLong()).isEqualTo(1);
+        assertThat(page.path("data").path("records").get(0).path("id").asText())
+                .isEqualTo(first);
+    }
+
+    @Test
+    void missingTenantHeaderAndBadInternalTokenAreRejected() throws Exception {
+        mvc.perform(get("/api/v1/crm/customers"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/internal/service-migration/upgrade")
+                        .header("X-Internal-Token", "wrong")
+                        .header("X-Tenant-Id", SCHEMA_TENANT)
+                        .header("X-Tenant-Isolation", "SCHEMA"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private String body(Map<String, ?> body) {
+        return json.writeValueAsString(body);
+    }
+
+    private JsonNode data(MockHttpServletRequestBuilder builder) throws Exception {
+        String response = mvc.perform(builder)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode node = read(response);
+        assertThat(node.path("code").asText()).isEqualTo("0000");
+        return node.path("data");
+    }
+
+    private JsonNode read(String response) {
+        return json.readTree(response);
+    }
+}
