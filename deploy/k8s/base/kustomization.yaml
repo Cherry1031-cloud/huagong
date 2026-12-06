@@ -10,6 +10,7 @@ resources:
   - purchase.yaml
   - finance.yaml
   - hr.yaml
+  - approval.yaml
   - ingress.yaml
   - hpa.yaml
   - pdb.yaml

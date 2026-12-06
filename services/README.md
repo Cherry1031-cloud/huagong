@@ -15,6 +15,7 @@
 | purchase | 供应商、采购订单、部分到货、采购退货 + Outbox |
 | finance | 科目、应收/收款、应付/付款、发票、费用、凭证、月结 + Outbox |
 | hr | 员工/合同/异动、考勤、请假、薪资、工资单、提成 + Outbox |
+| approval | 审批流定义/实例/任务（顺序多级审批）+ Outbox |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -303,6 +304,30 @@ HR_SERVICE_URI=http://hr:8080
 **未完成**：WiFi/移动打卡与节假日设置、请假审批流对接 approval-service、个税
 专项扣除与累计预扣、工资发放银行对接、员工附件/组织架构历史版本、App 内
 MFA/改密。这些属于 Phase 10/后续工作。
+
+## Approval 服务（Phase 10a）
+
+`services/approval` 提供可复用的顺序审批引擎：
+
+```text
+/api/v1/approval/definitions[...]   审批流定义（步骤：USER 用户 / ROLE 角色）
+/api/v1/approval/instances[...]     提交、查询、撤销审批实例
+/api/v1/approval/tasks[...]         我的待办、approve/reject
+```
+
+- 支持多级顺序审批；角色审批匹配 JWT 角色编码，用户审批匹配用户 ID
+- 通过/驳回写 approval_outbox（`approval_instance.approved/rejected`），
+  HR 请假、财务报销等可订阅事件；当前尚未改造 HR/财务为自动发起审批
+- 网关开关：
+
+```text
+GATEWAY_APPROVAL_ENABLED=false
+APPROVAL_SERVICE_URI=http://approval:8080
+```
+
+Phase 10 其余能力（预收预付/退款/发票查验/暂估成本、自定义字段、打印模板、
+回收站/在线用户/权限模板、质检/COA/MSDS/危化品、生产/BOM、300+ 报表）
+仍未实现；本服务只是 Phase 10 的一部分。
 
 ## 租户升级与存量迁移（Phase 3a）
 

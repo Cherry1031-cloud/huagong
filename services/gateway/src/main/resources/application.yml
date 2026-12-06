@@ -31,6 +31,9 @@ gateway:
     hr:
       enabled: ${GATEWAY_HR_ENABLED:false}
       uri: ${HR_SERVICE_URI:http://hr:8080}
+    approval:
+      enabled: ${GATEWAY_APPROVAL_ENABLED:false}
+      uri: ${APPROVAL_SERVICE_URI:http://approval:8080}
   # Feature switch: route /api/v1/auth/** to identity-service. Off by default.
   auth-native:
     enabled: ${GATEWAY_AUTH_NATIVE_ENABLED:false}

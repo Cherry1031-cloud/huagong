@@ -1,0 +1,113 @@
+openapi: 3.0.3
+info:
+  title: huagong Approval service
+  version: 0.1.0
+  description: |
+    Phase 10a sequential approval engine: definitions with ordered steps,
+    instances and tasks. Approvers are USER or ROLE references.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/approval/definitions:
+    get: { summary: Page definitions, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a definition with ordered steps
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DefinitionRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/approval/definitions/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Definition detail, responses: { '200': { description: Definition } } }
+    put: { summary: Update a definition, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a definition, responses: { '200': { description: OK } } }
+  /api/v1/approval/instances:
+    get: { summary: Page instances, responses: { '200': { description: Page } } }
+    post:
+      summary: Submit an instance for a definition
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InstanceRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/approval/instances/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Instance with tasks, responses: { '200': { description: Instance } } }
+  /api/v1/approval/instances/{id}/cancel:
+    post:
+      summary: Cancel a pending instance (applicant or R_SUPER)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/approval/tasks:
+    get:
+      summary: Page tasks; mine=true filters by current user/roles
+      parameters:
+        - { in: query, name: mine, schema: { type: boolean } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: keyword, schema: { type: string } }
+      responses: { '200': { description: Task page } }
+  /api/v1/approval/tasks/{id}/approve:
+    post:
+      summary: Approve the current step
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { comment: { type: string } }
+      responses: { '200': { description: OK } }
+  /api/v1/approval/tasks/{id}/reject:
+    post:
+      summary: Reject the instance
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { comment: { type: string } }
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    StepRequest:
+      type: object
+      required: [name, approverType, approverRef]
+      properties:
+        seq: { type: integer }
+        name: { type: string }
+        approverType: { type: string, enum: [USER, ROLE] }
+        approverRef: { type: string, description: userId or role code }
+        remark: { type: string }
+    DefinitionRequest:
+      type: object
+      required: [code, name, bizType, steps]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        bizType: { type: string }
+        status: { type: integer }
+        remark: { type: string }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/StepRequest' }
+    InstanceRequest:
+      type: object
+      required: [definitionCode, title]
+      properties:
+        definitionCode: { type: string }
+        bizId: { type: integer, format: int64 }
+        bizNo: { type: string }
+        title: { type: string }
+        remark: { type: string }

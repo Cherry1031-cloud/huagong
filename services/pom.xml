@@ -18,5 +18,6 @@
         <module>purchase</module>
         <module>finance</module>
         <module>hr</module>
+        <module>approval</module>
     </modules>
 </project>

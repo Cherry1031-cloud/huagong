@@ -62,6 +62,10 @@ spec:
               value: "false"
             - name: HR_SERVICE_URI
               value: "http://hr.huagong.svc.cluster.local"
+            - name: GATEWAY_APPROVAL_ENABLED
+              value: "false"
+            - name: APPROVAL_SERVICE_URI
+              value: "http://approval.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
