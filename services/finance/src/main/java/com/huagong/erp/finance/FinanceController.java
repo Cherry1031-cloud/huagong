@@ -166,6 +166,26 @@ public class FinanceController {
         return ApiResult.success();
     }
 
+    @GetMapping("/estimated-payables")
+    public ApiResult<PageResult<FinanceDtos.EstimatedPayableView>> estimatedPayables(
+            @Valid FinanceQuery query) {
+        return ApiResult.success(service.estimatedPayables(query));
+    }
+
+    @PostMapping("/estimated-payables")
+    public ApiResult<String> createEstimatedPayable(
+            @Valid @RequestBody FinanceDtos.EstimatedPayableRequest request) {
+        return ApiResult.success(String.valueOf(service.createEstimatedPayable(request)));
+    }
+
+    @PostMapping("/estimated-payables/{id}/offsets")
+    public ApiResult<Void> offsetEstimatedPayable(
+            @PathVariable long id,
+            @Valid @RequestBody FinanceDtos.EstimatedOffsetRequest request) {
+        service.offsetEstimatedPayable(id, request);
+        return ApiResult.success();
+    }
+
     @GetMapping("/expenses")
     public ApiResult<PageResult<FinanceDtos.ExpenseView>> expenses(
             @Valid FinanceQuery query) {

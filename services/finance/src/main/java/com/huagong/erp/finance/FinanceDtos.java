@@ -235,6 +235,33 @@ public final class FinanceDtos {
     ) {
     }
 
+    public record EstimatedPayableRequest(
+            @Size(max = 30) String sourceType,
+            Long sourceId,
+            Long purchaseOrderId,
+            @Size(max = 50) String orderCode,
+            @NotNull Long supplierId,
+            @NotBlank @Size(max = 200) String supplierName,
+            @NotNull BigDecimal amount,
+            @Size(max = 500) String remark
+    ) {
+    }
+
+    public record EstimatedOffsetRequest(
+            @NotNull Long invoiceId,
+            @NotNull BigDecimal amount,
+            @Size(max = 500) String remark
+    ) {
+    }
+
+    public record EstimatedPayableView(
+            String id, String sourceType, String sourceId, String purchaseOrderId,
+            String orderCode, String supplierId, String supplierName, BigDecimal amount,
+            BigDecimal offsetAmount, BigDecimal balance, String status, String remark,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt
+    ) {
+    }
+
     public record InvoiceVerifyView(
             String invoiceId, String verifyStatus, String verifyRef, String verifyMessage,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime verifiedAt

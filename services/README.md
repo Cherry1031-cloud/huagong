@@ -346,7 +346,20 @@ APPROVAL_SERVICE_URI=http://approval:8080
 - 配置：`FINANCE_INVOICE_VERIFY_MODE=MANUAL`（默认），测试显式设为
   `STUB_VERIFIED`
 
-Phase 10 其余能力（暂估成本、自定义字段、打印模板、回收站/在线用户/权限模板、
+Phase 10c 追加暂估应付：
+
+```text
+/api/v1/finance/estimated-payables[...]             暂估应付（按来源单据唯一）
+/api/v1/finance/estimated-payables/{id}/offsets     发票核销
+```
+
+- 来源单据（默认 `PURCHASE_RECEIPT` + `sourceId`）唯一，重复创建返回 A0409
+- 核销金额不能超过暂估余额；全部核销后状态 CLOSED，否则 PARTIAL，已关闭单据
+  不允许继续核销
+- 事件：`estimated_payable.created`、`estimated_payable.offset`
+- 采购到货事件自动生成暂估仍未实现，当前由采购侧或财务手工发起
+
+Phase 10 其余能力（自定义字段、打印模板、回收站/在线用户/权限模板、
 质检/COA/MSDS/危化品、生产/BOM、300+ 报表）仍未实现；本服务只是 Phase 10
 的一部分。
 

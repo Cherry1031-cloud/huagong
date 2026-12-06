@@ -6,6 +6,7 @@ info:
     Phase 8 finance core: chart of accounts, receivables/receipts,
     payables/payments, invoices, expenses, vouchers and periods.
     Phase 10b adds prepayments, refund requests and invoice verification.
+    Phase 10c adds estimated payables (provisional cost) and invoice offsets.
     Gateway-authenticated; responses use {code,msg,data}.
 servers:
   - url: https://erp.example.com
@@ -106,6 +107,22 @@ paths:
           name: action
           required: true
           schema: { type: string, enum: [approve, reject, pay] }
+      responses: { '200': { description: OK } }
+  /api/v1/finance/estimated-payables:
+    get: { summary: Page estimated payables, responses: { '200': { description: Page } } }
+    post:
+      summary: Create an estimated payable from a receipt (one per source document)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EstimatedPayableRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/estimated-payables/{id}/offsets:
+    post:
+      summary: Offset an estimated payable against an invoice
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EstimatedOffsetRequest' } } }
       responses: { '200': { description: OK } }
   /api/v1/finance/expenses:
     get: { summary: Page expenses, responses: { '200': { description: Page } } }
@@ -290,6 +307,25 @@ components:
         partnerName: { type: string }
         amount: { type: number }
         reason: { type: string }
+        remark: { type: string }
+    EstimatedPayableRequest:
+      type: object
+      required: [supplierId, supplierName, amount]
+      properties:
+        sourceType: { type: string, default: PURCHASE_RECEIPT }
+        sourceId: { type: integer, format: int64 }
+        purchaseOrderId: { type: integer, format: int64 }
+        orderCode: { type: string }
+        supplierId: { type: integer, format: int64 }
+        supplierName: { type: string }
+        amount: { type: number }
+        remark: { type: string }
+    EstimatedOffsetRequest:
+      type: object
+      required: [invoiceId, amount]
+      properties:
+        invoiceId: { type: integer, format: int64 }
+        amount: { type: number }
         remark: { type: string }
     VoucherEntry:
       type: object

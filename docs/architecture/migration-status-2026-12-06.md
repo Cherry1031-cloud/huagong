@@ -16,6 +16,7 @@
 | Phase 9 | HR：员工/合同/异动/请假/考勤/薪资/工资单/提成 | `9cfafa4` |
 | Phase 10a | Approval：顺序审批引擎（定义/实例/任务/Outbox） | `d4e5459` |
 | Phase 10b | Finance 扩展：预收预付/核销、退款申请状态机、发票查验接口 | `e032740` |
+| Phase 10c | Finance 暂估应付与发票核销 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -29,9 +30,9 @@ identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
 gateway:         10 tests, 0 failures
 crm/sales/inventory/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
-finance:         4 个 Testcontainers 集成测试（含预收预付/退款/发票查验）
+finance:         5 个 Testcontainers 集成测试（含预收预付/退款/发票查验/暂估应付）
 approval:        3 个 Testcontainers 集成测试
-                 合计 22 tests，0 failures
+                 合计 23 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 ```
 
@@ -64,10 +65,11 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
   HR/财务尚未自动发起）
 - 10b Finance：预收预付与核销、退款申请状态机、发票查验接口
   （默认 MANUAL，STUB_VERIFIED 仅测试）
+- 10c Finance：暂估应付与发票核销（按来源单据唯一；采购事件自动生成未实现）
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 暂估入库/成本，销售/采购事件自动生成财务单据
+- 采购到货/销售事件自动生成财务单据、暂估成本自动结转
 - 自定义字段、打印模板设计器、审批流可视化设计器
 - 回收站、在线用户、权限模板/权限变更追踪、字段级权限
 - 来料检/过程检/出货检、COA、MSDS、危化品资质校验

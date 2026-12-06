@@ -1013,6 +1013,118 @@ public class FinanceService {
         }
     }
 
+    // ------------------------------------------------------- estimated payables
+
+    public PageResult<FinanceDtos.EstimatedPayableView> estimatedPayables(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND (order_code LIKE :keyword OR supplier_name LIKE :keyword)");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        Long total = named.queryForObject(
+                "SELECT COUNT(*) FROM fin_estimated_payable" + where, params, Long.class);
+        List<FinanceDtos.EstimatedPayableView> records = named.query(
+                "SELECT * FROM fin_estimated_payable" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> {
+                    BigDecimal amount = rs.getBigDecimal("amount");
+                    BigDecimal offset = rs.getBigDecimal("offset_amount");
+                    return new FinanceDtos.EstimatedPayableView(
+                            String.valueOf(rs.getLong("id")), rs.getString("source_type"),
+                            rs.getObject("source_id") == null ? null
+                                    : String.valueOf(rs.getLong("source_id")),
+                            rs.getObject("purchase_order_id") == null ? null
+                                    : String.valueOf(rs.getLong("purchase_order_id")),
+                            rs.getString("order_code"),
+                            String.valueOf(rs.getLong("supplier_id")),
+                            rs.getString("supplier_name"), amount, offset,
+                            amount.subtract(offset), rs.getString("status"),
+                            rs.getString("remark"),
+                            rs.getObject("created_at", LocalDateTime.class));
+                });
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    @Transactional
+    public long createEstimatedPayable(FinanceDtos.EstimatedPayableRequest request) {
+        if (request.amount().signum() <= 0) {
+            throw BizException.badRequest("暂估金额必须大于 0");
+        }
+        String sourceType = StringUtils.hasText(request.sourceType())
+                ? request.sourceType() : "PURCHASE_RECEIPT";
+        if (request.sourceId() != null) {
+            Integer existing = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM fin_estimated_payable
+                    WHERE tenant_id = ? AND source_type = ? AND source_id = ?
+                      AND deleted_at IS NULL
+                    """, Integer.class, TenantContext.tenantId(), sourceType,
+                    request.sourceId());
+            if (existing != null && existing > 0) {
+                throw BizException.conflict("该来源单据已生成暂估应付");
+            }
+        }
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_estimated_payable
+                    (id, tenant_id, source_type, source_id, purchase_order_id, order_code,
+                     supplier_id, supplier_name, amount, offset_amount, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'OPEN', ?)
+                """, id, TenantContext.tenantId(), sourceType, request.sourceId(),
+                request.purchaseOrderId(), request.orderCode(), request.supplierId(),
+                request.supplierName(), request.amount(), request.remark());
+        event("ESTIMATED_PAYABLE", id, "estimated_payable.created", Map.of(
+                "id", String.valueOf(id), "amount", request.amount()));
+        return id;
+    }
+
+    @Transactional
+    public void offsetEstimatedPayable(long id, FinanceDtos.EstimatedOffsetRequest request) {
+        EstimatedRecord record = requireEstimated(id);
+        BigDecimal balance = record.amount().subtract(record.offsetAmount());
+        if (request.amount().signum() <= 0 || request.amount().compareTo(balance) > 0) {
+            throw BizException.conflict("核销金额超出暂估应付余额");
+        }
+        jdbc.update("""
+                INSERT INTO fin_estimated_offset
+                    (id, tenant_id, estimated_id, invoice_id, amount, remark)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, ids.next(), TenantContext.tenantId(), id, request.invoiceId(),
+                request.amount(), request.remark());
+        BigDecimal offset = record.offsetAmount().add(request.amount());
+        String status = offset.compareTo(record.amount()) >= 0 ? "CLOSED" : "PARTIAL";
+        jdbc.update("""
+                UPDATE fin_estimated_payable SET offset_amount = ?, status = ?,
+                    updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, offset, status, id, TenantContext.tenantId());
+        event("ESTIMATED_PAYABLE", id, "estimated_payable.offset", Map.of(
+                "id", String.valueOf(id), "amount", request.amount(),
+                "invoiceId", String.valueOf(request.invoiceId()), "status", status));
+    }
+
+    private EstimatedRecord requireEstimated(long id) {
+        List<EstimatedRecord> rows = jdbc.query("""
+                SELECT id, amount, offset_amount, status FROM fin_estimated_payable
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new EstimatedRecord(rs.getLong("id"),
+                rs.getBigDecimal("amount"), rs.getBigDecimal("offset_amount"),
+                rs.getString("status")), id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("暂估应付单不存在");
+        }
+        EstimatedRecord record = rows.get(0);
+        if ("CLOSED".equals(record.status())) {
+            throw BizException.conflict("暂估应付单已核销完毕");
+        }
+        return record;
+    }
+
     // --------------------------------------------------------- invoice verify
 
     @Transactional
@@ -1091,5 +1203,9 @@ public class FinanceService {
     }
 
     private record InvoiceVerifyRecord(long id, String invoiceNo) {
+    }
+
+    private record EstimatedRecord(long id, BigDecimal amount, BigDecimal offsetAmount,
+                                   String status) {
     }
 }

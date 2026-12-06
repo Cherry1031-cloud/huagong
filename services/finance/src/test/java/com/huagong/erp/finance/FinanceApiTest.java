@@ -285,6 +285,65 @@ class FinanceApiTest {
     }
 
     @Test
+    void estimatedPayableOffsetsAndCloses() throws Exception {
+        String estimatedId = data(auth(post("/api/v1/finance/estimated-payables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("sourceType", "PURCHASE_RECEIPT", "sourceId", 8801,
+                        "purchaseOrderId", 8001, "orderCode", "CG-EST-1",
+                        "supplierId", 6001, "supplierName", "供应商E",
+                        "amount", 500))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).asText();
+
+        JsonNode duplicate = raw(auth(post("/api/v1/finance/estimated-payables")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("sourceType", "PURCHASE_RECEIPT", "sourceId", 8801,
+                        "supplierId", 6001, "supplierName", "供应商E", "amount", 500))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        assertThat(duplicate.path("code").asText()).isEqualTo("A0409");
+
+        data(auth(post("/api/v1/finance/estimated-payables/" + estimatedId + "/offsets")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("invoiceId", 9901, "amount", 300))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        JsonNode partial = byId(data(auth(get("/api/v1/finance/estimated-payables")
+                .param("keyword", "CG-EST-1"), PHASE10_TENANT, "SHARED", PHASE10_USER))
+                .path("records"), estimatedId);
+        assertThat(partial.path("status").asText()).isEqualTo("PARTIAL");
+        assertDecimal(partial.path("balance"), "200");
+
+        JsonNode overOffset = raw(auth(post("/api/v1/finance/estimated-payables/"
+                + estimatedId + "/offsets")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("invoiceId", 9902, "amount", 300))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        assertThat(overOffset.path("code").asText()).isEqualTo("A0409");
+
+        data(auth(post("/api/v1/finance/estimated-payables/" + estimatedId + "/offsets")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("invoiceId", 9902, "amount", 200))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        JsonNode closed = byId(data(auth(get("/api/v1/finance/estimated-payables")
+                .param("keyword", "CG-EST-1"), PHASE10_TENANT, "SHARED", PHASE10_USER))
+                .path("records"), estimatedId);
+        assertThat(closed.path("status").asText()).isEqualTo("CLOSED");
+        assertDecimal(closed.path("offsetAmount"), "500");
+
+        JsonNode offsetClosed = raw(auth(post("/api/v1/finance/estimated-payables/"
+                + estimatedId + "/offsets")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("invoiceId", 9903, "amount", 1))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        assertThat(offsetClosed.path("code").asText()).isEqualTo("A0409");
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        List<String> events = shared.queryForList(
+                "SELECT event_type FROM finance_outbox WHERE tenant_id = ? AND status = 'PENDING'",
+                String.class, PHASE10_TENANT);
+        assertThat(events).contains("estimated_payable.created", "estimated_payable.offset");
+    }
+
+    @Test
     void schemaTenantMigrationAndDefaultChart() throws Exception {
         JsonNode applied = data(post("/internal/service-migration/upgrade")
                 .header("X-Internal-Token", TOKEN)
