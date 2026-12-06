@@ -83,6 +83,18 @@ class UpstreamRouterTest {
     }
 
     @Test
+    void sessionsSwitchMovesOnlyTheSessionPrefix() {
+        String identity = "http://identity:8080";
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("sessions", new GatewayProperties.ServiceSwitch(true, identity))));
+
+        assertThat(router.resolve("/api/v1/system/sessions")).isEqualTo(identity);
+        assertThat(router.resolve("/api/v1/system/sessions/kick-user"))
+                .isEqualTo(identity);
+        assertThat(router.resolve("/api/v1/system/other")).isEqualTo(MONOLITH);
+    }
+
+    @Test
     void serviceSwitchDefaultsOff() {
         UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
                 Map.of("crm", new GatewayProperties.ServiceSwitch(false, CRM))));

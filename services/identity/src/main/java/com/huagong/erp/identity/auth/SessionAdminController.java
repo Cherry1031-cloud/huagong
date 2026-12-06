@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -25,14 +24,14 @@ import java.util.List;
 public class SessionAdminController {
 
     private final SessionRegistryService sessions;
-    private final TokenRevocationService revocation;
+    private final SessionKickService kickService;
     private final InternalTokenGuard tokenGuard;
 
     public SessionAdminController(SessionRegistryService sessions,
-                                  TokenRevocationService revocation,
+                                  SessionKickService kickService,
                                   InternalTokenGuard tokenGuard) {
         this.sessions = sessions;
-        this.revocation = revocation;
+        this.kickService = kickService;
         this.tokenGuard = tokenGuard;
     }
 
@@ -56,14 +55,8 @@ public class SessionAdminController {
         if (!tokenGuard.isValid(token)) {
             return unauthorized();
         }
-        SessionRegistryService.SessionRecord session = sessions.find(tenantId, sessionId)
-                .orElse(null);
-        if (session == null) {
-            return ResponseEntity.ok(ApiResult.success(false));
-        }
-        revokeRefresh(session);
-        sessions.delete(tenantId, sessionId);
-        return ResponseEntity.ok(ApiResult.success(true));
+        boolean kicked = kickService.kick(tenantId, sessionId, null, null, "internal");
+        return ResponseEntity.ok(ApiResult.success(kicked));
     }
 
     @PostMapping("/kick-user")
@@ -74,21 +67,8 @@ public class SessionAdminController {
         if (!tokenGuard.isValid(token)) {
             return unauthorized();
         }
-        int kicked = 0;
-        for (SessionRegistryService.SessionRecord session : sessions.list(tenantId)) {
-            if (session.userId() == userId) {
-                revokeRefresh(session);
-                sessions.delete(tenantId, session.sessionId());
-                kicked++;
-            }
-        }
+        int kicked = kickService.kickUser(tenantId, userId, null, null, "internal");
         return ResponseEntity.ok(ApiResult.success(kicked));
-    }
-
-    private void revokeRefresh(SessionRegistryService.SessionRecord session) {
-        if (session.refreshJti() != null && session.expiresAt() != null) {
-            revocation.revoke(session.refreshJti(), Date.from(session.expiresAt()));
-        }
     }
 
     private ResponseEntity<?> unauthorized() {

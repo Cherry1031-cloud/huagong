@@ -71,6 +71,9 @@ public class JwtGatewayFilter implements WebFilter {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
+        if (path.equals("/internal") || path.startsWith("/internal/")) {
+            return writeError(exchange, HttpStatus.NOT_FOUND, "A0404", "资源不存在");
+        }
         if (path.equals("/actuator/health")
                 || PUBLIC_PATHS.contains(path)
                 || PUBLIC_PREFIXES.stream().anyMatch(path::startsWith)) {

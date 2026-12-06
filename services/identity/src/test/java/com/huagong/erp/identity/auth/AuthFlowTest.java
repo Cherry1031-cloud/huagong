@@ -82,6 +82,13 @@ class AuthFlowTest {
         jdbc.update("DELETE FROM sys_role");
         sessions.list(1L).forEach(session ->
                 sessions.delete(1L, session.sessionId()));
+        sessions.list(2L).forEach(session ->
+                sessions.delete(2L, session.sessionId()));
+        try {
+            jdbc.update("DELETE FROM sys_session_audit");
+        } catch (RuntimeException ignored) {
+            // Table is created lazily on the first kick.
+        }
         jdbc.update("DELETE FROM sys_tenant WHERE id <> 1");
         jdbc.update("INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status) "
                 + "VALUES (1, 1, 'R_SUPER', '超级管理员', 'ALL', 1, 1)");
@@ -334,6 +341,112 @@ class AuthFlowTest {
     }
 
     @Test
+    void systemSessionApiEnforcesPlatformAndTenantScope() throws Exception {
+        jdbc.update("""
+                INSERT INTO sys_tenant (id, code, name, status, isolation_mode)
+                VALUES (2, 'tenant2', '租户二', 1, 'SHARED')
+                """);
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status) VALUES
+                (20, 2, 'R_SUPER', '租户管理员', 'ALL', 1, 1),
+                (21, 2, 'R_SALES', '销售', 'SELF', 2, 1)
+                """);
+        createUser(1L, 3001L, "platform_admin", 1L);
+        createUser(2L, 3002L, "tenant_admin", 20L);
+        createUser(2L, 3003L, "plain_user", 21L);
+
+        JsonNode platform = login("platform_admin", PASSWORD);
+        JsonNode tenantAdmin = login("tenant_admin", PASSWORD, "tenant2");
+        JsonNode plain = login("plain_user", PASSWORD, "tenant2");
+
+        String platformToken = platform.path("token").asText();
+        String tenantToken = tenantAdmin.path("token").asText();
+        String plainToken = plain.path("token").asText();
+        String platformSid = jwt.sessionIdOf(jwt.parse(platformToken));
+        String tenantSid = jwt.sessionIdOf(jwt.parse(tenantToken));
+        String plainSid = jwt.sessionIdOf(jwt.parse(plainToken));
+
+        JsonNode all = getWithToken("/api/v1/system/sessions?tenantId=2", platformToken);
+        assertThat(all.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        assertThat(sessionIds(all.path("data").path("records")))
+                .contains(tenantSid, plainSid);
+        assertThat(all.path("data").path("records").get(0)
+                .has("refreshJti")).isFalse();
+
+        JsonNode forcedOwn = getWithToken("/api/v1/system/sessions?tenantId=1", tenantToken);
+        assertThat(forcedOwn.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        assertThat(sessionIds(forcedOwn.path("data").path("records")))
+                .contains(tenantSid)
+                .doesNotContain(platformSid);
+
+        assertThat(getWithToken("/api/v1/system/sessions", plainToken)
+                .path("code").asText()).isEqualTo(AuthErrorCodes.FORBIDDEN);
+        assertThat(client.get().uri("/api/v1/system/sessions")
+                .exchange().expectStatus().isOk()
+                .expectBody(String.class).returnResult().getResponseBody())
+                .contains(AuthErrorCodes.UNAUTHORIZED);
+
+        JsonNode crossTenantKick = postWithToken(
+                "/api/v1/system/sessions/" + platformSid + "/kick?tenantId=1",
+                tenantToken);
+        assertThat(crossTenantKick.path("code").asText())
+                .isEqualTo(AuthErrorCodes.FORBIDDEN);
+
+        JsonNode platformKick = postWithToken(
+                "/api/v1/system/sessions/" + tenantSid + "/kick?tenantId=2",
+                platformToken);
+        assertThat(platformKick.path("data").asBoolean()).isTrue();
+        assertThat(sessions.find(2L, tenantSid)).isEmpty();
+        assertThat(post("/api/v1/auth/refreshToken",
+                Map.of("refreshToken", tenantAdmin.path("refreshToken").asText()))
+                .path("code").asText()).isEqualTo(AuthErrorCodes.LOGOUT);
+
+        JsonNode userKick = postWithToken(
+                "/api/v1/system/sessions/kick-user?tenantId=2&userId=3003",
+                platformToken);
+        assertThat(userKick.path("data").asInt()).isEqualTo(1);
+        assertThat(sessions.find(2L, plainSid)).isEmpty();
+
+        var kickAudit = jdbc.queryForMap(
+                "SELECT * FROM sys_session_audit WHERE session_id = ? AND action = 'KICK'",
+                tenantSid);
+        assertThat(((Number) kickAudit.get("tenant_id")).longValue()).isEqualTo(2L);
+        assertThat(((Number) kickAudit.get("operator_id")).longValue()).isEqualTo(3001L);
+        assertThat(((Number) kickAudit.get("operator_tenant_id")).longValue()).isEqualTo(1L);
+        assertThat(String.valueOf(kickAudit.get("reason"))).isEqualTo("platform admin kick");
+        Integer userAudits = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_session_audit WHERE action = 'KICK_USER'",
+                Integer.class);
+        assertThat(userAudits).isEqualTo(1);
+    }
+
+    private JsonNode getWithToken(String uri, String token) {
+        String response = client.get().uri(uri)
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        return read(response);
+    }
+
+    private JsonNode postWithToken(String uri, String token) {
+        String response = client.post().uri(uri)
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        return read(response);
+    }
+
+    private java.util.List<String> sessionIds(JsonNode records) {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        records.forEach(node -> ids.add(node.path("sessionId").asText()));
+        return ids;
+    }
+
+    @Test
     void rejectsExpiredTenant() throws Exception {
         createUser(1009, "expired_user");
         jdbc.update("""
@@ -378,11 +491,16 @@ class AuthFlowTest {
     }
 
     private void createUser(long id, String username) {
+        createUser(1L, id, username, 1L);
+    }
+
+    private void createUser(long tenantId, long id, String username, long roleId) {
         jdbc.update("""
                 INSERT INTO sys_user (id, tenant_id, username, password_hash, status)
-                VALUES (?, 1, ?, ?, 1)
-                """, id, username, passwordEncoder.encode(PASSWORD));
-        jdbc.update("INSERT INTO sys_user_role (tenant_id, user_id, role_id) VALUES (1, ?, 1)", id);
+                VALUES (?, ?, ?, ?, 1)
+                """, id, tenantId, username, passwordEncoder.encode(PASSWORD));
+        jdbc.update("INSERT INTO sys_user_role (tenant_id, user_id, role_id) VALUES (?, ?, ?)",
+                tenantId, id, roleId);
     }
 
     private void insertMfa(long userId, String plainSecret, String recoveryCodes) {
@@ -393,8 +511,15 @@ class AuthFlowTest {
     }
 
     private JsonNode login(String username, String password) {
-        JsonNode result = post("/api/v1/auth/login",
-                Map.of("userName", username, "password", password));
+        return login(username, password, null);
+    }
+
+    private JsonNode login(String username, String password, String tenantCode) {
+        Map<String, Object> body = tenantCode == null
+                ? Map.of("userName", username, "password", password)
+                : Map.of("userName", username, "password", password,
+                        "tenantCode", tenantCode);
+        JsonNode result = post("/api/v1/auth/login", body);
         assertThat(result.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
         return result.path("data");
     }

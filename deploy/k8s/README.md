@@ -144,6 +144,9 @@ redis-host/port/password             identity 会话与网关键权（必填）
 `GATEWAY_SESSION_FAIL_OPEN=false`。NetworkPolicy 已放行 gateway/identity →
 Redis 6379。
 
+在线用户对外 API 另用 `GATEWAY_SESSIONS_ENABLED=false`（默认关闭）控制
+`/api/v1/system/sessions` 是否切到 identity；网关拒绝外部 `/internal/**`。
+
 服务级迁移开关（默认关闭）：
 
 ```text

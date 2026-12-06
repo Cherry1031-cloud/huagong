@@ -31,6 +31,7 @@
 | Phase 10n-2 | 在线会话列表、单会话/按用户踢下线（网关键权未接） | `48d1cf1` |
 | Phase 10n-2b | 网关键权：sid 强校验、1s 缓存、失败关闭、Redis 容器测试 | `cb564d7` |
 | Phase 10n-2c | gateway 真实 Redis 集成测试（会话、缓存、多副本、故障） | `24b12cd` |
+| Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -40,8 +41,8 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-identity:        49 tests, 0 failures（含 MySQL + Redis Testcontainers、会话模型）
-gateway:         23 tests, 0 failures（含网关键权过滤器与 Redis Testcontainers）
+identity:        50 tests, 0 failures（含 MySQL + Redis Testcontainers、会话与授权）
+gateway:         25 tests, 0 failures（含网关键权、内部路径拦截、sessions 路由）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
@@ -110,12 +111,16 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
   轮换、多实例共享与踢出
 - 10n-2c gateway 真实 Redis 集成测试：会话存在/缺失、缓存过期后踢出生效、
   双副本共享、Redis 故障失败关闭与 fail-open 开关
+- 10n-2d 在线用户对外 API：identity 自行解析 JWT，平台/租户超管分级，
+  租户范围强制取 JWT，踢人写 `sys_session_audit`；网关新增 sessions 开关，
+  外部 `/internal/**` 拒绝
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 前端在线用户页面（列表/踢人）、`sys_user_session` 审计表
+- 前端在线用户页面（列表/踢人）
+- 登录/退出/过期全量会话审计（目前踢人审计已落库）
 - 权限模板/权限变更追踪
-- 网关键权默认关闭，需按上线顺序显式开启
+- 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账
 - 审批流可视化设计器
@@ -164,6 +169,9 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
      `GATEWAY_SESSION_CHECK_ENABLED=false` 部署 gateway；再打开开关
      （`STRICT_SID=false`）观察 401/503；旧 token 过期后改
      `STRICT_SID=true`。生产保持 `FAIL_OPEN=false`，Redis 故障返回 503。
+   - 在线用户 API：确认 identity 新版本与 Redis 正常后，再打开
+     `GATEWAY_SESSIONS_ENABLED=true`；仅 `R_SUPER` 可访问，平台超管跨租户、
+     租户超管限本租户；踢人审计写入 `sys_session_audit`。
    - CRM → Sales → Inventory → Purchase → Finance → HR → Approval → Quality →
      Manufacturing：逐个打开 `GATEWAY_*_ENABLED`，观察错误率/延迟/库存与金额
      校验，再放量。

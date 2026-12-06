@@ -106,7 +106,29 @@ GATEWAY_SESSION_CACHE_MS=1000
   `SESSION_CHECK`（strict=false）观察 401/503 → 旧 token 退出后打开
   `STRICT_SID` → 生产保持 `FAIL_OPEN=false`
 
-尚未实现：`sys_user_session` 审计表、前端在线用户页面、权限模板/变更追踪。
+## 在线用户对外 API（Phase 10n-2d）
+
+```text
+GET  /api/v1/system/sessions?tenantId=&current=&size=
+POST /api/v1/system/sessions/{sessionId}/kick
+POST /api/v1/system/sessions/kick-user?tenantId=&userId=&reason=
+```
+
+- identity 自己解析 `Authorization` JWT（access 类型、未被撤销、sid 会话存在），
+  不信任 `X-User-Id`/`X-User-Roles` 请求头
+- 授权规则：
+  - 租户 1 + `R_SUPER`：平台超管，可跨租户，`tenantId` 生效
+  - 其他租户 + `R_SUPER`：租户超管，强制使用 JWT 的 tenantId；列表传其他租户被
+    忽略，踢人传其他租户返回 403
+  - 其他角色：403；未登录：A0401
+- 踢人删除 Redis 会话、拉黑 refresh JTI，并写 `sys_session_audit`
+  （租户、会话、目标用户、操作人/租户、原因、时间）
+- 列表不返回 token、refreshJti、密码等字段
+- 网关开关 `GATEWAY_SESSIONS_ENABLED=false`（默认关闭）；关闭时
+  `/api/v1/system/sessions` 继续走旧单体；网关拒绝外部访问 `/internal/**`
+
+尚未实现：前端在线用户页面、登录/退出/过期全量审计（目前踢人有审计）、
+权限模板/变更追踪。
 
 ## 数据归属
 

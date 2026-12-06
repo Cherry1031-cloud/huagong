@@ -47,6 +47,10 @@ gateway:
     manufacturing:
       enabled: ${GATEWAY_MANUFACTURING_ENABLED:false}
       uri: ${MANUFACTURING_SERVICE_URI:http://manufacturing:8080}
+    # Public online-session API, served by identity. Off by default.
+    sessions:
+      enabled: ${GATEWAY_SESSIONS_ENABLED:false}
+      uri: ${SESSIONS_SERVICE_URI:http://identity:8080}
   # Feature switch: route /api/v1/auth/** to identity-service. Off by default.
   auth-native:
     enabled: ${GATEWAY_AUTH_NATIVE_ENABLED:false}

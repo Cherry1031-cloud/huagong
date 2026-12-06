@@ -30,6 +30,21 @@ class SessionCheckFilterTest {
     private static final String UPSTREAM = "http://backend:8080";
 
     @Test
+    void internalPathsAreNotExposed() {
+        ReactiveStringRedisTemplate redis = mock(ReactiveStringRedisTemplate.class);
+        JwtGatewayFilter filter = filter(redis, false, false, false, 0);
+        AtomicBoolean called = new AtomicBoolean();
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/internal/sessions").build());
+
+        filter.filter(exchange, chain(called)).block();
+
+        assertThat(called).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verifyNoInteractions(redis);
+    }
+
+    @Test
     void disabledByDefaultDoesNotTouchRedis() {
         ReactiveStringRedisTemplate redis = mock(ReactiveStringRedisTemplate.class);
         JwtGatewayFilter filter = filter(redis, false, false, false, 0);
