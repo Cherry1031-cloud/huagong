@@ -24,13 +24,18 @@ public class FinanceEventConsumer implements EventConsumer {
     @Override
     public boolean supports(String eventType) {
         return "contract.confirmed".equals(eventType)
-                || "purchase_order.received".equals(eventType);
+                || "purchase_order.received".equals(eventType)
+                || "delivery.confirmed".equals(eventType);
     }
 
     @Override
     public void consume(EventEnvelope event) {
         if ("purchase_order.received".equals(event.eventType())) {
             consumePurchaseReceived(event);
+            return;
+        }
+        if ("delivery.confirmed".equals(event.eventType())) {
+            consumeDeliveryConfirmed(event);
             return;
         }
         JsonNode payload = json.readTree(event.payload());
@@ -42,6 +47,19 @@ public class FinanceEventConsumer implements EventConsumer {
         }
         service.createContractReceivable(contractId, payload.path("code").asText(""),
                 customerId, totalAmount);
+    }
+
+    private void consumeDeliveryConfirmed(EventEnvelope event) {
+        JsonNode payload = json.readTree(event.payload());
+        long deliveryId = requiredLong(payload, "id");
+        long customerId = requiredLong(payload, "customerId");
+        BigDecimal totalAmount = decimal(payload, "totalAmount");
+        BigDecimal totalCost = decimal(payload, "totalCost");
+        if (totalAmount.signum() < 0 || totalCost.signum() < 0) {
+            throw BizException.badRequest("发货金额/成本不能为负数");
+        }
+        service.postDeliveryRevenue(deliveryId, payload.path("code").asText(""),
+                customerId, totalAmount, totalCost);
     }
 
     private void consumePurchaseReceived(EventEnvelope event) {

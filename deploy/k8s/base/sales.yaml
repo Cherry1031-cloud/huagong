@@ -67,7 +67,7 @@ spec:
               value: "false"
             - name: SALES_MIGRATION_APPLY_ENABLED
               value: "false"
-            # Cutover: contract.confirmed -> finance, delivery/return -> inventory
+            # Cutover: contract.confirmed -> finance, delivery -> inventory|finance
             - name: SALES_OUTBOX_ROUTES
               value: ""
           readinessProbe:

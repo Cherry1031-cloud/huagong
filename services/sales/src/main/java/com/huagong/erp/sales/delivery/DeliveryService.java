@@ -151,10 +151,16 @@ public class DeliveryService {
                     "quantity", item.quantity(),
                     "costAmount", item.costAmount()));
         }
+        Long customerId = jdbc.queryForObject("""
+                SELECT customer_id FROM sal_contract
+                WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
+                """, Long.class, TenantContext.tenantId(), record.contractId());
         events.emit("DELIVERY", id, "delivery.confirmed", Map.of(
                 "id", String.valueOf(id), "code", record.code(),
                 "contractId", String.valueOf(record.contractId()),
+                "customerId", String.valueOf(customerId),
                 "warehouseId", String.valueOf(record.warehouseId()),
+                "totalAmount", record.totalAmount(),
                 "totalCost", record.totalCost(),
                 "lines", lines));
     }

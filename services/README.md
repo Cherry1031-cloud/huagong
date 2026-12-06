@@ -379,7 +379,7 @@ Outbox 不再只写日志，可通过内部 HTTP 投递到消费方：
   - `contract.confirmed` → 财务应收
   - `purchase_order.received` → 库存采购入库 + 财务暂估应付
   - 采购入库发票 → 实际入账凭证 + 自动冲暂估
-  - `delivery.confirmed` → 库存销售出库
+  - `delivery.confirmed` → 库存销售出库 + 财务收入/成本凭证（发货确认收入）
   - `return.confirmed` / `purchase_return.confirmed` → 库存退货入库/出库
   - 退款、暂估应付创建/核销 → 财务自动凭证（同步）
 - 路由默认空（只写日志）；配置方式与限制见

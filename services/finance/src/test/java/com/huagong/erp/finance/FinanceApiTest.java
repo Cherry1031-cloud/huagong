@@ -501,6 +501,56 @@ class FinanceApiTest {
     }
 
     @Test
+    void deliveryConfirmedPostsRevenueAndCostVouchers() throws Exception {
+        long tenant = 7751L;
+        long userId = 9751L;
+        String payload = json.writeValueAsString(Map.of(
+                "id", "9201", "code", "FH-EVT2", "contractId", "7101",
+                "customerId", "5001", "warehouseId", "3001",
+                "totalAmount", 1000, "totalCost", 600,
+                "lines", List.of(Map.of("contractItemId", "1",
+                        "productId", "5001", "quantity", 10, "costAmount", 600))));
+        Map<String, Object> envelope = Map.of(
+                "sourceService", "sales", "eventId", 800001L,
+                "eventType", "delivery.confirmed", "aggregateType", "DELIVERY",
+                "aggregateId", "9201", "payload", payload);
+
+        assertThat(sendEvent(tenant, userId, envelope).asBoolean()).isTrue();
+        assertThat(sendEvent(tenant, userId, envelope).asBoolean()).isFalse();
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Integer vouchers = shared.queryForObject(
+                "SELECT COUNT(*) FROM fin_voucher WHERE tenant_id = ?"
+                        + " AND source_type = 'DELIVERY' AND status = 'POSTED'"
+                        + " AND deleted_at IS NULL",
+                Integer.class, tenant);
+        assertThat(vouchers).isEqualTo(1);
+
+        Map<String, BigDecimal> entries = new java.util.HashMap<>();
+        shared.query("""
+                SELECT a.code, e.debit, e.credit FROM fin_voucher v
+                JOIN fin_voucher_entry e ON e.voucher_id = v.id
+                  AND e.tenant_id = v.tenant_id
+                JOIN fin_account a ON a.id = e.account_id
+                  AND a.tenant_id = e.tenant_id
+                WHERE v.tenant_id = ? AND v.source_type = 'DELIVERY'
+                """, rs -> {
+                    String code = rs.getString("code");
+                    entries.put(code + ":debit", rs.getBigDecimal("debit"));
+                    entries.put(code + ":credit", rs.getBigDecimal("credit"));
+                }, tenant);
+        assertThat(entries.get("1122:debit")).isEqualByComparingTo("1000");
+        assertThat(entries.get("6001:credit")).isEqualByComparingTo("1000");
+        assertThat(entries.get("6401:debit")).isEqualByComparingTo("600");
+        assertThat(entries.get("1405:credit")).isEqualByComparingTo("600");
+
+        JsonNode receivables = data(auth(get("/api/v1/finance/receivables"),
+                tenant, "SHARED", userId));
+        assertThat(receivables.path("total").asLong()).isZero();
+    }
+
+    @Test
     void schemaTenantMigrationAndDefaultChart() throws Exception {
         JsonNode applied = data(post("/internal/service-migration/upgrade")
                 .header("X-Internal-Token", TOKEN)

@@ -149,6 +149,34 @@ public class FinanceService {
     }
 
     /**
+     * Revenue and cost recognition when a delivery is confirmed (the chosen
+     * revenue recognition point). AR is posted to the GL; the contract
+     * receivable remains the business subledger entry.
+     */
+    @Transactional
+    public void postDeliveryRevenue(long deliveryId, String deliveryCode, long customerId,
+                                    BigDecimal totalAmount, BigDecimal totalCost) {
+        List<FinanceDtos.VoucherEntryRequest> entries = new ArrayList<>();
+        if (totalAmount.signum() > 0) {
+            entries.add(new FinanceDtos.VoucherEntryRequest(
+                    accountId("1122"), "销售发货确认收入", totalAmount, null));
+            entries.add(new FinanceDtos.VoucherEntryRequest(
+                    accountId("6001"), "销售发货确认收入", null, totalAmount));
+        }
+        if (totalCost.signum() > 0) {
+            entries.add(new FinanceDtos.VoucherEntryRequest(
+                    accountId("6401"), "结转销售成本", totalCost, null));
+            entries.add(new FinanceDtos.VoucherEntryRequest(
+                    accountId("1405"), "结转销售成本", null, totalCost));
+        }
+        if (entries.isEmpty()) {
+            return;
+        }
+        autoVoucher("DELIVERY", deliveryId, deliveryCode, LocalDate.now(), entries,
+                "销售发货自动凭证 customer=" + customerId);
+    }
+
+    /**
      * Idempotent consumer entry for `purchase_order.received`: one estimated
      * payable per receipt event, keyed by the source event id.
      */
