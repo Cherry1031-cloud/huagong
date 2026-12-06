@@ -190,4 +190,54 @@ public final class FinanceDtos {
             BigDecimal debit, BigDecimal credit, BigDecimal balance
     ) {
     }
+
+    public record PrepaymentRequest(
+            @NotBlank @Size(max = 10) String direction,
+            @NotNull Long partnerId,
+            @NotBlank @Size(max = 200) String partnerName,
+            @NotNull BigDecimal totalAmount,
+            @Size(max = 500) String remark
+    ) {
+    }
+
+    public record PrepaymentView(
+            String id, String direction, String partnerId, String partnerName,
+            BigDecimal totalAmount, BigDecimal usedAmount, BigDecimal refundedAmount,
+            BigDecimal balance, String status, String remark,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt
+    ) {
+    }
+
+    public record PrepaymentUsageRequest(
+            @NotNull BigDecimal amount,
+            @NotBlank @Size(max = 30) String bizType,
+            Long bizId,
+            @Size(max = 500) String remark
+    ) {
+    }
+
+    public record RefundRequest(
+            @NotBlank @Size(max = 30) String sourceType,
+            Long sourceId,
+            @NotNull Long partnerId,
+            @NotBlank @Size(max = 200) String partnerName,
+            @NotNull BigDecimal amount,
+            @NotBlank @Size(max = 500) String reason,
+            @Size(max = 500) String remark
+    ) {
+    }
+
+    public record RefundView(
+            String id, String code, String sourceType, String sourceId, String partnerId,
+            String partnerName, BigDecimal amount, String reason, String status,
+            String approvalInstanceId, String remark,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt
+    ) {
+    }
+
+    public record InvoiceVerifyView(
+            String invoiceId, String verifyStatus, String verifyRef, String verifyMessage,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime verifiedAt
+    ) {
+    }
 }

@@ -30,14 +30,16 @@ public class FinanceService {
     private final IdGenerator ids;
     private final OutboxWriter outbox;
     private final ObjectMapper json;
+    private final InvoiceVerifier invoiceVerifier;
 
     public FinanceService(JdbcTemplate jdbc, IdGenerator ids, OutboxWriter outbox,
-                          ObjectMapper json) {
+                          ObjectMapper json, InvoiceVerifier invoiceVerifier) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.ids = ids;
         this.outbox = outbox;
         this.json = json;
+        this.invoiceVerifier = invoiceVerifier;
     }
 
     // ---------------------------------------------------------------- accounts
@@ -838,6 +840,207 @@ public class FinanceService {
         }
     }
 
+    // -------------------------------------------------------------- prepayments
+
+    public PageResult<FinanceDtos.PrepaymentView> prepayments(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND (partner_name LIKE :keyword OR CAST(partner_id AS CHAR)"
+                    + " LIKE :keyword)");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_prepayment" + where,
+                params, Long.class);
+        List<FinanceDtos.PrepaymentView> records = named.query(
+                "SELECT * FROM fin_prepayment" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> {
+            BigDecimal totalAmount = rs.getBigDecimal("total_amount");
+            BigDecimal used = rs.getBigDecimal("used_amount");
+            BigDecimal refunded = rs.getBigDecimal("refunded_amount");
+            return new FinanceDtos.PrepaymentView(
+                    String.valueOf(rs.getLong("id")), rs.getString("direction"),
+                    String.valueOf(rs.getLong("partner_id")), rs.getString("partner_name"),
+                    totalAmount, used, refunded,
+                    totalAmount.subtract(used).subtract(refunded), rs.getString("status"),
+                    rs.getString("remark"), rs.getObject("created_at", LocalDateTime.class));
+        });
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    @Transactional
+    public long createPrepayment(FinanceDtos.PrepaymentRequest request) {
+        if (!"IN".equalsIgnoreCase(request.direction())
+                && !"OUT".equalsIgnoreCase(request.direction())) {
+            throw BizException.badRequest("预收预付方向必须为 IN/OUT");
+        }
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_prepayment
+                    (id, tenant_id, direction, partner_id, partner_name, total_amount,
+                     used_amount, refunded_amount, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, 0, 0, 'OPEN', ?)
+                """, id, TenantContext.tenantId(), request.direction().toUpperCase(),
+                request.partnerId(), request.partnerName(), request.totalAmount(),
+                request.remark());
+        event("PREPAYMENT", id, "prepayment.created", Map.of(
+                "id", String.valueOf(id), "direction", request.direction().toUpperCase(),
+                "totalAmount", request.totalAmount()));
+        return id;
+    }
+
+    @Transactional
+    public void usePrepayment(long id, FinanceDtos.PrepaymentUsageRequest request) {
+        PrepaymentRecord record = requirePrepayment(id);
+        BigDecimal balance = record.totalAmount().subtract(record.usedAmount())
+                .subtract(record.refundedAmount());
+        if (request.amount().signum() <= 0 || request.amount().compareTo(balance) > 0) {
+            throw BizException.conflict("使用金额超出预收预付余额");
+        }
+        long usageId = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_prepayment_usage
+                    (id, tenant_id, prepayment_id, biz_type, biz_id, amount, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, usageId, TenantContext.tenantId(), id, request.bizType(),
+                request.bizId(), request.amount(), request.remark());
+        BigDecimal used = record.usedAmount().add(request.amount());
+        String status = used.add(record.refundedAmount()).compareTo(record.totalAmount()) >= 0
+                ? "CLOSED" : "PARTIAL";
+        jdbc.update("""
+                UPDATE fin_prepayment SET used_amount = ?, status = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, used, status, id, TenantContext.tenantId());
+        event("PREPAYMENT", id, "prepayment.used", Map.of(
+                "id", String.valueOf(id), "amount", request.amount(), "status", status));
+    }
+
+    private PrepaymentRecord requirePrepayment(long id) {
+        List<PrepaymentRecord> rows = jdbc.query("""
+                SELECT * FROM fin_prepayment
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new PrepaymentRecord(rs.getLong("id"),
+                rs.getBigDecimal("total_amount"), rs.getBigDecimal("used_amount"),
+                rs.getBigDecimal("refunded_amount"), rs.getString("status")),
+                id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("预收预付单不存在");
+        }
+        return rows.get(0);
+    }
+
+    // ------------------------------------------------------------------ refunds
+
+    public PageResult<FinanceDtos.RefundView> refunds(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND (code LIKE :keyword OR partner_name LIKE :keyword)");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_refund_request" + where,
+                params, Long.class);
+        List<FinanceDtos.RefundView> records = named.query(
+                "SELECT * FROM fin_refund_request" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> new FinanceDtos.RefundView(
+                        String.valueOf(rs.getLong("id")), rs.getString("code"),
+                        rs.getString("source_type"),
+                        rs.getObject("source_id") == null ? null
+                                : String.valueOf(rs.getLong("source_id")),
+                        String.valueOf(rs.getLong("partner_id")), rs.getString("partner_name"),
+                        rs.getBigDecimal("amount"), rs.getString("reason"),
+                        rs.getString("status"),
+                        rs.getObject("approval_instance_id") == null ? null
+                                : String.valueOf(rs.getLong("approval_instance_id")),
+                        rs.getString("remark"),
+                        rs.getObject("created_at", LocalDateTime.class)));
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    @Transactional
+    public long createRefund(FinanceDtos.RefundRequest request) {
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_refund_request
+                    (id, tenant_id, code, source_type, source_id, partner_id, partner_name,
+                     amount, reason, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+                """, id, TenantContext.tenantId(), "TK" + id, request.sourceType(),
+                request.sourceId(), request.partnerId(), request.partnerName(),
+                request.amount(), request.reason(), request.remark());
+        event("REFUND", id, "refund.created", Map.of(
+                "id", String.valueOf(id), "amount", request.amount()));
+        return id;
+    }
+
+    @Transactional
+    public void approveRefund(long id) {
+        transitionRefund(id, "PENDING", "APPROVED");
+        event("REFUND", id, "refund.approved", Map.of("id", String.valueOf(id)));
+    }
+
+    @Transactional
+    public void rejectRefund(long id) {
+        transitionRefund(id, "PENDING", "REJECTED");
+        event("REFUND", id, "refund.rejected", Map.of("id", String.valueOf(id)));
+    }
+
+    @Transactional
+    public void payRefund(long id) {
+        transitionRefund(id, "APPROVED", "PAID");
+        event("REFUND", id, "refund.paid", Map.of("id", String.valueOf(id)));
+    }
+
+    private void transitionRefund(long id, String from, String to) {
+        int updated = jdbc.update("""
+                UPDATE fin_refund_request SET status = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ? AND status = ? AND deleted_at IS NULL
+                """, to, id, TenantContext.tenantId(), from);
+        if (updated == 0) {
+            throw BizException.conflict("退款申请状态不允许该操作");
+        }
+    }
+
+    // --------------------------------------------------------- invoice verify
+
+    @Transactional
+    public FinanceDtos.InvoiceVerifyView verifyInvoice(long id) {
+        List<InvoiceVerifyRecord> rows = jdbc.query("""
+                SELECT id, invoice_no FROM fin_invoice
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new InvoiceVerifyRecord(rs.getLong("id"),
+                rs.getString("invoice_no")), id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("发票不存在");
+        }
+        InvoiceVerifyRecord invoice = rows.get(0);
+        InvoiceVerifier.VerificationResult result = invoiceVerifier.verify(invoice.id(),
+                invoice.invoiceNo());
+        LocalDateTime now = LocalDateTime.now();
+        jdbc.update("""
+                UPDATE fin_invoice SET verify_status = ?, verify_ref = ?, verify_message = ?,
+                    verified_at = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, result.status(), result.ref(), result.message(), now, id,
+                TenantContext.tenantId());
+        event("INVOICE", id, "invoice.verified", Map.of(
+                "id", String.valueOf(id), "status", result.status()));
+        return new FinanceDtos.InvoiceVerifyView(String.valueOf(id), result.status(),
+                result.ref(), result.message(), now);
+    }
+
     // ----------------------------------------------------------------- helpers
 
     private MapSqlParameterSource params(FinanceQuery query) {
@@ -881,5 +1084,12 @@ public class FinanceService {
                                  String sourceNo, BigDecimal totalDebit, BigDecimal totalCredit,
                                  String remark, LocalDateTime postedAt,
                                  LocalDateTime createdAt) {
+    }
+
+    private record PrepaymentRecord(long id, BigDecimal totalAmount, BigDecimal usedAmount,
+                                    BigDecimal refundedAmount, String status) {
+    }
+
+    private record InvoiceVerifyRecord(long id, String invoiceNo) {
     }
 }

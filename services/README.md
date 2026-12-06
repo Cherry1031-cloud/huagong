@@ -7,13 +7,13 @@
 
 | 服务 | 状态 |
 |---|---|
-| gateway | JWT 校验 + 反向代理（auth/CRM 可切流，默认关闭） |
+| gateway | JWT 校验 + 反向代理（auth 与各业务服务可按开关切流，默认关闭） |
 | identity | 租户目录 + 原生登录 + 租户 Schema 开通/备份/升级（开关默认关闭） |
 | crm | 客户、联系人、线索、跟进 + Outbox（切流开关默认关闭） |
 | sales | 报价、合同、收款计划、发货、退货、售后、价格策略 + Outbox |
 | inventory | 产品、仓库、库位、出入库、调拨、盘点、批次、序列号档案 + Outbox |
 | purchase | 供应商、采购订单、部分到货、采购退货 + Outbox |
-| finance | 科目、应收/收款、应付/付款、发票、费用、凭证、月结 + Outbox |
+| finance | 科目、应收/收款、应付/付款、发票/查验、费用、凭证、月结、预收预付、退款 + Outbox |
 | hr | 员工/合同/异动、考勤、请假、薪资、工资单、提成 + Outbox |
 | approval | 审批流定义/实例/任务（顺序多级审批）+ Outbox |
 | approval / notification / report / file | 待拆 |
@@ -325,9 +325,30 @@ GATEWAY_APPROVAL_ENABLED=false
 APPROVAL_SERVICE_URI=http://approval:8080
 ```
 
-Phase 10 其余能力（预收预付/退款/发票查验/暂估成本、自定义字段、打印模板、
-回收站/在线用户/权限模板、质检/COA/MSDS/危化品、生产/BOM、300+ 报表）
-仍未实现；本服务只是 Phase 10 的一部分。
+## Finance 扩展（Phase 10b）
+
+`services/finance` 在 Phase 8 基础上补充：
+
+```text
+/api/v1/finance/prepayments[...]             预收/预付 + /{id}/usages 核销
+/api/v1/finance/refunds[...]                 退款申请 + /{id}/approve|reject|pay
+/api/v1/finance/invoices/{id}/verify         发票查验
+```
+
+- 预收预付按方向（IN/OUT）记录，核销金额不能超过剩余余额，余额归零后置为
+  CLOSED，否则 PARTIAL；每次核销写 `fin_prepayment_usage`
+- 退款申请状态机：PENDING → APPROVED/REJECTED → PAID，非法状态转换返回 A0409
+- 发票查验通过 `InvoiceVerifier` 接口隔离：默认 `MANUAL` 只记录人工核验状态；
+  `STUB_VERIFIED` 仅用于测试环境，真实税务/第三方查验接口属于部署阻塞项
+- 迁移 `V2__prepayments_refunds_invoice_verification.sql` 新增上述表并给
+  `fin_invoice` 增加 verify 字段；全部写操作进入 finance_outbox
+  （`prepayment.*`、`refund.*`、`invoice.verified`）
+- 配置：`FINANCE_INVOICE_VERIFY_MODE=MANUAL`（默认），测试显式设为
+  `STUB_VERIFIED`
+
+Phase 10 其余能力（暂估成本、自定义字段、打印模板、回收站/在线用户/权限模板、
+质检/COA/MSDS/危化品、生产/BOM、300+ 报表）仍未实现；本服务只是 Phase 10
+的一部分。
 
 ## 租户升级与存量迁移（Phase 3a）
 

@@ -14,6 +14,8 @@
 | Phase 7 | Purchase：供应商/采购订单/部分到货/采购退货、边界事件 | `0f95328` |
 | Phase 8 | Finance 核心：科目/应收/应付/发票/费用/凭证/余额表/月结 | `315ab1b` |
 | Phase 9 | HR：员工/合同/异动/请假/考勤/薪资/工资单/提成 | `9cfafa4` |
+| Phase 10a | Approval：顺序审批引擎（定义/实例/任务/Outbox） | `d4e5459` |
+| Phase 10b | Finance 扩展：预收预付/核销、退款申请状态机、发票查验接口 | `本次提交` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -25,8 +27,11 @@
 ```text
 identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
 gateway:         10 tests, 0 failures
-crm/sales/inventory/purchase/finance/hr:
-                 每个服务 3 个 Testcontainers 集成测试，共 18 tests，0 failures
+crm/sales/inventory/purchase/hr:
+                 每个服务 3 个 Testcontainers 集成测试
+finance:         4 个 Testcontainers 集成测试（含预收预付/退款/发票查验）
+approval:        3 个 Testcontainers 集成测试
+                 合计 22 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 ```
 
@@ -45,16 +50,24 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 4. **服务级租户 Schema 台账分散**：每个服务用自己的 `/internal/service-migration`
    维护 Flyway；identity 的租户台账只覆盖 identity Schema，尚无统一编排。
 5. Finance 缺口：销售/采购事件自动生成应收/应付、银行账户/流水/对账、期初
-   余额、多币种、电子发票查验、发票-收付款匹配、财务报表、固定资产。
+   余额、多币种、发票-收付款匹配、财务报表、固定资产；发票查验仅有接口占位
+   （默认人工核验，真实税务接口是部署阻塞项）。
 6. HR 缺口：WiFi/移动打卡、节假日、审批流对接、个税累计预扣、银行代发、
    员工附件、组织架构历史。
 7. 服务级迁移的备份是实例内快照；整实例/异地备份仍依赖 `deploy/backup.sh`。
 
-## Phase 10：未完成（明确记录）
+## Phase 10：部分完成（明确记录）
 
-以下产品能力没有在本轮实现，不能宣称完成：
+已实现并测试：
 
-- 预收款/预付款、销售/采购退款审批、发票查验、暂估入库/成本
+- 10a Approval：可复用顺序审批引擎（USER/ROLE 审批人、提交/通过/驳回/撤销，
+  HR/财务尚未自动发起）
+- 10b Finance：预收预付与核销、退款申请状态机、发票查验接口
+  （默认 MANUAL，STUB_VERIFIED 仅测试）
+
+仍未实现，不能宣称 Phase 10 完成：
+
+- 暂估入库/成本，销售/采购事件自动生成财务单据
 - 自定义字段、打印模板设计器、审批流可视化设计器
 - 回收站、在线用户、权限模板/权限变更追踪、字段级权限
 - 来料检/过程检/出货检、COA、MSDS、危化品资质校验
@@ -83,7 +96,7 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
    - 租户库 `TENANT_DB_USERNAME`：`CREATE/DROP DATABASE` + `tenant_%` DDL/DML；
      共享迁移期间需要共享库 SELECT。
 3. **镜像**：CI 构建并推送 gateway、identity、crm、sales、inventory、purchase、
-   finance、hr；identity/新服务镜像从仓库根目录构建。
+   finance、hr、approval；identity/新服务镜像从仓库根目录构建。
 4. **K8s**：应用 `deploy/k8s/base`，确认 HPA/PDB/NetworkPolicy/Secret 引用。
 5. **服务级 Schema**：对每个 SCHEMA 租户逐个服务调用
    `POST /internal/service-migration/upgrade?apply=true`
@@ -92,8 +105,10 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 6. **验证阶梯**（每级先测试环境、再灰度、可回滚）：
    - auth：先开 identity 开关和 gateway auth 开关，运行
      `tools/auth-switch-smoke.sh`；异常立即关开关。
-   - CRM → Sales → Inventory → Purchase → Finance → HR：逐个打开
+   - CRM → Sales → Inventory → Purchase → Finance → HR → Approval：逐个打开
      `GATEWAY_*_ENABLED`，观察错误率/延迟/库存与金额校验，再放量。
+   - Finance 发票查验：生产保持 `FINANCE_INVOICE_VERIFY_MODE=MANUAL`；接入
+     真实税务/第三方查验接口并验收后才能改为自动查验。
 7. **备份**：整实例 `deploy/backup.sh` + 每租户 `__bak_` 快照；执行一次恢复
    演练后再切流。
 8. **观测**：Prometheus/Grafana/Loki、慢查询、连接池、Outbox 积压、

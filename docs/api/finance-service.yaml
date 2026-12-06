@@ -5,6 +5,7 @@ info:
   description: |
     Phase 8 finance core: chart of accounts, receivables/receipts,
     payables/payments, invoices, expenses, vouchers and periods.
+    Phase 10b adds prepayments, refund requests and invoice verification.
     Gateway-authenticated; responses use {code,msg,data}.
 servers:
   - url: https://erp.example.com
@@ -67,6 +68,45 @@ paths:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     put: { summary: Update an invoice, responses: { '200': { description: OK } } }
     delete: { summary: Delete an invoice, responses: { '200': { description: OK } } }
+  /api/v1/finance/invoices/{id}/verify:
+    post:
+      summary: Verify an invoice (MANUAL by default; STUB_VERIFIED in tests only)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: Verification result } }
+  /api/v1/finance/prepayments:
+    get: { summary: Page prepayments, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a customer prepayment (IN) or supplier prepayment (OUT)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrepaymentRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/prepayments/{id}/usages:
+    post:
+      summary: Use a prepayment (cannot exceed the remaining balance)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrepaymentUsageRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/finance/refunds:
+    get: { summary: Page refund requests, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a refund request
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefundRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/refunds/{id}/{action}:
+    post:
+      summary: approve | reject | pay state transition
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [approve, reject, pay] }
+      responses: { '200': { description: OK } }
   /api/v1/finance/expenses:
     get: { summary: Page expenses, responses: { '200': { description: Page } } }
     post:
@@ -223,6 +263,34 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/ExpenseItem' }
+    PrepaymentRequest:
+      type: object
+      required: [direction, partnerId, partnerName, totalAmount]
+      properties:
+        direction: { type: string, enum: [IN, OUT] }
+        partnerId: { type: integer, format: int64 }
+        partnerName: { type: string }
+        totalAmount: { type: number }
+        remark: { type: string }
+    PrepaymentUsageRequest:
+      type: object
+      required: [amount, bizType]
+      properties:
+        amount: { type: number }
+        bizType: { type: string }
+        bizId: { type: integer, format: int64 }
+        remark: { type: string }
+    RefundRequest:
+      type: object
+      required: [sourceType, partnerId, partnerName, amount, reason]
+      properties:
+        sourceType: { type: string }
+        sourceId: { type: integer, format: int64 }
+        partnerId: { type: integer, format: int64 }
+        partnerName: { type: string }
+        amount: { type: number }
+        reason: { type: string }
+        remark: { type: string }
     VoucherEntry:
       type: object
       required: [accountId]

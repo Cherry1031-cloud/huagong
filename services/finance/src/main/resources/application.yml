@@ -32,6 +32,11 @@ service:
     sink-url: ${OUTBOX_SINK_URL:}
   internal-token: ${SERVICE_INTERNAL_TOKEN:change-me-internal-token}
 
+finance:
+  invoice-verify:
+    # MANUAL: manual review; STUB_VERIFIED: test-only auto verification.
+    mode: ${FINANCE_INVOICE_VERIFY_MODE:MANUAL}
+
 management:
   endpoints:
     web:

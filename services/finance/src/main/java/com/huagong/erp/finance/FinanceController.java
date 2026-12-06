@@ -112,6 +112,60 @@ public class FinanceController {
         return ApiResult.success();
     }
 
+    @PostMapping("/invoices/{id}/verify")
+    public ApiResult<FinanceDtos.InvoiceVerifyView> verifyInvoice(@PathVariable long id) {
+        return ApiResult.success(service.verifyInvoice(id));
+    }
+
+    @GetMapping("/prepayments")
+    public ApiResult<PageResult<FinanceDtos.PrepaymentView>> prepayments(
+            @Valid FinanceQuery query) {
+        return ApiResult.success(service.prepayments(query));
+    }
+
+    @PostMapping("/prepayments")
+    public ApiResult<String> createPrepayment(
+            @Valid @RequestBody FinanceDtos.PrepaymentRequest request) {
+        return ApiResult.success(String.valueOf(service.createPrepayment(request)));
+    }
+
+    @PostMapping("/prepayments/{id}/usages")
+    public ApiResult<Void> usePrepayment(
+            @PathVariable long id,
+            @Valid @RequestBody FinanceDtos.PrepaymentUsageRequest request) {
+        service.usePrepayment(id, request);
+        return ApiResult.success();
+    }
+
+    @GetMapping("/refunds")
+    public ApiResult<PageResult<FinanceDtos.RefundView>> refunds(@Valid FinanceQuery query) {
+        return ApiResult.success(service.refunds(query));
+    }
+
+    @PostMapping("/refunds")
+    public ApiResult<String> createRefund(
+            @Valid @RequestBody FinanceDtos.RefundRequest request) {
+        return ApiResult.success(String.valueOf(service.createRefund(request)));
+    }
+
+    @PostMapping("/refunds/{id}/approve")
+    public ApiResult<Void> approveRefund(@PathVariable long id) {
+        service.approveRefund(id);
+        return ApiResult.success();
+    }
+
+    @PostMapping("/refunds/{id}/reject")
+    public ApiResult<Void> rejectRefund(@PathVariable long id) {
+        service.rejectRefund(id);
+        return ApiResult.success();
+    }
+
+    @PostMapping("/refunds/{id}/pay")
+    public ApiResult<Void> payRefund(@PathVariable long id) {
+        service.payRefund(id);
+        return ApiResult.success();
+    }
+
     @GetMapping("/expenses")
     public ApiResult<PageResult<FinanceDtos.ExpenseView>> expenses(
             @Valid FinanceQuery query) {

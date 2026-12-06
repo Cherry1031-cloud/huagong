@@ -38,6 +38,8 @@ class FinanceApiTest {
     private static final long OTHER_TENANT = 7702L;
     private static final long SCHEMA_TENANT = 7711L;
     private static final long USER = 9701L;
+    private static final long PHASE10_TENANT = 7721L;
+    private static final long PHASE10_USER = 9721L;
 
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0")
@@ -86,6 +88,7 @@ class FinanceApiTest {
         registry.add("service.migration.apply-enabled", () -> "true");
         registry.add("service.outbox.relay-delay-ms", () -> "3600000");
         registry.add("service.internal-token", () -> TOKEN);
+        registry.add("finance.invoice-verify.mode", () -> "STUB_VERIFIED");
         registry.add("SERVICE_NODE_ID", () -> "1");
         registry.add("spring.flyway.enabled", () -> "false");
         registry.add("spring.sql.init.mode", () -> "never");
@@ -200,6 +203,88 @@ class FinanceApiTest {
     }
 
     @Test
+    void prepaymentRefundAndInvoiceVerification() throws Exception {
+        String prepaymentId = data(auth(post("/api/v1/finance/prepayments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("direction", "IN", "partnerId", 5001,
+                        "partnerName", "客户P10", "totalAmount", 500))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).asText();
+        data(auth(post("/api/v1/finance/prepayments/" + prepaymentId + "/usages")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("amount", 200, "bizType", "SALES_ORDER",
+                        "bizId", 9001, "remark", "订单核销"))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        JsonNode overuse = raw(auth(post("/api/v1/finance/prepayments/"
+                + prepaymentId + "/usages"), PHASE10_TENANT, "SHARED", PHASE10_USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("amount", 400, "bizType", "SALES_ORDER"))));
+        assertThat(overuse.path("code").asText()).isEqualTo("A0409");
+
+        JsonNode prepayment = byId(data(auth(get("/api/v1/finance/prepayments"),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).path("records"), prepaymentId);
+        assertDecimal(prepayment.path("usedAmount"), "200");
+        assertDecimal(prepayment.path("balance"), "300");
+        assertThat(prepayment.path("status").asText()).isEqualTo("PARTIAL");
+
+        String refundId = data(auth(post("/api/v1/finance/refunds")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("sourceType", "RECEIVABLE", "partnerId", 5001,
+                        "partnerName", "客户P10", "amount", 100,
+                        "reason", "客户退货"))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).asText();
+        data(auth(post("/api/v1/finance/refunds/" + refundId + "/approve"),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        data(auth(post("/api/v1/finance/refunds/" + refundId + "/pay"),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        JsonNode refund = byId(data(auth(get("/api/v1/finance/refunds"),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).path("records"), refundId);
+        assertThat(refund.path("status").asText()).isEqualTo("PAID");
+
+        String rejectedId = data(auth(post("/api/v1/finance/refunds")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("sourceType", "RECEIVABLE", "partnerId", 5001,
+                        "partnerName", "客户P10", "amount", 50,
+                        "reason", "重复退款"))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).asText();
+        data(auth(post("/api/v1/finance/refunds/" + rejectedId + "/reject"),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        JsonNode payRejected = raw(auth(post("/api/v1/finance/refunds/" + rejectedId + "/pay"),
+                PHASE10_TENANT, "SHARED", PHASE10_USER));
+        assertThat(payRejected.path("code").asText()).isEqualTo("A0409");
+
+        String invoiceId = data(auth(post("/api/v1/finance/invoices")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("direction", "OUT", "invoiceNo", "INV-P10",
+                        "partnerId", 5001, "partnerName", "客户P10",
+                        "totalAmount", 1000))),
+                PHASE10_TENANT, "SHARED", PHASE10_USER)).asText();
+        JsonNode verification = data(auth(post("/api/v1/finance/invoices/"
+                + invoiceId + "/verify"), PHASE10_TENANT, "SHARED", PHASE10_USER));
+        assertThat(verification.path("verifyStatus").asText()).isEqualTo("VERIFIED");
+        assertThat(verification.path("verifyRef").asText()).isEqualTo("STUB-INV-P10");
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        List<String> events = shared.queryForList(
+                "SELECT event_type FROM finance_outbox WHERE tenant_id = ? AND status = 'PENDING'",
+                String.class, PHASE10_TENANT);
+        assertThat(events).contains("prepayment.created", "prepayment.used",
+                "refund.created", "refund.approved", "refund.paid",
+                "refund.rejected", "invoice.verified");
+        String storedStatus = shared.queryForObject(
+                "SELECT verify_status FROM fin_invoice WHERE tenant_id = ? AND id = ?",
+                String.class, PHASE10_TENANT, Long.parseLong(invoiceId));
+        assertThat(storedStatus).isEqualTo("VERIFIED");
+
+        JsonNode otherTenant = data(auth(get("/api/v1/finance/prepayments"),
+                TENANT, "SHARED", USER));
+        assertThat(otherTenant.path("total").asLong()).isZero();
+        JsonNode otherRefunds = data(auth(get("/api/v1/finance/refunds"),
+                TENANT, "SHARED", USER));
+        assertThat(otherRefunds.path("total").asLong()).isZero();
+    }
+
+    @Test
     void schemaTenantMigrationAndDefaultChart() throws Exception {
         JsonNode applied = data(post("/internal/service-migration/upgrade")
                 .header("X-Internal-Token", TOKEN)
@@ -236,6 +321,15 @@ class FinanceApiTest {
             }
         }
         throw new AssertionError("row not found: " + code);
+    }
+
+    private JsonNode byId(JsonNode records, String id) {
+        for (JsonNode node : records) {
+            if (id.equals(node.path("id").asText())) {
+                return node;
+            }
+        }
+        throw new AssertionError("record not found: " + id);
     }
 
     private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder builder) {
