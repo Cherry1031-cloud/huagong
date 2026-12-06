@@ -20,7 +20,7 @@
 | Phase 10d | 自定义字段通用能力（所有业务服务） | `5255a05` |
 | Phase 10e | 打印模板通用能力（存储 + 转义渲染） | `6600511` |
 | Phase 10f | Quality 服务：质检、COA、MSDS、危化品资质 | `06f4927` |
-| Phase 10g | Manufacturing 服务：BOM、工单、领料、完工 | `待记录` |
+| Phase 10g | Manufacturing 服务：BOM、工单、领料、完工 | `5f5d508` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
