@@ -103,7 +103,7 @@ class FinanceApiTest {
     @Test
     void ledgerReceivablePayableInvoiceAndExpense() throws Exception {
         JsonNode accounts = data(auth(get("/api/v1/finance/accounts")));
-        assertThat(accounts.size()).isEqualTo(13);
+        assertThat(accounts.size()).isEqualTo(14);
         String cashId = accountId(accounts, "1001");
         String revenueId = accountId(accounts, "6001");
 
@@ -275,6 +275,12 @@ class FinanceApiTest {
                 "SELECT verify_status FROM fin_invoice WHERE tenant_id = ? AND id = ?",
                 String.class, PHASE10_TENANT, Long.parseLong(invoiceId));
         assertThat(storedStatus).isEqualTo("VERIFIED");
+        Integer refundVouchers = shared.queryForObject(
+                "SELECT COUNT(*) FROM fin_voucher WHERE tenant_id = ?"
+                        + " AND source_type = 'REFUND' AND status = 'POSTED'"
+                        + " AND deleted_at IS NULL",
+                Integer.class, PHASE10_TENANT);
+        assertThat(refundVouchers).isEqualTo(1);
 
         JsonNode otherTenant = data(auth(get("/api/v1/finance/prepayments"),
                 TENANT, "SHARED", USER));
@@ -341,6 +347,73 @@ class FinanceApiTest {
                 "SELECT event_type FROM finance_outbox WHERE tenant_id = ? AND status = 'PENDING'",
                 String.class, PHASE10_TENANT);
         assertThat(events).contains("estimated_payable.created", "estimated_payable.offset");
+        Integer estimatedVouchers = shared.queryForObject(
+                "SELECT COUNT(*) FROM fin_voucher WHERE tenant_id = ?"
+                        + " AND source_type = 'ESTIMATED_PAYABLE' AND status = 'POSTED'"
+                        + " AND deleted_at IS NULL",
+                Integer.class, PHASE10_TENANT);
+        Integer offsetVouchers = shared.queryForObject(
+                "SELECT COUNT(*) FROM fin_voucher WHERE tenant_id = ?"
+                        + " AND source_type = 'ESTIMATED_OFFSET' AND status = 'POSTED'"
+                        + " AND deleted_at IS NULL",
+                Integer.class, PHASE10_TENANT);
+        assertThat(estimatedVouchers).isEqualTo(1);
+        assertThat(offsetVouchers).isEqualTo(2);
+    }
+
+    @Test
+    void contractConfirmedEventCreatesReceivableIdempotently() throws Exception {
+        long eventTenant = 7731L;
+        long eventId = 500001L;
+        String payload = json.writeValueAsString(Map.of(
+                "id", "9101", "code", "HT-EVT", "customerId", "5001",
+                "totalAmount", 1000));
+        Map<String, Object> envelope = Map.of(
+                "sourceService", "sales", "eventId", eventId,
+                "eventType", "contract.confirmed", "aggregateType", "CONTRACT",
+                "aggregateId", "9101", "payload", payload);
+
+        JsonNode first = data(post("/internal/events")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", eventTenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(envelope)));
+        assertThat(first.asBoolean()).isTrue();
+
+        JsonNode duplicate = data(post("/internal/events")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", eventTenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(envelope)));
+        assertThat(duplicate.asBoolean()).isFalse();
+
+        mvc.perform(post("/internal/events")
+                        .header("X-Internal-Token", "wrong")
+                        .header("X-Tenant-Id", eventTenant)
+                        .header("X-Tenant-Isolation", "SHARED")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(envelope)))
+                .andExpect(status().isUnauthorized());
+
+        JsonNode receivables = data(auth(get("/api/v1/finance/receivables")
+                .param("keyword", "HT-EVT"), eventTenant, "SHARED", 9731L));
+        assertThat(receivables.path("total").asLong()).isEqualTo(1);
+        JsonNode receivable = receivables.path("records").get(0);
+        assertThat(receivable.path("sourceType").asText()).isEqualTo("CONTRACT");
+        assertThat(receivable.path("customerId").asText()).isEqualTo("5001");
+        assertDecimal(receivable.path("totalAmount"), "1000");
+        assertThat(receivable.path("status").asText()).isEqualTo("UNPAID");
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Integer inbox = shared.queryForObject(
+                "SELECT COUNT(*) FROM finance_event_inbox"
+                        + " WHERE tenant_id = ? AND source_service = 'sales'"
+                        + " AND source_event_id = ?",
+                Integer.class, eventTenant, eventId);
+        assertThat(inbox).isEqualTo(1);
     }
 
     @Test
@@ -356,7 +429,7 @@ class FinanceApiTest {
 
         JsonNode accounts = data(auth(get("/api/v1/finance/accounts"),
                 SCHEMA_TENANT, "SCHEMA", USER));
-        assertThat(accounts.size()).isEqualTo(13);
+        assertThat(accounts.size()).isEqualTo(14);
     }
 
     @Test

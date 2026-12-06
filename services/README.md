@@ -361,6 +361,29 @@ Phase 10c 追加暂估应付：
 - 事件：`estimated_payable.created`、`estimated_payable.offset`
 - 采购到货事件自动生成暂估仍未实现，当前由采购侧或财务手工发起
 
+## 跨服务事件消费（Phase 10i/10j）
+
+Outbox 不再只写日志，可通过内部 HTTP 投递到消费方：
+
+```text
+生产方 outbox → OutboxRelay → HttpOutboxSink（按 event_type 路由）
+             → POST /internal/events（内部令牌 + 租户头）
+             → 消费方 <service>_event_inbox 幂等处理
+```
+
+- 消费方 inbox 唯一键 `(tenant_id, source_service, source_event_id)`，业务写入
+  与 inbox 同事务提交；重复事件返回 `data=false`
+- 投递失败由生产方 outbox 重试，达到 `max-attempts` 后 `FAILED`
+- 运维：`GET /internal/outbox/summary`、`POST /internal/outbox/retry?eventId=`
+- 已接通的业务链：
+  - `contract.confirmed` → 财务应收
+  - `purchase_order.received` → 库存采购入库
+  - `delivery.confirmed` → 库存销售出库
+  - `return.confirmed` / `purchase_return.confirmed` → 库存退货入库/出库
+  - 退款、暂估应付创建/核销 → 财务自动凭证（同步）
+- 路由默认空（只写日志）；配置方式与限制见
+  `docs/architecture/event-consumers.md`
+
 ## 自定义字段（Phase 10d）
 
 `services/common` 提供跨服务通用自定义字段能力，接口路径随服务名变化：

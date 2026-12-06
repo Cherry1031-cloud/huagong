@@ -5,6 +5,7 @@ import com.huagong.erp.common.migration.ServiceMigrationProperties;
 import com.huagong.erp.common.migration.ServiceMigrationService;
 import com.huagong.erp.common.migration.ServiceSchemaAdmin;
 import com.huagong.erp.common.migration.ServiceSchemaMigrator;
+import com.huagong.erp.common.outbox.HttpOutboxSink;
 import com.huagong.erp.common.outbox.LoggingOutboxSink;
 import com.huagong.erp.common.outbox.OutboxProperties;
 import com.huagong.erp.common.outbox.OutboxRelay;
@@ -99,7 +100,14 @@ public class CommonServiceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(OutboxSink.class)
-    public OutboxSink outboxSink(OutboxProperties properties) {
+    public OutboxSink outboxSink(OutboxProperties properties,
+                                 ServiceTenantProperties tenantProperties,
+                                 tools.jackson.databind.ObjectMapper json,
+                                 @Value("${service.internal-token:change-me-internal-token}")
+                                 String internalToken) {
+        if (properties.hasRoutes()) {
+            return new HttpOutboxSink(properties, tenantProperties, json, internalToken);
+        }
         return new LoggingOutboxSink(properties);
     }
 

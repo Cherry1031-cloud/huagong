@@ -1,6 +1,7 @@
 package com.huagong.erp.crm;
 
 import com.huagong.erp.common.outbox.OutboxRelay;
+import com.sun.net.httpserver.HttpServer;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,13 @@ import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -39,6 +46,36 @@ class CrmApiTest {
     private static final long OTHER_TENANT = 7002L;
     private static final long SCHEMA_TENANT = 7101L;
     private static final long USER = 9001L;
+
+    private static final AtomicInteger EVENT_DELIVERIES = new AtomicInteger();
+    private static final AtomicReference<String> LAST_EVENT_TENANT = new AtomicReference<>();
+    private static final HttpServer EVENT_SERVER = startEventServer();
+
+    private static HttpServer startEventServer() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/internal/events", exchange -> {
+                LAST_EVENT_TENANT.set(exchange.getRequestHeaders().getFirst("X-Tenant-Id"));
+                EVENT_DELIVERIES.incrementAndGet();
+                respond(exchange, "{\"code\":\"0000\",\"msg\":\"ok\"}");
+            });
+            server.createContext("/fail", exchange ->
+                    respond(exchange, "{\"code\":\"A0400\",\"msg\":\"rejected\"}"));
+            server.start();
+            return server;
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+
+    private static void respond(com.sun.net.httpserver.HttpExchange exchange, String body)
+            throws IOException {
+        byte[] response = body.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, response.length);
+        exchange.getResponseBody().write(response);
+        exchange.close();
+    }
 
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0")
@@ -87,6 +124,11 @@ class CrmApiTest {
         registry.add("service.migration.apply-enabled", () -> "true");
         registry.add("service.migration.backup-before-upgrade", () -> "true");
         registry.add("service.outbox.relay-delay-ms", () -> "3600000");
+        registry.add("service.outbox.max-attempts", () -> "1");
+        registry.add("service.outbox.routes", () ->
+                "customer.created=http://127.0.0.1:" + EVENT_SERVER.getAddress().getPort()
+                        + "/internal/events;lead.created=http://127.0.0.1:"
+                        + EVENT_SERVER.getAddress().getPort() + "/fail");
         registry.add("service.internal-token", () -> TOKEN);
         registry.add("SERVICE_NODE_ID", () -> "1");
         registry.add("spring.flyway.enabled", () -> "false");
@@ -221,6 +263,33 @@ class CrmApiTest {
                 "SELECT COUNT(*) FROM crm_outbox WHERE tenant_id = ? AND status = 'PUBLISHED'",
                 Integer.class, SHARED_TENANT);
         assertThat(published).isGreaterThan(0);
+        assertThat(EVENT_DELIVERIES.get()).isGreaterThan(0);
+        assertThat(LAST_EVENT_TENANT.get()).isEqualTo(String.valueOf(SHARED_TENANT));
+        Integer failed = shared.queryForObject(
+                "SELECT COUNT(*) FROM crm_outbox WHERE tenant_id = ?"
+                        + " AND event_type = 'lead.created' AND status = 'FAILED'",
+                Integer.class, SHARED_TENANT);
+        assertThat(failed).isGreaterThan(0);
+
+        JsonNode summary = data(get("/internal/outbox/summary")
+                .header("X-Internal-Token", TOKEN));
+        assertThat(summary.path("statuses").path("FAILED").asLong()).isGreaterThan(0);
+        Long failedId = shared.queryForObject(
+                "SELECT id FROM crm_outbox WHERE tenant_id = ?"
+                        + " AND event_type = 'lead.created' AND status = 'FAILED'"
+                        + " ORDER BY id LIMIT 1",
+                Long.class, SHARED_TENANT);
+        JsonNode retried = data(post("/internal/outbox/retry")
+                .param("eventId", String.valueOf(failedId))
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED"));
+        assertThat(retried.asBoolean()).isTrue();
+        Integer requeued = shared.queryForObject(
+                "SELECT COUNT(*) FROM crm_outbox WHERE id = ?"
+                        + " AND status = 'PENDING' AND attempts = 0",
+                Integer.class, failedId);
+        assertThat(requeued).isEqualTo(1);
 
         mvc.perform(delete("/api/v1/crm/customers/" + customerId)
                         .header("X-Tenant-Id", SHARED_TENANT)

@@ -96,19 +96,14 @@ public class FinanceService {
                 """, id, TenantContext.tenantId());
     }
 
-    private void ensureDefaultAccounts() {
-        Integer count = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM fin_account WHERE tenant_id = ? AND deleted_at IS NULL
-                """, Integer.class, TenantContext.tenantId());
-        if (count != null && count > 0) {
-            return;
-        }
+    private synchronized void ensureDefaultAccounts() {
         String[][] chart = {
                 {"1001", "库存现金", "ASSET", "DEBIT"},
                 {"1002", "银行存款", "ASSET", "DEBIT"},
                 {"1122", "应收账款", "ASSET", "DEBIT"},
                 {"1405", "库存商品", "ASSET", "DEBIT"},
                 {"2202", "应付账款", "LIABILITY", "CREDIT"},
+                {"2203", "暂估应付账款", "LIABILITY", "CREDIT"},
                 {"2221", "应交税费", "LIABILITY", "CREDIT"},
                 {"4001", "实收资本", "EQUITY", "CREDIT"},
                 {"4103", "本年利润", "EQUITY", "CREDIT"},
@@ -118,6 +113,13 @@ public class FinanceService {
                 {"6602", "管理费用", "EXPENSE", "DEBIT"},
                 {"6603", "财务费用", "EXPENSE", "DEBIT"}};
         for (String[] account : chart) {
+            Integer existing = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM fin_account
+                    WHERE tenant_id = ? AND code = ? AND deleted_at IS NULL
+                    """, Integer.class, TenantContext.tenantId(), account[0]);
+            if (existing != null && existing > 0) {
+                continue;
+            }
             jdbc.update("""
                     INSERT INTO fin_account
                         (id, tenant_id, code, name, category, direction, level, status)
@@ -125,6 +127,25 @@ public class FinanceService {
                     """, ids.next(), TenantContext.tenantId(), account[0], account[1],
                     account[2], account[3]);
         }
+    }
+
+    /**
+     * Idempotent consumer entry for `contract.confirmed`.
+     */
+    @Transactional
+    public void createContractReceivable(long contractId, String contractCode,
+                                        long customerId, BigDecimal totalAmount) {
+        Integer existing = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fin_receivable
+                WHERE tenant_id = ? AND source_type = 'CONTRACT' AND source_id = ?
+                  AND deleted_at IS NULL
+                """, Integer.class, TenantContext.tenantId(), contractId);
+        if (existing != null && existing > 0) {
+            return;
+        }
+        createReceivable(new FinanceDtos.ReceivableRequest(
+                customerId, totalAmount, null, "CONTRACT", contractId, contractCode,
+                "合同生效自动生成"));
     }
 
     // ------------------------------------------------------------ receivables
@@ -665,6 +686,34 @@ public class FinanceService {
                 "id", String.valueOf(id), "period", r.period()));
     }
 
+    private void autoVoucher(String sourceType, long sourceId, String sourceNo,
+                             LocalDate voucherDate,
+                             List<FinanceDtos.VoucherEntryRequest> entries, String remark) {
+        Integer existing = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fin_voucher
+                WHERE tenant_id = ? AND source_type = ? AND source_id = ?
+                  AND deleted_at IS NULL
+                """, Integer.class, TenantContext.tenantId(), sourceType, sourceId);
+        if (existing != null && existing > 0) {
+            return;
+        }
+        long voucherId = createVoucher(new FinanceDtos.VoucherRequest(
+                voucherDate, sourceType, sourceId, sourceNo, remark, entries));
+        postVoucher(voucherId);
+    }
+
+    private long accountId(String code) {
+        ensureDefaultAccounts();
+        Long id = jdbc.queryForObject("""
+                SELECT id FROM fin_account
+                WHERE tenant_id = ? AND code = ? AND deleted_at IS NULL
+                """, Long.class, TenantContext.tenantId(), code);
+        if (id == null) {
+            throw BizException.notFound("会计科目不存在: " + code);
+        }
+        return id;
+    }
+
     private EntryTotals entryTotals(List<FinanceDtos.VoucherEntryRequest> entries) {
         BigDecimal debit = BigDecimal.ZERO;
         BigDecimal credit = BigDecimal.ZERO;
@@ -1001,6 +1050,20 @@ public class FinanceService {
     public void payRefund(long id) {
         transitionRefund(id, "APPROVED", "PAID");
         event("REFUND", id, "refund.paid", Map.of("id", String.valueOf(id)));
+        List<RefundRecord> refunds = jdbc.query("""
+                SELECT code, amount FROM fin_refund_request
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new RefundRecord(rs.getString("code"),
+                rs.getBigDecimal("amount")), id, TenantContext.tenantId());
+        if (!refunds.isEmpty()) {
+            BigDecimal amount = refunds.get(0).amount();
+            autoVoucher("REFUND", id, refunds.get(0).code(), LocalDate.now(),
+                    List.of(new FinanceDtos.VoucherEntryRequest(
+                                    accountId("6001"), "退款冲减收入", amount, null),
+                            new FinanceDtos.VoucherEntryRequest(
+                                    accountId("1001"), "退款支出", null, amount)),
+                    "退款自动凭证");
+        }
     }
 
     private void transitionRefund(long id, String from, String to) {
@@ -1080,6 +1143,12 @@ public class FinanceService {
                 request.supplierName(), request.amount(), request.remark());
         event("ESTIMATED_PAYABLE", id, "estimated_payable.created", Map.of(
                 "id", String.valueOf(id), "amount", request.amount()));
+        autoVoucher("ESTIMATED_PAYABLE", id, request.orderCode(), LocalDate.now(),
+                List.of(new FinanceDtos.VoucherEntryRequest(
+                                accountId("1405"), "暂估入库", request.amount(), null),
+                        new FinanceDtos.VoucherEntryRequest(
+                                accountId("2203"), "暂估应付", null, request.amount())),
+                "暂估应付自动凭证");
         return id;
     }
 
@@ -1090,12 +1159,19 @@ public class FinanceService {
         if (request.amount().signum() <= 0 || request.amount().compareTo(balance) > 0) {
             throw BizException.conflict("核销金额超出暂估应付余额");
         }
+        long offsetId = ids.next();
         jdbc.update("""
                 INSERT INTO fin_estimated_offset
                     (id, tenant_id, estimated_id, invoice_id, amount, remark)
                 VALUES (?, ?, ?, ?, ?, ?)
-                """, ids.next(), TenantContext.tenantId(), id, request.invoiceId(),
+                """, offsetId, TenantContext.tenantId(), id, request.invoiceId(),
                 request.amount(), request.remark());
+        autoVoucher("ESTIMATED_OFFSET", offsetId, String.valueOf(id), LocalDate.now(),
+                List.of(new FinanceDtos.VoucherEntryRequest(
+                                accountId("2203"), "暂估应付核销", request.amount(), null),
+                        new FinanceDtos.VoucherEntryRequest(
+                                accountId("2202"), "转入应付账款", null, request.amount())),
+                "暂估核销自动凭证");
         BigDecimal offset = record.offsetAmount().add(request.amount());
         String status = offset.compareTo(record.amount()) >= 0 ? "CLOSED" : "PARTIAL";
         jdbc.update("""
@@ -1207,5 +1283,8 @@ public class FinanceService {
 
     private record EstimatedRecord(long id, BigDecimal amount, BigDecimal offsetAmount,
                                    String status) {
+    }
+
+    private record RefundRecord(String code, BigDecimal amount) {
     }
 }
