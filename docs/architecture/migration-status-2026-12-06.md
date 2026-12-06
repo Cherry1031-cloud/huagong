@@ -16,7 +16,7 @@
 | Phase 9 | HR：员工/合同/异动/请假/考勤/薪资/工资单/提成 | `9cfafa4` |
 | Phase 10a | Approval：顺序审批引擎（定义/实例/任务/Outbox） | `d4e5459` |
 | Phase 10b | Finance 扩展：预收预付/核销、退款申请状态机、发票查验接口 | `e032740` |
-| Phase 10c | Finance 暂估应付与发票核销 | `待记录` |
+| Phase 10c | Finance 暂估应付与发票核销 | `b70ac70` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
