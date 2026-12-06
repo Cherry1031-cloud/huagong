@@ -15,5 +15,6 @@
         <module>crm</module>
         <module>sales</module>
         <module>inventory</module>
+        <module>purchase</module>
     </modules>
 </project>

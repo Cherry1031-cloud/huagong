@@ -12,7 +12,8 @@
 | crm | 客户、联系人、线索、跟进 + Outbox（切流开关默认关闭） |
 | sales | 报价、合同、收款计划、发货、退货、售后、价格策略 + Outbox |
 | inventory | 产品、仓库、库位、出入库、调拨、盘点、批次、序列号档案 + Outbox |
-| purchase / finance / hr | 待拆 |
+| purchase | 供应商、采购订单、部分到货、采购退货 + Outbox |
+| finance / hr | 待拆 |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -213,6 +214,31 @@ INVENTORY_SERVICE_URI=http://inventory:8080
 未完成：序列号与出入库单据的自动绑定（当前只有档案与手工维护）、批次先进先出/
 近效期分配（当前按显式批次扣减）、库位级库存余额（余额仍按产品+仓库，库位是
 档案）、库存预留/可用量与成本期间结转运算。
+
+## Purchase 服务（Phase 7）
+
+`services/purchase` 拥有供应商、采购订单（含部分到货）和采购退货：
+
+```text
+/api/v1/purchase/suppliers[...]    供应商
+/api/v1/purchase/orders[...]       采购订单；confirm 确认，receive 分批到货
+/api/v1/purchase/returns[...]      采购退货；confirm 确认
+```
+
+- 到货只更新 `pur_order_item.received_quantity` 和订单状态（PARTIAL/RECEIVED），
+  发 `purchase_order.received` 事件（含仓库、商品、数量、单价）；库存入库由
+  inventory-service 消费事件完成，采购服务不写库存表
+- 订单确认发 `purchase_order.confirmed`（供应商、金额），退货确认发
+  `purchase_return.confirmed`，供财务应付/成本消费
+- 网关开关：
+
+```text
+GATEWAY_PURCHASE_ENABLED=false
+PURCHASE_SERVICE_URI=http://purchase:8080
+```
+
+未完成：到货与库存入库单的双向关联（`stock_in_id` 尚未回写）、采购预付款/
+退款、发票匹配（Phase 10）、供应商评级、审批流。
 
 ## 租户升级与存量迁移（Phase 3a）
 

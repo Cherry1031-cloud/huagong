@@ -22,6 +22,9 @@ gateway:
     inventory:
       enabled: ${GATEWAY_INVENTORY_ENABLED:false}
       uri: ${INVENTORY_SERVICE_URI:http://inventory:8080}
+    purchase:
+      enabled: ${GATEWAY_PURCHASE_ENABLED:false}
+      uri: ${PURCHASE_SERVICE_URI:http://purchase:8080}
   # Feature switch: route /api/v1/auth/** to identity-service. Off by default.
   auth-native:
     enabled: ${GATEWAY_AUTH_NATIVE_ENABLED:false}

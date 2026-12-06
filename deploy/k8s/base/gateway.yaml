@@ -50,6 +50,10 @@ spec:
               value: "false"
             - name: INVENTORY_SERVICE_URI
               value: "http://inventory.huagong.svc.cluster.local"
+            - name: GATEWAY_PURCHASE_ENABLED
+              value: "false"
+            - name: PURCHASE_SERVICE_URI
+              value: "http://purchase.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

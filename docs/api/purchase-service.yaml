@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: huagong Purchase service
+  version: 0.1.0
+  description: |
+    Phase 7 purchase extraction. Gateway-authenticated. Receipts and returns
+    emit inventory/finance boundary events; purchase never writes those tables.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/purchase/suppliers:
+    get: { summary: Page suppliers, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a supplier
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SupplierRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/purchase/suppliers/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update a supplier, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a supplier, responses: { '200': { description: OK } } }
+  /api/v1/purchase/orders:
+    get: { summary: Page orders, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft purchase order
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OrderRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/purchase/orders/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Order detail, responses: { '200': { description: Order } } }
+    put: { summary: Update a draft order, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft order, responses: { '200': { description: OK } } }
+  /api/v1/purchase/orders/{id}/confirm:
+    post:
+      summary: Confirm the order and emit the finance commitment event
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/purchase/orders/{id}/receive:
+    post:
+      summary: Record a partial/full receipt and emit purchase_order.received
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [warehouseId]
+              properties:
+                warehouseId: { type: integer, format: int64 }
+                lines:
+                  type: array
+                  description: Empty means receive all remaining quantities.
+                  items:
+                    type: object
+                    required: [itemId, quantity]
+                    properties:
+                      itemId: { type: integer, format: int64 }
+                      quantity: { type: number }
+      responses: { '200': { description: OK } }
+  /api/v1/purchase/returns:
+    get: { summary: Page purchase returns, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft purchase return
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReturnRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/purchase/returns/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Return detail, responses: { '200': { description: Return } } }
+  /api/v1/purchase/returns/{id}/confirm:
+    post:
+      summary: Confirm the return and emit purchase_return.confirmed
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    SupplierRequest:
+      type: object
+      required: [name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        contact: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        address: { type: string }
+        status: { type: integer }
+        remark: { type: string }
+    ItemRequest:
+      type: object
+      required: [productId, productName, quantity]
+      properties:
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        unitPrice: { type: number }
+        remark: { type: string }
+    OrderRequest:
+      type: object
+      required: [supplierId, items]
+      properties:
+        supplierId: { type: integer, format: int64 }
+        orderDate: { type: string, format: date }
+        expectedDate: { type: string, format: date }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ItemRequest' }
+    ReturnRequest:
+      type: object
+      required: [supplierId, warehouseId, items]
+      properties:
+        supplierId: { type: integer, format: int64 }
+        purchaseOrderId: { type: integer, format: int64 }
+        warehouseId: { type: integer, format: int64 }
+        returnDate: { type: string, format: date }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ItemRequest' }
