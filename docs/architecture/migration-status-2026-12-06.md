@@ -21,6 +21,7 @@
 | Phase 10e | 打印模板通用能力（存储 + 转义渲染） | `6600511` |
 | Phase 10f | Quality 服务：质检、COA、MSDS、危化品资质 | `06f4927` |
 | Phase 10g | Manufacturing 服务：BOM、工单、领料、完工 | `5f5d508` |
+| Phase 10h | 通用回收站（CRM 实体注册） | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -32,14 +33,14 @@
 ```text
 identity:        46 tests, 0 failures（含 2 个 Testcontainers MySQL 类）
 gateway:         12 tests, 0 failures
-crm:             5 个 Testcontainers 集成测试（含自定义字段、打印模板）
+crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/inventory/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
 finance:         5 个 Testcontainers 集成测试（含预收预付/退款/发票查验/暂估应付）
 approval:        3 个 Testcontainers 集成测试
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
-                 合计 31 tests，0 failures
+                 合计 32 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 ```
 
@@ -78,12 +79,14 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 - 10e 打印模板：模板 CRUD 与 HTML 转义渲染；可视化设计器和 PDF 导出未实现
 - 10f Quality：来料/过程/出货质检、COA、MSDS、危化品资质与到期预警
 - 10g Manufacturing：BOM、工单、物料需求快照、领料、完工
+- 10h 回收站：通用列表/恢复/彻底删除，CRM 已注册实体并支持客户级联清理
 
 仍未实现，不能宣称 Phase 10 完成：
 
 - 采购到货/销售事件自动生成财务单据、暂估成本自动结转
 - 审批流可视化设计器
-- 回收站、在线用户、权限模板/权限变更追踪、字段级权限
+- 回收站保留期/批量操作/审计，其他服务实体注册
+- 在线用户、权限模板/权限变更追踪、字段级权限
 - 抽样方案/AQL、检验标准库、COA 模板联动、与采购/库存自动触发
 - 委外、工序/工艺路线、排产、与库存自动扣料/入库、成本归集
 - 批次追溯、特殊仓储

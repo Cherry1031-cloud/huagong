@@ -375,6 +375,67 @@ class CrmApiTest {
     }
 
     @Test
+    void recycleBinListRestoreAndPurge() throws Exception {
+        long tenant = 7005L;
+        String customerId = data(post("/api/v1/crm/customers")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "回收客户")))).asText();
+        data(post("/api/v1/crm/customers/" + customerId + "/contacts")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "联系人 R"))));
+
+        data(delete("/api/v1/crm/customers/" + customerId)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+        JsonNode trash = data(get("/api/v1/crm/recycle-bin")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .param("entity", "customers")
+                .param("keyword", "回收"));
+        assertThat(trash.path("total").asLong()).isEqualTo(1);
+        assertThat(trash.path("records").get(0).path("id").asText()).isEqualTo(customerId);
+
+        data(post("/api/v1/crm/recycle-bin/customers/" + customerId + "/restore")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+        JsonNode restored = data(get("/api/v1/crm/customers")
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .param("keyword", "回收"));
+        assertThat(restored.path("total").asLong()).isEqualTo(1);
+
+        data(delete("/api/v1/crm/customers/" + customerId)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+        data(delete("/api/v1/crm/recycle-bin/customers/" + customerId)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER));
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Integer customers = shared.queryForObject(
+                "SELECT COUNT(*) FROM crm_customer WHERE tenant_id = ? AND id = ?",
+                Integer.class, tenant, Long.parseLong(customerId));
+        Integer contacts = shared.queryForObject(
+                "SELECT COUNT(*) FROM crm_contact WHERE tenant_id = ? AND customer_id = ?",
+                Integer.class, tenant, Long.parseLong(customerId));
+        assertThat(customers).isZero();
+        assertThat(contacts).isZero();
+    }
+
+    @Test
     void schemaTenantDryRunApplyBackupAndRestore() throws Exception {
         JsonNode dryRun = read(mvc.perform(post("/internal/service-migration/upgrade")
                         .header("X-Internal-Token", TOKEN)

@@ -452,6 +452,23 @@ MANUFACTURING_SERVICE_URI=http://manufacturing:8080
 
 - 尚未实现：委外、工序/工艺路线、工单排产、与库存自动扣料/入库、成本归集
 
+## 回收站（Phase 10h）
+
+`services/common` 提供通用回收站，实体由各服务注册：
+
+```text
+/api/v1/{service}/recycle-bin?entity=...              软删除记录列表
+/api/v1/{service}/recycle-bin/{entity}/{id}/restore   恢复
+/api/v1/{service}/recycle-bin/{entity}/{id}           彻底删除
+```
+
+- CRM 已注册 customers / leads / contacts / follow-ups；彻底删除客户会级联
+  清理联系人、跟进
+- 表名与显示列来自代码注册，未注册实体返回 A0404
+- 详细合同见 `docs/api/recycle-bin.md`；CRM 集成测试覆盖列表、恢复、彻底删除
+  与级联清理
+- 其他服务尚未注册实体；保留期、批量操作、审计日志未实现
+
 ## 租户升级与存量迁移（Phase 3a）
 
 所有开关默认关闭：
