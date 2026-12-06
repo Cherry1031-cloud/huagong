@@ -16,18 +16,25 @@
 ## 已注册实体
 
 ```text
-crm  customers     crm_customer    恢复/彻底删除；彻底删除级联清理联系人和跟进
-crm  leads         crm_lead
-crm  contacts      crm_contact
-crm  follow-ups    crm_follow_up
+crm            customers, leads, contacts, follow-ups
+sales          quotations, contracts, deliveries, returns, after-sales, price-policies
+inventory      products, warehouses, locations, stock-ins, stock-outs, transfers, stocktakes
+purchase       suppliers, orders, returns
+finance        invoices, expenses, vouchers, prepayments, refunds, estimated-payables
+hr             employees, leave-types, leave-requests, payrolls
+approval       definitions
+quality        inspections, coas, msds, hazard-credentials
+manufacturing  boms, work-orders
 ```
 
-其他服务需要在自己的 `*RecycleBinConfiguration` 中注册表名、显示列和清理钩子后
-才会出现在回收站；未注册不等于数据丢失，只是该服务暂未提供回收站入口。
+- CRM 客户彻底删除会级联清理联系人和跟进；其他实体只删除主记录，子表数据
+  需要服务自行注册清理钩子
+- 新增实体需要在该服务的 `*RecycleBinConfiguration` 注册表名、显示列和清理
+  钩子；未注册实体返回 A0404
 
 ## 尚未实现
 
 - 回收站保留期与定时清理
 - 批量恢复/批量删除
 - 操作审计（谁恢复/谁彻底删除）
-- 除 CRM 外其他服务的实体注册
+- 除 CRM 客户外，其他实体的子表级联清理

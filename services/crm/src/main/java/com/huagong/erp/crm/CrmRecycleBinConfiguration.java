@@ -2,6 +2,7 @@ package com.huagong.erp.crm;
 
 import com.huagong.erp.common.recyclebin.RecycleBinEntity;
 import com.huagong.erp.common.recyclebin.RecycleBinRegistry;
+import com.huagong.erp.common.recyclebin.SimpleRecycleBinEntity;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -14,13 +15,10 @@ public class CrmRecycleBinConfiguration {
 
     public CrmRecycleBinConfiguration(RecycleBinRegistry registry) {
         registry.register(new CustomerEntity());
-        registry.register(new SimpleEntity("leads", "crm_lead", "name"));
-        registry.register(new SimpleEntity("contacts", "crm_contact", "name"));
-        registry.register(new SimpleEntity("follow-ups", "crm_follow_up", "content"));
-    }
-
-    private record SimpleEntity(String key, String table, String nameColumn)
-            implements RecycleBinEntity {
+        registry.register(new SimpleRecycleBinEntity("leads", "crm_lead", "name"));
+        registry.register(new SimpleRecycleBinEntity("contacts", "crm_contact", "name"));
+        registry.register(new SimpleRecycleBinEntity(
+                "follow-ups", "crm_follow_up", "content"));
     }
 
     private static final class CustomerEntity implements RecycleBinEntity {

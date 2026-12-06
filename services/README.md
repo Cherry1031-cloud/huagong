@@ -462,12 +462,13 @@ MANUFACTURING_SERVICE_URI=http://manufacturing:8080
 /api/v1/{service}/recycle-bin/{entity}/{id}           彻底删除
 ```
 
-- CRM 已注册 customers / leads / contacts / follow-ups；彻底删除客户会级联
-  清理联系人、跟进
+- 所有业务服务均已注册主要实体（CRM、Sales、Inventory、Purchase、Finance、
+  HR、Approval、Quality、Manufacturing）；彻底删除 CRM 客户会级联清理联系人、
+  跟进
 - 表名与显示列来自代码注册，未注册实体返回 A0404
 - 详细合同见 `docs/api/recycle-bin.md`；CRM 集成测试覆盖列表、恢复、彻底删除
   与级联清理
-- 其他服务尚未注册实体；保留期、批量操作、审计日志未实现
+- 保留期、批量操作、审计日志、其他实体的级联清理未实现
 
 ## 租户升级与存量迁移（Phase 3a）
 
