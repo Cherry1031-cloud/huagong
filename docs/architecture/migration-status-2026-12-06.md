@@ -29,7 +29,7 @@
 | Phase 10m | 消费失败补偿队列：失败记录、重放后自动解决、人工 resolve | `b24cbd4` |
 | Phase 10n-1 | 会话模型：sid、Redis 会话注册表、登录/MFA/刷新/退出接入 | `48d1cf1` |
 | Phase 10n-2 | 在线会话列表、单会话/按用户踢下线（网关键权未接） | `48d1cf1` |
-| Phase 10n-2b | 网关键权：sid 强校验、1s 缓存、失败关闭、Redis 容器测试 | `待记录` |
+| Phase 10n-2b | 网关键权：sid 强校验、1s 缓存、失败关闭、Redis 容器测试 | `cb564d7` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
