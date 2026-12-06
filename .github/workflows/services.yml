@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [crm, sales, inventory, purchase]
+        service: [crm, sales, inventory, purchase, finance]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [gateway, identity, crm, sales, inventory, purchase]
+        service: [gateway, identity, crm, sales, inventory, purchase, finance]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

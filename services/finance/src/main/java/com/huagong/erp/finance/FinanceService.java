@@ -1,0 +1,885 @@
+package com.huagong.erp.finance;
+
+import com.huagong.erp.common.api.BizException;
+import com.huagong.erp.common.api.PageResult;
+import com.huagong.erp.common.id.IdGenerator;
+import com.huagong.erp.common.outbox.OutboxWriter;
+import com.huagong.erp.common.tenant.TenantContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class FinanceService {
+
+    private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate named;
+    private final IdGenerator ids;
+    private final OutboxWriter outbox;
+    private final ObjectMapper json;
+
+    public FinanceService(JdbcTemplate jdbc, IdGenerator ids, OutboxWriter outbox,
+                          ObjectMapper json) {
+        this.jdbc = jdbc;
+        this.named = new NamedParameterJdbcTemplate(jdbc);
+        this.ids = ids;
+        this.outbox = outbox;
+        this.json = json;
+    }
+
+    // ---------------------------------------------------------------- accounts
+
+    public synchronized List<FinanceDtos.AccountView> accounts() {
+        ensureDefaultAccounts();
+        return jdbc.query("""
+                SELECT * FROM fin_account WHERE tenant_id = ? AND deleted_at IS NULL
+                ORDER BY code
+                """, (rs, rowNum) -> new FinanceDtos.AccountView(
+                String.valueOf(rs.getLong("id")), rs.getString("code"), rs.getString("name"),
+                rs.getString("category"), rs.getString("direction"),
+                rs.getObject("parent_id") == null ? null
+                        : String.valueOf(rs.getLong("parent_id")),
+                rs.getInt("level"), rs.getInt("status"), rs.getString("remark")),
+                TenantContext.tenantId());
+    }
+
+    @Transactional
+    public long createAccount(FinanceDtos.AccountRequest request) {
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_account
+                    (id, tenant_id, code, name, category, direction, parent_id, level, status,
+                     remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, TenantContext.tenantId(), request.code(), request.name(),
+                request.category(), request.direction(), request.parentId(),
+                request.level() == null ? 1 : request.level(),
+                request.status() == null ? 1 : request.status(), request.remark());
+        return id;
+    }
+
+    @Transactional
+    public void updateAccount(long id, FinanceDtos.AccountRequest request) {
+        int updated = jdbc.update("""
+                UPDATE fin_account SET code = ?, name = ?, category = ?, direction = ?,
+                    parent_id = ?, level = ?, status = ?, remark = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, request.code(), request.name(), request.category(), request.direction(),
+                request.parentId(), request.level() == null ? 1 : request.level(),
+                request.status() == null ? 1 : request.status(), request.remark(), id,
+                TenantContext.tenantId());
+        if (updated == 0) {
+            throw BizException.notFound("会计科目不存在");
+        }
+    }
+
+    @Transactional
+    public void deleteAccount(long id) {
+        jdbc.update("""
+                UPDATE fin_account SET deleted_at = NOW(3), updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, id, TenantContext.tenantId());
+    }
+
+    private void ensureDefaultAccounts() {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fin_account WHERE tenant_id = ? AND deleted_at IS NULL
+                """, Integer.class, TenantContext.tenantId());
+        if (count != null && count > 0) {
+            return;
+        }
+        String[][] chart = {
+                {"1001", "库存现金", "ASSET", "DEBIT"},
+                {"1002", "银行存款", "ASSET", "DEBIT"},
+                {"1122", "应收账款", "ASSET", "DEBIT"},
+                {"1405", "库存商品", "ASSET", "DEBIT"},
+                {"2202", "应付账款", "LIABILITY", "CREDIT"},
+                {"2221", "应交税费", "LIABILITY", "CREDIT"},
+                {"4001", "实收资本", "EQUITY", "CREDIT"},
+                {"4103", "本年利润", "EQUITY", "CREDIT"},
+                {"6001", "主营业务收入", "INCOME", "CREDIT"},
+                {"6401", "主营业务成本", "EXPENSE", "DEBIT"},
+                {"6601", "销售费用", "EXPENSE", "DEBIT"},
+                {"6602", "管理费用", "EXPENSE", "DEBIT"},
+                {"6603", "财务费用", "EXPENSE", "DEBIT"}};
+        for (String[] account : chart) {
+            jdbc.update("""
+                    INSERT INTO fin_account
+                        (id, tenant_id, code, name, category, direction, level, status)
+                    VALUES (?, ?, ?, ?, ?, ?, 1, 1)
+                    """, ids.next(), TenantContext.tenantId(), account[0], account[1],
+                    account[2], account[3]);
+        }
+    }
+
+    // ------------------------------------------------------------ receivables
+
+    public PageResult<FinanceDtos.ReceivableView> receivables(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND (source_no LIKE :keyword OR CAST(customer_id AS CHAR)"
+                    + " LIKE :keyword)");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        if (query.getPartnerId() != null) {
+            where.append(" AND customer_id = :partnerId");
+            params.addValue("partnerId", query.getPartnerId());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_receivable" + where,
+                params, Long.class);
+        List<FinanceDtos.ReceivableView> records = named.query(
+                "SELECT * FROM fin_receivable" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> new FinanceDtos.ReceivableView(
+                        String.valueOf(rs.getLong("id")), rs.getString("source_type"),
+                        rs.getObject("source_id") == null ? null
+                                : String.valueOf(rs.getLong("source_id")),
+                        rs.getString("source_no"), String.valueOf(rs.getLong("customer_id")),
+                        rs.getBigDecimal("total_amount"), rs.getBigDecimal("received_amount"),
+                        rs.getObject("due_date", LocalDate.class), rs.getString("status"),
+                        rs.getString("remark"),
+                        rs.getObject("created_at", LocalDateTime.class)));
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    @Transactional
+    public long createReceivable(FinanceDtos.ReceivableRequest request) {
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_receivable
+                    (id, tenant_id, source_type, source_id, source_no, customer_id,
+                     total_amount, received_amount, due_date, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'UNPAID', ?)
+                """, id, TenantContext.tenantId(),
+                StringUtils.hasText(request.sourceType()) ? request.sourceType() : "MANUAL",
+                request.sourceId(), request.sourceNo(), request.customerId(),
+                request.totalAmount(), request.dueDate(), request.remark());
+        event("RECEIVABLE", id, "receivable.created", Map.of(
+                "id", String.valueOf(id), "customerId", String.valueOf(request.customerId()),
+                "totalAmount", request.totalAmount()));
+        return id;
+    }
+
+    @Transactional
+    public void receipt(long receivableId, FinanceDtos.ReceiptRequest request) {
+        ReceivableRecord receivable = requireReceivable(receivableId);
+        BigDecimal remaining = receivable.totalAmount().subtract(receivable.receivedAmount());
+        if (request.amount().signum() <= 0 || request.amount().compareTo(remaining) > 0) {
+            throw BizException.conflict("收款金额超出未收金额");
+        }
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_receipt_record
+                    (id, tenant_id, receivable_id, amount, receipt_date, method, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, id, TenantContext.tenantId(), receivableId, request.amount(),
+                request.receiptDate() == null ? LocalDate.now() : request.receiptDate(),
+                request.method(), request.remark());
+        BigDecimal received = receivable.receivedAmount().add(request.amount());
+        String status = received.compareTo(receivable.totalAmount()) >= 0 ? "PAID" : "PARTIAL";
+        jdbc.update("""
+                UPDATE fin_receivable SET received_amount = ?, status = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, received, status, receivableId, TenantContext.tenantId());
+        event("RECEIVABLE", receivableId, "receivable.receipted", Map.of(
+                "id", String.valueOf(receivableId), "amount", request.amount(),
+                "status", status));
+    }
+
+    private ReceivableRecord requireReceivable(long id) {
+        List<ReceivableRecord> rows = jdbc.query("""
+                SELECT * FROM fin_receivable
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new ReceivableRecord(rs.getLong("id"),
+                rs.getLong("customer_id"), rs.getBigDecimal("total_amount"),
+                rs.getBigDecimal("received_amount"), rs.getString("status")),
+                id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("应收单不存在");
+        }
+        return rows.get(0);
+    }
+
+    // --------------------------------------------------------------- payables
+
+    public PageResult<FinanceDtos.PayableView> payables(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND order_code LIKE :keyword");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        if (query.getPartnerId() != null) {
+            where.append(" AND supplier_id = :partnerId");
+            params.addValue("partnerId", query.getPartnerId());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_payable" + where,
+                params, Long.class);
+        List<FinanceDtos.PayableView> records = named.query("SELECT * FROM fin_payable" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> new FinanceDtos.PayableView(
+                        String.valueOf(rs.getLong("id")),
+                        String.valueOf(rs.getLong("purchase_order_id")),
+                        rs.getString("order_code"), String.valueOf(rs.getLong("supplier_id")),
+                        rs.getBigDecimal("total_amount"), rs.getBigDecimal("paid_amount"),
+                        rs.getObject("due_date", LocalDate.class), rs.getString("status"),
+                        rs.getString("remark"),
+                        rs.getObject("created_at", LocalDateTime.class)));
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    @Transactional
+    public long createPayable(FinanceDtos.PayableRequest request) {
+        Integer exists = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fin_payable
+                WHERE tenant_id = ? AND purchase_order_id = ? AND deleted_at IS NULL
+                """, Integer.class, TenantContext.tenantId(), request.purchaseOrderId());
+        if (exists != null && exists > 0) {
+            throw BizException.conflict("该采购订单已生成应付");
+        }
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_payable
+                    (id, tenant_id, purchase_order_id, order_code, supplier_id, total_amount,
+                     paid_amount, due_date, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?, 'UNPAID', ?)
+                """, id, TenantContext.tenantId(), request.purchaseOrderId(),
+                request.orderCode(), request.supplierId(), request.totalAmount(),
+                request.dueDate(), request.remark());
+        event("PAYABLE", id, "payable.created", Map.of(
+                "id", String.valueOf(id), "supplierId", String.valueOf(request.supplierId()),
+                "totalAmount", request.totalAmount()));
+        return id;
+    }
+
+    @Transactional
+    public void payment(long payableId, FinanceDtos.PaymentRequest request) {
+        PayableRecord payable = requirePayable(payableId);
+        BigDecimal remaining = payable.totalAmount().subtract(payable.paidAmount());
+        if (request.amount().signum() <= 0 || request.amount().compareTo(remaining) > 0) {
+            throw BizException.conflict("付款金额超出未付金额");
+        }
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_payment_record
+                    (id, tenant_id, payable_id, amount, pay_date, method, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, id, TenantContext.tenantId(), payableId, request.amount(),
+                request.payDate() == null ? LocalDate.now() : request.payDate(),
+                request.method(), request.remark());
+        BigDecimal paid = payable.paidAmount().add(request.amount());
+        String status = paid.compareTo(payable.totalAmount()) >= 0 ? "PAID" : "PARTIAL";
+        jdbc.update("""
+                UPDATE fin_payable SET paid_amount = ?, status = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, paid, status, payableId, TenantContext.tenantId());
+        event("PAYABLE", payableId, "payable.paid", Map.of(
+                "id", String.valueOf(payableId), "amount", request.amount(), "status", status));
+    }
+
+    private PayableRecord requirePayable(long id) {
+        List<PayableRecord> rows = jdbc.query("""
+                SELECT * FROM fin_payable
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new PayableRecord(rs.getLong("id"),
+                rs.getLong("supplier_id"), rs.getBigDecimal("total_amount"),
+                rs.getBigDecimal("paid_amount"), rs.getString("status")),
+                id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("应付单不存在");
+        }
+        return rows.get(0);
+    }
+
+    // ---------------------------------------------------------------- invoices
+
+    public PageResult<FinanceDtos.InvoiceView> invoices(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND (invoice_no LIKE :keyword OR partner_name LIKE :keyword)");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        if (query.getPartnerId() != null) {
+            where.append(" AND partner_id = :partnerId");
+            params.addValue("partnerId", query.getPartnerId());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_invoice" + where,
+                params, Long.class);
+        List<FinanceDtos.InvoiceView> records = named.query("SELECT * FROM fin_invoice" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> new FinanceDtos.InvoiceView(
+                        String.valueOf(rs.getLong("id")), rs.getString("direction"),
+                        rs.getString("invoice_type"), rs.getString("invoice_code"),
+                        rs.getString("invoice_no"), String.valueOf(rs.getLong("partner_id")),
+                        rs.getString("partner_name"),
+                        rs.getObject("invoice_date", LocalDate.class),
+                        rs.getBigDecimal("amount_excl_tax"), rs.getBigDecimal("tax_rate"),
+                        rs.getBigDecimal("tax_amount"), rs.getBigDecimal("total_amount"),
+                        rs.getObject("contract_id") == null ? null
+                                : String.valueOf(rs.getLong("contract_id")),
+                        rs.getObject("purchase_order_id") == null ? null
+                                : String.valueOf(rs.getLong("purchase_order_id")),
+                        rs.getString("status"), rs.getString("remark"),
+                        rs.getObject("created_at", LocalDateTime.class)));
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    @Transactional
+    public long createInvoice(FinanceDtos.InvoiceRequest request) {
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_invoice
+                    (id, tenant_id, direction, invoice_type, invoice_code, invoice_no,
+                     partner_id, partner_name, invoice_date, amount_excl_tax, tax_rate,
+                     tax_amount, total_amount, contract_id, purchase_order_id, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, TenantContext.tenantId(), request.direction(),
+                StringUtils.hasText(request.invoiceType()) ? request.invoiceType() : "NORMAL",
+                request.invoiceCode(), request.invoiceNo(), request.partnerId(),
+                request.partnerName(), request.invoiceDate(), nz(request.amountExclTax()),
+                nz(request.taxRate()), nz(request.taxAmount()), nz(request.totalAmount()),
+                request.contractId(), request.purchaseOrderId(),
+                StringUtils.hasText(request.status()) ? request.status() : "NORMAL",
+                request.remark());
+        event("INVOICE", id, "invoice.created", Map.of(
+                "id", String.valueOf(id), "direction", request.direction(),
+                "totalAmount", nz(request.totalAmount())));
+        return id;
+    }
+
+    @Transactional
+    public void updateInvoice(long id, FinanceDtos.InvoiceRequest request) {
+        int updated = jdbc.update("""
+                UPDATE fin_invoice SET direction = ?, invoice_type = ?, invoice_code = ?,
+                    invoice_no = ?, partner_id = ?, partner_name = ?, invoice_date = ?,
+                    amount_excl_tax = ?, tax_rate = ?, tax_amount = ?, total_amount = ?,
+                    contract_id = ?, purchase_order_id = ?, status = ?, remark = ?,
+                    updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, request.direction(),
+                StringUtils.hasText(request.invoiceType()) ? request.invoiceType() : "NORMAL",
+                request.invoiceCode(), request.invoiceNo(), request.partnerId(),
+                request.partnerName(), request.invoiceDate(), nz(request.amountExclTax()),
+                nz(request.taxRate()), nz(request.taxAmount()), nz(request.totalAmount()),
+                request.contractId(), request.purchaseOrderId(),
+                StringUtils.hasText(request.status()) ? request.status() : "NORMAL",
+                request.remark(), id, TenantContext.tenantId());
+        if (updated == 0) {
+            throw BizException.notFound("发票不存在");
+        }
+    }
+
+    @Transactional
+    public void deleteInvoice(long id) {
+        jdbc.update("""
+                UPDATE fin_invoice SET deleted_at = NOW(3), updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, id, TenantContext.tenantId());
+    }
+
+    // ---------------------------------------------------------------- expenses
+
+    public PageResult<FinanceDtos.ExpenseView> expenses(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND (title LIKE :keyword OR code LIKE :keyword)");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_expense" + where,
+                params, Long.class);
+        List<FinanceDtos.ExpenseView> records = named.query("SELECT id FROM fin_expense" + where
+                        + " ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> viewExpense(rs.getLong("id")));
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    public FinanceDtos.ExpenseView expense(long id) {
+        return viewExpense(id);
+    }
+
+    @Transactional
+    public long createExpense(FinanceDtos.ExpenseRequest request) {
+        long id = ids.next();
+        BigDecimal total = request.items().stream().map(FinanceDtos.ExpenseItemRequest::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        jdbc.update("""
+                INSERT INTO fin_expense
+                    (id, tenant_id, code, applicant_id, title, expense_date, total_amount,
+                     status, payee, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)
+                """, id, TenantContext.tenantId(), "BX" + id,
+                TenantContext.userId(), request.title(), request.expenseDate(), total,
+                request.payee(), request.remark());
+        writeExpenseItems(id, request.items());
+        event("EXPENSE", id, "expense.created", Map.of(
+                "id", String.valueOf(id), "totalAmount", total));
+        return id;
+    }
+
+    @Transactional
+    public void updateExpense(long id, FinanceDtos.ExpenseRequest request) {
+        ExpenseRecord record = requireExpense(id);
+        if (!"DRAFT".equals(record.status())) {
+            throw BizException.conflict("只有草稿报销单可以修改");
+        }
+        BigDecimal total = request.items().stream().map(FinanceDtos.ExpenseItemRequest::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        jdbc.update("""
+                UPDATE fin_expense SET title = ?, expense_date = ?, total_amount = ?,
+                    payee = ?, remark = ?, updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, request.title(), request.expenseDate(), total, request.payee(),
+                request.remark(), id, TenantContext.tenantId());
+        jdbc.update("DELETE FROM fin_expense_item WHERE tenant_id = ? AND expense_id = ?",
+                TenantContext.tenantId(), id);
+        writeExpenseItems(id, request.items());
+    }
+
+    @Transactional
+    public void deleteExpense(long id) {
+        if (!"DRAFT".equals(requireExpense(id).status())) {
+            throw BizException.conflict("只有草稿报销单可以删除");
+        }
+        jdbc.update("""
+                UPDATE fin_expense SET deleted_at = NOW(3), updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, id, TenantContext.tenantId());
+        jdbc.update("DELETE FROM fin_expense_item WHERE tenant_id = ? AND expense_id = ?",
+                TenantContext.tenantId(), id);
+    }
+
+    @Transactional
+    public void submitExpense(long id) {
+        transitionExpense(id, "DRAFT", "SUBMITTED", "submitted_at");
+        event("EXPENSE", id, "expense.submitted", Map.of("id", String.valueOf(id)));
+    }
+
+    @Transactional
+    public void approveExpense(long id) {
+        transitionExpense(id, "SUBMITTED", "APPROVED", "approved_at");
+        event("EXPENSE", id, "expense.approved", Map.of("id", String.valueOf(id)));
+    }
+
+    @Transactional
+    public void payExpense(long id) {
+        transitionExpense(id, "APPROVED", "PAID", "paid_at");
+        event("EXPENSE", id, "expense.paid", Map.of("id", String.valueOf(id)));
+    }
+
+    private void transitionExpense(long id, String from, String to, String timestampColumn) {
+        int updated = jdbc.update("UPDATE fin_expense SET status = ?, " + timestampColumn
+                        + " = NOW(3), updated_at = NOW(3)"
+                        + " WHERE id = ? AND tenant_id = ? AND status = ? AND deleted_at IS NULL",
+                to, id, TenantContext.tenantId(), from);
+        if (updated == 0) {
+            throw BizException.conflict("报销单状态不允许该操作");
+        }
+    }
+
+    private void writeExpenseItems(long expenseId,
+                                   List<FinanceDtos.ExpenseItemRequest> items) {
+        for (var item : items) {
+            jdbc.update("""
+                    INSERT INTO fin_expense_item
+                        (id, tenant_id, expense_id, expense_date, category, amount, remark)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, ids.next(), TenantContext.tenantId(), expenseId, item.expenseDate(),
+                    item.category(), item.amount(), item.remark());
+        }
+    }
+
+    private FinanceDtos.ExpenseView viewExpense(long id) {
+        ExpenseRecord r = requireExpense(id);
+        List<FinanceDtos.ExpenseItemView> items = jdbc.query("""
+                SELECT * FROM fin_expense_item
+                WHERE tenant_id = ? AND expense_id = ? AND deleted_at IS NULL ORDER BY id
+                """, (rs, rowNum) -> new FinanceDtos.ExpenseItemView(
+                String.valueOf(rs.getLong("id")),
+                rs.getObject("expense_date", LocalDate.class), rs.getString("category"),
+                rs.getBigDecimal("amount"), rs.getString("remark")),
+                TenantContext.tenantId(), id);
+        return new FinanceDtos.ExpenseView(String.valueOf(id), r.code(),
+                String.valueOf(r.applicantId()), r.title(), r.expenseDate(), r.totalAmount(),
+                r.status(), r.payee(), r.remark(), r.submittedAt(), r.approvedAt(), r.paidAt(),
+                items);
+    }
+
+    private ExpenseRecord requireExpense(long id) {
+        List<ExpenseRecord> rows = jdbc.query("""
+                SELECT * FROM fin_expense
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new ExpenseRecord(rs.getLong("id"), rs.getString("code"),
+                rs.getLong("applicant_id"), rs.getString("title"),
+                rs.getObject("expense_date", LocalDate.class),
+                rs.getBigDecimal("total_amount"), rs.getString("status"),
+                rs.getString("payee"), rs.getString("remark"),
+                rs.getObject("submitted_at", LocalDateTime.class),
+                rs.getObject("approved_at", LocalDateTime.class),
+                rs.getObject("paid_at", LocalDateTime.class)),
+                id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("报销单不存在");
+        }
+        return rows.get(0);
+    }
+
+    // ---------------------------------------------------------------- vouchers
+
+    public PageResult<FinanceDtos.VoucherView> vouchers(FinanceQuery query) {
+        MapSqlParameterSource params = params(query);
+        StringBuilder where = new StringBuilder(" WHERE tenant_id = :tenantId"
+                + " AND deleted_at IS NULL");
+        if (StringUtils.hasText(query.getKeyword())) {
+            where.append(" AND code LIKE :keyword");
+            params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            where.append(" AND status = :status");
+            params.addValue("status", query.getStatus());
+        }
+        if (StringUtils.hasText(query.getPeriod())) {
+            where.append(" AND period = :period");
+            params.addValue("period", query.getPeriod());
+        }
+        Long total = named.queryForObject("SELECT COUNT(*) FROM fin_voucher" + where,
+                params, Long.class);
+        List<FinanceDtos.VoucherView> records = named.query("SELECT id FROM fin_voucher" + where
+                        + " ORDER BY voucher_date DESC, id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> viewVoucher(rs.getLong("id")));
+        return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
+    }
+
+    public FinanceDtos.VoucherView voucher(long id) {
+        return viewVoucher(id);
+    }
+
+    @Transactional
+    public long createVoucher(FinanceDtos.VoucherRequest request) {
+        ensureDefaultAccounts();
+        String period = YearMonth.from(request.voucherDate()).toString();
+        assertPeriodOpen(period);
+        EntryTotals totals = entryTotals(request.entries());
+        long id = ids.next();
+        jdbc.update("""
+                INSERT INTO fin_voucher
+                    (id, tenant_id, code, voucher_date, period, status, source_type, source_id,
+                     source_no, total_debit, total_credit, remark)
+                VALUES (?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?)
+                """, id, TenantContext.tenantId(), "PZ" + id, request.voucherDate(), period,
+                request.sourceType(), request.sourceId(), request.sourceNo(),
+                totals.debit(), totals.credit(), request.remark());
+        writeEntries(id, request.entries());
+        event("VOUCHER", id, "voucher.created", Map.of(
+                "id", String.valueOf(id), "code", "PZ" + id, "period", period));
+        return id;
+    }
+
+    @Transactional
+    public void updateVoucher(long id, FinanceDtos.VoucherRequest request) {
+        VoucherRecord r = requireVoucher(id);
+        if (!"DRAFT".equals(r.status())) {
+            throw BizException.conflict("只有草稿凭证可以修改");
+        }
+        String period = YearMonth.from(request.voucherDate()).toString();
+        assertPeriodOpen(period);
+        EntryTotals totals = entryTotals(request.entries());
+        jdbc.update("""
+                UPDATE fin_voucher SET voucher_date = ?, period = ?, source_type = ?,
+                    source_id = ?, source_no = ?, total_debit = ?, total_credit = ?, remark = ?,
+                    updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, request.voucherDate(), period, request.sourceType(), request.sourceId(),
+                request.sourceNo(), totals.debit(), totals.credit(), request.remark(), id,
+                TenantContext.tenantId());
+        jdbc.update("DELETE FROM fin_voucher_entry WHERE tenant_id = ? AND voucher_id = ?",
+                TenantContext.tenantId(), id);
+        writeEntries(id, request.entries());
+    }
+
+    @Transactional
+    public void deleteVoucher(long id) {
+        if (!"DRAFT".equals(requireVoucher(id).status())) {
+            throw BizException.conflict("只有草稿凭证可以删除");
+        }
+        jdbc.update("""
+                UPDATE fin_voucher SET deleted_at = NOW(3), updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ?
+                """, id, TenantContext.tenantId());
+        jdbc.update("DELETE FROM fin_voucher_entry WHERE tenant_id = ? AND voucher_id = ?",
+                TenantContext.tenantId(), id);
+    }
+
+    @Transactional
+    public void postVoucher(long id) {
+        VoucherRecord r = requireVoucher(id);
+        if (!"DRAFT".equals(r.status())) {
+            throw BizException.conflict("只有草稿凭证可以过账");
+        }
+        assertPeriodOpen(r.period());
+        int updated = jdbc.update("""
+                UPDATE fin_voucher SET status = 'POSTED', posted_at = NOW(3), updated_at = NOW(3)
+                WHERE id = ? AND tenant_id = ? AND status = 'DRAFT' AND deleted_at IS NULL
+                """, id, TenantContext.tenantId());
+        if (updated == 0) {
+            throw BizException.conflict("凭证状态已变化，请刷新");
+        }
+        event("VOUCHER", id, "voucher.posted", Map.of(
+                "id", String.valueOf(id), "period", r.period()));
+    }
+
+    private EntryTotals entryTotals(List<FinanceDtos.VoucherEntryRequest> entries) {
+        BigDecimal debit = BigDecimal.ZERO;
+        BigDecimal credit = BigDecimal.ZERO;
+        for (var entry : entries) {
+            debit = debit.add(nz(entry.debit()));
+            credit = credit.add(nz(entry.credit()));
+        }
+        if (debit.signum() == 0 && credit.signum() == 0) {
+            throw BizException.badRequest("凭证金额不能为 0");
+        }
+        if (debit.compareTo(credit) != 0) {
+            throw BizException.badRequest("借贷不平衡");
+        }
+        return new EntryTotals(debit, credit);
+    }
+
+    private void writeEntries(long voucherId, List<FinanceDtos.VoucherEntryRequest> entries) {
+        int lineNo = 1;
+        for (var entry : entries) {
+            AccountRecord account = requireAccount(entry.accountId());
+            jdbc.update("""
+                    INSERT INTO fin_voucher_entry
+                        (id, tenant_id, voucher_id, line_no, account_id, account_code,
+                         account_name, summary, debit, credit)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, ids.next(), TenantContext.tenantId(), voucherId, lineNo++,
+                    account.id(), account.code(), account.name(), entry.summary(),
+                    nz(entry.debit()), nz(entry.credit()));
+        }
+    }
+
+    private AccountRecord requireAccount(long id) {
+        List<AccountRecord> rows = jdbc.query("""
+                SELECT id, code, name FROM fin_account
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new AccountRecord(rs.getLong("id"), rs.getString("code"),
+                rs.getString("name")), id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("会计科目不存在");
+        }
+        return rows.get(0);
+    }
+
+    private FinanceDtos.VoucherView viewVoucher(long id) {
+        VoucherRecord r = requireVoucher(id);
+        List<FinanceDtos.VoucherEntryView> entries = jdbc.query("""
+                SELECT * FROM fin_voucher_entry
+                WHERE tenant_id = ? AND voucher_id = ? AND deleted_at IS NULL ORDER BY line_no
+                """, (rs, rowNum) -> new FinanceDtos.VoucherEntryView(
+                String.valueOf(rs.getLong("id")), rs.getInt("line_no"),
+                String.valueOf(rs.getLong("account_id")), rs.getString("account_code"),
+                rs.getString("account_name"), rs.getString("summary"),
+                rs.getBigDecimal("debit"), rs.getBigDecimal("credit")),
+                TenantContext.tenantId(), id);
+        return new FinanceDtos.VoucherView(String.valueOf(id), r.code(), r.voucherDate(),
+                r.period(), r.status(), r.sourceType(),
+                r.sourceId() == null ? null : String.valueOf(r.sourceId()),
+                r.sourceNo(), r.totalDebit(), r.totalCredit(), r.remark(), r.postedAt(),
+                r.createdAt(), entries);
+    }
+
+    private VoucherRecord requireVoucher(long id) {
+        List<VoucherRecord> rows = jdbc.query("""
+                SELECT * FROM fin_voucher
+                WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new VoucherRecord(rs.getLong("id"), rs.getString("code"),
+                rs.getObject("voucher_date", LocalDate.class), rs.getString("period"),
+                rs.getString("status"), rs.getString("source_type"),
+                rs.getObject("source_id", Long.class), rs.getString("source_no"),
+                rs.getBigDecimal("total_debit"), rs.getBigDecimal("total_credit"),
+                rs.getString("remark"), rs.getObject("posted_at", LocalDateTime.class),
+                rs.getObject("created_at", LocalDateTime.class)),
+                id, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            throw BizException.notFound("凭证不存在");
+        }
+        return rows.get(0);
+    }
+
+    // --------------------------------------------------------------- reporting
+
+    public List<FinanceDtos.TrialBalanceRow> trialBalance(String period) {
+        Object[] args = StringUtils.hasText(period)
+                ? new Object[]{TenantContext.tenantId(), period}
+                : new Object[]{TenantContext.tenantId()};
+        return jdbc.query("""
+                SELECT a.id, a.code, a.name, a.category, a.direction,
+                       COALESCE(SUM(e.debit), 0) AS debit,
+                       COALESCE(SUM(e.credit), 0) AS credit
+                FROM fin_account a
+                LEFT JOIN fin_voucher_entry e
+                       ON e.account_id = a.id AND e.tenant_id = a.tenant_id
+                       AND e.deleted_at IS NULL
+                LEFT JOIN fin_voucher v
+                       ON v.id = e.voucher_id AND v.tenant_id = e.tenant_id
+                       AND v.status = 'POSTED' AND v.deleted_at IS NULL
+                WHERE a.tenant_id = ? AND a.deleted_at IS NULL
+                """ + (StringUtils.hasText(period) ? " AND v.period = ?" : "")
+                        + " GROUP BY a.id, a.code, a.name, a.category, a.direction"
+                        + " ORDER BY a.code", (rs, rowNum) -> {
+            BigDecimal debit = rs.getBigDecimal("debit");
+            BigDecimal credit = rs.getBigDecimal("credit");
+            return new FinanceDtos.TrialBalanceRow(
+                    String.valueOf(rs.getLong("id")), rs.getString("code"),
+                    rs.getString("name"), rs.getString("category"), rs.getString("direction"),
+                    debit, credit, debit.subtract(credit));
+        }, args);
+    }
+
+    // ----------------------------------------------------------------- periods
+
+    public List<FinanceDtos.PeriodView> periods() {
+        return jdbc.query("""
+                SELECT * FROM fin_period WHERE tenant_id = ? AND deleted_at IS NULL
+                ORDER BY period DESC
+                """, (rs, rowNum) -> new FinanceDtos.PeriodView(
+                String.valueOf(rs.getLong("id")), rs.getString("period"),
+                rs.getString("status"), rs.getObject("closed_at", LocalDateTime.class)),
+                TenantContext.tenantId());
+    }
+
+    @Transactional
+    public void closePeriod(String period) {
+        Integer drafts = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fin_voucher
+                WHERE tenant_id = ? AND period = ? AND status = 'DRAFT' AND deleted_at IS NULL
+                """, Integer.class, TenantContext.tenantId(), period);
+        if (drafts != null && drafts > 0) {
+            throw BizException.conflict("该期间仍有草稿凭证，不能月结");
+        }
+        upsertPeriod(period, "CLOSED");
+        event("PERIOD", Math.abs(period.hashCode()), "period.closed",
+                Map.of("period", period));
+    }
+
+    @Transactional
+    public void reopenPeriod(String period) {
+        upsertPeriod(period, "OPEN");
+        event("PERIOD", Math.abs(period.hashCode()), "period.reopened",
+                Map.of("period", period));
+    }
+
+    private void upsertPeriod(String period, String status) {
+        List<Long> ids = jdbc.queryForList("""
+                SELECT id FROM fin_period WHERE tenant_id = ? AND period = ?
+                """, Long.class, TenantContext.tenantId(), period);
+        if (ids.isEmpty()) {
+            jdbc.update("""
+                    INSERT INTO fin_period
+                        (id, tenant_id, period, status, closed_at, closed_by)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, this.ids.next(),
+                    TenantContext.tenantId(), period, status,
+                    "CLOSED".equals(status) ? LocalDateTime.now() : null,
+                    "CLOSED".equals(status) ? TenantContext.userId() : null);
+        } else {
+            jdbc.update("""
+                    UPDATE fin_period SET status = ?, closed_at = ?, closed_by = ?,
+                        updated_at = NOW(3)
+                    WHERE id = ? AND tenant_id = ?
+                    """, status, "CLOSED".equals(status) ? LocalDateTime.now() : null,
+                    "CLOSED".equals(status) ? TenantContext.userId() : null,
+                    ids.get(0), TenantContext.tenantId());
+        }
+    }
+
+    private void assertPeriodOpen(String period) {
+        List<String> statuses = jdbc.queryForList("""
+                SELECT status FROM fin_period WHERE tenant_id = ? AND period = ?
+                """, String.class, TenantContext.tenantId(), period);
+        if (!statuses.isEmpty() && "CLOSED".equals(statuses.get(0))) {
+            throw BizException.conflict("期间已月结: " + period);
+        }
+    }
+
+    // ----------------------------------------------------------------- helpers
+
+    private MapSqlParameterSource params(FinanceQuery query) {
+        return new MapSqlParameterSource()
+                .addValue("tenantId", TenantContext.tenantId())
+                .addValue("limit", query.getSize())
+                .addValue("offset", query.offset());
+    }
+
+    private void event(String aggregateType, long id, String eventType, Map<?, ?> payload) {
+        outbox.append(aggregateType, String.valueOf(id), eventType,
+                json.writeValueAsString(payload));
+    }
+
+    private static BigDecimal nz(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private record ReceivableRecord(long id, long customerId, BigDecimal totalAmount,
+                                    BigDecimal receivedAmount, String status) {
+    }
+
+    private record PayableRecord(long id, long supplierId, BigDecimal totalAmount,
+                                 BigDecimal paidAmount, String status) {
+    }
+
+    private record AccountRecord(long id, String code, String name) {
+    }
+
+    private record EntryTotals(BigDecimal debit, BigDecimal credit) {
+    }
+
+    private record ExpenseRecord(long id, String code, long applicantId, String title,
+                                 LocalDate expenseDate, BigDecimal totalAmount, String status,
+                                 String payee, String remark, LocalDateTime submittedAt,
+                                 LocalDateTime approvedAt, LocalDateTime paidAt) {
+    }
+
+    private record VoucherRecord(long id, String code, LocalDate voucherDate, String period,
+                                 String status, String sourceType, Long sourceId,
+                                 String sourceNo, BigDecimal totalDebit, BigDecimal totalCredit,
+                                 String remark, LocalDateTime postedAt,
+                                 LocalDateTime createdAt) {
+    }
+}

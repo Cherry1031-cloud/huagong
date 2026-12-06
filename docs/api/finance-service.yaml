@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: huagong Finance service
+  version: 0.1.0
+  description: |
+    Phase 8 finance core: chart of accounts, receivables/receipts,
+    payables/payments, invoices, expenses, vouchers and periods.
+    Gateway-authenticated; responses use {code,msg,data}.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/finance/accounts:
+    get: { summary: List accounts (seeds the standard chart when empty), responses: { '200': { description: Accounts } } }
+    post:
+      summary: Create an account
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AccountRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/accounts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update an account, responses: { '200': { description: OK } } }
+    delete: { summary: Delete an account, responses: { '200': { description: OK } } }
+  /api/v1/finance/receivables:
+    get: { summary: Page receivables, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a receivable
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReceivableRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/receivables/{id}/receipts:
+    post:
+      summary: Register a receipt (cannot exceed the outstanding amount)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/finance/payables:
+    get: { summary: Page payables, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a payable from a purchase order
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/payables/{id}/payments:
+    post:
+      summary: Register a payment (cannot exceed the outstanding amount)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PaymentRequest' } } }
+      responses: { '200': { description: OK } }
+  /api/v1/finance/invoices:
+    get: { summary: Page invoices, responses: { '200': { description: Page } } }
+    post:
+      summary: Create an invoice
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/InvoiceRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/invoices/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update an invoice, responses: { '200': { description: OK } } }
+    delete: { summary: Delete an invoice, responses: { '200': { description: OK } } }
+  /api/v1/finance/expenses:
+    get: { summary: Page expenses, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft expense
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ExpenseRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/expenses/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Expense detail, responses: { '200': { description: Expense } } }
+    put: { summary: Update a draft expense, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft expense, responses: { '200': { description: OK } } }
+  /api/v1/finance/expenses/{id}/{action}:
+    post:
+      summary: submit | approve | pay state transition
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [submit, approve, pay] }
+      responses: { '200': { description: OK } }
+  /api/v1/finance/vouchers:
+    get: { summary: Page vouchers, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a draft voucher (debit must equal credit)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/VoucherRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/finance/vouchers/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Voucher detail, responses: { '200': { description: Voucher } } }
+    put: { summary: Update a draft voucher, responses: { '200': { description: OK } } }
+    delete: { summary: Delete a draft voucher, responses: { '200': { description: OK } } }
+  /api/v1/finance/vouchers/{id}/post:
+    post:
+      summary: Post a voucher (rejected in a closed period)
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/finance/trial-balance:
+    get:
+      summary: Account trial balance for a period
+      parameters:
+        - { in: query, name: period, schema: { type: string, example: '2026-12' } }
+      responses: { '200': { description: Trial balance rows } }
+  /api/v1/finance/periods:
+    get: { summary: List closed/open periods, responses: { '200': { description: Periods } } }
+  /api/v1/finance/periods/{period}/{action}:
+    post:
+      summary: close | reopen a period
+      parameters:
+        - { in: path, name: period, required: true, schema: { type: string, example: '2026-12' } }
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [close, reopen] }
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    AccountRequest:
+      type: object
+      required: [code, name, category, direction]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        category: { type: string, enum: [ASSET, LIABILITY, EQUITY, INCOME, EXPENSE] }
+        direction: { type: string, enum: [DEBIT, CREDIT] }
+        parentId: { type: integer, format: int64 }
+        level: { type: integer }
+        status: { type: integer }
+        remark: { type: string }
+    ReceivableRequest:
+      type: object
+      required: [customerId, totalAmount]
+      properties:
+        customerId: { type: integer, format: int64 }
+        totalAmount: { type: number }
+        dueDate: { type: string, format: date }
+        sourceType: { type: string }
+        sourceId: { type: integer, format: int64 }
+        sourceNo: { type: string }
+        remark: { type: string }
+    ReceiptRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: number }
+        receiptDate: { type: string, format: date }
+        method: { type: string }
+        remark: { type: string }
+    PayableRequest:
+      type: object
+      required: [purchaseOrderId, orderCode, supplierId, totalAmount]
+      properties:
+        purchaseOrderId: { type: integer, format: int64 }
+        orderCode: { type: string }
+        supplierId: { type: integer, format: int64 }
+        totalAmount: { type: number }
+        dueDate: { type: string, format: date }
+        remark: { type: string }
+    PaymentRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: number }
+        payDate: { type: string, format: date }
+        method: { type: string }
+        remark: { type: string }
+    InvoiceRequest:
+      type: object
+      required: [direction, invoiceNo, partnerId, partnerName]
+      properties:
+        direction: { type: string, enum: [IN, OUT] }
+        invoiceType: { type: string }
+        invoiceCode: { type: string }
+        invoiceNo: { type: string }
+        partnerId: { type: integer, format: int64 }
+        partnerName: { type: string }
+        invoiceDate: { type: string, format: date }
+        amountExclTax: { type: number }
+        taxRate: { type: number }
+        taxAmount: { type: number }
+        totalAmount: { type: number }
+        contractId: { type: integer, format: int64 }
+        purchaseOrderId: { type: integer, format: int64 }
+        status: { type: string }
+        remark: { type: string }
+    ExpenseItem:
+      type: object
+      required: [amount]
+      properties:
+        expenseDate: { type: string, format: date }
+        category: { type: string }
+        amount: { type: number }
+        remark: { type: string }
+    ExpenseRequest:
+      type: object
+      required: [title, items]
+      properties:
+        title: { type: string }
+        expenseDate: { type: string, format: date }
+        payee: { type: string }
+        remark: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ExpenseItem' }
+    VoucherEntry:
+      type: object
+      required: [accountId]
+      properties:
+        accountId: { type: integer, format: int64 }
+        summary: { type: string }
+        debit: { type: number }
+        credit: { type: number }
+    VoucherRequest:
+      type: object
+      required: [voucherDate, entries]
+      properties:
+        voucherDate: { type: string, format: date }
+        sourceType: { type: string }
+        sourceId: { type: integer, format: int64 }
+        sourceNo: { type: string }
+        remark: { type: string }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/VoucherEntry' }

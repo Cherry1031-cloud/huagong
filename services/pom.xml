@@ -16,5 +16,6 @@
         <module>sales</module>
         <module>inventory</module>
         <module>purchase</module>
+        <module>finance</module>
     </modules>
 </project>

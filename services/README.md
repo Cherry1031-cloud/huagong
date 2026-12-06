@@ -13,7 +13,8 @@
 | sales | 报价、合同、收款计划、发货、退货、售后、价格策略 + Outbox |
 | inventory | 产品、仓库、库位、出入库、调拨、盘点、批次、序列号档案 + Outbox |
 | purchase | 供应商、采购订单、部分到货、采购退货 + Outbox |
-| finance / hr | 待拆 |
+| finance | 科目、应收/收款、应付/付款、发票、费用、凭证、月结 + Outbox |
+| hr | 待拆 |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -239,6 +240,37 @@ PURCHASE_SERVICE_URI=http://purchase:8080
 
 未完成：到货与库存入库单的双向关联（`stock_in_id` 尚未回写）、采购预付款/
 退款、发票匹配（Phase 10）、供应商评级、审批流。
+
+## Finance 服务（Phase 8）
+
+`services/finance` 实现财务核心：
+
+```text
+/api/v1/finance/accounts[...]          会计科目（首次访问自动建标准科目表）
+/api/v1/finance/receivables[...]       应收单 + /receipts 收款登记
+/api/v1/finance/payables[...]          应付单 + /payments 付款登记
+/api/v1/finance/invoices[...]          销项/进项发票
+/api/v1/finance/expenses[...]          费用报销（DRAFT→SUBMITTED→APPROVED→PAID）
+/api/v1/finance/vouchers[...]          记账凭证（借贷平衡校验、过账）
+/api/v1/finance/trial-balance          科目余额表
+/api/v1/finance/periods[...]           月结/反月结
+```
+
+- 凭证创建/过账校验借贷平衡、科目存在、期间未月结；过账后进入余额表
+- 已月结期间禁止新增/过账凭证；有草稿凭证时禁止月结
+- 应收/应付收付款校验不得超过未收/未付金额
+- 所有写操作记录 finance_outbox；应收/应付/凭证事件可被报表/通知消费
+- 网关开关：
+
+```text
+GATEWAY_FINANCE_ENABLED=false
+FINANCE_SERVICE_URI=http://finance:8080
+```
+
+**未完成（诚实记录）**：销售/采购合同事件到应收/应付的自动创建（当前需要手工/内部
+创建，MQ 消费端未接）、银行账户/流水/对账、期初余额、多币种换算、电子发票查验、
+发票-收付款匹配、提成、财务报表（资产负债表/利润表/现金流量表）、固定资产、
+税务申报。这些是 Phase 10/后续工作，不宣称已完成。
 
 ## 租户升级与存量迁移（Phase 3a）
 

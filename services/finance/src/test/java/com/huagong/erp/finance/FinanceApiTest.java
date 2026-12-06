@@ -1,0 +1,273 @@
+package com.huagong.erp.finance;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@AutoConfigureMockMvc
+class FinanceApiTest {
+
+    private static final String TOKEN = "test-internal-token";
+    private static final long TENANT = 7701L;
+    private static final long OTHER_TENANT = 7702L;
+    private static final long SCHEMA_TENANT = 7711L;
+    private static final long USER = 9701L;
+
+    @Container
+    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0")
+            .withDatabaseName("control")
+            .withUsername("tenant_test")
+            .withPassword("tenant_test")
+            .withCommand("--character-set-server=utf8mb4",
+                    "--collation-server=utf8mb4_0900_ai_ci");
+
+    static String jdbcUrl(String database) {
+        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306)
+                + "/" + database
+                + "?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+                + "&allowPublicKeyRetrieval=true&useSSL=false";
+    }
+
+    @BeforeAll
+    static void prepare() throws Exception {
+        String sql = "GRANT ALL PRIVILEGES ON *.* TO 'tenant_test'@'%' "
+                + "WITH GRANT OPTION; FLUSH PRIVILEGES;";
+        var result = MYSQL.execInContainer(
+                "mysql", "-uroot", "-p" + MYSQL.getPassword(), "-e", sql);
+        if (result.getExitCode() != 0) {
+            result = MYSQL.execInContainer("mysql", "-uroot", "-e", sql);
+        }
+        if (result.getExitCode() != 0) {
+            throw new IllegalStateException("cannot grant: " + result.getStderr());
+        }
+        Flyway.configure()
+                .dataSource(jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword())
+                .locations("classpath:db/migration")
+                .load()
+                .migrate();
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("service.tenant.service-name", () -> "finance");
+        registry.add("service.tenant.shared-url", () -> jdbcUrl("control"));
+        registry.add("service.tenant.shared-username", MYSQL::getUsername);
+        registry.add("service.tenant.shared-password", MYSQL::getPassword);
+        registry.add("service.tenant.url-template", () -> jdbcUrl("%s"));
+        registry.add("service.tenant.username", MYSQL::getUsername);
+        registry.add("service.tenant.password", MYSQL::getPassword);
+        registry.add("service.migration.enabled", () -> "true");
+        registry.add("service.migration.apply-enabled", () -> "true");
+        registry.add("service.outbox.relay-delay-ms", () -> "3600000");
+        registry.add("service.internal-token", () -> TOKEN);
+        registry.add("SERVICE_NODE_ID", () -> "1");
+        registry.add("spring.flyway.enabled", () -> "false");
+        registry.add("spring.sql.init.mode", () -> "never");
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Test
+    void ledgerReceivablePayableInvoiceAndExpense() throws Exception {
+        JsonNode accounts = data(auth(get("/api/v1/finance/accounts")));
+        assertThat(accounts.size()).isEqualTo(13);
+        String cashId = accountId(accounts, "1001");
+        String revenueId = accountId(accounts, "6001");
+
+        String voucherId = data(auth(post("/api/v1/finance/vouchers"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "voucherDate", "2026-12-06",
+                        "remark", "测试凭证",
+                        "entries", List.of(
+                                Map.of("accountId", cashId, "debit", 100),
+                                Map.of("accountId", revenueId, "credit", 100)))))).asText();
+        data(auth(post("/api/v1/finance/vouchers/" + voucherId + "/post")));
+        JsonNode trial = data(auth(get("/api/v1/finance/trial-balance")
+                .param("period", "2026-12")));
+        JsonNode cashLine = findRow(trial, "1001");
+        assertDecimal(cashLine.path("debit"), "100");
+        assertDecimal(cashLine.path("balance"), "100");
+
+        JsonNode unbalanced = raw(auth(post("/api/v1/finance/vouchers"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "voucherDate", "2026-12-06",
+                        "entries", List.of(
+                                Map.of("accountId", cashId, "debit", 100),
+                                Map.of("accountId", revenueId, "credit", 90))))));
+        assertThat(unbalanced.path("code").asText()).isEqualTo("A0400");
+
+        data(auth(post("/api/v1/finance/periods/2026-12/close")));
+        JsonNode closed = raw(auth(post("/api/v1/finance/vouchers"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "voucherDate", "2026-12-07",
+                        "entries", List.of(
+                                Map.of("accountId", cashId, "debit", 1),
+                                Map.of("accountId", revenueId, "credit", 1))))));
+        assertThat(closed.path("code").asText()).isEqualTo("A0409");
+        data(auth(post("/api/v1/finance/periods/2026-12/reopen")));
+
+        String receivableId = data(auth(post("/api/v1/finance/receivables"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("customerId", 5001, "totalAmount", 1000,
+                        "dueDate", "2026-12-31", "sourceNo", "HT-1")))).asText();
+        data(auth(post("/api/v1/finance/receivables/" + receivableId + "/receipts"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("amount", 400, "method", "BANK"))));
+        JsonNode partial = data(auth(get("/api/v1/finance/receivables"))
+                .param("keyword", "HT-1"));
+        assertThat(partial.path("records").get(0).path("status").asText()).isEqualTo("PARTIAL");
+        data(auth(post("/api/v1/finance/receivables/" + receivableId + "/receipts"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("amount", 600, "method", "BANK"))));
+        JsonNode paid = data(auth(get("/api/v1/finance/receivables"))
+                .param("keyword", "HT-1"));
+        assertThat(paid.path("records").get(0).path("status").asText()).isEqualTo("PAID");
+
+        String payableId = data(auth(post("/api/v1/finance/payables"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("purchaseOrderId", 8001, "orderCode", "CG-1",
+                        "supplierId", 6001, "totalAmount", 500)))).asText();
+        data(auth(post("/api/v1/finance/payables/" + payableId + "/payments"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("amount", 500, "method", "BANK"))));
+        JsonNode payable = data(auth(get("/api/v1/finance/payables"))
+                .param("keyword", "CG-1"));
+        assertThat(payable.path("records").get(0).path("status").asText()).isEqualTo("PAID");
+
+        data(auth(post("/api/v1/finance/invoices"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("direction", "OUT", "invoiceNo", "INV-1",
+                        "partnerId", 5001, "partnerName", "客户A", "totalAmount", 1000))));
+        JsonNode invoices = data(auth(get("/api/v1/finance/invoices")));
+        assertThat(invoices.path("total").asLong()).isEqualTo(1);
+
+        String expenseId = data(auth(post("/api/v1/finance/expenses"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("title", "差旅报销", "expenseDate", "2026-12-06",
+                        "items", List.of(Map.of("amount", 120, "category", "TRAVEL"))))))
+                .asText();
+        data(auth(post("/api/v1/finance/expenses/" + expenseId + "/submit")));
+        data(auth(post("/api/v1/finance/expenses/" + expenseId + "/approve")));
+        data(auth(post("/api/v1/finance/expenses/" + expenseId + "/pay")));
+        JsonNode expense = data(auth(get("/api/v1/finance/expenses/" + expenseId)));
+        assertThat(expense.path("status").asText()).isEqualTo("PAID");
+        assertDecimal(expense.path("totalAmount"), "120");
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        List<String> events = shared.queryForList(
+                "SELECT event_type FROM finance_outbox WHERE tenant_id = ? AND status = 'PENDING'",
+                String.class, TENANT);
+        assertThat(events).contains("voucher.posted", "period.closed",
+                "receivable.receipted", "payable.paid", "expense.paid");
+
+        JsonNode other = data(auth(get("/api/v1/finance/vouchers"),
+                OTHER_TENANT, "SHARED", 9702L));
+        assertThat(other.path("total").asLong()).isZero();
+    }
+
+    @Test
+    void schemaTenantMigrationAndDefaultChart() throws Exception {
+        JsonNode applied = data(post("/internal/service-migration/upgrade")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", SCHEMA_TENANT)
+                .header("X-Tenant-Isolation", "SCHEMA")
+                .param("apply", "true"));
+        assertThat(applied.path("success").asBoolean()).isTrue();
+        assertThat(applied.path("schema").asText())
+                .isEqualTo("tenant_" + SCHEMA_TENANT + "_finance");
+
+        JsonNode accounts = data(auth(get("/api/v1/finance/accounts"),
+                SCHEMA_TENANT, "SCHEMA", USER));
+        assertThat(accounts.size()).isEqualTo(13);
+    }
+
+    @Test
+    void missingTenantHeaderIsRejected() throws Exception {
+        mvc.perform(get("/api/v1/finance/accounts")).andExpect(status().isUnauthorized());
+    }
+
+    private String accountId(JsonNode accounts, String code) {
+        for (JsonNode account : accounts) {
+            if (code.equals(account.path("code").asText())) {
+                return account.path("id").asText();
+            }
+        }
+        throw new AssertionError("account not found: " + code);
+    }
+
+    private JsonNode findRow(JsonNode rows, String code) {
+        for (JsonNode row : rows) {
+            if (code.equals(row.path("code").asText())) {
+                return row;
+            }
+        }
+        throw new AssertionError("row not found: " + code);
+    }
+
+    private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder builder) {
+        return auth(builder, TENANT, "SHARED", USER);
+    }
+
+    private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder builder,
+                                               long tenantId, String isolation, long userId) {
+        return builder.header("X-Tenant-Id", tenantId)
+                .header("X-Tenant-Isolation", isolation)
+                .header("X-User-Id", userId)
+                .header("X-User-Roles", "R_SUPER");
+    }
+
+    private JsonNode data(MockHttpServletRequestBuilder builder) throws Exception {
+        JsonNode node = raw(builder);
+        assertThat(node.path("code").asText()).isEqualTo("0000");
+        return node.path("data");
+    }
+
+    private JsonNode raw(MockHttpServletRequestBuilder builder) throws Exception {
+        String response = mvc.perform(builder)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(response);
+    }
+
+    private String body(Map<String, ?> body) {
+        return json.writeValueAsString(body);
+    }
+
+    private static void assertDecimal(JsonNode node, String expected) {
+        assertThat(new BigDecimal(node.asText())).isEqualByComparingTo(expected);
+    }
+}
