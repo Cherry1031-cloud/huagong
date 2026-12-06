@@ -26,6 +26,7 @@
 | Phase 10j | 库存事件联动：采购到货/销售发货/退货/采购退货自动出入库 | `aa3371d` |
 | Phase 10k | 采购到货→暂估应付、采购发票入账与自动冲暂估 | `ae4db0c` |
 | Phase 10l | 销售发货→收入/成本凭证（发货确认收入） | `abd2311` |
+| Phase 10m | 消费失败补偿队列：失败记录、重放后自动解决、人工 resolve | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -40,12 +41,12 @@ gateway:         12 tests, 0 failures
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
-inventory:       4 个 Testcontainers 集成测试（含事件自动出入库）
+inventory:       5 个 Testcontainers 集成测试（含自动出入库、失败补偿与重放）
 finance:         8 个 Testcontainers 集成测试（含事件消费、暂估/发票冲回、发货收入/成本、退款凭证）
 approval:        3 个 Testcontainers 集成测试
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
-                 合计 36 tests，0 failures
+                 合计 37 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 ```
 
@@ -56,8 +57,8 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 
 1. **消息队列未接入**：当前使用 Outbox → 内部 HTTP 投递 + 消费方 inbox 幂等，
    已接通合同→应收、到货→入库+暂估应付、发货→出库+收入/成本凭证、退货→
-   出入库、采购发票→入账/冲暂估；仍无 Broker 的分区/顺序/消费位点，库存不足
-   补偿、税额拆分与应收对账未实现。
+   出入库、采购发票→入账/冲暂估；消费失败进入补偿队列。仍无 Broker 的分区/
+   顺序/消费位点，红字/差异补偿单、税额拆分与应收对账未实现。
 2. **权限与数据权限未迁移**：服务只校验网关认证与租户头；按钮级权限、部门/
    本人数据范围、公司权限过滤仍在旧单体。
 3. **跨服务读模型缺失**：CRM 客户信用已用/逾期为 0；Sales/Purchase 保存 ID 与
@@ -94,10 +95,12 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
   暂估核销凭证为借 2203 / 贷 1405
 - 10l 销售发货确认收入与成本：借 1122 / 贷 6001、借 6401 / 贷 1405；收入
   确认点为发货（产品已决策）
+- 10m 消费失败补偿队列：独立事务记录失败事件、支持 outbox 重放、重试成功后
+  自动 RESOLVED，并提供人工 resolve 接口
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 库存不足/消费失败的业务补偿流程与人工处理队列
+- 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账
 - 审批流可视化设计器
 - 回收站保留期/批量操作/审计，除 CRM 客户外的子表级联清理

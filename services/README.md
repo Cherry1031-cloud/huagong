@@ -375,6 +375,9 @@ Outbox 不再只写日志，可通过内部 HTTP 投递到消费方：
   与 inbox 同事务提交；重复事件返回 `data=false`
 - 投递失败由生产方 outbox 重试，达到 `max-attempts` 后 `FAILED`
 - 运维：`GET /internal/outbox/summary`、`POST /internal/outbox/retry?eventId=`
+- 消费失败进入 `<service>_event_compensation` 运维队列（独立事务，不随 inbox
+  回滚）：`GET /internal/compensations`、
+  `POST /internal/compensations/{id}/resolve`；重试成功后自动 RESOLVED
 - 已接通的业务链：
   - `contract.confirmed` → 财务应收
   - `purchase_order.received` → 库存采购入库 + 财务暂估应付

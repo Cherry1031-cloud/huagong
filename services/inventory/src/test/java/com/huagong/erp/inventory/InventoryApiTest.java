@@ -285,13 +285,94 @@ class InventoryApiTest {
 
     private JsonNode sendEvent(long tenant, long userId, Map<String, Object> envelope)
             throws Exception {
-        return data(post("/internal/events")
+        return data(eventRequest(tenant, userId, envelope));
+    }
+
+    private JsonNode sendEventRaw(long tenant, long userId, Map<String, Object> envelope)
+            throws Exception {
+        return raw(eventRequest(tenant, userId, envelope));
+    }
+
+    private MockHttpServletRequestBuilder eventRequest(long tenant, long userId,
+                                                       Map<String, Object> envelope) {
+        return post("/internal/events")
                 .header("X-Internal-Token", TOKEN)
                 .header("X-Tenant-Id", tenant)
                 .header("X-Tenant-Isolation", "SHARED")
                 .header("X-User-Id", userId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body(envelope)));
+                .content(body(envelope));
+    }
+
+    @Test
+    void failedConsumptionCreatesCompensationAndResolvesOnRetry() throws Exception {
+        long tenant = 7531L;
+        long userId = 9531L;
+        String productId = data(auth(post("/api/v1/inventory/products"), tenant,
+                "SHARED", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "补偿产品", "unit", "件")))).asText();
+        String warehouseId = data(auth(post("/api/v1/inventory/warehouses"), tenant,
+                "SHARED", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("name", "补偿仓")))).asText();
+
+        String payload = json.writeValueAsString(Map.of(
+                "id", "9301", "code", "FH-COMP", "contractId", "7102",
+                "warehouseId", warehouseId,
+                "lines", List.of(Map.of("contractItemId", "1",
+                        "productId", productId, "quantity", 5, "costAmount", 50))));
+        Map<String, Object> envelope = Map.of(
+                "sourceService", "sales", "eventId", 610001L,
+                "eventType", "delivery.confirmed", "aggregateType", "DELIVERY",
+                "aggregateId", "9301", "payload", payload);
+
+        JsonNode failed = sendEventRaw(tenant, userId, envelope);
+        assertThat(failed.path("code").asText()).isEqualTo("A0409");
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Map<String, Object> compensation = shared.queryForMap(
+                "SELECT id, status, attempts, last_error FROM inventory_event_compensation"
+                        + " WHERE tenant_id = ? AND source_event_id = ?",
+                tenant, 610001L);
+        assertThat(compensation.get("status")).isEqualTo("OPEN");
+        assertThat(((Number) compensation.get("attempts")).intValue()).isEqualTo(1);
+        assertThat(String.valueOf(compensation.get("last_error"))).contains("库存不足");
+
+        String stockInId = data(auth(post("/api/v1/inventory/stock-ins"), tenant,
+                "SHARED", userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("warehouseId", warehouseId,
+                        "items", List.of(Map.of("productId", productId,
+                                "productName", "补偿产品", "quantity", 5,
+                                "unitPrice", 5)))))).asText();
+        data(auth(post("/api/v1/inventory/stock-ins/" + stockInId + "/confirm"),
+                tenant, "SHARED", userId));
+
+        assertThat(sendEvent(tenant, userId, envelope).asBoolean()).isTrue();
+        String resolved = shared.queryForObject(
+                "SELECT status FROM inventory_event_compensation"
+                        + " WHERE tenant_id = ? AND source_event_id = ?",
+                String.class, tenant, 610001L);
+        assertThat(resolved).isEqualTo("RESOLVED");
+
+        envelope = Map.of("sourceService", "sales", "eventId", 610002L,
+                "eventType", "delivery.confirmed", "aggregateType", "DELIVERY",
+                "aggregateId", "9302", "payload", payload);
+        assertThat(sendEventRaw(tenant, userId, envelope).path("code").asText())
+                .isEqualTo("A0409");
+        JsonNode open = data(get("/internal/compensations")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")
+                .param("status", "OPEN"));
+        assertThat(open.path("total").asLong()).isEqualTo(1);
+        String compensationId = open.path("records").get(0).path("id").asText();
+        assertThat(data(post("/internal/compensations/" + compensationId + "/resolve")
+                .header("X-Internal-Token", TOKEN)
+                .header("X-Tenant-Id", tenant)
+                .header("X-Tenant-Isolation", "SHARED")).asBoolean()).isTrue();
     }
 
     @Test

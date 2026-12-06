@@ -24,20 +24,24 @@ public class EventInboxService {
     private final IdGenerator ids;
     private final ServiceTenantProperties tenantProperties;
     private final EventConsumerRegistry registry;
+    private final EventCompensationService compensation;
     private final Set<String> ensured = ConcurrentHashMap.newKeySet();
 
     public EventInboxService(JdbcTemplate jdbc, IdGenerator ids,
                              ServiceTenantProperties tenantProperties,
-                             EventConsumerRegistry registry) {
+                             EventConsumerRegistry registry,
+                             EventCompensationService compensation) {
         this.jdbc = jdbc;
         this.ids = ids;
         this.tenantProperties = tenantProperties;
         this.registry = registry;
+        this.compensation = compensation;
     }
 
     @Transactional
     public boolean handle(EventEnvelope event) {
         ensureTable();
+        compensation.prepare();
         long id = ids.next();
         int inserted = jdbc.update("INSERT IGNORE INTO `" + table() + "`"
                         + " (id, tenant_id, source_service, source_event_id, event_type,"
@@ -48,7 +52,13 @@ public class EventInboxService {
         if (inserted == 0) {
             return false;
         }
-        registry.consume(event);
+        try {
+            registry.consume(event);
+        } catch (RuntimeException ex) {
+            compensation.recordFailure(event, ex.getMessage());
+            throw ex;
+        }
+        compensation.resolve(event);
         jdbc.update("UPDATE `" + table() + "`"
                         + " SET status = 'PROCESSED', processed_at = NOW(3)"
                         + " WHERE id = ? AND tenant_id = ?",

@@ -53,6 +53,24 @@
   - `POST /internal/outbox/retry?eventId=...`：将当前租户的 FAILED 事件重置为
     `PENDING`（Header：`X-Tenant-Id`、`X-Tenant-Isolation`）
 
+## 业务补偿队列
+
+消费失败（库存不足、商品/仓库不存在等）除了 outbox 重试，还会写一条运维补偿
+记录，便于人工处理：
+
+- 表 `<service>_event_compensation`，唯一键
+  `(tenant_id, source_service, source_event_id)`；失败时 `status=OPEN` 并累加
+  `attempts`、记录 `last_error`
+- 失败记录使用独立事务（`REQUIRES_NEW`）写入，不会随 inbox 回滚消失
+- 同一事件重试成功后自动置 `RESOLVED`
+- 运维接口（需 `X-Internal-Token`）：
+  - `GET /internal/compensations?status=OPEN&page=1&size=20`
+  - `POST /internal/compensations/{id}/resolve`（人工确认已线下处理）
+- 推荐处置：先修复主数据/补足库存，再调用 outbox retry 重放；若已线下处理，
+  直接 resolve 并保留记录
+
+当前补偿是“运维队列 + 重放”，不会自动生成业务补偿单（如红字出库/差异单）。
+
 ## 路由配置
 
 生产方按事件类型配置目标；未配置的事件继续写日志（默认不联动）：
@@ -107,6 +125,7 @@ Finance 内部自动凭证（同步，不经 HTTP）：
   保证或消费位点
 - 处理失败没有消费方侧重试队列，重试由生产方 outbox 驱动；失败重试会阻塞
   同批后续事件之外的顺序（不同事件类型之间无顺序保证）
+- 补偿队列只记录失败事件并支持重放/人工解决，不自动生成红字或差异业务单
 - 采购到货自动生成暂估应付、销售退货自动生成红字应收、库存不足导致出库失败
   后的补偿流程尚未实现
 - 事件路由靠静态配置，没有服务发现/订阅中心
