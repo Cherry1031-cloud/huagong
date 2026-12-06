@@ -21,7 +21,7 @@
 | Phase 10e | 打印模板通用能力（存储 + 转义渲染） | `6600511` |
 | Phase 10f | Quality 服务：质检、COA、MSDS、危化品资质 | `06f4927` |
 | Phase 10g | Manufacturing 服务：BOM、工单、领料、完工 | `5f5d508` |
-| Phase 10h | 通用回收站（CRM 实体注册） | `965f281` |
+| Phase 10h | 通用回收站（所有业务服务实体注册） | `965f281`、`03632a2` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -137,4 +137,5 @@ auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
 9. **回滚**：任一服务异常，关闭对应 `GATEWAY_*_ENABLED` 回到旧单体；SCHEMA
    租户的数据切换需按 `tenant-schema-routing.md` 的备份/恢复流程处理。
 
-Phase 10 功能未实现，部署清单只覆盖已完成的服务拆分与 auth 切换。
+Phase 10 仍有未实现功能，部署清单只覆盖已完成的服务拆分、auth 切换与已交付
+的服务能力。
