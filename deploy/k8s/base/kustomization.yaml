@@ -9,6 +9,7 @@ resources:
   - inventory.yaml
   - purchase.yaml
   - finance.yaml
+  - hr.yaml
   - ingress.yaml
   - hpa.yaml
   - pdb.yaml

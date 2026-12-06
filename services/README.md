@@ -14,7 +14,7 @@
 | inventory | 产品、仓库、库位、出入库、调拨、盘点、批次、序列号档案 + Outbox |
 | purchase | 供应商、采购订单、部分到货、采购退货 + Outbox |
 | finance | 科目、应收/收款、应付/付款、发票、费用、凭证、月结 + Outbox |
-| hr | 待拆 |
+| hr | 员工/合同/异动、考勤、请假、薪资、工资单、提成 + Outbox |
 | approval / notification / report / file | 待拆 |
 
 ## 约定
@@ -271,6 +271,38 @@ FINANCE_SERVICE_URI=http://finance:8080
 创建，MQ 消费端未接）、银行账户/流水/对账、期初余额、多币种换算、电子发票查验、
 发票-收付款匹配、提成、财务报表（资产负债表/利润表/现金流量表）、固定资产、
 税务申报。这些是 Phase 10/后续工作，不宣称已完成。
+
+## HR 服务（Phase 9）
+
+`services/hr` 实现 HR 与绩效核心：
+
+```text
+/api/v1/hr/employees[...]              员工档案
+/api/v1/hr/employees/{id}/contracts    劳动合同
+/api/v1/hr/employees/{id}/changes      调岗/晋升/离职异动
+/api/v1/hr/leave-types[...]            请假类型（首次访问自动建默认类型）
+/api/v1/hr/leave[...]                  请假申请/审批/驳回/撤销
+/api/v1/hr/attendance[...]             月度考勤
+/api/v1/performance/salary-configs     薪资配置
+/api/v1/performance/payrolls           工资单 + /generate、/{id}/pay
+/api/v1/performance/commission-rules   提成规则
+/api/v1/performance/commissions        提成明细 + /{id}/pay
+```
+
+- 工资单按期间从薪资配置、考勤缺勤、提成汇总生成；社保/公积金按配置基数与
+  比例计算；净额 = 基本工资 - 缺勤扣款 + 提成 - 社保 - 公积金
+- 提成按毛利命中规则阶梯计算，同一合同唯一
+- 所有写操作记录 hr_outbox
+- 网关开关：
+
+```text
+GATEWAY_HR_ENABLED=false
+HR_SERVICE_URI=http://hr:8080
+```
+
+**未完成**：WiFi/移动打卡与节假日设置、请假审批流对接 approval-service、个税
+专项扣除与累计预扣、工资发放银行对接、员工附件/组织架构历史版本、App 内
+MFA/改密。这些属于 Phase 10/后续工作。
 
 ## 租户升级与存量迁移（Phase 3a）
 

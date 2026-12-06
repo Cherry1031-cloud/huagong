@@ -58,6 +58,10 @@ spec:
               value: "false"
             - name: FINANCE_SERVICE_URI
               value: "http://finance.huagong.svc.cluster.local"
+            - name: GATEWAY_HR_ENABLED
+              value: "false"
+            - name: HR_SERVICE_URI
+              value: "http://hr.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

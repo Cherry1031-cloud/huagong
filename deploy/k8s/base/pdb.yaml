@@ -123,3 +123,14 @@ spec:
   selector:
     matchLabels:
       app: finance
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hr
+  namespace: huagong
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: hr

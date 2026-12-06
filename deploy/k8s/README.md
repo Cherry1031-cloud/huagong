@@ -122,6 +122,7 @@ sales      deploy/k8s/base/sales.yaml       GATEWAY_SALES_ENABLED=false
 inventory  deploy/k8s/base/inventory.yaml   GATEWAY_INVENTORY_ENABLED=false
 purchase   deploy/k8s/base/purchase.yaml    GATEWAY_PURCHASE_ENABLED=false
 finance    deploy/k8s/base/finance.yaml     GATEWAY_FINANCE_ENABLED=false
+hr         deploy/k8s/base/hr.yaml          GATEWAY_HR_ENABLED=false
 ```
 
 CRM 运行所需 Secret：
@@ -146,6 +147,8 @@ PURCHASE_MIGRATION_ENABLED=false
 PURCHASE_MIGRATION_APPLY_ENABLED=false
 FINANCE_MIGRATION_ENABLED=false
 FINANCE_MIGRATION_APPLY_ENABLED=false
+HR_MIGRATION_ENABLED=false
+HR_MIGRATION_APPLY_ENABLED=false
 ```
 
 ## 待办

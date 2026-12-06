@@ -1,0 +1,231 @@
+-- HR-owned tables for tenant_<id>_hr.
+
+CREATE TABLE `hr_employee` (
+    `id`                BIGINT       NOT NULL,
+    `tenant_id`         BIGINT       NOT NULL,
+    `employee_no`       VARCHAR(50)  NOT NULL,
+    `name`              VARCHAR(100) NOT NULL,
+    `gender`            VARCHAR(10)  NULL,
+    `phone`             VARCHAR(32)  NULL,
+    `email`             VARCHAR(128) NULL,
+    `id_card`           VARCHAR(32)  NULL,
+    `company_id`        BIGINT       NULL,
+    `dept_id`           BIGINT       NULL,
+    `post_id`           BIGINT       NULL,
+    `user_id`           BIGINT       NULL,
+    `hire_date`         DATE         NULL,
+    `status`            VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE',
+    `address`           VARCHAR(255) NULL,
+    `emergency_contact` VARCHAR(100) NULL,
+    `emergency_phone`   VARCHAR(32)  NULL,
+    `remark`            VARCHAR(500) NULL,
+    `created_at`        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`        DATETIME(3)  NULL,
+    `version`           INT          NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_employee_no` (`tenant_id`, `employee_no`),
+    KEY `idx_employee_company` (`tenant_id`, `company_id`),
+    KEY `idx_employee_dept` (`tenant_id`, `dept_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_employee_contract` (
+    `id`            BIGINT       NOT NULL,
+    `tenant_id`     BIGINT       NOT NULL,
+    `employee_id`   BIGINT       NOT NULL,
+    `contract_no`   VARCHAR(50)  NOT NULL,
+    `contract_type` VARCHAR(20)  NOT NULL DEFAULT 'FIXED',
+    `start_date`    DATE         NULL,
+    `end_date`      DATE         NULL,
+    `status`        VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE',
+    `remark`        VARCHAR(500) NULL,
+    `created_at`    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`    DATETIME(3)  NULL,
+    `version`       INT          NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `idx_contract_employee` (`tenant_id`, `employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_employee_change` (
+    `id`             BIGINT       NOT NULL,
+    `tenant_id`      BIGINT       NOT NULL,
+    `employee_id`    BIGINT       NOT NULL,
+    `change_type`    VARCHAR(20)  NOT NULL,
+    `effective_date` DATE         NULL,
+    `from_dept_id`   BIGINT       NULL,
+    `to_dept_id`     BIGINT       NULL,
+    `from_post_id`   BIGINT       NULL,
+    `to_post_id`     BIGINT       NULL,
+    `reason`         VARCHAR(500) NULL,
+    `status`         VARCHAR(20)  NOT NULL DEFAULT 'DONE',
+    `created_at`     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`     DATETIME(3)  NULL,
+    `version`        INT          NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `idx_change_employee` (`tenant_id`, `employee_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_attendance` (
+    `id`              BIGINT        NOT NULL,
+    `tenant_id`       BIGINT        NOT NULL,
+    `period`          VARCHAR(7)    NOT NULL,
+    `user_id`         BIGINT        NOT NULL,
+    `standard_days`   DECIMAL(8,2)  NOT NULL DEFAULT 21.75,
+    `attendance_days` DECIMAL(8,2)  NOT NULL DEFAULT 0,
+    `leave_days`      DECIMAL(8,2)  NOT NULL DEFAULT 0,
+    `absent_days`     DECIMAL(8,2)  NOT NULL DEFAULT 0,
+    `overtime_hours`  DECIMAL(8,2)  NOT NULL DEFAULT 0,
+    `late_count`      INT           NOT NULL DEFAULT 0,
+    `remark`          VARCHAR(500)  NULL,
+    `created_at`      DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`      DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`      DATETIME(3)   NULL,
+    `version`         INT           NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_attendance_period_user` (`tenant_id`, `period`, `user_id`),
+    KEY `idx_attendance_period` (`tenant_id`, `period`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_leave_type` (
+    `id`                BIGINT       NOT NULL,
+    `tenant_id`         BIGINT       NOT NULL,
+    `code`              VARCHAR(30)  NOT NULL,
+    `name`              VARCHAR(50)  NOT NULL,
+    `annual_quota_days` DECIMAL(6,1) NULL,
+    `status`            INT          NOT NULL DEFAULT 1,
+    `sort`              INT          NOT NULL DEFAULT 0,
+    `created_at`        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`        DATETIME(3)  NULL,
+    `version`           INT          NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_leave_type_tenant_code` (`tenant_id`, `code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_leave_request` (
+    `id`                   BIGINT       NOT NULL,
+    `tenant_id`            BIGINT       NOT NULL,
+    `code`                 VARCHAR(40)  NOT NULL,
+    `user_id`              BIGINT       NOT NULL,
+    `type_id`              BIGINT       NOT NULL,
+    `type_name`            VARCHAR(50)  NOT NULL,
+    `start_date`           DATE         NOT NULL,
+    `end_date`             DATE         NOT NULL,
+    `days`                 DECIMAL(6,2) NOT NULL,
+    `half_day`             VARCHAR(2)   NULL,
+    `reason`               VARCHAR(500) NOT NULL,
+    `status`               VARCHAR(20)  NOT NULL,
+    `approval_instance_id` BIGINT       NULL,
+    `created_at`           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`           DATETIME(3)  NULL,
+    `version`              INT          NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_leave_code` (`tenant_id`, `code`),
+    KEY `idx_leave_user_date` (`tenant_id`, `user_id`, `start_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_salary_config` (
+    `id`          BIGINT        NOT NULL,
+    `tenant_id`   BIGINT        NOT NULL,
+    `user_id`     BIGINT        NOT NULL,
+    `base_salary` DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `social_base` DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `social_rate` DECIMAL(8,4)  NOT NULL DEFAULT 0,
+    `fund_base`   DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `fund_rate`   DECIMAL(8,4)  NOT NULL DEFAULT 0,
+    `status`      INT           NOT NULL DEFAULT 1,
+    `remark`      VARCHAR(500)  NULL,
+    `created_at`  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`  DATETIME(3)   NULL,
+    `version`     INT           NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_salary_user` (`tenant_id`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_payroll` (
+    `id`                   BIGINT        NOT NULL,
+    `tenant_id`            BIGINT        NOT NULL,
+    `period`               VARCHAR(7)    NOT NULL,
+    `user_id`              BIGINT        NOT NULL,
+    `base_salary`          DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `standard_days`        DECIMAL(8,2)  NOT NULL DEFAULT 0,
+    `attendance_days`      DECIMAL(8,2)  NOT NULL DEFAULT 0,
+    `attendance_deduction` DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `commission_amount`    DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `social_insurance`     DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `housing_fund`         DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `income_tax`           DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `gross_amount`         DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `bonus_amount`         DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `deduction_amount`     DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `net_amount`           DECIMAL(18,2) NOT NULL DEFAULT 0,
+    `status`               VARCHAR(20)   NOT NULL DEFAULT 'DRAFT',
+    `remark`               VARCHAR(500)  NULL,
+    `created_at`           DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`           DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`           DATETIME(3)   NULL,
+    `version`              INT           NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_payroll_period_user` (`tenant_id`, `period`, `user_id`),
+    KEY `idx_payroll_period` (`tenant_id`, `period`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `fin_commission_rule` (
+    `id`         BIGINT        NOT NULL,
+    `tenant_id`  BIGINT        NOT NULL,
+    `name`       VARCHAR(100)  NOT NULL,
+    `min_profit` DECIMAL(18,4) NOT NULL DEFAULT 0,
+    `max_profit` DECIMAL(18,4) NULL,
+    `rate`       DECIMAL(6,4)  NOT NULL,
+    `status`     INT           NOT NULL DEFAULT 1,
+    `remark`     VARCHAR(500)  NULL,
+    `created_at` DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at` DATETIME(3)   NULL,
+    `version`    INT           NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `idx_commission_rule_profit` (`tenant_id`, `min_profit`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `fin_commission` (
+    `id`             BIGINT        NOT NULL,
+    `tenant_id`      BIGINT        NOT NULL,
+    `contract_id`    BIGINT        NOT NULL,
+    `contract_code`  VARCHAR(50)   NOT NULL,
+    `contract_title` VARCHAR(200)  NULL,
+    `user_id`        BIGINT        NOT NULL,
+    `gross_profit`   DECIMAL(18,4) NOT NULL DEFAULT 0,
+    `rate`           DECIMAL(6,4)  NOT NULL DEFAULT 0,
+    `amount`         DECIMAL(18,4) NOT NULL DEFAULT 0,
+    `period`         VARCHAR(7)    NOT NULL,
+    `status`         VARCHAR(20)   NOT NULL DEFAULT 'PENDING',
+    `remark`         VARCHAR(500)  NULL,
+    `created_at`     DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at`     DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    `deleted_at`     DATETIME(3)   NULL,
+    `version`        INT           NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_commission_contract` (`tenant_id`, `contract_id`),
+    KEY `idx_commission_user_period` (`tenant_id`, `user_id`, `period`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `hr_outbox` (
+    `id`             BIGINT       NOT NULL,
+    `tenant_id`      BIGINT       NOT NULL,
+    `isolation_mode` VARCHAR(20)  NOT NULL,
+    `aggregate_type` VARCHAR(64)  NOT NULL,
+    `aggregate_id`   VARCHAR(64)  NOT NULL,
+    `event_type`     VARCHAR(100) NOT NULL,
+    `payload`        TEXT         NOT NULL,
+    `status`         VARCHAR(20)  NOT NULL,
+    `attempts`       INT          NOT NULL DEFAULT 0,
+    `last_error`     VARCHAR(1000) NULL,
+    `created_at`     TIMESTAMP    NOT NULL,
+    `published_at`   TIMESTAMP    NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_hr_outbox_status` (`status`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

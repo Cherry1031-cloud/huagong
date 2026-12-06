@@ -1,0 +1,235 @@
+openapi: 3.0.3
+info:
+  title: huagong HR service
+  version: 0.1.0
+  description: |
+    Phase 9 HR core: employees, contracts, employee changes, leave,
+    attendance, salary configs, payroll, commission rules and commissions.
+servers:
+  - url: https://erp.example.com
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/hr/employees:
+    get: { summary: Page employees, responses: { '200': { description: Page } } }
+    post:
+      summary: Create an employee
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EmployeeRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/hr/employees/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put: { summary: Update an employee, responses: { '200': { description: OK } } }
+    delete: { summary: Delete an employee, responses: { '200': { description: OK } } }
+  /api/v1/hr/employees/{id}/contracts:
+    get: { summary: List employee contracts, responses: { '200': { description: Contracts } } }
+    post:
+      summary: Add a contract
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContractRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/hr/employees/{id}/changes:
+    get: { summary: List employee changes, responses: { '200': { description: Changes } } }
+    post:
+      summary: Record a transfer/promotion/resignation
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChangeRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/hr/leave-types:
+    get: { summary: List leave types (seeds defaults), responses: { '200': { description: Types } } }
+    post:
+      summary: Create a leave type
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LeaveTypeRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/hr/leave:
+    get: { summary: Page leave requests, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a leave request
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LeaveRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/hr/leave/{id}/{action}:
+    post:
+      summary: approve | reject | cancel
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - in: path
+          name: action
+          required: true
+          schema: { type: string, enum: [approve, reject, cancel] }
+      responses: { '200': { description: OK } }
+  /api/v1/hr/attendance:
+    get: { summary: Page attendance records, responses: { '200': { description: Page } } }
+    post:
+      summary: Create/update a monthly attendance record
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AttendanceRequest' } } }
+      responses: { '200': { description: Id } }
+  /api/v1/performance/salary-configs:
+    get: { summary: List salary configs, responses: { '200': { description: Configs } } }
+    post:
+      summary: Create/update a salary config
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SalaryConfigRequest' } } }
+      responses: { '200': { description: Id } }
+  /api/v1/performance/payrolls:
+    get: { summary: Page payrolls, responses: { '200': { description: Page } } }
+  /api/v1/performance/payrolls/generate:
+    post:
+      summary: Generate DRAFT payrolls for a period
+      parameters:
+        - { in: query, name: period, required: true, schema: { type: string, example: '2026-12' } }
+      responses: { '200': { description: Generated count } }
+  /api/v1/performance/payrolls/{id}/pay:
+    post:
+      summary: Mark payroll as paid
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+  /api/v1/performance/commission-rules:
+    get: { summary: List commission rules, responses: { '200': { description: Rules } } }
+    post:
+      summary: Create a commission rule
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CommissionRuleRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/performance/commissions:
+    get: { summary: Page commissions, responses: { '200': { description: Page } } }
+    post:
+      summary: Create a commission from a contract gross profit
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CommissionRequest' } } }
+      responses: { '200': { description: Created id } }
+  /api/v1/performance/commissions/{id}/pay:
+    post:
+      summary: Mark commission as paid
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    EmployeeRequest:
+      type: object
+      required: [name]
+      properties:
+        employeeNo: { type: string }
+        name: { type: string }
+        gender: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        idCard: { type: string }
+        companyId: { type: integer, format: int64 }
+        deptId: { type: integer, format: int64 }
+        postId: { type: integer, format: int64 }
+        userId: { type: integer, format: int64 }
+        hireDate: { type: string, format: date }
+        status: { type: string }
+        address: { type: string }
+        emergencyContact: { type: string }
+        emergencyPhone: { type: string }
+        remark: { type: string }
+    ContractRequest:
+      type: object
+      required: [contractNo]
+      properties:
+        contractNo: { type: string }
+        contractType: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        status: { type: string }
+        remark: { type: string }
+    ChangeRequest:
+      type: object
+      required: [changeType]
+      properties:
+        changeType: { type: string, enum: [TRANSFER, PROMOTION, RESIGN] }
+        effectiveDate: { type: string, format: date }
+        fromDeptId: { type: integer, format: int64 }
+        toDeptId: { type: integer, format: int64 }
+        fromPostId: { type: integer, format: int64 }
+        toPostId: { type: integer, format: int64 }
+        reason: { type: string }
+    LeaveTypeRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        annualQuotaDays: { type: number }
+        status: { type: integer }
+        sort: { type: integer }
+    LeaveRequest:
+      type: object
+      required: [typeId, startDate, endDate, days, reason]
+      properties:
+        userId: { type: integer, format: int64 }
+        typeId: { type: integer, format: int64 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        days: { type: number }
+        halfDay: { type: string }
+        reason: { type: string }
+    AttendanceRequest:
+      type: object
+      required: [period, userId]
+      properties:
+        period: { type: string }
+        userId: { type: integer, format: int64 }
+        standardDays: { type: number }
+        attendanceDays: { type: number }
+        leaveDays: { type: number }
+        absentDays: { type: number }
+        overtimeHours: { type: number }
+        lateCount: { type: integer }
+        remark: { type: string }
+    SalaryConfigRequest:
+      type: object
+      required: [userId, baseSalary]
+      properties:
+        userId: { type: integer, format: int64 }
+        baseSalary: { type: number }
+        socialBase: { type: number }
+        socialRate: { type: number }
+        fundBase: { type: number }
+        fundRate: { type: number }
+        status: { type: integer }
+        remark: { type: string }
+    CommissionRuleRequest:
+      type: object
+      required: [name, minProfit, rate]
+      properties:
+        name: { type: string }
+        minProfit: { type: number }
+        maxProfit: { type: number }
+        rate: { type: number }
+        status: { type: integer }
+        remark: { type: string }
+    CommissionRequest:
+      type: object
+      required: [contractId, contractCode, userId, grossProfit, period]
+      properties:
+        contractId: { type: integer, format: int64 }
+        contractCode: { type: string }
+        contractTitle: { type: string }
+        userId: { type: integer, format: int64 }
+        grossProfit: { type: number }
+        period: { type: string }
+        remark: { type: string }
