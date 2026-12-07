@@ -31,6 +31,7 @@ public class JwtGatewayFilter implements WebFilter {
     private static final String SESSION_PREFIX = "huagong:session:";
 
     private static final List<String> PUBLIC_PATHS = List.of(
+            "/api/v1/route/getConstantRoutes",
             "/api/v1/auth/login",
             "/api/v1/auth/mfa/verify",
             "/api/v1/auth/refreshToken",

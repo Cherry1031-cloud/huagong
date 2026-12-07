@@ -34,7 +34,7 @@
 | Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `92ebea2` |
 | Phase 10n-2e | 前端在线用户页面 + 菜单 + sessions 网关开关 | `76bd497` |
 | Phase 10n-2f | 会话全量审计 + 保留期清理 | `83f9163` |
-| Phase 10n-2e2 | 在线用户 E2E 用例 + 测试编排/种子（未执行：Docker 不可用） | `ddafa7c` |
+| Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -44,9 +44,10 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-identity:        51 tests, 0 failures（最终一次 Docker 不可用，15 个容器测试跳过；
-                 同一代码在 Docker 可用时已通过 MySQL/Redis 容器测试）
-gateway:         25 tests, 0 failures（含网关键权、内部路径拦截、sessions 路由）
+identity:        51 tests, 0 failures, 0 skipped（MySQL/Redis 容器测试真实执行）
+gateway:         26 tests, 0 failures（含网关键权、内部路径拦截、sessions 路由、
+                 常量路由放行）
+e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
@@ -125,15 +126,16 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
 - 10n-2f 会话审计：登录成功/失败、MFA 成功/失败、刷新、会话过期、退出、
   踢人/按用户踢人写入 `sys_session_audit`；含 ip/ua、双索引、90 天保留清理，
   审计失败不阻断业务
-- 10n-2e2 在线用户 E2E：Playwright 8 个用例、auth-test compose 的
-  `gateway-session` / `gateway-session-off`、E2E 种子与运行文档；
-  `playwright test --list` 通过；**未执行**（当前 Docker 不可用）
+- 10n-2e2 在线用户 E2E：8/8 通过（平台/租户/员工权限、单会话/按用户踢出、
+  refresh 失效、网关 401、内部路径 404、sessions 关闭不切流）；过程中修复：
+  - 网关放行 `/api/v1/route/getConstantRoutes`（登录前前端引导）
+  - gateway-session 需配置 `SESSIONS_SERVICE_URI` 与 E2E CORS 来源
+  - E2E 种子按租户写入独立菜单（ID 9600-9603）并使用 UTF-8 连接
 - 审计旧表兼容：自动检测并补 `actor_id`/`ip`/`ua`，不再依赖人工删表
 
 仍未实现，不能宣称 Phase 10 完成：
 
 - 独立定时扫描会话过期（目前过期在刷新时记录）
-- 在线用户 E2E 尚未在 Docker 环境实际执行
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）

@@ -1,5 +1,6 @@
 -- E2E-only seed for the online-session tests. Disposable data, never production.
 -- Password for both users: Admin@123 (same development bcrypt hash as the platform seed).
+SET NAMES utf8mb4;
 
 INSERT INTO `sys_tenant` (`id`, `code`, `name`, `status`, `isolation_mode`)
 VALUES (2, 'tenant2', 'E2E 租户', 1, 'SHARED')
@@ -22,6 +23,30 @@ ON DUPLICATE KEY UPDATE `password_hash` = VALUES(`password_hash`), `status` = 1;
 INSERT IGNORE INTO `sys_user_role` (`tenant_id`, `user_id`, `role_id`)
 VALUES (2, 3002, 20), (2, 3003, 21);
 
--- System parent + online-session menu/button for the tenant admin role.
+-- Menus are tenant-scoped by the MyBatis tenant interceptor, so tenant2 needs
+-- its own rows (new ids) rather than only role grants.
+-- 9600-9603 are reserved for this seed and do not collide with platform menus.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2
+  AND `menu_id` IN (9001, 9130, 9260);
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2
+  AND `id` IN (9001, 9130, 9260);
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9600, 2, 0, 'home', '首页', 'C', '/home', 'layout.base$view.home', NULL, NULL,
+ 'material-symbols:home-outline', 0, 1, 1, 0, 1, 0),
+(9601, 2, 0, 'system', '系统管理', 'M', '/system', 'layout.base', NULL, NULL,
+ 'carbon:settings', 1, 1, 1, 0, 1, 0),
+(9602, 2, 9601, 'system_sessions', '在线用户', 'C', '/system/sessions',
+ 'view.manage_session', NULL, 'system:session:query', 'carbon:user-online',
+ 7, 1, 0, 0, 1, 0),
+(9603, 2, 9602, 'system_session_kick', '踢下线', 'F', '', '', NULL,
+ 'system:session:kick', NULL, 1, 0, 0, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
-VALUES (2, 20, 1000), (2, 20, 1130), (2, 20, 1260);
+VALUES (2, 20, 9600), (2, 20, 9601), (2, 20, 9602), (2, 20, 9603),
+       (2, 21, 9600);

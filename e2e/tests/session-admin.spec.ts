@@ -84,31 +84,34 @@ async function gotoSessions(page: Page) {
 }
 
 async function selectTenant(page: Page, tenantCode: string) {
-  await page.getByPlaceholder('选择租户').click();
+  await page.locator('.n-base-selection').first().click();
   await page.getByText(new RegExp(`\\(${tenantCode}\\)`)).click();
 }
 
-async function kickUserViaUi(page: Page, reason: string) {
-  const row = page.locator('.n-data-table-tbody .n-data-table-tr').first();
+async function kickUserViaUi(page: Page, username: string, reason: string) {
+  const row = page.locator('.n-data-table-tbody .n-data-table-tr', {
+    hasText: username
+  }).first();
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: '按用户踢出' }).click();
   await page.getByPlaceholder('平台超管跨租户踢下线时必须填写').fill(reason);
   await page.getByRole('button', { name: '确认踢下线' }).click();
+  await expect(page.getByText('已踢出该用户的全部会话')).toBeVisible();
 }
 
 test('platform admin sees tenant selector and can switch tenants', async ({ page, request }) => {
   await loginApi(request, tenantUser);
   await loginViaUi(page, platformUser);
   await gotoSessions(page);
-  await expect(page.getByPlaceholder('选择租户')).toBeVisible();
+  await expect(page.getByText('默认租户 (default)')).toBeVisible();
   await selectTenant(page, tenantUser.tenantCode);
-  await expect(page.getByText(tenantUser.userName, { exact: false })).toBeVisible();
+  await expect(page.getByText(tenantUser.userName, { exact: false }).first()).toBeVisible();
 });
 
 test('tenant admin has no tenant selector and only sees own tenant', async ({ page, request }) => {
   await loginViaUi(page, tenantUser);
   await gotoSessions(page);
-  await expect(page.getByPlaceholder('选择租户')).toHaveCount(0);
+  await expect(page.locator('.n-base-selection')).toHaveCount(1);
 
   const tokens = await loginApi(request, tenantUser);
   const body = await sessionCode(request, tokens.token);
@@ -132,7 +135,7 @@ test('platform kicks a tenant session with reason; refresh and access fail', asy
   await loginViaUi(page, platformUser);
   await gotoSessions(page);
   await selectTenant(page, tenantUser.tenantCode);
-  await kickUserViaUi(page, 'E2E clear sessions');
+  await kickUserViaUi(page, tenantUser.userName, 'E2E clear sessions');
   await page.waitForTimeout(500);
 
   const target = await loginApi(request, tenantUser);
@@ -160,7 +163,7 @@ test('platform kicks a tenant session with reason; refresh and access fail', asy
   expect(auditTarget.refreshToken).not.toBe(tenant.refreshToken);
   await page.reload();
   await selectTenant(page, tenantUser.tenantCode);
-  await kickUserViaUi(page, 'E2E cleanup');
+  await kickUserViaUi(page, tenantUser.userName, 'E2E cleanup');
 });
 
 test('per-user kick invalidates every session', async ({ page, request }) => {
@@ -170,7 +173,7 @@ test('per-user kick invalidates every session', async ({ page, request }) => {
   await loginViaUi(page, platformUser);
   await gotoSessions(page);
   await selectTenant(page, tenantUser.tenantCode);
-  await kickUserViaUi(page, 'E2E per-user kick');
+  await kickUserViaUi(page, tenantUser.userName, 'E2E per-user kick');
 
   for (const tokens of [first, second]) {
     const refresh = await request.post(`${apiUrl}/auth/refreshToken`, {

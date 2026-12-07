@@ -26,9 +26,12 @@ docker compose -f deploy/docker-compose.auth-test.yml up -d \
 
 ```bash
 docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
-  mysql -uroot -pauth_test_root huagong_auth_test \
+  mysql --default-character-set=utf8mb4 -uroot -pauth_test_root huagong_auth_test \
   < deploy/session-e2e/seed.sql
 ```
+
+菜单按租户隔离，种子会为 tenant2 写入独立菜单行（ID 9600-9603）；不要复用
+平台菜单 ID，否则主键冲突会改坏平台菜单。
 
 种子数据：
 
@@ -47,6 +50,10 @@ VITE_SERVICE_BASE_URL=http://127.0.0.1:18081/api/v1 pnpm dev --port 9527
 
 确认浏览器登录请求走 `18081`；若 Vite 未采用进程环境变量，修改 `.env.test`
 临时指向 `http://127.0.0.1:18081/api/v1`。
+
+gateway 必须设置 `SESSIONS_SERVICE_URI` 指向 identity（compose 中默认
+`http://identity:8080`）；本地手动启动时需显式设置并将其加入
+`CORS_ALLOWED_ORIGINS`（如 `http://127.0.0.1:9527`）。
 
 ## 4. 运行用例
 
@@ -81,4 +88,5 @@ pnpm test:session
 - E2E 依赖固定种子账号与租户 ID 2；修改种子需同步 `session-admin.spec.ts`
 - E2E 不验证 `sys_session_audit` 内容（需要数据库直连；由
   `AuthFlowTest` 覆盖）
-- 本仓库当前 Docker 不可用，以上命令尚未在本机执行
+- 最近一次执行：8/8 通过（Chrome，gateway-session 18081 + gateway-session-off
+  18082）
