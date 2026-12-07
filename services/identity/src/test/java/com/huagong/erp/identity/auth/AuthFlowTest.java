@@ -68,6 +68,9 @@ class AuthFlowTest {
     @Autowired
     private SessionRegistryService sessions;
 
+    @Autowired
+    private SessionAuditCleanupJob auditCleanupJob;
+
     private WebTestClient client;
 
     @BeforeEach
@@ -189,6 +192,11 @@ class AuthFlowTest {
                 "SELECT success FROM sys_login_log WHERE username = 'mfa_user'");
         assertThat(logs).hasSize(1);
         assertThat(((Number) logs.get(0).get("success")).intValue()).isEqualTo(1);
+        List<String> actions = jdbc.queryForList(
+                "SELECT action FROM sys_session_audit WHERE user_id = ?",
+                String.class, 1004L);
+        assertThat(actions).contains(SessionAuditService.MFA_SUCCESS,
+                SessionAuditService.LOGIN_SUCCESS);
     }
 
     @Test
@@ -203,6 +211,10 @@ class AuthFlowTest {
 
         assertThat(result.path("code").asText()).isEqualTo(AuthErrorCodes.UNAUTHORIZED);
         assertThat(result.path("msg").asText()).isEqualTo("动态验证码不正确");
+        List<String> actions = jdbc.queryForList(
+                "SELECT action FROM sys_session_audit WHERE user_id = ?",
+                String.class, 1005L);
+        assertThat(actions).contains(SessionAuditService.MFA_FAILURE);
     }
 
     @Test
@@ -341,6 +353,69 @@ class AuthFlowTest {
     }
 
     @Test
+    void writesSessionAuditForLoginRefreshLogoutAndCleanup() throws Exception {
+        createUser(1011, "audit_user");
+        JsonNode data = login("audit_user", PASSWORD);
+        String accessToken = data.path("token").asText();
+        String refreshToken = data.path("refreshToken").asText();
+        String sessionId = jwt.sessionIdOf(jwt.parse(accessToken));
+
+        JsonNode refreshed = post("/api/v1/auth/refreshToken",
+                Map.of("refreshToken", refreshToken));
+        assertThat(refreshed.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+
+        client.post().uri("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("refreshToken", refreshToken))
+                .exchange()
+                .expectStatus().isOk();
+
+        JsonNode failedLogin = post("/api/v1/auth/login",
+                Map.of("userName", "audit_user", "password", "wrong-password"));
+        assertThat(failedLogin.path("code").asText())
+                .isEqualTo(AuthErrorCodes.UNAUTHORIZED);
+
+        List<String> actions = jdbc.queryForList(
+                "SELECT action FROM sys_session_audit WHERE user_id = ? ORDER BY created_at",
+                String.class, 1011L);
+        assertThat(actions).contains(SessionAuditService.LOGIN_SUCCESS,
+                SessionAuditService.REFRESH, SessionAuditService.LOGOUT,
+                SessionAuditService.LOGIN_FAILURE);
+        String storedSession = jdbc.queryForObject(
+                "SELECT session_id FROM sys_session_audit WHERE user_id = ?"
+                        + " AND action = 'LOGIN_SUCCESS'"
+                        + " ORDER BY created_at DESC LIMIT 1",
+                String.class, 1011L);
+        assertThat(storedSession).isNotBlank();
+
+        JsonNode expiredLogin = login("audit_user", PASSWORD);
+        String expiredSid = jwt.sessionIdOf(jwt.parse(expiredLogin.path("token").asText()));
+        sessions.delete(1L, expiredSid);
+        JsonNode afterExpiry = post("/api/v1/auth/refreshToken",
+                Map.of("refreshToken", expiredLogin.path("refreshToken").asText()));
+        assertThat(afterExpiry.path("code").asText()).isEqualTo(AuthErrorCodes.LOGOUT);
+        List<String> expiryActions = jdbc.queryForList(
+                "SELECT action FROM sys_session_audit WHERE user_id = ?"
+                        + " AND action = 'SESSION_EXPIRED'",
+                String.class, 1011L);
+        assertThat(expiryActions).hasSize(1);
+
+        jdbc.update("""
+                INSERT INTO sys_session_audit
+                    (id, tenant_id, session_id, user_id, action, actor_id, reason,
+                     ip, ua, created_at)
+                VALUES (?, 1, 'old-session', 1011, 'LOGIN_SUCCESS', 1011, 'old',
+                        NULL, NULL, ?)
+                """, 999999L, java.time.LocalDateTime.now().minusDays(200));
+        auditCleanupJob.cleanup();
+        Integer oldRows = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_session_audit WHERE id = 999999",
+                Integer.class);
+        assertThat(oldRows).isZero();
+    }
+
+    @Test
     void systemSessionApiEnforcesPlatformAndTenantScope() throws Exception {
         jdbc.update("""
                 INSERT INTO sys_tenant (id, code, name, status, isolation_mode)
@@ -411,8 +486,7 @@ class AuthFlowTest {
                 "SELECT * FROM sys_session_audit WHERE session_id = ? AND action = 'KICK'",
                 tenantSid);
         assertThat(((Number) kickAudit.get("tenant_id")).longValue()).isEqualTo(2L);
-        assertThat(((Number) kickAudit.get("operator_id")).longValue()).isEqualTo(3001L);
-        assertThat(((Number) kickAudit.get("operator_tenant_id")).longValue()).isEqualTo(1L);
+        assertThat(((Number) kickAudit.get("actor_id")).longValue()).isEqualTo(3001L);
         assertThat(String.valueOf(kickAudit.get("reason"))).isEqualTo("platform admin kick");
         Integer userAudits = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_session_audit WHERE action = 'KICK_USER'",

@@ -44,6 +44,7 @@ public class LoginService {
     private final LoginRateLimitService rateLimit;
     private final IdGenerator idGenerator;
     private final SessionRegistryService sessions;
+    private final SessionAuditService audit;
 
     public LoginService(
             TenantRepository tenantRepository,
@@ -56,7 +57,8 @@ public class LoginService {
             LoginAttemptService attempts,
             LoginRateLimitService rateLimit,
             IdGenerator idGenerator,
-            SessionRegistryService sessions) {
+            SessionRegistryService sessions,
+            SessionAuditService audit) {
         this.tenantRepository = tenantRepository;
         this.dataSourceRegistry = dataSourceRegistry;
         this.repository = repository;
@@ -68,6 +70,7 @@ public class LoginService {
         this.rateLimit = rateLimit;
         this.idGenerator = idGenerator;
         this.sessions = sessions;
+        this.audit = audit;
     }
 
     public LoginResponse login(LoginRequest request, ClientInfo client) {
@@ -88,6 +91,9 @@ public class LoginService {
             attempts.onFailure(attemptKey);
             rateLimit.recordFailure(client.ip());
             writeLoginLog(context, username, client, false, "用户名或密码错误");
+            audit.record(tenant.id(), null, found.map(UserAccount::id).orElse(null),
+                    SessionAuditService.LOGIN_FAILURE, null, "用户名或密码错误",
+                    client.ip(), client.userAgent());
             throw AuthException.unauthorized();
         }
 
@@ -95,6 +101,9 @@ public class LoginService {
         if (user.status() != 1) {
             rateLimit.recordFailure(client.ip());
             writeLoginLog(context, username, client, false, ACCOUNT_DISABLED);
+            audit.record(tenant.id(), null, user.id(),
+                    SessionAuditService.LOGIN_FAILURE, user.id(), ACCOUNT_DISABLED,
+                    client.ip(), client.userAgent());
             throw AuthException.forbidden(ACCOUNT_DISABLED);
         }
 
@@ -110,6 +119,9 @@ public class LoginService {
         touchLogin(context, user.id(), client.ip());
         writeLoginLog(context, username, client, true, "登录成功");
         Issued issued = issueSessionTokens(context, user, principal, rememberMe, client, null);
+        audit.record(tenant.id(), issued.sessionId(), user.id(),
+                SessionAuditService.LOGIN_SUCCESS, user.id(), "登录成功",
+                client.ip(), client.userAgent());
         return LoginResponse.tokens(issued.access(), issued.refresh(), tenant.mfaRequired());
     }
 
@@ -136,6 +148,9 @@ public class LoginService {
         if (!mfaService.verifyLogin(context.jdbc, tenant.id(), userId, request.code())) {
             attempts.onFailure(attemptKey);
             writeLoginLog(context, user.username(), client, false, "动态验证码错误");
+            audit.record(tenant.id(), null, userId,
+                    SessionAuditService.MFA_FAILURE, userId, "动态验证码错误",
+                    client.ip(), client.userAgent());
             throw AuthException.unauthorized("动态验证码不正确");
         }
 
@@ -147,10 +162,20 @@ public class LoginService {
         AuthPrincipal principal = principalOf(context, user);
         boolean rememberMe = jwt.rememberMeOf(claims);
         Issued issued = issueSessionTokens(context, user, principal, rememberMe, client, null);
+        audit.record(tenant.id(), issued.sessionId(), user.id(),
+                SessionAuditService.MFA_SUCCESS, user.id(), "MFA 验证成功",
+                client.ip(), client.userAgent());
+        audit.record(tenant.id(), issued.sessionId(), user.id(),
+                SessionAuditService.LOGIN_SUCCESS, user.id(), "登录成功",
+                client.ip(), client.userAgent());
         return LoginResponse.tokens(issued.access(), issued.refresh());
     }
 
     public LoginResponse refresh(String refreshToken) {
+        return refresh(refreshToken, null);
+    }
+
+    public LoginResponse refresh(String refreshToken, ClientInfo client) {
         Claims claims = parseOrLogout(refreshToken);
         if (!JwtTokenService.TYPE_REFRESH.equals(jwt.typeOf(claims))
                 || revocation.isRevoked(claims.getId())) {
@@ -169,7 +194,14 @@ public class LoginService {
         if (sessionId != null) {
             SessionRegistryService.SessionRecord session = sessions
                     .find(tenantId, sessionId)
-                    .orElseThrow(AuthException::logout);
+                    .orElse(null);
+            if (session == null) {
+                audit.record(tenantId, sessionId, user.id(),
+                        SessionAuditService.SESSION_EXPIRED, user.id(), "会话已过期",
+                        client == null ? null : client.ip(),
+                        client == null ? null : client.userAgent());
+                throw AuthException.logout();
+            }
             if (!claims.getId().equals(session.refreshJti())) {
                 throw AuthException.logout();
             }
@@ -180,14 +212,47 @@ public class LoginService {
         AuthPrincipal principal = principalOf(context, user);
         boolean rememberMe = jwt.rememberMeOf(claims);
         Issued issued = issueSessionTokens(context, user, principal, rememberMe, null, sessionId);
+        audit.record(tenant.id(), issued.sessionId(), user.id(),
+                SessionAuditService.REFRESH, user.id(), "刷新令牌",
+                client == null ? null : client.ip(),
+                client == null ? null : client.userAgent());
         return LoginResponse.tokens(issued.access(), issued.refresh());
     }
 
     public void logout(String accessToken, String refreshToken) {
+        logout(accessToken, refreshToken, null);
+    }
+
+    public void logout(String accessToken, String refreshToken, ClientInfo client) {
+        auditLogoutQuietly(accessToken == null ? refreshToken : accessToken, client);
         deleteSessionQuietly(accessToken);
         deleteSessionQuietly(refreshToken);
         revokeQuietly(accessToken);
         revokeQuietly(refreshToken);
+    }
+
+    private void auditLogoutQuietly(String token, ClientInfo client) {
+        if (token == null || token.isBlank()) {
+            return;
+        }
+        try {
+            Claims claims = jwt.parse(token);
+            long tenantId = jwt.tenantIdOf(claims);
+            String sessionId = jwt.sessionIdOf(claims);
+            Long userId = null;
+            try {
+                userId = Long.parseLong(claims.getSubject());
+            } catch (RuntimeException ignored) {
+                // Malformed subject still gets a tenant-level logout record.
+            }
+            if (tenantId > 0) {
+                audit.record(tenantId, sessionId, userId, SessionAuditService.LOGOUT,
+                        userId, "用户退出", client == null ? null : client.ip(),
+                        client == null ? null : client.userAgent());
+            }
+        } catch (JwtException | IllegalArgumentException ignored) {
+            // Expired or malformed tokens are not actionable for audit.
+        }
     }
 
     private Issued issueSessionTokens(JdbcContext context, UserAccount user,
@@ -207,7 +272,7 @@ public class LoginService {
             sessions.updateRefresh(context.tenant.id(), existingSessionId, refreshJti,
                     jwt.refreshTtl(rememberMe));
         }
-        return new Issued(access, refresh);
+        return new Issued(access, refresh, sessionId);
     }
 
     private void deleteSessionQuietly(String token) {
@@ -226,7 +291,7 @@ public class LoginService {
         }
     }
 
-    private record Issued(String access, String refresh) {
+    private record Issued(String access, String refresh, String sessionId) {
     }
 
     private AuthPrincipal principalOf(JdbcContext context, UserAccount user) {

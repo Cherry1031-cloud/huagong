@@ -43,6 +43,9 @@ identity:
     secret-keys: ${MFA_SECRET_KEYS:}
     secret-key: ${MFA_SECRET_KEY:huagong-erp-dev-mfa-key-change-me}
     issuer: ${MFA_ISSUER:厘果CRM}
+  session-audit:
+    retention-days: ${SESSION_AUDIT_RETENTION_DAYS:90}
+    cleanup-cron: ${SESSION_AUDIT_CLEANUP_CRON:0 30 3 * * *}
   security:
     max-login-failures: ${MAX_LOGIN_FAILURES:5}
     lock-minutes: ${LOCK_MINUTES:15}

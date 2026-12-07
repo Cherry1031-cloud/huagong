@@ -1,6 +1,7 @@
 package com.huagong.erp.identity.auth;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -61,7 +62,8 @@ public class SystemSessionController {
             String authorizationHeader,
             @PathVariable String sessionId,
             @RequestParam(required = false) Long tenantId,
-            @RequestParam(required = false) String reason) {
+            @RequestParam(required = false) String reason,
+            ServerHttpRequest request) {
         SessionAuthorizationService.Actor actor =
                 authorization.resolveActor(authorizationHeader);
         if (!authorization.canKickTenant(actor, tenantId)) {
@@ -73,8 +75,9 @@ public class SystemSessionController {
                 && (detail == null || detail.isBlank())) {
             detail = "platform admin kick";
         }
+        ClientInfo client = ClientInfo.from(request);
         boolean kicked = kickService.kick(scope, sessionId, actor.userId(),
-                actor.tenantId(), detail);
+                detail, client.ip(), client.userAgent());
         if (!kicked) {
             throw AuthException.notFound("会话不存在或已失效");
         }
@@ -87,7 +90,8 @@ public class SystemSessionController {
             String authorizationHeader,
             @RequestParam(required = false) Long tenantId,
             @RequestParam long userId,
-            @RequestParam(required = false) String reason) {
+            @RequestParam(required = false) String reason,
+            ServerHttpRequest request) {
         SessionAuthorizationService.Actor actor =
                 authorization.resolveActor(authorizationHeader);
         if (!authorization.canKickUser(actor, tenantId == null ? actor.tenantId() : tenantId,
@@ -95,8 +99,9 @@ public class SystemSessionController {
             throw AuthException.forbidden("无权限踢出该租户用户");
         }
         long scope = authorization.resolveTenant(actor, tenantId);
+        ClientInfo client = ClientInfo.from(request);
         int kicked = kickService.kickUser(scope, userId, actor.userId(),
-                actor.tenantId(), reason);
+                reason, client.ip(), client.userAgent());
         return ApiResult.success(kicked);
     }
 

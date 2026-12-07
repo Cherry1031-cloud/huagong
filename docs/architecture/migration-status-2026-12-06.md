@@ -33,6 +33,7 @@
 | Phase 10n-2c | gateway 真实 Redis 集成测试（会话、缓存、多副本、故障） | `24b12cd` |
 | Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `92ebea2` |
 | Phase 10n-2e | 前端在线用户页面 + 菜单 + sessions 网关开关 | `76bd497` |
+| Phase 10n-2f | 会话全量审计 + 保留期清理 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -42,7 +43,8 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-identity:        50 tests, 0 failures（含 MySQL + Redis Testcontainers、会话与授权）
+identity:        51 tests, 0 failures（最终一次 Docker 不可用，15 个容器测试跳过；
+                 同一代码在 Docker 可用时已通过 MySQL/Redis 容器测试）
 gateway:         25 tests, 0 failures（含网关键权、内部路径拦截、sessions 路由）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
@@ -119,10 +121,13 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
 - 10n-2e 前端在线用户页面：菜单迁移 V86（仅 R_SUPER）、平台租户筛选、
   单会话/按用户踢出、跨租户原因必填、二次确认、30 秒自动刷新；
   `pnpm typecheck` 通过
+- 10n-2f 会话审计：登录成功/失败、MFA 成功/失败、刷新、会话过期、退出、
+  踢人/按用户踢人写入 `sys_session_audit`；含 ip/ua、双索引、90 天保留清理，
+  审计失败不阻断业务
 
 仍未实现，不能宣称 Phase 10 完成：
 
-- 登录/退出/过期全量会话审计（目前踢人审计已落库）
+- 独立定时扫描会话过期（目前过期在刷新时记录）
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
@@ -173,6 +178,9 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
      `GATEWAY_SESSION_CHECK_ENABLED=false` 部署 gateway；再打开开关
      （`STRICT_SID=false`）观察 401/503；旧 token 过期后改
      `STRICT_SID=true`。生产保持 `FAIL_OPEN=false`，Redis 故障返回 503。
+   - 会话审计：`SESSION_AUDIT_RETENTION_DAYS`（默认 90）与
+     `SESSION_AUDIT_CLEANUP_CRON` 可调；从 10n-2d 旧表升级的开发库需重建
+     `sys_session_audit`。
    - 在线用户 API 与页面：确认 identity、Redis、菜单迁移正常后，先打开
      `GATEWAY_SESSION_CHECK_ENABLED=true`，再打开
      `GATEWAY_SESSIONS_ENABLED=true`；两个开关必须同时开启，踢下线才会立即

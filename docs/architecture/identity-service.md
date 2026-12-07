@@ -122,7 +122,6 @@ POST /api/v1/system/sessions/kick-user?tenantId=&userId=&reason=
     忽略，踢人传其他租户返回 403
   - 其他角色：403；未登录：A0401
 - 踢人删除 Redis 会话、拉黑 refresh JTI，并写 `sys_session_audit`
-  （租户、会话、目标用户、操作人/租户、原因、时间）
 - 列表不返回 token、refreshJti、密码等字段
 - 网关开关 `GATEWAY_SESSIONS_ENABLED=false`（默认关闭）；关闭时
   `/api/v1/system/sessions` 继续走旧单体；网关拒绝外部访问 `/internal/**`
@@ -142,7 +141,36 @@ POST /api/v1/system/sessions/kick-user?tenantId=&userId=&reason=
   只开 sessions 只能查到/删除 Redis 会话，旧 access token 仍可用到过期。
   启用顺序：先 check，再 sessions；回滚反向。
 
-尚未实现：登录/退出/过期全量审计（目前踢人有审计）、权限模板/变更追踪。
+## 会话审计（Phase 10n-2f）
+
+控制库表 `sys_session_audit`：
+
+```text
+id, tenant_id, session_id, user_id, action, actor_id,
+reason, ip, ua, created_at
+索引： (tenant_id, created_at)、(user_id, created_at)
+```
+
+已记录动作：
+
+```text
+LOGIN_SUCCESS / LOGIN_FAILURE
+MFA_SUCCESS / MFA_FAILURE
+REFRESH / SESSION_EXPIRED
+LOGOUT / KICK / KICK_USER
+```
+
+- 登录、MFA、刷新、退出、会话失效、踢人/按用户踢人都会写审计
+- 审计写入失败只记录日志，不阻断登录/退出/踢人
+- 不记录 token、refreshJti、密码
+- `SESSION_EXPIRED` 在刷新时发现会话不存在且 token 未被撤销时记录；不是独立
+  定时扫描
+- 清理任务：`SESSION_AUDIT_RETENTION_DAYS`（默认 90 天）与
+  `SESSION_AUDIT_CLEANUP_CRON`（默认每天 03:30）
+- 若从 10n-2d 的旧表结构升级，开发/测试库需先删除旧的
+  `sys_session_audit` 再启动（未写兼容 ALTER）
+
+尚未实现：权限模板/变更追踪；前端页面尚未接入审计查询。
 
 ## 数据归属
 

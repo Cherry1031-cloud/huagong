@@ -55,7 +55,8 @@ public class SessionAdminController {
         if (!tokenGuard.isValid(token)) {
             return unauthorized();
         }
-        boolean kicked = kickService.kick(tenantId, sessionId, null, null, "internal");
+        boolean kicked = kickService.kick(tenantId, sessionId, null, "internal",
+                null, null);
         return ResponseEntity.ok(ApiResult.success(kicked));
     }
 
@@ -67,7 +68,8 @@ public class SessionAdminController {
         if (!tokenGuard.isValid(token)) {
             return unauthorized();
         }
-        int kicked = kickService.kickUser(tenantId, userId, null, null, "internal");
+        int kicked = kickService.kickUser(tenantId, userId, null, "internal",
+                null, null);
         return ResponseEntity.ok(ApiResult.success(kicked));
     }
 

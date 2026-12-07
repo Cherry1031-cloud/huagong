@@ -50,18 +50,23 @@ public class AuthController {
     }
 
     @PostMapping("/refreshToken")
-    public Mono<ApiResult<LoginResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
-        return blocking(() -> ApiResult.success(loginService.refresh(request.refreshToken())));
+    public Mono<ApiResult<LoginResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request,
+                                                  ServerHttpRequest httpRequest) {
+        ClientInfo client = ClientInfo.from(httpRequest);
+        return blocking(() -> ApiResult.success(
+                loginService.refresh(request.refreshToken(), client)));
     }
 
     @PostMapping("/logout")
     public Mono<ApiResult<Void>> logout(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestBody(required = false) RefreshTokenRequest request) {
+            @RequestBody(required = false) RefreshTokenRequest request,
+            ServerHttpRequest httpRequest) {
         String accessToken = bearer(authorization);
         String refreshToken = request == null ? null : request.refreshToken();
+        ClientInfo client = ClientInfo.from(httpRequest);
         return blocking(() -> {
-            loginService.logout(accessToken, refreshToken);
+            loginService.logout(accessToken, refreshToken, client);
             return ApiResult.<Void>success();
         });
     }
