@@ -82,9 +82,11 @@ public class ApprovalService {
         if (pending != null && pending > 0) {
             throw BizException.conflict("该业务已有待审批记录");
         }
-        List<SysApprovalFlowStep> steps = steps(flow.getId());
+        List<SysApprovalFlowStep> steps = steps(flow.getId()).stream()
+                .filter(step -> matches(step, value))
+                .toList();
         if (steps.isEmpty()) {
-            return null;
+            throw BizException.conflict("没有满足金额条件的审批步骤");
         }
         LoginUser user = CurrentUser.get();
         SysApprovalInstance instance = new SysApprovalInstance();
@@ -100,7 +102,7 @@ public class ApprovalService {
         instance.setCurrentStep(1);
         instance.setTotalSteps(steps.size());
         instanceMapper.insert(instance);
-        createTask(instance.getId(), 1, steps.get(0).getRoleCode());
+        createTask(instance.getId(), steps.get(0).getStepNo(), steps.get(0).getRoleCode());
         webhookService.notify("APPROVAL_PENDING", "待审批：" + title,
                 "单号 " + bizNo + "，金额 " + value.stripTrailingZeros().toPlainString());
         return instance.getId();
@@ -197,16 +199,16 @@ public class ApprovalService {
             publish(instance, false, comment);
             return;
         }
-        if (instance.getCurrentStep() < instance.getTotalSteps()) {
-            int nextStep = instance.getCurrentStep() + 1;
-            instance.setCurrentStep(nextStep);
+        List<SysApprovalFlowStep> applicable = steps(instance.getFlowId()).stream()
+                .filter(step -> matches(step, instance.getAmount()))
+                .toList();
+        int position = instance.getCurrentStep();
+        if (position < applicable.size()) {
+            SysApprovalFlowStep next = applicable.get(position);
+            instance.setCurrentStep(position + 1);
+            instance.setTotalSteps(applicable.size());
             instanceMapper.updateById(instance);
-            List<SysApprovalFlowStep> steps = steps(instance.getFlowId());
-            SysApprovalFlowStep next = steps.stream()
-                    .filter(step -> step.getStepNo() == nextStep)
-                    .findFirst()
-                    .orElseThrow(() -> BizException.conflict("审批流程步骤缺失"));
-            createTask(instance.getId(), nextStep, next.getRoleCode());
+            createTask(instance.getId(), next.getStepNo(), next.getRoleCode());
             return;
         }
         instance.setStatus(APPROVED);
@@ -223,8 +225,8 @@ public class ApprovalService {
     private SysApprovalTask currentTask(SysApprovalInstance instance) {
         SysApprovalTask task = taskMapper.selectOne(Wrappers.<SysApprovalTask>lambdaQuery()
                 .eq(SysApprovalTask::getInstanceId, instance.getId())
-                .eq(SysApprovalTask::getStepNo, instance.getCurrentStep())
                 .eq(SysApprovalTask::getStatus, PENDING)
+                .orderByDesc(SysApprovalTask::getId)
                 .last("limit 1"));
         if (task == null) {
             throw BizException.conflict("当前审批节点不存在");
@@ -243,6 +245,28 @@ public class ApprovalService {
         task.setRoleCode(roleCode);
         task.setStatus(PENDING);
         taskMapper.insert(task);
+    }
+
+    private boolean matches(SysApprovalFlowStep step, BigDecimal amount) {
+        String operator = step.getConditionOperator();
+        if (operator == null || operator.isBlank() || "ALWAYS".equalsIgnoreCase(operator)) {
+            return true;
+        }
+        BigDecimal threshold = step.getConditionAmount();
+        if (threshold == null) {
+            return false;
+        }
+        BigDecimal value = amount == null ? BigDecimal.ZERO : amount;
+        int cmp = value.compareTo(threshold);
+        return switch (operator.toUpperCase()) {
+            case "GT" -> cmp > 0;
+            case "GTE" -> cmp >= 0;
+            case "LT" -> cmp < 0;
+            case "LTE" -> cmp <= 0;
+            case "EQ" -> cmp == 0;
+            case "NE" -> cmp != 0;
+            default -> false;
+        };
     }
 
     private List<SysApprovalFlowStep> steps(Long flowId) {

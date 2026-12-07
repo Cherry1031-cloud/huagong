@@ -34,6 +34,8 @@ public class ApprovalFlowService {
     private static final Set<String> BIZ_TYPES = Set.of(
             "PURCHASE_ORDER", "PAYABLE_PAYMENT", "RECEIVABLE_RECEIVE", "CONTRACT_DISCOUNT",
             "EXPENSE_REIMBURSEMENT");
+    private static final Set<String> CONDITION_OPERATORS = Set.of(
+            "ALWAYS", "GT", "GTE", "LT", "LTE", "EQ", "NE");
 
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;
@@ -88,6 +90,13 @@ public class ApprovalFlowService {
             if (count == null || count == 0) {
                 throw BizException.badRequest("审批角色不存在：" + step.roleCode());
             }
+            String operator = normalizeOperator(step.conditionOperator());
+            if (!CONDITION_OPERATORS.contains(operator)) {
+                throw BizException.badRequest("不支持的条件运算符：" + step.conditionOperator());
+            }
+            if (!"ALWAYS".equals(operator) && step.conditionAmount() == null) {
+                throw BizException.badRequest("条件金额不能为空：" + step.roleCode());
+            }
         }
     }
 
@@ -114,6 +123,8 @@ public class ApprovalFlowService {
             step.setFlowId(flowId);
             step.setStepNo(stepNo++);
             step.setRoleCode(request.roleCode());
+            step.setConditionOperator(normalizeOperator(request.conditionOperator()));
+            step.setConditionAmount(request.conditionAmount());
             stepMapper.insert(step);
         }
     }
@@ -133,7 +144,8 @@ public class ApprovalFlowService {
             List<FlowStepView> views = new ArrayList<>();
             for (SysApprovalFlowStep step : byFlow.getOrDefault(flow.getId(), List.of())) {
                 views.add(new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
-                        roleNames.get(step.getRoleCode())));
+                        roleNames.get(step.getRoleCode()), step.getConditionOperator(),
+                        step.getConditionAmount()));
             }
             return new FlowView(flow.getId(), flow.getBizType(), flow.getName(), flow.getMinAmount(),
                     flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
@@ -147,10 +159,15 @@ public class ApprovalFlowService {
         Map<String, String> roleNames = roleNames(steps.stream().map(SysApprovalFlowStep::getRoleCode).toList());
         List<FlowStepView> views = steps.stream()
                 .map(step -> new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
-                        roleNames.get(step.getRoleCode())))
+                        roleNames.get(step.getRoleCode()), step.getConditionOperator(),
+                        step.getConditionAmount()))
                 .toList();
         return new FlowView(flow.getId(), flow.getBizType(), flow.getName(), flow.getMinAmount(),
                 flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
+    }
+
+    private String normalizeOperator(String operator) {
+        return operator == null || operator.isBlank() ? "ALWAYS" : operator.trim().toUpperCase();
     }
 
     private Map<String, String> roleNames(List<String> roleCodes) {

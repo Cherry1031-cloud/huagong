@@ -5,6 +5,8 @@ import com.huagong.erp.common.mybatis.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @TableName("sys_approval_flow_step")
@@ -15,4 +17,8 @@ public class SysApprovalFlowStep extends BaseEntity {
     private Integer stepNo;
 
     private String roleCode;
+
+    private String conditionOperator;
+
+    private BigDecimal conditionAmount;
 }

@@ -34,6 +34,22 @@ function money(value: number | null | undefined) {
   return Number(value || 0).toFixed(2);
 }
 
+const conditionOptions: SelectOption[] = [
+  { label: '总是执行', value: 'ALWAYS' },
+  { label: '金额 ≥', value: 'GTE' },
+  { label: '金额 >', value: 'GT' },
+  { label: '金额 ≤', value: 'LTE' },
+  { label: '金额 <', value: 'LT' },
+  { label: '金额 =', value: 'EQ' },
+  { label: '金额 ≠', value: 'NE' }
+];
+
+function conditionLabel(operator: string | null, amount: number | null) {
+  if (!operator || operator === 'ALWAYS') return '';
+  const label = conditionOptions.find(item => item.value === operator)?.label || operator;
+  return `（${label} ${money(amount)}）`;
+}
+
 const columns: DataTableColumns<FlowView> = [
   { title: '流程名称', key: 'name', minWidth: 180 },
   {
@@ -92,6 +108,8 @@ const columns: DataTableColumns<FlowView> = [
 
 interface StepForm {
   roleCode: string | null;
+  conditionOperator: string;
+  conditionAmount: number | null;
 }
 
 interface FlowForm {
@@ -112,7 +130,7 @@ function emptyForm(): FlowForm {
     minAmount: 0,
     enabled: 1,
     remark: '',
-    steps: [{ roleCode: null }]
+    steps: [{ roleCode: null, conditionOperator: 'ALWAYS', conditionAmount: null }]
   };
 }
 
@@ -155,15 +173,19 @@ function openEdit(row: FlowView) {
     minAmount: Number(row.minAmount || 0),
     enabled: row.enabled,
     remark: row.remark || '',
-    steps: row.steps.map(step => ({ roleCode: step.roleCode }))
+    steps: row.steps.map(step => ({
+      roleCode: step.roleCode,
+      conditionOperator: step.conditionOperator || 'ALWAYS',
+      conditionAmount: step.conditionAmount == null ? null : Number(step.conditionAmount)
+    }))
   });
-  if (!form.steps.length) form.steps.push({ roleCode: null });
+  if (!form.steps.length) form.steps.push({ roleCode: null, conditionOperator: 'ALWAYS', conditionAmount: null });
   editing.value = true;
   showModal.value = true;
 }
 
 function addStep() {
-  form.steps.push({ roleCode: null });
+  form.steps.push({ roleCode: null, conditionOperator: 'ALWAYS', conditionAmount: null });
 }
 
 function removeStep(index: number) {
@@ -186,7 +208,11 @@ async function submit() {
     minAmount: form.minAmount,
     enabled: form.enabled,
     remark: form.remark || null,
-    steps: steps.map(step => ({ roleCode: step.roleCode as string }))
+    steps: steps.map(step => ({
+      roleCode: step.roleCode as string,
+      conditionOperator: step.conditionOperator || 'ALWAYS',
+      conditionAmount: step.conditionOperator && step.conditionOperator !== 'ALWAYS' ? step.conditionAmount : null
+    }))
   };
   saving.value = true;
   const res = editing.value ? await updateFlow(form.id, payload) : await createFlow(payload);
@@ -289,6 +315,15 @@ onMounted(async () => {
             :options="roleOptions"
             placeholder="选择审批角色"
             filterable
+          />
+          <NSelect v-model:value="step.conditionOperator" class="w-120px" :options="conditionOptions" />
+          <NInputNumber
+            v-if="step.conditionOperator !== 'ALWAYS'"
+            v-model:value="step.conditionAmount"
+            class="w-140px"
+            :min="0"
+            :precision="2"
+            placeholder="条件金额"
           />
           <NButton text type="error" :disabled="form.steps.length === 1" @click="removeStep(index)">删除</NButton>
         </div>

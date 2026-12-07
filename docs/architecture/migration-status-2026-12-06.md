@@ -41,6 +41,7 @@
 | Phase 10n-3e | identity 角色 CRUD、菜单/数据范围授权、用户角色分配 + 审计 | `8748a5e` |
 | Phase 10n-3f | 角色/用户页 E2E：compose 自适应环境 + 5/5 通过 | `1c05fc3` |
 | Phase 10n-2g | 会话过期独立扫描（Redis ZSET + Lua 原子领取） | `b93529e` |
+| Phase 10n-5d | 审批流金额条件分支（单体设计器 + 引擎） | `待记录` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 | Phase 10n-3g | COMPANY/MOBILE 模板项应用、角色公司范围、E2E 5/5 + 5/5 + 8/8 | `7e131d9` |
 | Phase 10n-5a/5b | 自定义字段设计器 + 客户表单接入、打印模板设计器 | `1219e26` |
@@ -54,7 +55,7 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-backend:         181 tests, 0 failures
+backend:         185 tests, 0 failures（含审批条件分支）
 identity:        57 tests, 0 failures, 0 skipped（含 Redis 过期扫描与并发领取）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
@@ -165,6 +166,8 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-2g 会话过期独立扫描：Redis ZSET + Lua 原子领取，多副本只处理一次；
   登录/刷新写 score，退出/踢人删除；过期写 `SESSION_EXPIRED` 并清理会话；
   `SESSION_EXPIRY_SCAN_MS` 默认 60000
+- 10n-5d 审批流条件分支：步骤支持金额运算符/阈值，发起与通过时过滤适用
+  步骤；设计器页面可配置，无匹配步骤拒绝发起
 
 仍未实现，不能宣称 Phase 10 完成：
 

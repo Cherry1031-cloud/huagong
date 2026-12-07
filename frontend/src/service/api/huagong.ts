@@ -1776,6 +1776,8 @@ export interface FlowStepView {
   stepNo: number;
   roleCode: string;
   roleName: string | null;
+  conditionOperator: string | null;
+  conditionAmount: number | null;
 }
 
 export interface FlowView {
@@ -1791,6 +1793,8 @@ export interface FlowView {
 
 export interface FlowStepPayload {
   roleCode: string;
+  conditionOperator?: string;
+  conditionAmount?: number | null;
 }
 
 export interface FlowPayload {

@@ -113,6 +113,49 @@ class ApprovalTest {
     }
 
     @Test
+    void stepConditionsRouteByAmount() throws Exception {
+        mvc.perform(post("/api/v1/approval-flows")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "PURCHASE_ORDER",
+                                "name", "条件流程_" + suffix(),
+                                "minAmount", 0,
+                                "enabled", 1,
+                                "steps", List.of(
+                                        Map.of("roleCode", "R_ADMIN",
+                                                "conditionOperator", "LT",
+                                                "conditionAmount", new BigDecimal("100")),
+                                        Map.of("roleCode", "R_PURCHASE",
+                                                "conditionOperator", "GTE",
+                                                "conditionAmount", new BigDecimal("100")))))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode flowView = getJson("/api/v1/approval-flows", "current", "1", "size", "10")
+                .path("data").path("records").get(0);
+        assertThat(flowView.path("steps").get(0).path("conditionOperator").asText())
+                .isEqualTo("LT");
+        assertThat(flowView.path("steps").get(1).path("conditionOperator").asText())
+                .isEqualTo("GTE");
+
+        String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(
+                "name", "条件供应商_" + suffix(), "status", 1));
+        String highProduct = postForId("/api/v1/inventory/products", Map.of(
+                "name", "条件高价_" + suffix(), "unit", "袋",
+                "purchasePrice", new BigDecimal("50"), "status", 1));
+        String highOrder = createOrder(supplierId, highProduct);
+        mvc.perform(post("/api/v1/purchase/orders/" + highOrder + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String highCode = getJson("/api/v1/purchase/orders/" + highOrder)
+                .path("data").path("code").asText();
+        JsonNode highInstance = approvalByKeyword(highCode);
+        assertThat(highInstance.path("totalSteps").asInt()).isEqualTo(1);
+        assertThat(highInstance.path("tasks").get(0).path("stepNo").asInt()).isEqualTo(2);
+        approve(highInstance.path("id").asText(), "金额较高");
+
+    }
+
+    @Test
     void batchApprovalDecidesAllSelectedInstances() throws Exception {
         createFlow("PURCHASE_ORDER", List.of("R_ADMIN"));
         String productId = postForId("/api/v1/inventory/products", Map.of(
