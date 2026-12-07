@@ -39,7 +39,7 @@
 | Phase 10n-3/4 E2E | 权限模板页面 4 个浏览器用例 | `621593d` |
 | Phase 10n-3d | 旧 RBAC 写接口开关 + 前端只读 | `ccc4589` |
 | Phase 10n-3e | identity 角色 CRUD、菜单/数据范围授权、用户角色分配 + 审计 | `8748a5e` |
-| Phase 10n-3f | 角色/用户页 E2E：compose 自适应环境 + 5/5 通过 | `待记录` |
+| Phase 10n-3f | 角色/用户页 E2E：compose 自适应环境 + 5/5 通过 | `1c05fc3` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
