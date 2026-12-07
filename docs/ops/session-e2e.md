@@ -33,6 +33,18 @@ docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
 菜单按租户隔离，种子会为 tenant2 写入独立菜单行（ID 9600-9603）；不要复用
 平台菜单 ID，否则主键冲突会改坏平台菜单。
 
+权限模板 E2E 复用同一套环境，gateway 需同时打开
+`GATEWAY_PERMISSIONS_ENABLED=true`，并使用：
+
+```bash
+E2E_PERMISSION_TEMPLATES=1 \
+E2E_PERMISSIONS_OFF_API_URL=http://127.0.0.1:18082/api/v1 \
+pnpm exec playwright test tests/permission-templates.spec.ts
+```
+
+种子额外创建租户 2 的权限模板菜单（9604）、角色 `R_TPL` 与平台角色
+`R_TPL_PLATFORM`。
+
 种子数据：
 
 ```text

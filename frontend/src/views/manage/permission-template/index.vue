@@ -332,6 +332,7 @@ async function submitApply() {
   }
   message.success(`已应用：${data.menuCount} 个菜单/按钮，数据范围 ${data.dataScope}`);
   applyVisible.value = false;
+  await load();
 }
 
 onMounted(async () => {
@@ -388,7 +389,7 @@ onMounted(async () => {
           <NInput v-model:value="editor.code" placeholder="如 TPL-SALES" />
         </NFormItem>
         <NFormItem label="名称" required>
-          <NInput v-model:value="editor.name" />
+          <NInput v-model:value="editor.name" placeholder="模板名称" />
         </NFormItem>
         <NFormItem label="状态">
           <NSelect v-model:value="editor.status" :options="statusOptions" />

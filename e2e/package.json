@@ -6,6 +6,7 @@
   "scripts": {
     "test": "playwright test",
     "test:session": "playwright test tests/session-admin.spec.ts",
+    "test:permission": "playwright test tests/permission-templates.spec.ts",
     "test:headed": "playwright test --headed",
     "install-browsers": "playwright install --with-deps chromium"
   },

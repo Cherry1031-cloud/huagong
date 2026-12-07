@@ -36,6 +36,7 @@
 | Phase 10n-2f | 会话全量审计 + 保留期清理 | `83f9163` |
 | Phase 10n-3a-c | 权限模板模型/API、应用到角色、前端管理页 | `ea08f70` |
 | Phase 10n-4 | 权限变更审计（模板创建/修改/删除/应用）+ 前端记录 | `6bc7127` |
+| Phase 10n-3/4 E2E | 权限模板页面 4 个浏览器用例 | `待记录` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
@@ -49,6 +50,7 @@
 identity:        52 tests, 0 failures（含权限模板/权限码鉴权）
 gateway:         27 tests, 0 failures（含 sessions/permissions 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
+e2e permission:  4 tests, 0 failures（创建/应用/审计、租户隔离、开关关闭）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
@@ -139,6 +141,8 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
   会话管理改为 `system:session:query/kick` 权限码（R_SUPER 仍直通）
 - 10n-4 权限变更审计：V89 `sys_permission_change`，记录模板创建/修改/删除/
   应用（含 before/after、操作人、IP/UA），查询接口与前端记录列表
+- 权限模板 E2E：4/4 通过（平台/租户/员工权限、创建/应用/审计、开关关闭不切流）；
+  在线用户 E2E 回归 8/8 通过
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -199,9 +203,10 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
    - 会话审计：`SESSION_AUDIT_RETENTION_DAYS`（默认 90）与
      `SESSION_AUDIT_CLEANUP_CRON` 可调；旧 `sys_session_audit` 会自动补
      `actor_id`/`ip`/`ua` 列。
-   - 权限模板：确认 identity 已执行 V87/V88 后，再打开
-     `GATEWAY_PERMISSIONS_ENABLED=true`；切换前旧单体角色/菜单写接口不能与
-     identity 双写。
+   - 权限模板：先以 `SPRING_FLYWAY_TARGET=87` 部署 backend（只建表、不建菜单），
+     部署 identity 并打开 `GATEWAY_PERMISSIONS_ENABLED=true`，验证 API 后再
+     去掉 target 执行 V88/V89，菜单出现后验证页面。切换前必须停用旧单体
+     角色/菜单写接口，避免双写和审计漏记。
    - 在线用户 API 与页面：确认 identity、Redis、菜单迁移正常后，先打开
      `GATEWAY_SESSION_CHECK_ENABLED=true`，再打开
      `GATEWAY_SESSIONS_ENABLED=true`；两个开关必须同时开启，踢下线才会立即

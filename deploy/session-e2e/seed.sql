@@ -44,9 +44,20 @@ VALUES
  'view.manage_session', NULL, 'system:session:query', 'carbon:user-online',
  7, 1, 0, 0, 1, 0),
 (9603, 2, 9602, 'system_session_kick', '踢下线', 'F', '', '', NULL,
- 'system:session:kick', NULL, 1, 0, 0, 0, 1, 0)
+ 'system:session:kick', NULL, 1, 0, 0, 0, 1, 0),
+(9604, 2, 9601, 'system_permission_templates', '权限模板', 'C',
+ '/system/permission-templates', 'view.manage_permission-template', NULL,
+ 'system:permission-template:manage', 'carbon:user-role', 8, 1, 0, 0, 1, 0)
 ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9600), (2, 20, 9601), (2, 20, 9602), (2, 20, 9603),
-       (2, 21, 9600);
+       (2, 20, 9604), (2, 21, 9600);
+
+INSERT INTO `sys_role` (`id`, `tenant_id`, `code`, `name`, `data_scope`, `sort`, `status`)
+VALUES (22, 2, 'R_TPL', 'E2E权限角色', 'SELF', 3, 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
+
+INSERT INTO `sys_role` (`id`, `tenant_id`, `code`, `name`, `data_scope`, `sort`, `status`)
+VALUES (23, 1, 'R_TPL_PLATFORM', 'E2E平台角色', 'SELF', 3, 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;

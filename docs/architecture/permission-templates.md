@@ -61,6 +61,20 @@ PERMISSIONS_SERVICE_URI=http://identity:8080
 
 关闭时 `/api/v1/system/permission-templates` 继续走旧单体（无该接口）。
 
+## 上线顺序（避免菜单先于网关出现）
+
+V88 会创建“权限模板”菜单；如果此时 `GATEWAY_PERMISSIONS_ENABLED=false`，
+菜单可见但页面请求落到旧单体会报错。推荐拆成两步迁移：
+
+1. 部署 backend，设置 `SPRING_FLYWAY_TARGET=87`：只建模板表，不建菜单
+2. 部署 identity，打开 `GATEWAY_PERMISSIONS_ENABLED=true`，验证
+   `/api/v1/system/permission-templates`
+3. 去掉 target 重新部署 backend，执行 V88（菜单）与 V89（审计）
+4. 菜单出现后立即验证页面
+
+切换前必须停用旧单体“角色管理”的写接口，或把角色/菜单 API 整体切到
+identity；否则两边会互相覆盖，审计也会漏记。
+
 ## 权限变更审计（10n-4）
 
 租户库表 `sys_permission_change`：
