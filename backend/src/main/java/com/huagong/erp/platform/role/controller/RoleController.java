@@ -101,4 +101,13 @@ public class RoleController {
         roleService.assignDataScope(id, request);
         return Result.success();
     }
+
+    @PutMapping("/{id}/companies")
+    @AuditLog(module = "role", action = "assign-companies")
+    @RequiresPermission("system:role:update")
+    public Result<Void> assignCompanies(@PathVariable Long id, @Valid @RequestBody IdsRequest request) {
+        rbacWriteGuard.requireWritable();
+        roleService.assignCompanies(id, request);
+        return Result.success();
+    }
 }

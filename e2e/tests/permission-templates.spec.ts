@@ -68,7 +68,7 @@ async function createTemplate(page: Page, code: string, name: string) {
   await page.getByRole('button', { name: '新增模板' }).click();
   await page.getByPlaceholder('如 TPL-SALES').fill(code);
   await page.getByPlaceholder('模板名称').fill(name);
-  await page.getByPlaceholder('权限码 / 部门 ID / 公司 ID').first()
+  await page.getByPlaceholder('权限码 / 部门 ID', { exact: true }).first()
     .fill('system:session:query');
   await page.getByRole('button', { name: '保存' }).click();
   await expect(page.getByText('保存成功')).toBeVisible();
@@ -92,7 +92,7 @@ test('platform admin creates and applies a template, audit is visible', async ({
   const code = `TPL-E2E-${stamp}`;
   await loginViaUi(page, platformUser);
   await gotoTemplates(page);
-  await expect(page.locator('.n-base-selection')).toHaveCount(2);
+  await expect(page.locator('.card-wrapper .n-base-selection')).toHaveCount(2);
 
   await createTemplate(page, code, 'E2E平台模板');
   await applyTemplate(page, code, platformRoleName);
@@ -104,11 +104,74 @@ test('tenant admin manages only its own tenant templates', async ({ page }) => {
   const code = `TPL-T2-${stamp}`;
   await loginViaUi(page, tenantUser);
   await gotoTemplates(page);
-  await expect(page.locator('.n-base-selection')).toHaveCount(1);
+  await expect(page.locator('.card-wrapper .n-base-selection')).toHaveCount(1);
 
   await createTemplate(page, code, 'E2E租户模板');
   await applyTemplate(page, code, tenantRoleName);
   await expect(page.getByText('TEMPLATE_APPLIED').first()).toBeVisible();
+});
+
+test('template applies company scope and mobile-only menus', async ({ request }) => {
+  const token = await loginApi(request, tenantUser);
+  const headers = auth(token);
+  const suffix = Date.now();
+
+  const companies = await (await request.get(`${apiUrl}/system/companies/my`, { headers })).json();
+  expect(companies.code, JSON.stringify(companies)).toBe('0000');
+  const companyId = companies.data?.[0]?.id;
+  test.skip(!companyId, 'tenant has no company');
+
+  const roles = await (await request.get(`${apiUrl}/system/roles/all`, { headers })).json();
+  const role = (roles.data || []).find((item: { name: string }) => item.name === tenantRoleName);
+  test.skip(!role, `role ${tenantRoleName} missing`);
+
+  const tree = await (await request.get(`${apiUrl}/system/roles/menu-tree`, { headers })).json();
+  const mobileRoot = (tree.data || []).find(
+    (item: { routeName: string }) => item.routeName === 'mobile'
+  );
+  const stack = mobileRoot ? [...(mobileRoot.children || [])] : [];
+  let mobileMenu: { id: string; permission: string | null } | undefined;
+  while (stack.length && !mobileMenu) {
+    const node = stack.shift();
+    if (node.type !== 'M') {
+      mobileMenu = node;
+      break;
+    }
+    stack.push(...(node.children || []));
+  }
+  test.skip(!mobileMenu, 'tenant has no mobile menu');
+  const mobileValue = mobileMenu!.permission || mobileMenu!.id;
+
+  const created = await (
+    await request.post(`${apiUrl}/system/permission-templates`, {
+      headers,
+      data: {
+        code: `TPL-SCOPE-${suffix}`,
+        name: 'E2E公司移动模板',
+        scopeType: 'ROLE',
+        items: [
+          { itemType: 'COMPANY', itemValue: companyId },
+          { itemType: 'MOBILE', itemValue: mobileValue }
+        ]
+      }
+    })
+  ).json();
+  expect(created.code, JSON.stringify(created)).toBe('0000');
+
+  const applied = await (
+    await request.post(`${apiUrl}/system/permission-templates/${created.data}/apply`, {
+      headers,
+      data: { roleId: role!.id }
+    })
+  ).json();
+  expect(applied.code, JSON.stringify(applied)).toBe('0000');
+  expect(applied.data.companyCount).toBe(1);
+  expect(applied.data.menuCount).toBeGreaterThan(0);
+
+  const view = await (await request.get(`${apiUrl}/system/roles/${role!.id}`, { headers })).json();
+  expect(view.data.companyIds).toContain(companyId);
+  expect(view.data.menuIds).toContain(mobileMenu!.id);
+  expect(view.data.menuIds).toContain(mobileRoot!.id);
 });
 
 test('plain user cannot see the menu and gets 403 from the API', async ({ page, request }) => {

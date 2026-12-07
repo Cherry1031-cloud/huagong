@@ -145,23 +145,27 @@ public class PermissionTemplateService {
 
             Map<String, Set<Long>> menuIdsByPermission = new LinkedHashMap<>();
             Map<Long, Long> parentById = new LinkedHashMap<>();
+            Map<Long, String> routeNameById = new LinkedHashMap<>();
             jdbc.query("""
-                    SELECT id, parent_id, permission FROM sys_menu
+                    SELECT id, parent_id, route_name, permission FROM sys_menu
                     WHERE tenant_id = ? AND deleted_at IS NULL AND status = 1
                     """, rs -> {
                         long menuId = rs.getLong("id");
                         long parentId = rs.getLong("parent_id");
                         parentById.put(menuId, parentId);
+                        routeNameById.put(menuId, rs.getString("route_name"));
                         String permission = rs.getString("permission");
                         if (StringUtils.hasText(permission)) {
                             menuIdsByPermission.computeIfAbsent(permission,
                                     key -> new LinkedHashSet<>()).add(menuId);
                         }
                     }, tenantId);
+            Set<Long> mobileMenuIds = mobileMenuIds(parentById, routeNameById);
 
             Set<Long> resolvedMenus = new LinkedHashSet<>();
             String dataScope = null;
             List<Long> deptIds = new ArrayList<>();
+            Set<Long> companyIds = new LinkedHashSet<>();
             for (PermissionTemplateDtos.ItemView item : template.items()) {
                 switch (item.itemType()) {
                     case "MENU", "BUTTON", "MOBILE" -> {
@@ -172,9 +176,16 @@ public class PermissionTemplateService {
                                 matched = Set.of(numeric);
                             }
                         }
+                        if ("MOBILE".equals(item.itemType()) && matched != null) {
+                            matched = matched.stream().filter(mobileMenuIds::contains)
+                                    .collect(java.util.stream.Collectors.toCollection(
+                                            LinkedHashSet::new));
+                        }
                         if (matched == null || matched.isEmpty()) {
                             throw AuthException.badRequest(
-                                    "菜单/按钮权限不存在: " + item.itemValue());
+                                    ("MOBILE".equals(item.itemType())
+                                            ? "移动端菜单不存在: " : "菜单/按钮权限不存在: ")
+                                            + item.itemValue());
                         }
                         for (Long menuId : matched) {
                             addWithParents(menuId, parentById, resolvedMenus);
@@ -195,7 +206,20 @@ public class PermissionTemplateService {
                         deptIds.add(deptId);
                     }
                     case "COMPANY" -> {
-                        // Stored now; company-scoped role application is not modeled yet.
+                        Long companyId = numericId(item.itemValue());
+                        if (companyId == null) {
+                            throw AuthException.badRequest(
+                                    "公司 ID 不合法: " + item.itemValue());
+                        }
+                        Integer exists = jdbc.queryForObject("""
+                                SELECT COUNT(*) FROM sys_company
+                                WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
+                                """, Integer.class, tenantId, companyId);
+                        if (exists == null || exists == 0) {
+                            throw AuthException.badRequest(
+                                    "公司不存在: " + item.itemValue());
+                        }
+                        companyIds.add(companyId);
                     }
                     default -> throw AuthException.badRequest("不支持的模板项: " + item.itemType());
                 }
@@ -220,6 +244,15 @@ public class PermissionTemplateService {
                 }
             }
 
+            if (!companyIds.isEmpty()) {
+                jdbc.update("DELETE FROM sys_role_company WHERE tenant_id = ? AND role_id = ?",
+                        tenantId, roleId);
+                for (Long companyId : companyIds) {
+                    jdbc.update("INSERT INTO sys_role_company (tenant_id, role_id, company_id)"
+                            + " VALUES (?, ?, ?)", tenantId, roleId, companyId);
+                }
+            }
+
             jdbc.update("DELETE FROM sys_role_template WHERE tenant_id = ? AND role_id = ?",
                     tenantId, roleId);
             jdbc.update("""
@@ -227,7 +260,8 @@ public class PermissionTemplateService {
                     VALUES (?, ?, ?, NOW(3))
                     """, tenantId, roleId, templateId);
             return new PermissionTemplateDtos.ApplyResult(roleId, effectiveScope,
-                    resolvedMenus.size(), "CUSTOM".equals(effectiveScope) ? deptIds.size() : 0);
+                    resolvedMenus.size(), "CUSTOM".equals(effectiveScope) ? deptIds.size() : 0,
+                    companyIds.size());
         });
     }
 
@@ -299,6 +333,31 @@ public class PermissionTemplateService {
         if (count == null || count == 0) {
             throw AuthException.notFound("权限模板不存在");
         }
+    }
+
+    /** Menu ids that live under the root menu with route_name {@code mobile}. */
+    private Set<Long> mobileMenuIds(Map<Long, Long> parentById,
+                                    Map<Long, String> routeNameById) {
+        Set<Long> roots = new LinkedHashSet<>();
+        routeNameById.forEach((id, routeName) -> {
+            if ("mobile".equals(routeName)
+                    && parentById.getOrDefault(id, 0L) == 0L) {
+                roots.add(id);
+            }
+        });
+        Set<Long> mobileIds = new LinkedHashSet<>();
+        for (Long menuId : parentById.keySet()) {
+            Long current = menuId;
+            int guard = 0;
+            while (current != null && current > 0 && guard++ < 20) {
+                if (roots.contains(current)) {
+                    mobileIds.add(menuId);
+                    break;
+                }
+                current = parentById.get(current);
+            }
+        }
+        return mobileIds;
     }
 
     private void addWithParents(Long menuId, Map<Long, Long> parentById, Set<Long> result) {

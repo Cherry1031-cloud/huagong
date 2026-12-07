@@ -45,7 +45,8 @@ pnpm exec playwright test tests/permission-templates.spec.ts
 ```
 
 种子额外创建租户 2 的权限模板菜单（9604）、角色 `R_TPL` 与平台角色
-`R_TPL_PLATFORM`。
+`R_TPL_PLATFORM`；以及租户 2 的两家公司（9701/9702）和移动端菜单
+（9610/9611），用于验证 COMPANY/MOBILE 模板项真正生效。
 
 种子数据：
 
@@ -102,5 +103,7 @@ pnpm test:session
 - E2E 依赖固定种子账号与租户 ID 2；修改种子需同步 `session-admin.spec.ts`
 - E2E 不验证 `sys_session_audit` 内容（需要数据库直连；由
   `AuthFlowTest` 覆盖）
+- 种子给 tenant2 新增两家公司后，全局头部会出现公司切换器；页面控件断言
+  一律限定在 `.card-wrapper` 内
 - 最近一次执行：8/8 通过（Chrome，gateway-session 18081 + gateway-session-off
   18082）

@@ -4,6 +4,8 @@ DROP TABLE IF EXISTS sys_permission_template_item;
 DROP TABLE IF EXISTS sys_permission_template;
 DROP TABLE IF EXISTS sys_role_menu;
 DROP TABLE IF EXISTS sys_role_dept;
+DROP TABLE IF EXISTS sys_role_company;
+DROP TABLE IF EXISTS sys_company;
 DROP TABLE IF EXISTS sys_menu;
 DROP TABLE IF EXISTS sys_login_log;
 DROP TABLE IF EXISTS sys_user_mfa;
@@ -114,6 +116,24 @@ CREATE TABLE sys_role_dept (
     role_id   BIGINT NOT NULL,
     dept_id   BIGINT NOT NULL,
     PRIMARY KEY (tenant_id, role_id, dept_id)
+);
+
+CREATE TABLE sys_company (
+    id         BIGINT       NOT NULL PRIMARY KEY,
+    tenant_id  BIGINT       NOT NULL,
+    code       VARCHAR(64)  NOT NULL,
+    name       VARCHAR(100) NOT NULL,
+    sort       INT          NOT NULL DEFAULT 0,
+    status     TINYINT      NOT NULL DEFAULT 1,
+    is_default TINYINT      NOT NULL DEFAULT 0,
+    deleted_at TIMESTAMP    NULL
+);
+
+CREATE TABLE sys_role_company (
+    tenant_id  BIGINT NOT NULL,
+    role_id    BIGINT NOT NULL,
+    company_id BIGINT NOT NULL,
+    PRIMARY KEY (role_id, company_id)
 );
 
 CREATE TABLE sys_permission_template (

@@ -103,7 +103,7 @@ test('platform admin sees tenant selector and can switch tenants', async ({ page
   await loginApi(request, tenantUser);
   await loginViaUi(page, platformUser);
   await gotoSessions(page);
-  await expect(page.getByText('默认租户 (default)')).toBeVisible();
+  await expect(page.getByText('默认租户 (default)').first()).toBeVisible();
   await selectTenant(page, tenantUser.tenantCode);
   await expect(page.getByText(tenantUser.userName, { exact: false }).first()).toBeVisible();
 });
@@ -111,7 +111,7 @@ test('platform admin sees tenant selector and can switch tenants', async ({ page
 test('tenant admin has no tenant selector and only sees own tenant', async ({ page, request }) => {
   await loginViaUi(page, tenantUser);
   await gotoSessions(page);
-  await expect(page.locator('.n-base-selection')).toHaveCount(1);
+  await expect(page.locator('.card-wrapper .n-base-selection')).toHaveCount(1);
 
   const tokens = await loginApi(request, tenantUser);
   const body = await sessionCode(request, tokens.token);

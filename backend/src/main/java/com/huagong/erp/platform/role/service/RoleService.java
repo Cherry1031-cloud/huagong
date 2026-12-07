@@ -19,10 +19,13 @@ import com.huagong.erp.platform.role.mapper.SysRoleMapper;
 import com.huagong.erp.platform.role.mapper.SysRoleMenuMapper;
 import com.huagong.erp.platform.user.mapper.SysUserRoleMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,6 +40,7 @@ public class RoleService {
     private final SysRoleDeptMapper roleDeptMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysMenuMapper menuMapper;
+    private final JdbcTemplate jdbc;
 
     public PageResult<SysRole> page(RoleQuery query) {
         var wrapper = Wrappers.<SysRole>lambdaQuery();
@@ -91,7 +95,11 @@ public class RoleService {
                 role.getId(), role.getCode(), role.getName(), role.getDataScope(),
                 role.getSort(), role.getStatus(), role.getRemark(),
                 roleMenuMapper.selectMenuIds(id),
-                roleDeptMapper.selectDeptIds(id));
+                roleDeptMapper.selectDeptIds(id),
+                jdbc.queryForList("""
+                        SELECT company_id FROM sys_role_company
+                        WHERE tenant_id = ? AND role_id = ? ORDER BY company_id
+                        """, Long.class, TenantContext.getOrDefault(), id));
     }
 
     @Transactional
@@ -127,6 +135,8 @@ public class RoleService {
         roleMapper.deleteById(id);
         roleMenuMapper.deleteByRoleId(id);
         roleDeptMapper.deleteByRoleId(id);
+        jdbc.update("DELETE FROM sys_role_company WHERE tenant_id = ? AND role_id = ?",
+                TenantContext.getOrDefault(), id);
     }
 
     @Transactional
@@ -160,6 +170,34 @@ public class RoleService {
         if ("CUSTOM".equals(request.dataScope()) && request.deptIds() != null) {
             request.deptIds().stream().filter(Objects::nonNull).distinct()
                     .forEach(deptId -> roleDeptMapper.insert(id, deptId));
+        }
+    }
+
+    /** Empty list removes the role's company restriction. */
+    @Transactional
+    public void assignCompanies(Long id, IdsRequest request) {
+        requireRole(id);
+        Long tenantId = TenantContext.getOrDefault();
+        List<Long> companyIds = request.ids().stream().filter(Objects::nonNull)
+                .distinct().toList();
+        if (!companyIds.isEmpty()) {
+            String placeholders = String.join(",", Collections.nCopies(companyIds.size(), "?"));
+            List<Object> args = new ArrayList<>();
+            args.add(tenantId);
+            args.addAll(companyIds);
+            Integer valid = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM sys_company WHERE tenant_id = ? AND id IN ("
+                            + placeholders + ") AND deleted_at IS NULL",
+                    Integer.class, args.toArray());
+            if (valid == null || valid != companyIds.size()) {
+                throw BizException.badRequest("存在无效的公司");
+            }
+        }
+        jdbc.update("DELETE FROM sys_role_company WHERE tenant_id = ? AND role_id = ?",
+                tenantId, id);
+        for (Long companyId : companyIds) {
+            jdbc.update("INSERT INTO sys_role_company (tenant_id, role_id, company_id)"
+                    + " VALUES (?, ?, ?)", tenantId, id, companyId);
         }
     }
 

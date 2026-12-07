@@ -45,7 +45,7 @@ public final class RoleAdminDtos {
     public record RoleView(
             String id, String code, String name, String dataScope,
             Integer sort, Integer status, String remark,
-            List<String> menuIds, List<String> deptIds
+            List<String> menuIds, List<String> deptIds, List<String> companyIds
     ) {
     }
 

@@ -24,6 +24,7 @@ public class PermissionChangeService {
     public static final String ROLE_DELETED = "ROLE_DELETED";
     public static final String ROLE_MENUS_ASSIGNED = "ROLE_MENUS_ASSIGNED";
     public static final String ROLE_DATA_SCOPE_ASSIGNED = "ROLE_DATA_SCOPE_ASSIGNED";
+    public static final String ROLE_COMPANIES_ASSIGNED = "ROLE_COMPANIES_ASSIGNED";
     public static final String USER_ROLES_ASSIGNED = "USER_ROLES_ASSIGNED";
 
     private static final Logger log = LoggerFactory.getLogger(PermissionChangeService.class);

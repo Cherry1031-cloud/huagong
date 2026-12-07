@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NAlert, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import {
+  assignRoleCompanies,
   assignRoleDataScope,
   assignRoleMenus,
   createRole,
   deleteRole,
   fetchDeptTree,
+  fetchMyCompanies,
   fetchRoleDetail,
   fetchRoleMenuTree,
   fetchRolePage,
   updateRole
 } from '@/service/api';
-import type { DeptNode, MenuNode, Role, RolePayload } from '@/service/api';
+import type { Company, DeptNode, MenuNode, Role, RolePayload } from '@/service/api';
 
 defineOptions({
   name: 'SystemRole'
@@ -69,6 +71,11 @@ function toMenuOptions(nodes: MenuNode[]): TreeOption[] {
 
 const deptOptions = ref<TreeOption[]>([]);
 const menuOptions = ref<TreeOption[]>([]);
+const companies = ref<Company[]>([]);
+
+const companyOptions = computed<SelectOption[]>(() =>
+  companies.value.map(company => ({ label: company.name, value: company.id }))
+);
 
 const columns: DataTableColumns<Role> = [
   { title: '角色编码', key: 'code', minWidth: 140 },
@@ -152,10 +159,21 @@ interface RoleForm {
   status: number;
   remark: string;
   deptIds: string[];
+  companyIds: string[];
 }
 
 function emptyForm(): RoleForm {
-  return { id: '', code: '', name: '', dataScope: 'SELF', sort: 0, status: 1, remark: '', deptIds: [] };
+  return {
+    id: '',
+    code: '',
+    name: '',
+    dataScope: 'SELF',
+    sort: 0,
+    status: 1,
+    remark: '',
+    deptIds: [],
+    companyIds: []
+  };
 }
 
 const showModal = ref(false);
@@ -226,12 +244,14 @@ async function openEdit(row: Role) {
     sort: row.sort,
     status: row.status,
     remark: row.remark || '',
-    deptIds: []
+    deptIds: [],
+    companyIds: []
   });
   editing.value = true;
   const { data, error } = await fetchRoleDetail(row.id);
   if (!error && data) {
     form.deptIds = data.deptIds || [];
+    form.companyIds = data.companyIds || [];
   }
   showModal.value = true;
 }
@@ -258,6 +278,7 @@ async function submit() {
   const roleId = editing.value ? form.id : res.data;
   if (roleId) {
     await assignRoleDataScope(roleId, form.dataScope, form.dataScope === 'CUSTOM' ? form.deptIds : []);
+    await assignRoleCompanies(roleId, form.companyIds);
   }
   saving.value = false;
   message.success('保存成功');
@@ -297,12 +318,15 @@ async function saveMenus() {
 }
 
 onMounted(async () => {
-  const [deptRes, menuRes] = await Promise.all([fetchDeptTree(), fetchRoleMenuTree()]);
+  const [deptRes, menuRes, companyRes] = await Promise.all([fetchDeptTree(), fetchRoleMenuTree(), fetchMyCompanies()]);
   if (!deptRes.error && deptRes.data) {
     deptOptions.value = toDeptOptions(deptRes.data);
   }
   if (!menuRes.error && menuRes.data) {
     menuOptions.value = toMenuOptions(menuRes.data);
+  }
+  if (!companyRes.error && companyRes.data) {
+    companies.value = companyRes.data;
   }
   await load();
 });
@@ -368,6 +392,16 @@ onMounted(async () => {
             cascade
             clearable
             placeholder="选择部门"
+          />
+        </NFormItem>
+        <NFormItem label="可见公司">
+          <NSelect
+            v-model:value="form.companyIds"
+            :options="companyOptions"
+            multiple
+            clearable
+            filterable
+            placeholder="不选则不按公司限制"
           />
         </NFormItem>
         <NFormItem label="排序">

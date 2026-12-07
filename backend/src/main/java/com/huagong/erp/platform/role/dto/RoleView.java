@@ -14,6 +14,7 @@ public record RoleView(
         Integer status,
         String remark,
         @JsonSerialize(contentUsing = ToStringSerializer.class) List<Long> menuIds,
-        @JsonSerialize(contentUsing = ToStringSerializer.class) List<Long> deptIds
+        @JsonSerialize(contentUsing = ToStringSerializer.class) List<Long> deptIds,
+        @JsonSerialize(contentUsing = ToStringSerializer.class) List<Long> companyIds
 ) {
 }

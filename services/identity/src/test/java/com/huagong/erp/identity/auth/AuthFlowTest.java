@@ -90,6 +90,8 @@ class AuthFlowTest {
         jdbc.update("DELETE FROM sys_permission_template");
         jdbc.update("DELETE FROM sys_role_menu");
         jdbc.update("DELETE FROM sys_role_dept");
+        jdbc.update("DELETE FROM sys_role_company");
+        jdbc.update("DELETE FROM sys_company");
         jdbc.update("DELETE FROM sys_menu");
         jdbc.update("DELETE FROM sys_role");
         sessions.list(1L).forEach(session ->
@@ -441,6 +443,11 @@ class AuthFlowTest {
                 (1260, 1, 1130, 'system_session_kick', '踢下线', 'F', '', '',
                  'system:session:kick', 1)
                 """);
+        jdbc.update("""
+                INSERT INTO sys_company (id, tenant_id, code, name, sort, status, is_default)
+                VALUES (101, 1, 'company_a', '甲公司', 1, 1, 1),
+                       (102, 1, 'company_b', '乙公司', 2, 1, 0)
+                """);
         JsonNode login = login("perm_admin", PASSWORD);
         String token = login.path("token").asText();
 
@@ -454,7 +461,8 @@ class AuthFlowTest {
                                         "itemValue", "system:session:kick"),
                                 Map.of("itemType", "DATA_SCOPE",
                                         "itemValue", "CUSTOM"),
-                                Map.of("itemType", "DEPT", "itemValue", "100"))));
+                                Map.of("itemType", "DEPT", "itemValue", "100"),
+                                Map.of("itemType", "COMPANY", "itemValue", "101"))));
         assertThat(created.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
         String templateId = created.path("data").asText();
 
@@ -465,6 +473,7 @@ class AuthFlowTest {
         assertThat(applied.path("data").path("dataScope").asText()).isEqualTo("CUSTOM");
         assertThat(applied.path("data").path("menuCount").asInt()).isEqualTo(3);
         assertThat(applied.path("data").path("deptCount").asInt()).isEqualTo(1);
+        assertThat(applied.path("data").path("companyCount").asInt()).isEqualTo(1);
 
         Integer menus = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_role_menu WHERE tenant_id = 1 AND role_id = 30",
@@ -478,14 +487,18 @@ class AuthFlowTest {
         Integer bindings = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_role_template WHERE tenant_id = 1 AND role_id = 30",
                 Integer.class);
+        Integer companies = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_role_company WHERE tenant_id = 1 AND role_id = 30",
+                Integer.class);
         assertThat(menus).isEqualTo(3);
         assertThat(scope).isEqualTo("CUSTOM");
         assertThat(depts).isEqualTo(1);
+        assertThat(companies).isEqualTo(1);
         assertThat(bindings).isEqualTo(1);
 
         JsonNode listed = getWithToken("/api/v1/system/permission-templates", token);
         assertThat(listed.path("data").size()).isEqualTo(1);
-        assertThat(listed.path("data").get(0).path("items").size()).isEqualTo(4);
+        assertThat(listed.path("data").get(0).path("items").size()).isEqualTo(5);
 
         createUser(1L, 4002L, "template_user", 30L);
         JsonNode templateLogin = login("template_user", PASSWORD);
@@ -503,6 +516,46 @@ class AuthFlowTest {
                 PermissionChangeService.TEMPLATE_APPLIED);
         assertThat(audit.path("data").path("records").get(0).path("actorId").asText())
                 .isEqualTo("4001");
+    }
+
+    @Test
+    void mobileTemplateItemsOnlyGrantMobileMenus() throws Exception {
+        createUser(1L, 4101L, "mobile_admin", 1L);
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status)
+                VALUES (31, 1, 'R_MOBILE', '移动角色', 'SELF', 4, 1)
+                """);
+        jdbc.update("""
+                INSERT INTO sys_menu (id, tenant_id, parent_id, route_name, title, type,
+                                      path, component, permission, status)
+                VALUES
+                (2000, 1, 0, 'system', '系统管理', 'M', '/system', 'layout.base', NULL, 1),
+                (2130, 1, 2000, 'system_approvals', '待办审批', 'C', '/system/approvals',
+                 'view.approval', 'approval:query', 1),
+                (9000, 1, 0, 'mobile', '移动端', 'M', '/m', 'layout.blank', NULL, 1),
+                (9200, 1, 9000, 'mobile_approvals', '待办审批', 'C', '/m/approvals',
+                 'view.mobile_approvals', 'approval:query', 1)
+                """);
+        String token = login("mobile_admin", PASSWORD).path("token").asText();
+
+        String templateId = postWithToken("/api/v1/system/permission-templates", token,
+                Map.of("code", "TPL-MOBILE", "name", "移动端模板",
+                        "scopeType", "ROLE",
+                        "items", List.of(Map.of("itemType", "MOBILE",
+                                "itemValue", "approval:query"))))
+                .path("data").asText();
+
+        JsonNode applied = postWithToken(
+                "/api/v1/system/permission-templates/" + templateId + "/apply", token,
+                Map.of("roleId", 31));
+        assertThat(applied.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        assertThat(applied.path("data").path("menuCount").asInt()).isEqualTo(2);
+        assertThat(applied.path("data").path("companyCount").asInt()).isZero();
+
+        List<Long> menuIds = jdbc.queryForList(
+                "SELECT menu_id FROM sys_role_menu WHERE tenant_id = 1 AND role_id = 31",
+                Long.class);
+        assertThat(menuIds).containsExactlyInAnyOrder(9000L, 9200L);
     }
 
     @Test
@@ -533,10 +586,21 @@ class AuthFlowTest {
                 Map.of("dataScope", "CUSTOM", "deptIds", List.of(100)));
         assertThat(scope.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
 
+        jdbc.update("""
+                INSERT INTO sys_company (id, tenant_id, code, name, sort, status, is_default)
+                VALUES (201, 1, 'company_c', '丙公司', 1, 1, 1),
+                       (202, 1, 'company_d', '丁公司', 2, 1, 0)
+                """);
+        JsonNode companies = putWithToken(
+                "/api/v1/system/roles/" + roleId + "/companies", token,
+                Map.of("ids", List.of(201)));
+        assertThat(companies.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+
         JsonNode view = getWithToken("/api/v1/system/roles/" + roleId, token);
         assertThat(texts(view.path("data").path("menuIds"))).contains("1130");
         assertThat(view.path("data").path("dataScope").asText()).isEqualTo("CUSTOM");
         assertThat(texts(view.path("data").path("deptIds"))).contains("100");
+        assertThat(texts(view.path("data").path("companyIds"))).containsExactly("201");
 
         JsonNode userAssigned = putWithToken(
                 "/api/v1/system/roles/users/5002", token,
@@ -561,6 +625,7 @@ class AuthFlowTest {
         assertThat(actions).contains(PermissionChangeService.ROLE_CREATED,
                 PermissionChangeService.ROLE_MENUS_ASSIGNED,
                 PermissionChangeService.ROLE_DATA_SCOPE_ASSIGNED,
+                PermissionChangeService.ROLE_COMPANIES_ASSIGNED,
                 PermissionChangeService.USER_ROLES_ASSIGNED,
                 PermissionChangeService.ROLE_DELETED);
     }

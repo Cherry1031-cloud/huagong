@@ -169,6 +169,25 @@ public class RoleAdminController {
         return ApiResult.success();
     }
 
+    @PutMapping("/{id}/companies")
+    public ApiResult<Void> assignCompanies(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)
+            String authorizationHeader,
+            @PathVariable long id,
+            @RequestParam(required = false) Long tenantId,
+            @Valid @RequestBody RoleAdminDtos.IdsRequest request,
+            ServerHttpRequest httpRequest) {
+        SessionAuthorizationService.Actor actor = manageActor(authorizationHeader);
+        long scope = authorization.resolveTenant(actor, tenantId);
+        RoleAdminDtos.RoleView before = service.view(scope, id);
+        service.assignCompanies(scope, id, request.ids());
+        ClientInfo client = ClientInfo.from(httpRequest);
+        changes.record(scope, "ROLE", String.valueOf(id), actor.userId(),
+                PermissionChangeService.ROLE_COMPANIES_ASSIGNED, before,
+                service.view(scope, id), client.ip(), client.userAgent());
+        return ApiResult.success();
+    }
+
     @GetMapping("/users/{userId}")
     public ApiResult<List<String>> userRoles(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)

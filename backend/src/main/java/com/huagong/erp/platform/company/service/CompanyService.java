@@ -43,15 +43,50 @@ public class CompanyService {
     public java.util.Set<Long> accessibleCompanyIds() {
         LoginUser user = CurrentUser.require();
         if (user.roles() != null && user.roles().contains("R_SUPER")) {
-            return companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery())
-                    .stream().map(SysCompany::getId).collect(java.util.stream.Collectors.toSet());
+            return allCompanyIds();
         }
         List<Long> ids = jdbc.queryForList(
                 "SELECT company_id FROM sys_user_company WHERE tenant_id = ? AND user_id = ?",
                 Long.class, user.tenantId(), user.id());
-        if (!ids.isEmpty()) {
-            return new java.util.HashSet<>(ids);
+        java.util.Set<Long> allowed = ids.isEmpty()
+                ? allCompanyIds() : new java.util.HashSet<>(ids);
+        java.util.Set<Long> roleScope = roleCompanyScope(user.tenantId(), user.id());
+        if (roleScope != null) {
+            allowed.retainAll(roleScope);
         }
+        return allowed;
+    }
+
+    /**
+     * Union of the company rows on the user's roles. {@code null} means the
+     * roles do not restrict companies: at least one assigned role has no rows.
+     */
+    private java.util.Set<Long> roleCompanyScope(Long tenantId, Long userId) {
+        List<Long> roleIds = jdbc.queryForList(
+                "SELECT role_id FROM sys_user_role WHERE tenant_id = ? AND user_id = ?",
+                Long.class, tenantId, userId);
+        if (roleIds.isEmpty()) {
+            return null;
+        }
+        String placeholders = String.join(",",
+                java.util.Collections.nCopies(roleIds.size(), "?"));
+        List<Object> args = new java.util.ArrayList<>();
+        args.add(tenantId);
+        args.addAll(roleIds);
+        Integer scopedRoles = jdbc.queryForObject(
+                "SELECT COUNT(DISTINCT role_id) FROM sys_role_company"
+                        + " WHERE tenant_id = ? AND role_id IN (" + placeholders + ")",
+                Integer.class, args.toArray());
+        if (scopedRoles == null || scopedRoles < roleIds.size()) {
+            return null;
+        }
+        return new java.util.HashSet<>(jdbc.queryForList(
+                "SELECT DISTINCT company_id FROM sys_role_company"
+                        + " WHERE tenant_id = ? AND role_id IN (" + placeholders + ")",
+                Long.class, args.toArray()));
+    }
+
+    private java.util.Set<Long> allCompanyIds() {
         return companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery())
                 .stream().map(SysCompany::getId).collect(java.util.stream.Collectors.toSet());
     }

@@ -177,8 +177,8 @@ export function fetchMenuTree() {
 }
 
 /** Menu tree constrained to the current workspace, used when assigning role permissions. */
-export function fetchRoleMenuTree() {
-  return request<MenuNode[]>({ url: '/system/roles/menu-tree' });
+export function fetchRoleMenuTree(tenantId?: string) {
+  return request<MenuNode[]>({ url: '/system/roles/menu-tree', params: { tenantId } });
 }
 
 export interface DeptPayload {
@@ -332,6 +332,7 @@ export function fetchLoginLogs(params: {
 export interface RoleDetail extends Role {
   menuIds: string[];
   deptIds: string[];
+  companyIds: string[];
 }
 
 export function fetchRoleDetail(id: string) {
@@ -344,6 +345,10 @@ export function assignRoleMenus(id: string, ids: string[]) {
 
 export function assignRoleDataScope(id: string, dataScope: string, deptIds: string[]) {
   return request<void>({ url: `/system/roles/${id}/data-scope`, method: 'put', data: { dataScope, deptIds } });
+}
+
+export function assignRoleCompanies(id: string, ids: string[]) {
+  return request<void>({ url: `/system/roles/${id}/companies`, method: 'put', data: { ids } });
 }
 
 export interface MenuPayload {

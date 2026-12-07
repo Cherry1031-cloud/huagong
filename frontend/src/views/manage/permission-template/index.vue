@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NDataTable, NInput, NModal, NPopconfirm, NSelect, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import {
@@ -7,12 +7,17 @@ import {
   createPermissionTemplate,
   deletePermissionTemplate,
   fetchAllRoles,
+  fetchMyCompanies,
   fetchPermissionChanges,
   fetchPermissionTemplates,
+  fetchRoleMenuTree,
+  fetchTenantCompanies,
   fetchTenantPage,
   updatePermissionTemplate
 } from '@/service/api';
 import type {
+  Company,
+  MenuNode,
   PermissionChange,
   PermissionTemplate,
   Role,
@@ -65,13 +70,47 @@ const tenantOptions = () =>
     value: tenant.id
   }));
 
+const companies = ref<Company[]>([]);
+const mobileMenuOptions = ref<SelectOption[]>([]);
+
+const companyOptions = computed<SelectOption[]>(() =>
+  companies.value.map(company => ({ label: company.name, value: company.id }))
+);
+
+function collectMobileMenus(nodes: MenuNode[], inside = false, result: SelectOption[] = []) {
+  for (const node of nodes) {
+    const here = inside || node.routeName === 'mobile' || node.path === '/m';
+    if (here && node.type !== 'M') {
+      result.push({
+        label: `${node.title}${node.permission ? ` (${node.permission})` : ''}`,
+        value: node.permission || node.id
+      });
+    }
+    if (node.children?.length) {
+      collectMobileMenus(node.children, here, result);
+    }
+  }
+  return result;
+}
+
+async function loadReferences() {
+  const tenantId = tenantParam();
+  const [companyRes, menuRes] = await Promise.all([
+    tenantId ? fetchTenantCompanies(tenantId) : fetchMyCompanies(),
+    fetchRoleMenuTree(tenantId)
+  ]);
+  companies.value = companyRes.error || !companyRes.data ? [] : companyRes.data;
+  mobileMenuOptions.value = menuRes.error || !menuRes.data ? [] : collectMobileMenus(menuRes.data);
+}
+
 function tenantParam() {
   return isPlatformAdmin() && selectedTenantId.value ? selectedTenantId.value : undefined;
 }
 
-function changeTenant(value: string | number | null) {
+async function changeTenant(value: string | number | null) {
   selectedTenantId.value = value == null ? null : String(value);
-  load();
+  await loadReferences();
+  await load();
 }
 
 const editorVisible = ref(false);
@@ -330,13 +369,15 @@ async function submitApply() {
     message.error(errorText(error));
     return;
   }
-  message.success(`已应用：${data.menuCount} 个菜单/按钮，数据范围 ${data.dataScope}`);
+  const companyText = data.companyCount ? `，${data.companyCount} 家公司` : '';
+  message.success(`已应用：${data.menuCount} 个菜单/按钮，数据范围 ${data.dataScope}${companyText}`);
   applyVisible.value = false;
   await load();
 }
 
 onMounted(async () => {
   await loadTenants();
+  await loadReferences();
   await load();
 });
 </script>
@@ -408,7 +449,23 @@ onMounted(async () => {
                 class="flex-1"
                 placeholder="数据范围"
               />
-              <NInput v-else v-model:value="item.itemValue" class="flex-1" placeholder="权限码 / 部门 ID / 公司 ID" />
+              <NSelect
+                v-else-if="item.itemType === 'COMPANY'"
+                v-model:value="item.itemValue"
+                :options="companyOptions"
+                class="flex-1"
+                filterable
+                placeholder="选择公司"
+              />
+              <NSelect
+                v-else-if="item.itemType === 'MOBILE'"
+                v-model:value="item.itemValue"
+                :options="mobileMenuOptions"
+                class="flex-1"
+                filterable
+                placeholder="选择移动端菜单"
+              />
+              <NInput v-else v-model:value="item.itemValue" class="flex-1" placeholder="权限码 / 部门 ID" />
               <NButton size="small" type="error" ghost @click="removeItem(index)">移除</NButton>
             </div>
             <NButton size="small" dashed @click="addItem">添加权限项</NButton>

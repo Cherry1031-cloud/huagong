@@ -87,9 +87,13 @@ public class RoleAdminService {
                 SELECT dept_id FROM sys_role_dept WHERE tenant_id = ? AND role_id = ?
                 ORDER BY dept_id
                 """, String.class, tenantId, roleId);
+        List<String> companyIds = jdbc.queryForList("""
+                SELECT company_id FROM sys_role_company WHERE tenant_id = ? AND role_id = ?
+                ORDER BY company_id
+                """, String.class, tenantId, roleId);
         return new RoleAdminDtos.RoleView(role.id(), role.code(), role.name(),
                 role.dataScope(), role.sort(), role.status(), role.remark(),
-                menuIds, deptIds);
+                menuIds, deptIds, companyIds);
     }
 
     public long create(long tenantId, RoleAdminDtos.RoleRequest request) {
@@ -149,6 +153,8 @@ public class RoleAdminService {
                     tenantId, roleId);
             jdbc.update("DELETE FROM sys_role_dept WHERE tenant_id = ? AND role_id = ?",
                     tenantId, roleId);
+            jdbc.update("DELETE FROM sys_role_company WHERE tenant_id = ? AND role_id = ?",
+                    tenantId, roleId);
             jdbc.update("DELETE FROM sys_role_template WHERE tenant_id = ? AND role_id = ?",
                     tenantId, roleId);
             return null;
@@ -201,6 +207,40 @@ public class RoleAdminService {
                                 + " VALUES (?, ?, ?)", tenantId, roleId, deptId);
                     }
                 }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Empty list removes the role's company restriction: the role then
+     * inherits every company granted to the user.
+     */
+    public void assignCompanies(long tenantId, long roleId, List<Long> companyIds) {
+        tenants.inTransaction(tenantId, () -> {
+            JdbcTemplate jdbc = tenants.jdbc(tenantId);
+            roleCode(jdbc, tenantId, roleId);
+            List<Long> distinct = companyIds == null ? List.of()
+                    : companyIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+            if (!distinct.isEmpty()) {
+                String placeholders = String.join(",", java.util.Collections.nCopies(
+                        distinct.size(), "?"));
+                List<Object> args = new ArrayList<>();
+                args.add(tenantId);
+                args.addAll(distinct);
+                Integer valid = jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM sys_company WHERE tenant_id = ? AND id IN ("
+                                + placeholders + ") AND deleted_at IS NULL",
+                        Integer.class, args.toArray());
+                if (valid == null || valid != distinct.size()) {
+                    throw AuthException.badRequest("存在无效的公司");
+                }
+            }
+            jdbc.update("DELETE FROM sys_role_company WHERE tenant_id = ? AND role_id = ?",
+                    tenantId, roleId);
+            for (Long companyId : distinct) {
+                jdbc.update("INSERT INTO sys_role_company (tenant_id, role_id, company_id)"
+                        + " VALUES (?, ?, ?)", tenantId, roleId, companyId);
             }
             return null;
         });

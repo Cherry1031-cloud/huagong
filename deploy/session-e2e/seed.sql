@@ -67,3 +67,27 @@ ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
 INSERT INTO `sys_role` (`id`, `tenant_id`, `code`, `name`, `data_scope`, `sort`, `status`)
 VALUES (24, 1, 'R_E2E_FIXED', 'E2E固定角色', 'SELF', 4, 1)
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
+
+-- Company + mobile menu for tenant2 so COMPANY/MOBILE template items can be
+-- exercised end to end. 9610/9611 are reserved for this seed.
+INSERT INTO `sys_company` (`id`, `tenant_id`, `code`, `name`, `sort`, `status`, `is_default`)
+VALUES (9701, 2, 'e2e_company_a', 'E2E甲公司', 1, 1, 1),
+       (9702, 2, 'e2e_company_b', 'E2E乙公司', 2, 1, 0)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
+
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9610, 9611);
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` IN (9610, 9611);
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9610, 2, 0, 'mobile', '移动端', 'M', '/m', 'layout.blank', NULL, NULL,
+ 'carbon:mobile', 99, 0, 1, 0, 1, 0),
+(9611, 2, 9610, 'mobile_approvals', '待办审批', 'C', '/m/approvals',
+ 'view.mobile_approvals', NULL, NULL, NULL, 1, 0, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9610), (2, 20, 9611);

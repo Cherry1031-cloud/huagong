@@ -33,7 +33,8 @@ public final class PermissionTemplateDtos {
     }
 
     public record ApplyResult(
-            long roleId, String dataScope, int menuCount, int deptCount
+            long roleId, String dataScope, int menuCount, int deptCount,
+            int companyCount
     ) {
     }
 

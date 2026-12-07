@@ -31,6 +31,7 @@ export interface ApplyResult {
   dataScope: string;
   menuCount: number;
   deptCount: number;
+  companyCount: number;
 }
 
 export function fetchPermissionTemplates(params: { tenantId?: string; keyword?: string; status?: number }) {

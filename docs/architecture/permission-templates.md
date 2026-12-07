@@ -15,10 +15,12 @@ sys_role_template             tenant_id, role_id, template_id, applied_at
 `item_type`：
 
 ```text
-MENU / BUTTON / MOBILE   item_value = 菜单/按钮权限码（也兼容数字菜单 ID）
+MENU / BUTTON            item_value = 菜单/按钮权限码（也兼容数字菜单 ID）
+MOBILE                   item_value = 移动端菜单权限码或菜单 ID；只匹配
+                         route_name=mobile 根菜单下的菜单
 DATA_SCOPE               item_value = ALL / DEPT_AND_CHILD / DEPT / SELF / CUSTOM
 DEPT                     item_value = 部门 ID（CUSTOM 范围时写入 sys_role_dept）
-COMPANY                  item_value = 公司 ID（当前只存储，不应用）
+COMPANY                  item_value = 公司 ID（写入 sys_role_company）
 ```
 
 ## API（identity）
@@ -37,9 +39,26 @@ GET    /api/v1/system/permission-templates/roles/{roleId}
   可管理
 - 平台超管可指定 tenantId；租户超管强制本租户
 - 应用到角色是**覆盖**语义：替换该角色的 `sys_role_menu`，更新 `data_scope`，
-  CUSTOM 时替换 `sys_role_dept`；同时记录 `sys_role_template`
-- 权限码解析不到菜单时拒绝应用（避免静默丢失权限）
+  CUSTOM 时替换 `sys_role_dept`；模板含 COMPANY 项时替换
+  `sys_role_company`；同时记录 `sys_role_template`
+- 权限码解析不到菜单时拒绝应用（避免静默丢失权限）；MOBILE 项解析到桌面
+  菜单时同样拒绝
 - 应用在租户数据源的本地事务中执行
+
+## 角色公司范围（10n-3g）
+
+`sys_role_company (tenant_id, role_id, company_id)`：
+
+- 角色没有任何行 = 该角色**不限制**公司，用户按 `sys_user_company` 的授权看到公司
+- 用户被分配的全部角色都有行时，可见公司 = `sys_user_company` 与这些行并集的
+  交集；任一角色没有行则该用户不受角色公司范围限制
+- `R_SUPER` 不受限制
+- 应用模板时模板不含 COMPANY 项则保留角色现有公司范围，不扩权
+- 清空角色公司（提交空列表）表示恢复“不限制”
+- 旧单体与 identity 都提供 `PUT /api/v1/system/roles/{id}/companies`
+  `{ ids: [] }`，identity 额外写 `ROLE_COMPANIES_ASSIGNED` 审计
+- SCHEMA 隔离租户需先执行租户升级（V90）再使用该功能；共享租户随单体
+  Flyway 迁移自动获得
 
 ## 会话管理的权限码
 
@@ -92,6 +111,7 @@ identity 记录：
 ```text
 TEMPLATE_CREATED / TEMPLATE_UPDATED / TEMPLATE_DELETED
 TEMPLATE_APPLIED（target_type=ROLE，after 含 templateId/menuCount/dataScope/deptCount）
+ROLE_COMPANIES_ASSIGNED（身份角色公司范围变更）
 ```
 
 查询：
@@ -102,10 +122,25 @@ GET /api/v1/system/permission-changes?tenantId=&targetType=&page=&size=
 
 前端权限模板页底部展示最近变更记录。审计写入失败只记录日志，不阻断变更。
 
+## 验证（10n-3g）
+
+```text
+identity AuthFlowTest 18（含 MOBILE 只授予移动端子树、COMPANY 应用、角色公司审计）
+identity 全量 58 / 0 fail / 0 skip
+backend 全量 181 / 0 fail / 0 skip
+frontend vue-tsc 通过
+E2E permission-templates.spec.ts 5/5（含 COMPANY + MOBILE 应用）
+E2E roles-users.spec.ts 5/5
+E2E session-admin.spec.ts 8/8
+```
+
+本轮 E2E 在真实 MySQL/Redis + `frontend-e2e` 上执行。种子新增租户 2 的
+两家公司与移动端菜单后，全局公司切换器出现，相关用例改为在页面卡片
+（`.card-wrapper`）内断言，避免把全局选择器算作页面控件。
+
 ## 未完成
 
 - 用户级模板（`sys_user_template`）未实现，避免与角色覆盖规则冲突
-- COMPANY/MOBILE 项只存储，未应用到角色/移动端菜单
-- 旧单体直接改角色/菜单/数据范围的变更不在 identity 审计范围内；迁移写接口
-  后才能完整追踪
+- 旧单体直接改角色/菜单/数据范围/公司范围的变更不在 identity 审计范围内；
+  迁移写接口后才能完整追踪
 - 旧单体的角色/菜单写接口仍保留；切换到 identity 前不能双写
