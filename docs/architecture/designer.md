@@ -50,16 +50,25 @@ PUT    /api/v1/system/custom-fields/values
 
 删除是硬删除，同时清理该字段的所有值（字段键因此可以重新创建）。
 
-### 客户表单接入
+### 表单接入
 
-`views/crm/customer` 在新增/编辑弹窗中按 `CUSTOMER` 定义动态渲染表单项，
-详情抽屉展示已填值。保存客户成功后，前端把当前定义对应的值写到
-`/custom-fields/values`；客户已保存但值保存失败时会明确提示，不吞错。
+已接入的表单：
 
-新增其他业务表单（合同、采购订单等）时，只需：
+```text
+客户       entityType=CUSTOMER
+销售合同   entityType=CONTRACT
+采购订单   entityType=PURCHASE_ORDER
+```
 
-1. 定义 `entityType`（如 `CONTRACT`）
-2. 在表单中调用 `fetchCustomFieldDefinitions` / `fetchCustomFieldValues`
+这些页面在新增/编辑弹窗中按定义动态渲染表单项，详情抽屉展示已填值；
+保存主单成功后把当前定义对应的值写到 `/custom-fields/values`，值保存失败
+会明确提示，不吞错。共用 `composables/use-custom-fields.ts`。
+
+新增其他业务表单时，只需：
+
+1. 定义 `entityType`（如 `EMPLOYEE`）
+2. `useCustomFields(entityType)` 或直接调用
+   `fetchCustomFieldDefinitions` / `fetchCustomFieldValues`
 3. 保存时调用 `saveCustomFieldValues`
 
 ## 打印模板
@@ -93,8 +102,24 @@ POST   /api/v1/system/print-templates/{id}/render   { data: { key: value } }
 前端设计页左侧编辑 HTML、右侧 iframe 样例预览，占位符标签可点击插入；
 “打印样例”会打开新窗口并调用浏览器打印。
 
-客户列表已接入真实打印：行操作“打印”→选择 `CUSTOMER` 模板→服务端渲染
-当前客户数据→新窗口打印；缺少的占位符会提示。可用的客户占位符：
+已接入模板打印的页面（行操作“模板打印”，内置套打仍保留为“打印”）：
+
+```text
+客户      CUSTOMER         code name ... ownerName deptName remark
+销售合同  CONTRACT         code customerName title type status signDate startDate
+                           endDate ownerName deptName currency amountExclTax
+                           taxAmount amountInclTax discountAmount freightAmount
+                           totalAmount paymentTerms deliveryAddress deliveryDate
+                           remark createdAt
+采购订单  PURCHASE_ORDER   code supplierName orderDate expectedDate status
+                           totalQuantity totalAmount remark createdAt
+```
+
+共用组件 `components/custom/print-template-modal.vue`：选择模板 → 服务端
+渲染 → 新窗口打印；缺少的占位符会提示。
+
+客户列表打印同样走模板：行操作“打印”→选择 `CUSTOMER` 模板→服务端渲染
+当前客户数据→新窗口打印。可用的客户占位符：
 
 ```text
 code name shortName level source phone email address
@@ -114,11 +139,14 @@ ownerName deptName createdAt remark
 ## 验证（10n-5a/5b）
 
 ```text
-backend 全量 184 / 0 fail / 0 skip（DesignerTest 3 个用例）
+backend 全量 187 / 0 fail / 0 skip（含 DesignerTest 3 个用例）
 identity 全量 58 / 0 fail / 0 skip
 frontend vue-tsc 通过，vite build 通过
+E2E document-designer.spec.ts 2/2：合同动态字段 + 模板打印真实数据、
+采购订单动态字段
 E2E designer.spec.ts 2/2：客户动态字段保存并回显、打印模板保存与预览、
 客户列表按真实数据打印（拦截弹窗校验内容）
+E2E approval-flow.spec.ts 1/1
 E2E permission-templates.spec.ts 5/5
 E2E roles-users.spec.ts 5/5
 E2E session-admin.spec.ts 8/8
@@ -134,4 +162,5 @@ E2E session-admin.spec.ts 8/8
 - 打印模板是 HTML 编辑 + 样例预览，不是可视化拖拽排版
 - 审批流设计器已支持金额条件与或签/会签，但仍是顺序步骤，未做并行分支/
   “一人驳回后转交”等高级流转
-- 仅客户表单接入了动态字段；合同、采购等表单待接入
+- 合同/采购已接入动态字段与模板打印；其他单据（入库/出库/工资条等）仍用
+  内置套打，待逐步接入模板

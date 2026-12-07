@@ -19,7 +19,9 @@ import {
   updateOrder
 } from '@/service/api';
 import type { OrderItemView, OrderPayload, OrderView, Product, Supplier, Warehouse } from '@/service/api';
+import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'PurchaseOrder'
@@ -30,9 +32,33 @@ const message = useMessage();
 const printVisible = ref(false);
 const printId = ref('');
 
+const templatePrintVisible = ref(false);
+const templatePrintData = ref<Record<string, string>>({});
+const customFields = useCustomFields('PURCHASE_ORDER');
+const customDefinitions = customFields.definitions;
+const customValues = customFields.values;
+const customDetailValues = customFields.detailValues;
+
 function openPrint(row: OrderView) {
   printId.value = row.id;
   printVisible.value = true;
+}
+
+async function openTemplatePrint(row: OrderView) {
+  const { data, error } = await fetchOrder(row.id);
+  if (error || !data) return;
+  templatePrintData.value = {
+    code: data.code,
+    supplierName: data.supplierName || '',
+    orderDate: data.orderDate || '',
+    expectedDate: data.expectedDate || '',
+    status: statusLabels[data.status] || data.status,
+    totalQuantity: String(data.totalQuantity ?? ''),
+    totalAmount: String(data.totalAmount ?? ''),
+    remark: data.remark || '',
+    createdAt: data.createdAt || ''
+  };
+  templatePrintVisible.value = true;
 }
 
 const statusLabels: Record<string, string> = {
@@ -120,7 +146,7 @@ const columns: DataTableColumns<OrderView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 370,
+    width: 450,
     render: row =>
       h(
         NSpace,
@@ -136,6 +162,11 @@ const columns: DataTableColumns<OrderView> = [
               NButton,
               { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
               { default: () => '打印' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+              { default: () => '模板打印' }
             ),
             row.status === 'DRAFT'
               ? h(
@@ -322,8 +353,10 @@ function onProductChange(item: ItemForm) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  customFields.clearValues();
   editing.value = false;
   showModal.value = true;
+  void customFields.loadDefinitions();
 }
 
 async function openEdit(row: OrderView) {
@@ -344,6 +377,7 @@ async function openEdit(row: OrderView) {
   });
   if (!form.items.length) form.items.push(emptyItem());
   editing.value = true;
+  await Promise.all([customFields.loadDefinitions(), customFields.fill(customValues, data.id)]);
   showModal.value = true;
 }
 
@@ -371,8 +405,20 @@ async function submit() {
   };
   saving.value = true;
   const res = editing.value ? await updateOrder(form.id, payload) : await createOrder(payload);
+  if (res.error) {
+    saving.value = false;
+    return;
+  }
+  const orderId = editing.value ? form.id : String(res.data ?? '');
+  if (orderId) {
+    const fieldRes = await customFields.save(orderId);
+    if (fieldRes?.error) {
+      saving.value = false;
+      message.error('采购订单已保存，但自定义字段保存失败，请修正后重新保存');
+      return;
+    }
+  }
   saving.value = false;
-  if (res.error) return;
   message.success('保存成功');
   showModal.value = false;
   await load();
@@ -468,10 +514,14 @@ async function remove(row: OrderView) {
 async function openDetail(row: OrderView) {
   detailVisible.value = true;
   detailLoading.value = true;
-  const { data, error } = await fetchOrder(row.id);
+  const [orderRes] = await Promise.all([
+    fetchOrder(row.id),
+    customFields.loadDefinitions(),
+    customFields.fill(customDetailValues, row.id)
+  ]);
   detailLoading.value = false;
-  if (error || !data) return;
-  detail.value = data;
+  if (orderRes.error || !orderRes.data) return;
+  detail.value = orderRes.data;
 }
 
 onMounted(async () => {
@@ -552,6 +602,27 @@ onMounted(async () => {
           </NGi>
         </NGrid>
         <NFormItem label="备注"><NInput v-model:value="form.remark" placeholder="备注" /></NFormItem>
+
+        <template v-if="customDefinitions.length">
+          <NDivider>自定义字段</NDivider>
+          <NGrid :cols="2" :x-gap="16">
+            <NGi v-for="definition in customDefinitions" :key="definition.id">
+              <NFormItem :label="definition.label" :required="definition.required">
+                <NSelect
+                  v-if="definition.fieldType === 'SELECT' || definition.fieldType === 'BOOLEAN'"
+                  v-model:value="customValues[definition.fieldKey]"
+                  :options="customFieldOptions(definition)"
+                  clearable
+                />
+                <NInput
+                  v-else
+                  v-model:value="customValues[definition.fieldKey]"
+                  :placeholder="definition.fieldType === 'DATE' ? 'yyyy-MM-dd' : ''"
+                />
+              </NFormItem>
+            </NGi>
+          </NGrid>
+        </template>
 
         <div class="mb-10px flex items-center justify-between">
           <span class="text-15px font-500">采购明细</span>
@@ -644,6 +715,11 @@ onMounted(async () => {
               <NDescriptionsItem label="创建时间">{{ time(detail.createdAt) }}</NDescriptionsItem>
               <NDescriptionsItem label="备注" :span="2">{{ detail.remark || '-' }}</NDescriptionsItem>
             </NDescriptions>
+            <NDescriptions v-if="customDefinitions.length" class="mt-12px" :column="2" label-placement="left" bordered>
+              <NDescriptionsItem v-for="definition in customDefinitions" :key="definition.id" :label="definition.label">
+                {{ customDetailValues[definition.fieldKey] || '-' }}
+              </NDescriptionsItem>
+            </NDescriptions>
 
             <div class="mb-12px mt-20px text-16px font-500">采购明细</div>
             <NDataTable
@@ -669,5 +745,11 @@ onMounted(async () => {
     </NDrawer>
 
     <DocumentPrint v-model:show="printVisible" type="purchase" :id="printId" />
+    <PrintTemplateModal
+      v-model:show="templatePrintVisible"
+      biz-type="PURCHASE_ORDER"
+      title="模板打印采购订单"
+      :data="templatePrintData"
+    />
   </div>
 </template>

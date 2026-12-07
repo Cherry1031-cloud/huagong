@@ -149,3 +149,31 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9640);
+
+-- Contract / purchase pages for custom-field and template printing E2E.
+-- 9650/9660 are menus, 9801 is a minimal DRAFT contract row.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9650, 9660);
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` IN (9650, 9660);
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9650, 2, 0, 'sales_contract', '合同列表', 'C', '/sales/contract', 'view.sales_contract',
+ NULL, 'sal:contract:query', 'carbon:document-tasks', 31, 1, 1, 0, 1, 0),
+(9660, 2, 0, 'purchase_order', '采购订单', 'C', '/purchase/order', 'view.purchase_order',
+ NULL, 'pur:order:query', 'carbon:document', 32, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9650), (2, 20, 9660);
+
+INSERT INTO `sal_contract`
+(`id`, `tenant_id`, `code`, `customer_id`, `title`, `type`, `status`, `sign_date`,
+ `currency`, `tax_rate`, `amount_excl_tax`, `tax_amount`, `amount_incl_tax`,
+ `total_amount`, `cost_amount`, `gross_profit`)
+VALUES (9801, 2, 'E2E-CT-001', 0, 'E2E模板打印合同', 'PRODUCT', 'DRAFT', '2026-12-07',
+ 'CNY', 0, 100000.0000, 28000.0000, 128000.0000, 128000.0000, 0, 128000.0000)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 'DRAFT';
+

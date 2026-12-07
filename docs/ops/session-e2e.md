@@ -50,7 +50,20 @@ pnpm exec playwright test tests/permission-templates.spec.ts
 设计器菜单（9620 自定义字段、9621 打印模板）和客户菜单（9630），
 供 `designer.spec.ts` 使用。
 
-种子还包含审批流程菜单（9640），供 `approval-flow.spec.ts` 使用。
+种子还包含审批流程菜单（9640）、合同/采购菜单（9650/9660）及一条
+DRAFT 合同（9801），分别供 `approval-flow.spec.ts` 和
+`document-designer.spec.ts` 使用。
+
+合同/采购设计器 E2E：
+
+```bash
+cd e2e
+E2E_DOCUMENT_DESIGNER=1 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/document-designer.spec.ts
+```
 
 审批流 E2E：
 

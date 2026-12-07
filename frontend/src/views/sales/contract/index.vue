@@ -29,7 +29,9 @@ import type {
   CustomerView,
   PaymentPlanView
 } from '@/service/api';
+import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'SalesContract'
@@ -40,9 +42,46 @@ const message = useMessage();
 const printVisible = ref(false);
 const printId = ref('');
 
+const templatePrintVisible = ref(false);
+const templatePrintData = ref<Record<string, string>>({});
+const customFields = useCustomFields('CONTRACT');
+const customDefinitions = customFields.definitions;
+const customValues = customFields.values;
+const customDetailValues = customFields.detailValues;
+
 function openPrint(row: ContractView) {
   printId.value = row.id;
   printVisible.value = true;
+}
+
+async function openTemplatePrint(row: ContractView) {
+  const { data, error } = await fetchContract(row.id);
+  if (error || !data) return;
+  templatePrintData.value = {
+    code: data.code,
+    customerName: data.customerName || '',
+    title: data.title,
+    type: data.type === 'SERVICE' ? '服务' : '产品销售',
+    status: statusLabels[data.status] || data.status,
+    signDate: data.signDate || '',
+    startDate: data.startDate || '',
+    endDate: data.endDate || '',
+    ownerName: data.ownerName || '',
+    deptName: data.deptName || '',
+    currency: data.currency || '',
+    amountExclTax: String(data.amountExclTax ?? ''),
+    taxAmount: String(data.taxAmount ?? ''),
+    amountInclTax: String(data.amountInclTax ?? ''),
+    discountAmount: String(data.discountAmount ?? ''),
+    freightAmount: String(data.freightAmount ?? ''),
+    totalAmount: String(data.totalAmount ?? ''),
+    paymentTerms: data.paymentTerms || '',
+    deliveryAddress: data.deliveryAddress || '',
+    deliveryDate: data.deliveryDate || '',
+    remark: data.remark || '',
+    createdAt: data.createdAt || ''
+  };
+  templatePrintVisible.value = true;
 }
 
 const statusLabels: Record<string, string> = {
@@ -117,7 +156,7 @@ const columns: DataTableColumns<ContractView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 270,
+    width: 350,
     render: row =>
       h(
         NSpace,
@@ -134,6 +173,11 @@ const columns: DataTableColumns<ContractView> = [
                 NButton,
                 { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
                 { default: () => '打印' }
+              ),
+              h(
+                NButton,
+                { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+                { default: () => '模板打印' }
               ),
               row.status === 'DRAFT'
                 ? h(
@@ -318,8 +362,10 @@ function onPageSizeChange(size: number) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  customFields.clearValues();
   editing.value = false;
   showModal.value = true;
+  void customFields.loadDefinitions();
 }
 
 async function openEdit(row: ContractView) {
@@ -355,6 +401,7 @@ async function openEdit(row: ContractView) {
     }))
   });
   editing.value = true;
+  await Promise.all([customFields.loadDefinitions(), customFields.fill(customValues, data.id)]);
   showModal.value = true;
 }
 
@@ -409,8 +456,20 @@ async function submit() {
     }))
   };
   const res = editing.value ? await updateContract(form.id, payload) : await createContract(payload);
+  if (res.error) {
+    saving.value = false;
+    return;
+  }
+  const contractId = editing.value ? form.id : String(res.data ?? '');
+  if (contractId) {
+    const fieldRes = await customFields.save(contractId);
+    if (fieldRes?.error) {
+      saving.value = false;
+      message.error('合同已保存，但自定义字段保存失败，请修正后重新保存');
+      return;
+    }
+  }
   saving.value = false;
-  if (res.error) return;
   message.success('保存成功');
   showModal.value = false;
   await load();
@@ -431,7 +490,9 @@ async function openDetail(row: ContractView) {
   const [contractRes, planRes, customerRes] = await Promise.all([
     fetchContract(row.id),
     fetchPaymentPlans(row.id),
-    fetchCustomer(row.customerId)
+    fetchCustomer(row.customerId),
+    customFields.loadDefinitions(),
+    customFields.fill(customDetailValues, row.id)
   ]);
   if (!contractRes.error && contractRes.data) {
     detail.value = contractRes.data;
@@ -667,6 +728,27 @@ onMounted(async () => {
         </NGrid>
         <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
 
+        <template v-if="customDefinitions.length">
+          <NDivider>自定义字段</NDivider>
+          <NGrid :cols="2" :x-gap="16">
+            <NGi v-for="definition in customDefinitions" :key="definition.id">
+              <NFormItem :label="definition.label" :required="definition.required">
+                <NSelect
+                  v-if="definition.fieldType === 'SELECT' || definition.fieldType === 'BOOLEAN'"
+                  v-model:value="customValues[definition.fieldKey]"
+                  :options="customFieldOptions(definition)"
+                  clearable
+                />
+                <NInput
+                  v-else
+                  v-model:value="customValues[definition.fieldKey]"
+                  :placeholder="definition.fieldType === 'DATE' ? 'yyyy-MM-dd' : ''"
+                />
+              </NFormItem>
+            </NGi>
+          </NGrid>
+        </template>
+
         <div class="mb-12px flex items-center justify-between">
           <div class="text-15px font-500">合同明细</div>
           <NButton size="small" type="primary" @click="addItem">添加明细</NButton>
@@ -745,6 +827,11 @@ onMounted(async () => {
               <NDescriptionsItem label="交货地址" :span="2">{{ detail.deliveryAddress || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="备注" :span="2">{{ detail.remark || '-' }}</NDescriptionsItem>
             </NDescriptions>
+            <NDescriptions v-if="customDefinitions.length" class="mt-12px" :column="2" label-placement="left" bordered>
+              <NDescriptionsItem v-for="definition in customDefinitions" :key="definition.id" :label="definition.label">
+                {{ customDetailValues[definition.fieldKey] || '-' }}
+              </NDescriptionsItem>
+            </NDescriptions>
 
             <div class="mb-12px mt-20px text-16px font-500">合同明细</div>
             <NDataTable
@@ -802,5 +889,11 @@ onMounted(async () => {
     </NModal>
 
     <DocumentPrint v-model:show="printVisible" type="contract" :id="printId" />
+    <PrintTemplateModal
+      v-model:show="templatePrintVisible"
+      biz-type="CONTRACT"
+      title="模板打印销售合同"
+      :data="templatePrintData"
+    />
   </div>
 </template>
