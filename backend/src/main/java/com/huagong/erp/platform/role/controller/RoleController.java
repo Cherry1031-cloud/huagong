@@ -2,6 +2,7 @@ package com.huagong.erp.platform.role.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.auth.legacy.LegacyRbacWriteGuard;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.menu.dto.MenuNode;
@@ -31,6 +32,7 @@ import java.util.List;
 public class RoleController {
 
     private final RoleService roleService;
+    private final LegacyRbacWriteGuard rbacWriteGuard;
 
     @GetMapping
     @RequiresPermission("system:role:query")
@@ -60,6 +62,7 @@ public class RoleController {
     @AuditLog(module = "role", action = "create")
     @RequiresPermission("system:role:create")
     public Result<String> create(@Valid @RequestBody RoleRequest request) {
+        rbacWriteGuard.requireWritable();
         return Result.success(String.valueOf(roleService.create(request)));
     }
 
@@ -67,6 +70,7 @@ public class RoleController {
     @AuditLog(module = "role", action = "update")
     @RequiresPermission("system:role:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody RoleRequest request) {
+        rbacWriteGuard.requireWritable();
         roleService.update(id, request);
         return Result.success();
     }
@@ -75,6 +79,7 @@ public class RoleController {
     @AuditLog(module = "role", action = "delete")
     @RequiresPermission("system:role:delete")
     public Result<Void> delete(@PathVariable Long id) {
+        rbacWriteGuard.requireWritable();
         roleService.delete(id);
         return Result.success();
     }
@@ -83,6 +88,7 @@ public class RoleController {
     @AuditLog(module = "role", action = "assign-menus")
     @RequiresPermission("system:role:update")
     public Result<Void> assignMenus(@PathVariable Long id, @Valid @RequestBody IdsRequest request) {
+        rbacWriteGuard.requireWritable();
         roleService.assignMenus(id, request);
         return Result.success();
     }
@@ -91,6 +97,7 @@ public class RoleController {
     @AuditLog(module = "role", action = "assign-data-scope")
     @RequiresPermission("system:role:update")
     public Result<Void> assignDataScope(@PathVariable Long id, @Valid @RequestBody DataScopeRequest request) {
+        rbacWriteGuard.requireWritable();
         roleService.assignDataScope(id, request);
         return Result.success();
     }

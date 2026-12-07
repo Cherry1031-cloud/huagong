@@ -73,7 +73,9 @@ V88 会创建“权限模板”菜单；如果此时 `GATEWAY_PERMISSIONS_ENABLE
 4. 菜单出现后立即验证页面
 
 切换前必须停用旧单体“角色管理”的写接口，或把角色/菜单 API 整体切到
-identity；否则两边会互相覆盖，审计也会漏记。
+identity；否则两边会互相覆盖，审计也会漏记。开关与顺序见
+`docs/architecture/rbac-cutover.md`（`LEGACY_RBAC_WRITE_ENABLED=false`，
+前端 `VITE_LEGACY_RBAC_WRITE_ENABLED=N`）。
 
 ## 权限变更审计（10n-4）
 

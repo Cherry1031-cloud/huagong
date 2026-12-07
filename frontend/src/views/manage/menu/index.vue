@@ -10,6 +10,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const rbacWritable = import.meta.env.VITE_LEGACY_RBAC_WRITE_ENABLED !== 'N';
 
 const loading = ref(false);
 const rows = ref<MenuNode[]>([]);
@@ -86,14 +87,25 @@ const columns: DataTableColumns<MenuNode> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                disabled: !rbacWritable,
+                onClick: () => openEdit(row)
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !rbacWritable },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该菜单？'
               }
             )
@@ -230,7 +242,7 @@ onMounted(load);
         <div class="text-16px font-500">菜单与按钮权限</div>
         <div class="flex gap-12px">
           <NButton @click="load">刷新</NButton>
-          <NButton type="primary" @click="openCreate">新增菜单</NButton>
+          <NButton type="primary" :disabled="!rbacWritable" @click="openCreate">新增菜单</NButton>
         </div>
       </div>
       <NDataTable
@@ -289,7 +301,7 @@ onMounted(load);
       <template #footer>
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
-          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+          <NButton type="primary" :loading="saving" :disabled="!rbacWritable" @click="submit">保存</NButton>
         </div>
       </template>
     </NModal>

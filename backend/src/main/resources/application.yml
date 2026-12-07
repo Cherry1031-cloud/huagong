@@ -39,6 +39,10 @@ spring:
       timeout: 2s
       connect-timeout: 2s
 
+legacy:
+  # Cutover guard: false makes legacy role/menu write endpoints read-only.
+  rbac-write-enabled: ${LEGACY_RBAC_WRITE_ENABLED:true}
+
 server:
   port: ${SERVER_PORT:8080}
 

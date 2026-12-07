@@ -20,6 +20,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const rbacWritable = import.meta.env.VITE_LEGACY_RBAC_WRITE_ENABLED !== 'N';
 
 const loading = ref(false);
 const rows = ref<Role[]>([]);
@@ -102,19 +103,36 @@ const columns: DataTableColumns<Role> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'info', ghost: true, onClick: () => openMenus(row) },
+              {
+                size: 'small',
+                type: 'info',
+                ghost: true,
+                disabled: !rbacWritable,
+                onClick: () => openMenus(row)
+              },
               { default: () => '菜单权限' }
             ),
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                disabled: !rbacWritable,
+                onClick: () => openEdit(row)
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !rbacWritable },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该角色？'
               }
             )
@@ -304,7 +322,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增角色</NButton>
+        <NButton type="primary" :disabled="!rbacWritable" @click="openCreate">新增角色</NButton>
       </div>
 
       <NDataTable
@@ -364,7 +382,7 @@ onMounted(async () => {
       <template #footer>
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
-          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+          <NButton type="primary" :loading="saving" :disabled="!rbacWritable" @click="submit">保存</NButton>
         </div>
       </template>
     </NModal>
@@ -385,7 +403,7 @@ onMounted(async () => {
       <template #footer>
         <div class="flex justify-end gap-12px">
           <NButton @click="menuModal = false">取消</NButton>
-          <NButton type="primary" :loading="menuSaving" @click="saveMenus">保存</NButton>
+          <NButton type="primary" :loading="menuSaving" :disabled="!rbacWritable" @click="saveMenus">保存</NButton>
         </div>
       </template>
     </NModal>

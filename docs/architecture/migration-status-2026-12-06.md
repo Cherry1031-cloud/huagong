@@ -37,6 +37,7 @@
 | Phase 10n-3a-c | 权限模板模型/API、应用到角色、前端管理页 | `ea08f70` |
 | Phase 10n-4 | 权限变更审计（模板创建/修改/删除/应用）+ 前端记录 | `6bc7127` |
 | Phase 10n-3/4 E2E | 权限模板页面 4 个浏览器用例 | `621593d` |
+| Phase 10n-3d | 旧 RBAC 写接口开关 + 前端只读 | `待记录` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
@@ -143,12 +144,16 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
   应用（含 before/after、操作人、IP/UA），查询接口与前端记录列表
 - 权限模板 E2E：4/4 通过（平台/租户/员工权限、创建/应用/审计、开关关闭不切流）；
   在线用户 E2E 回归 8/8 通过
+- 10n-3d 旧 RBAC 写开关：`LEGACY_RBAC_WRITE_ENABLED`（默认 true）拒绝旧
+  角色/菜单写接口；前端 `VITE_LEGACY_RBAC_WRITE_ENABLED=N` 将按钮置灰；
+  默认仍保持旧行为，切换时两开关同时置为停写
 
 仍未实现，不能宣称 Phase 10 完成：
 
 - 用户级权限模板（仅角色模板）
 - COMPANY/MOBILE 模板项只存储、未应用
-- 旧单体直接改角色/菜单的变更不在审计范围
+- 旧 RBAC 写开关已实现但默认仍开启；生产切换时必须显式停写
+- 旧单体直接改角色/菜单的变更不在审计范围（停写后不再产生）
 - 独立定时扫描会话过期（目前过期在刷新时记录）
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
@@ -205,8 +210,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
      `actor_id`/`ip`/`ua` 列。
    - 权限模板：先以 `SPRING_FLYWAY_TARGET=87` 部署 backend（只建表、不建菜单），
      部署 identity 并打开 `GATEWAY_PERMISSIONS_ENABLED=true`，验证 API 后再
-     去掉 target 执行 V88/V89，菜单出现后验证页面。切换前必须停用旧单体
-     角色/菜单写接口，避免双写和审计漏记。
+     去掉 target 执行 V88/V89，菜单出现后验证页面。E2E 通过后，后端设置
+     `LEGACY_RBAC_WRITE_ENABLED=false`、前端以
+     `VITE_LEGACY_RBAC_WRITE_ENABLED=N` 发布，停用旧角色/菜单写接口。
    - 在线用户 API 与页面：确认 identity、Redis、菜单迁移正常后，先打开
      `GATEWAY_SESSION_CHECK_ENABLED=true`，再打开
      `GATEWAY_SESSIONS_ENABLED=true`；两个开关必须同时开启，踢下线才会立即
