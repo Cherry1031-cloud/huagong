@@ -90,6 +90,10 @@ class CustomReportTest {
                                 "fields", List.of("code", "title", "customerName", "totalAmount"),
                                 "filters", List.of(Map.of(
                                         "field", "code", "operator", "CONTAINS", "value", code)),
+                                "computedFields", List.of(Map.of(
+                                        "key", "doubleAmount",
+                                        "label", "双倍金额",
+                                        "expression", "totalAmount * 2")),
                                 "shared", true))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
@@ -106,9 +110,11 @@ class CustomReportTest {
                 .andReturn();
         JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString())
                 .path("data");
-        assertThat(data.path("columns")).hasSize(4);
+        assertThat(data.path("columns")).hasSize(5);
+        assertThat(data.path("columns").get(4).path("key").asText()).isEqualTo("doubleAmount");
         assertThat(data.path("rows").get(0).get(0).asText()).isEqualTo(code);
         assertThat(data.path("rows").get(0).get(3).decimalValue()).isEqualByComparingTo("123");
+        assertThat(data.path("rows").get(0).get(4).decimalValue()).isEqualByComparingTo("246");
 
         mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
                         .header(AUTH, "Bearer " + token)
@@ -133,7 +139,11 @@ class CustomReportTest {
                                 "sourceKey", "SALES_CONTRACT",
                                 "fields", List.of("code", "totalAmount"),
                                 "filters", List.of(Map.of(
-                                        "field", "code", "operator", "EQ", "value", code))))))
+                                        "field", "code", "operator", "EQ", "value", code)),
+                                "computedFields", List.of(Map.of(
+                                        "key", "halfAmount",
+                                        "label", "半额",
+                                        "expression", "totalAmount / 2"))))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"));
 
@@ -142,7 +152,8 @@ class CustomReportTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.columns").value(org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.data.columns").value(org.hamcrest.Matchers.hasSize(3)))
+                .andExpect(jsonPath("$.data.rows[0][2]").value(61.5))
                 .andExpect(jsonPath("$.data.total").value(1));
 
         mvc.perform(delete("/api/v1/reports/custom/" + id)
@@ -180,6 +191,20 @@ class CustomReportTest {
                                 "filters", List.of(Map.of(
                                         "field", "totalAmount", "operator", "CONTAINS",
                                         "value", "1"))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "非法计算字段报表",
+                                "sourceKey", "SALES_CONTRACT",
+                                "fields", List.of("totalAmount"),
+                                "computedFields", List.of(Map.of(
+                                        "key", "badField",
+                                        "label", "非法字段",
+                                        "expression", "missingField * 2"))))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("A0400"));
     }

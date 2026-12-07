@@ -75,6 +75,12 @@ export interface CustomReportFilter {
   value: string;
 }
 
+export interface CustomReportComputedField {
+  key: string;
+  label: string;
+  expression: string;
+}
+
 export interface CustomReportDefinition {
   id: string;
   name: string;
@@ -82,6 +88,7 @@ export interface CustomReportDefinition {
   sourceLabel: string;
   fields: CustomReportSourceColumn[];
   filters: CustomReportFilter[];
+  computedFields: CustomReportComputedField[];
   ownerId: string;
   shared: boolean;
   status: number;
@@ -93,6 +100,7 @@ export interface CustomReportSavePayload {
   sourceKey: string;
   fields: string[];
   filters: CustomReportFilter[];
+  computedFields: CustomReportComputedField[];
   shared: boolean;
   status?: number;
 }

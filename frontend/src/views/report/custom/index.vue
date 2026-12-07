@@ -49,6 +49,12 @@ interface FilterForm {
   value: string;
 }
 
+interface ComputedForm {
+  key: string;
+  label: string;
+  expression: string;
+}
+
 const message = useMessage();
 
 const loading = ref(false);
@@ -63,7 +69,8 @@ const form = ref({
   sourceKey: null as string | null,
   fields: [] as string[],
   shared: false,
-  filters: [] as FilterForm[]
+  filters: [] as FilterForm[],
+  computedFields: [] as ComputedForm[]
 });
 
 const runVisible = ref(false);
@@ -87,6 +94,10 @@ const filterFieldOptions = computed(() =>
   (selectedSource.value?.columns || []).map(column => ({ label: column.label, value: column.key }))
 );
 
+const numericFieldKeys = computed(() =>
+  form.value.fields.filter(key => selectedSource.value?.columns.find(column => column.key === key)?.type === 'NUMBER')
+);
+
 function operatorsOf(field: string | null) {
   const column = selectedSource.value?.columns.find(item => item.key === field);
   return (column?.operators || []).map(operator => ({ label: operatorLabel(operator), value: operator }));
@@ -103,7 +114,11 @@ const listColumns: DataTableColumns<CustomReportDefinition> = [
     title: '字段',
     key: 'fields',
     minWidth: 220,
-    render: row => row.fields.map(field => field.label).join(' / ')
+    render: row =>
+      [
+        ...row.fields.map(field => field.label),
+        ...(row.computedFields || []).map(field => `${field.label}(计算)`)
+      ].join(' / ')
   },
   {
     title: '筛选条件',
@@ -240,7 +255,7 @@ async function loadSources() {
 }
 
 function resetForm() {
-  form.value = { name: '', sourceKey: null, fields: [], shared: false, filters: [] };
+  form.value = { name: '', sourceKey: null, fields: [], shared: false, filters: [], computedFields: [] };
 }
 
 function openCreate() {
@@ -256,7 +271,8 @@ function openEdit(definition: CustomReportDefinition) {
     sourceKey: definition.sourceKey,
     fields: definition.fields.map(field => field.key),
     shared: definition.shared,
-    filters: definition.filters.map(filter => ({ ...filter }))
+    filters: definition.filters.map(filter => ({ ...filter })),
+    computedFields: (definition.computedFields || []).map(field => ({ ...field }))
   };
   drawerVisible.value = true;
 }
@@ -264,6 +280,11 @@ function openEdit(definition: CustomReportDefinition) {
 function onSourceChange() {
   form.value.fields = [];
   form.value.filters = [];
+  form.value.computedFields = [];
+}
+
+function addComputed() {
+  form.value.computedFields.push({ key: '', label: '', expression: '' });
 }
 
 function addFilter() {
@@ -289,6 +310,17 @@ function validateForm(): string | null {
     if (!filter.field || !filter.operator) return '请完整选择筛选字段和运算符';
     if (!filter.value.trim()) return '请填写筛选值';
   }
+  const usedKeys = new Set(form.value.fields);
+  for (const field of form.value.computedFields) {
+    if (!field.key.trim() || !field.label.trim() || !field.expression.trim()) {
+      return '请完整填写计算字段标识、名称和表达式';
+    }
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,30}$/.test(field.key.trim())) {
+      return '计算字段标识需以字母开头，只能包含字母、数字和下划线';
+    }
+    if (usedKeys.has(field.key.trim())) return `计算字段标识重复：${field.key}`;
+    usedKeys.add(field.key.trim());
+  }
   return null;
 }
 
@@ -306,6 +338,11 @@ async function save() {
       field: filter.field!,
       operator: filter.operator!,
       value: filter.value.trim()
+    })),
+    computedFields: form.value.computedFields.map(field => ({
+      key: field.key.trim(),
+      label: field.label.trim(),
+      expression: field.expression.trim()
     })),
     shared: form.value.shared
   };
@@ -445,6 +482,27 @@ onMounted(() => {
                 <NButton size="small" quaternary type="error" @click="form.filters.splice(index, 1)">删除</NButton>
               </div>
               <NButton size="small" dashed @click="addFilter">添加筛选条件</NButton>
+            </div>
+          </NFormItem>
+          <NFormItem v-if="selectedSource" label="计算字段">
+            <div class="w-full">
+              <div v-for="(field, index) in form.computedFields" :key="index" class="mb-8px flex items-center gap-8px">
+                <NInput v-model:value="field.key" class="computed-key w-110px" placeholder="标识，如 amount2" />
+                <NInput v-model:value="field.label" class="computed-label w-110px" placeholder="显示名称" />
+                <NInput
+                  v-model:value="field.expression"
+                  class="computed-expression flex-1"
+                  placeholder="表达式，如 totalAmount / 2"
+                />
+                <NButton size="small" quaternary type="error" @click="form.computedFields.splice(index, 1)">
+                  删除
+                </NButton>
+              </div>
+              <NButton size="small" dashed @click="addComputed">添加计算字段</NButton>
+              <div class="mt-6px text-12px text-gray-500">
+                仅支持 + - * / 和括号；可引用已选数值字段：
+                {{ numericFieldKeys.length ? numericFieldKeys.join('、') : '请先选择数值字段' }}
+              </div>
             </div>
           </NFormItem>
           <NFormItem label="共享给同租户其他用户">

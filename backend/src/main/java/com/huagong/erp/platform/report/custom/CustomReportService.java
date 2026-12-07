@@ -52,6 +52,7 @@ public class CustomReportService {
                 """, (rs, rowNum) -> view(new DefinitionRow(
                 rs.getLong("id"), rs.getString("name"), rs.getString("source_key"),
                 rs.getString("fields_json"), rs.getString("filters_json"),
+                rs.getString("computed_fields_json"),
                 rs.getLong("owner_id"), rs.getInt("shared") == 1,
                 rs.getInt("status"), String.valueOf(rs.getTimestamp("updated_at")))),
                 tenantId(), user.id());
@@ -64,10 +65,11 @@ public class CustomReportService {
         jdbc.update("""
                 INSERT INTO sys_custom_report
                 (id, tenant_id, name, source_key, fields_json, filters_json,
-                 owner_id, shared, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 computed_fields_json, owner_id, shared, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, tenantId(), request.name().trim(), validated.source().key(),
-                json(validated.fields()), json(validated.filters()), user.id(),
+                json(validated.fields()), json(validated.filters()),
+                json(validated.computedFields()), user.id(),
                 Boolean.TRUE.equals(request.shared()) ? 1 : 0, validated.status());
         return id;
     }
@@ -79,11 +81,12 @@ public class CustomReportService {
         jdbc.update("""
                 UPDATE sys_custom_report
                    SET name = ?, source_key = ?, fields_json = ?, filters_json = ?,
-                       shared = ?, status = ?, updated_at = CURRENT_TIMESTAMP(3),
-                       version = version + 1
+                       computed_fields_json = ?, shared = ?, status = ?,
+                       updated_at = CURRENT_TIMESTAMP(3), version = version + 1
                  WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
                 """, request.name().trim(), validated.source().key(),
                 json(validated.fields()), json(validated.filters()),
+                json(validated.computedFields()),
                 Boolean.TRUE.equals(request.shared()) ? 1 : 0, validated.status(),
                 id, tenantId());
     }
@@ -109,7 +112,8 @@ public class CustomReportService {
         List<Object> pageArgs = new ArrayList<>(plan.args());
         pageArgs.add(size);
         pageArgs.add((page - 1) * size);
-        List<List<Object>> rows = jdbc.query(plan.select() + plan.from() + plan.where()
+        List<List<Object>> rows = withComputed(jdbc.query(
+                plan.select() + plan.from() + plan.where()
                         + " ORDER BY " + plan.orderBy() + " LIMIT ? OFFSET ?",
                 (rs, rowNum) -> {
                     List<Object> values = new ArrayList<>();
@@ -118,10 +122,13 @@ public class CustomReportService {
                         values.add(value == null ? "" : value);
                     }
                     return values;
-                }, pageArgs.toArray());
-        List<ReportDtos.ReportColumn> columns = plan.columns().stream()
-                .map(column -> new ReportDtos.ReportColumn(column.key(), column.label()))
-                .toList();
+                }, pageArgs.toArray()), plan);
+        List<ReportDtos.ReportColumn> columns = new ArrayList<>();
+        plan.columns().forEach(column -> columns.add(
+                new ReportDtos.ReportColumn(column.key(), column.label())));
+        plan.computed().forEach(computed -> columns.add(
+                new ReportDtos.ReportColumn(computed.payload().key(),
+                        computed.payload().label())));
         return new ReportDtos.ReportResult(columns, rows, total == null ? 0 : total,
                 page, size);
     }
@@ -129,7 +136,8 @@ public class CustomReportService {
     public void export(long id, HttpServletResponse response) throws IOException {
         DefinitionRow definition = requireVisible(id);
         QueryPlan plan = plan(definition, Map.of());
-        List<List<Object>> rows = jdbc.query(plan.select() + plan.from() + plan.where()
+        List<List<Object>> rows = withComputed(jdbc.query(
+                plan.select() + plan.from() + plan.where()
                         + " ORDER BY " + plan.orderBy() + " LIMIT 10000",
                 (rs, rowNum) -> {
                     List<Object> values = new ArrayList<>();
@@ -138,9 +146,10 @@ public class CustomReportService {
                         values.add(value == null ? "" : value);
                     }
                     return values;
-                }, plan.args().toArray());
-        List<String> headers = plan.columns().stream()
-                .map(CustomReportSourceRegistry.Column::label).toList();
+                }, plan.args().toArray()), plan);
+        List<String> headers = new ArrayList<>();
+        plan.columns().forEach(column -> headers.add(column.label()));
+        plan.computed().forEach(computed -> headers.add(computed.payload().label()));
         ExcelExportUtil.write(response, definition.name() + ".xlsx", headers, rows);
     }
 
@@ -151,6 +160,8 @@ public class CustomReportService {
         }
         List<String> fields = strings(definition.fieldsJson());
         List<CustomReportDtos.FilterPayload> filters = filters(definition.filtersJson());
+        List<ParsedComputed> computed = parseComputed(
+                computedFields(definition.computedJson()), fields, source);
         Set<String> filterFields = new HashSet<>();
         filters.forEach(filter -> filterFields.add(filter.field()));
         for (String key : overrides.keySet()) {
@@ -189,7 +200,7 @@ public class CustomReportService {
             args.add(filterValue(column, filter.operator(), value.trim()));
         }
         return new QueryPlan(select, " FROM " + source.from(), where.toString(),
-                source.orderBy(), columns, args);
+                source.orderBy(), columns, computed, args);
     }
 
     private Validated validate(CustomReportDtos.SaveRequest request) {
@@ -245,7 +256,75 @@ public class CustomReportService {
         if (status != 0 && status != 1) {
             throw BizException.badRequest("报表状态不合法");
         }
-        return new Validated(source, fields, normalized, status);
+        List<CustomReportDtos.ComputedFieldPayload> computed = request.computedFields() == null
+                ? List.of() : request.computedFields();
+        parseComputed(computed, fields, source);
+        return new Validated(source, fields, normalized, computed, status);
+    }
+
+    private List<ParsedComputed> parseComputed(
+            List<CustomReportDtos.ComputedFieldPayload> computed, List<String> fields,
+            CustomReportSourceRegistry.Source source) {
+        if (computed.isEmpty()) {
+            return List.of();
+        }
+        if (computed.size() > 10) {
+            throw BizException.badRequest("计算字段不能超过 10 个");
+        }
+        Set<String> numericFields = new HashSet<>();
+        for (String key : fields) {
+            CustomReportSourceRegistry.Column column = source.columns().get(key);
+            if (column != null && "NUMBER".equals(column.type())) {
+                numericFields.add(key);
+            }
+        }
+        Set<String> usedKeys = new HashSet<>(fields);
+        List<ParsedComputed> result = new ArrayList<>();
+        for (CustomReportDtos.ComputedFieldPayload field : computed) {
+            if (field == null || !StringUtils.hasText(field.key())
+                    || !field.key().matches("[A-Za-z][A-Za-z0-9_]{0,30}")) {
+                throw BizException.badRequest("计算字段标识不合法");
+            }
+            if (!StringUtils.hasText(field.label()) || field.label().trim().length() > 50) {
+                throw BizException.badRequest("计算字段名称不能为空且不超过 50 个字符");
+            }
+            if (!usedKeys.add(field.key())) {
+                throw BizException.badRequest("计算字段标识重复：" + field.key());
+            }
+            try {
+                ComputedExpression.Node node = ComputedExpression.parse(
+                        field.expression(), numericFields);
+                result.add(new ParsedComputed(field, node));
+            } catch (IllegalArgumentException ex) {
+                throw BizException.badRequest("计算字段 " + field.label() + " 表达式不合法："
+                        + ex.getMessage());
+            }
+        }
+        return result;
+    }
+
+    private List<List<Object>> withComputed(List<List<Object>> rows, QueryPlan plan) {
+        if (plan.computed().isEmpty()) {
+            return rows;
+        }
+        List<List<Object>> result = new ArrayList<>(rows.size());
+        for (List<Object> row : rows) {
+            Map<String, BigDecimal> values = new java.util.HashMap<>();
+            for (int index = 0; index < plan.columns().size(); index++) {
+                CustomReportSourceRegistry.Column column = plan.columns().get(index);
+                Object value = row.get(index);
+                if ("NUMBER".equals(column.type()) && value instanceof Number number) {
+                    values.put(column.key(), new BigDecimal(number.toString()));
+                }
+            }
+            List<Object> extended = new ArrayList<>(row);
+            for (ParsedComputed computed : plan.computed()) {
+                BigDecimal value = computed.node().eval(values);
+                extended.add(value == null ? "" : value);
+            }
+            result.add(extended);
+        }
+        return result;
     }
 
     private Object filterValue(CustomReportSourceRegistry.Column column, String operator,
@@ -280,6 +359,7 @@ public class CustomReportService {
                 """, (rs, rowNum) -> new DefinitionRow(
                 rs.getLong("id"), rs.getString("name"), rs.getString("source_key"),
                 rs.getString("fields_json"), rs.getString("filters_json"),
+                rs.getString("computed_fields_json"),
                 rs.getLong("owner_id"), rs.getInt("shared") == 1,
                 rs.getInt("status"), String.valueOf(rs.getTimestamp("updated_at"))),
                 id, tenantId());
@@ -328,8 +408,20 @@ public class CustomReportService {
         }
         return new CustomReportDtos.DefinitionView(row.id(), row.name(), row.sourceKey(),
                 source == null ? row.sourceKey() : source.label(), fields,
-                filters(row.filtersJson()), row.ownerId(), row.shared(), row.status(),
-                row.updatedAt());
+                filters(row.filtersJson()), computedFields(row.computedJson()),
+                row.ownerId(), row.shared(), row.status(), row.updatedAt());
+    }
+
+    private List<CustomReportDtos.ComputedFieldPayload> computedFields(String json) {
+        if (!StringUtils.hasText(json)) {
+            return List.of();
+        }
+        try {
+            return List.of(objectMapper.readValue(json,
+                    CustomReportDtos.ComputedFieldPayload[].class));
+        } catch (RuntimeException ex) {
+            return List.of();
+        }
     }
 
     private List<String> strings(String json) {
@@ -368,16 +460,23 @@ public class CustomReportService {
     }
 
     private record DefinitionRow(long id, String name, String sourceKey, String fieldsJson,
-                                 String filtersJson, long ownerId, boolean shared, int status,
-                                 String updatedAt) {
+                                 String filtersJson, String computedJson, long ownerId,
+                                 boolean shared, int status, String updatedAt) {
     }
 
     private record Validated(CustomReportSourceRegistry.Source source, List<String> fields,
-                             List<CustomReportDtos.FilterPayload> filters, int status) {
+                             List<CustomReportDtos.FilterPayload> filters,
+                             List<CustomReportDtos.ComputedFieldPayload> computedFields,
+                             int status) {
+    }
+
+    private record ParsedComputed(CustomReportDtos.ComputedFieldPayload payload,
+                                  ComputedExpression.Node node) {
     }
 
     private record QueryPlan(String select, String from, String where, String orderBy,
                              List<CustomReportSourceRegistry.Column> columns,
+                             List<ParsedComputed> computed,
                              List<Object> args) {
     }
 }
