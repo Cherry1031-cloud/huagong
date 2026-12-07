@@ -37,7 +37,7 @@
 | Phase 10n-3a-c | 权限模板模型/API、应用到角色、前端管理页 | `ea08f70` |
 | Phase 10n-4 | 权限变更审计（模板创建/修改/删除/应用）+ 前端记录 | `6bc7127` |
 | Phase 10n-3/4 E2E | 权限模板页面 4 个浏览器用例 | `621593d` |
-| Phase 10n-3d | 旧 RBAC 写接口开关 + 前端只读 | `待记录` |
+| Phase 10n-3d | 旧 RBAC 写接口开关 + 前端只读 | `ccc4589` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
