@@ -1776,6 +1776,7 @@ export interface FlowStepView {
   stepNo: number;
   roleCode: string;
   roleName: string | null;
+  approvalMode: string | null;
   conditionOperator: string | null;
   conditionAmount: number | null;
 }
@@ -1793,6 +1794,7 @@ export interface FlowView {
 
 export interface FlowStepPayload {
   roleCode: string;
+  approvalMode?: string;
   conditionOperator?: string;
   conditionAmount?: number | null;
 }
@@ -1826,6 +1828,7 @@ export interface ApprovalTaskView {
   id: string;
   stepNo: number;
   roleCode: string;
+  approvalMode: string | null;
   status: string;
   approverId: string | null;
   approverName: string | null;

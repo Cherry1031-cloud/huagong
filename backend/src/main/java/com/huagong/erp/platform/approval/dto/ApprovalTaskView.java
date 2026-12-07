@@ -9,6 +9,7 @@ public record ApprovalTaskView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
         Integer stepNo,
         String roleCode,
+        String approvalMode,
         String status,
         @JsonSerialize(using = ToStringSerializer.class) Long approverId,
         String approverName,

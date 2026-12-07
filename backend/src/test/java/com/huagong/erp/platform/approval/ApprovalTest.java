@@ -1,5 +1,6 @@
 package com.huagong.erp.platform.approval;
 
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -14,6 +15,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,20 +50,17 @@ class ApprovalTest {
     @Autowired
     private SysApprovalFlowStepMapper flowStepMapper;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     private String token;
 
     @BeforeEach
     void login() throws Exception {
-        String response = mvc.perform(post("/api/v1/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "userName", "admin", "password", "Admin@123"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("0000"))
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        token = objectMapper.readTree(response).path("data").path("token").asText();
+        token = loginToken("admin", "Admin@123");
         flowMapper.delete(Wrappers.<SysApprovalFlow>lambdaQuery());
         flowStepMapper.delete(Wrappers.<SysApprovalFlowStep>lambdaQuery());
     }
@@ -153,6 +153,99 @@ class ApprovalTest {
         assertThat(highInstance.path("tasks").get(0).path("stepNo").asInt()).isEqualTo(2);
         approve(highInstance.path("id").asText(), "金额较高");
 
+    }
+
+    @Test
+    void countersignStepRequiresEveryEligibleUser() throws Exception {
+        String suffix = suffix();
+        String roleCode = "R_COUNTER_" + suffix;
+        long roleId = IdWorker.getId();
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status)
+                VALUES (?, 1, ?, ?, 'SELF', 0, 1)
+                """, roleId, roleCode, "会签角色" + suffix);
+        jdbc.update("INSERT INTO sys_role_menu (tenant_id, role_id, menu_id) VALUES (1, ?, 8100)",
+                roleId);
+        jdbc.update("INSERT INTO sys_role_menu (tenant_id, role_id, menu_id) VALUES (1, ?, 8111)",
+                roleId);
+        String user1 = "counter1_" + suffix;
+        String user2 = "counter2_" + suffix;
+        String outsider = "counter_out_" + suffix;
+        createUser(user1, roleId);
+        createUser(user2, roleId);
+        createUser(outsider, null);
+
+        mvc.perform(post("/api/v1/approval-flows")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "PURCHASE_ORDER",
+                                "name", "会签流程_" + suffix,
+                                "minAmount", 0,
+                                "enabled", 1,
+                                "steps", List.of(Map.of(
+                                        "roleCode", roleCode,
+                                        "approvalMode", "ALL"))))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(
+                "name", "会签供应商_" + suffix, "status", 1));
+        String productId = postForId("/api/v1/inventory/products", Map.of(
+                "name", "会签产品_" + suffix, "unit", "袋",
+                "purchasePrice", new BigDecimal("10"), "status", 1));
+        String orderId = createOrder(supplierId, productId);
+        mvc.perform(post("/api/v1/purchase/orders/" + orderId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String orderCode = getJson("/api/v1/purchase/orders/" + orderId)
+                .path("data").path("code").asText();
+
+        JsonNode instance = approvalByKeyword(orderCode);
+        String instanceId = instance.path("id").asText();
+        assertThat(instance.path("totalSteps").asInt()).isEqualTo(1);
+        assertThat(instance.path("tasks").size()).isEqualTo(2);
+        for (JsonNode task : instance.path("tasks")) {
+            assertThat(task.path("approvalMode").asText()).isEqualTo("ALL");
+            assertThat(task.path("approverId").isNull()).isFalse();
+        }
+
+        String user1Token = loginToken(user1, "Secret@123");
+        String user2Token = loginToken(user2, "Secret@123");
+        String outsiderToken = loginToken(outsider, "Secret@123");
+        mvc.perform(post("/api/v1/approvals/" + instanceId + "/approve")
+                        .header(AUTH, "Bearer " + outsiderToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("comment", "无权"))))
+                .andExpect(jsonPath("$.code").value("A0403"));
+
+        decideAs(instanceId, user1Token, true, "会签A通过");
+        JsonNode afterFirst = getJsonAs("/api/v1/approvals/" + instanceId, user1Token).path("data");
+        assertThat(afterFirst.path("status").asText()).isEqualTo("PENDING");
+        assertThat(afterFirst.path("canApprove").asBoolean()).isFalse();
+        JsonNode secondView = getJsonAs("/api/v1/approvals/" + instanceId, user2Token).path("data");
+        assertThat(secondView.path("canApprove").asBoolean()).isTrue();
+
+        decideAs(instanceId, user2Token, true, "会签B通过");
+        assertThat(getJson("/api/v1/approvals/" + instanceId)
+                .path("data").path("status").asText()).isEqualTo("APPROVED");
+        assertThat(getJson("/api/v1/purchase/orders/" + orderId)
+                .path("data").path("status").asText()).isEqualTo("CONFIRMED");
+
+        String rejectedOrderId = createOrder(supplierId, productId);
+        mvc.perform(post("/api/v1/purchase/orders/" + rejectedOrderId + "/confirm")
+                        .header(AUTH, "Bearer " + token));
+        String rejectedCode = getJson("/api/v1/purchase/orders/" + rejectedOrderId)
+                .path("data").path("code").asText();
+        String rejectedInstance = approvalByKeyword(rejectedCode).path("id").asText();
+        decideAs(rejectedInstance, user1Token, false, "会签驳回");
+
+        JsonNode rejectedView = getJson("/api/v1/approvals/" + rejectedInstance).path("data");
+        assertThat(rejectedView.path("status").asText()).isEqualTo("REJECTED");
+        List<String> statuses = new java.util.ArrayList<>();
+        rejectedView.path("tasks").forEach(task -> statuses.add(task.path("status").asText()));
+        assertThat(statuses).containsExactlyInAnyOrder("REJECTED", "CANCELLED");
+        assertThat(getJson("/api/v1/purchase/orders/" + rejectedOrderId)
+                .path("data").path("status").asText()).isEqualTo("DRAFT");
     }
 
     @Test
@@ -352,6 +445,51 @@ class ApprovalTest {
     private JsonNode approvalByKeyword(String keyword) throws Exception {
         return getJson("/api/v1/approvals", "keyword", keyword, "size", "50")
                 .path("data").path("records").get(0);
+    }
+
+    private long createUser(String username, Long roleId) {
+        long id = IdWorker.getId();
+        jdbc.update("""
+                INSERT INTO sys_user (id, tenant_id, username, password_hash, real_name, status)
+                VALUES (?, 1, ?, ?, ?, 1)
+                """, id, username, passwordEncoder.encode("Secret@123"), username);
+        if (roleId != null) {
+            jdbc.update("INSERT INTO sys_user_role (tenant_id, user_id, role_id) VALUES (1, ?, ?)",
+                    id, roleId);
+        }
+        return id;
+    }
+
+    private String loginToken(String userName, String password) throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", userName, "password", password))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    private void decideAs(String instanceId, String userToken, boolean approved, String comment)
+            throws Exception {
+        mvc.perform(post("/api/v1/approvals/" + instanceId + (approved ? "/approve" : "/reject"))
+                        .header(AUTH, "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("comment", comment))))
+                .andExpect(jsonPath("$.code").value("0000"));
+    }
+
+    private JsonNode getJsonAs(String url, String userToken) throws Exception {
+        String response = mvc.perform(get(url).header(AUTH, "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response);
     }
 
     private String postForId(String url, Map<String, Object> body) throws Exception {

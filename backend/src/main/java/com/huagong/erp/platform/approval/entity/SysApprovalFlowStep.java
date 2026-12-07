@@ -18,6 +18,8 @@ public class SysApprovalFlowStep extends BaseEntity {
 
     private String roleCode;
 
+    private String approvalMode;
+
     private String conditionOperator;
 
     private BigDecimal conditionAmount;

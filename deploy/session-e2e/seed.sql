@@ -133,3 +133,19 @@ INSERT INTO `sys_number_rule`
  `reset_cycle`, `current_seq`, `current_period`, `status`)
 VALUES (9710, 2, 'CUSTOMER', '客户编号', 'KH', 'yyyyMMdd', 4, 'DAILY', 0, '', 1)
 ON DUPLICATE KEY UPDATE `status` = 1;
+
+-- Approval flow designer menu for tenant2. 9640 is reserved for this seed.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9640;
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9640;
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9640, 2, 0, 'approval_flow', '审批流程', 'C', '/approval/flow', 'view.approval_flow',
+ NULL, 'approval:flow:query', 'carbon:flow', 30, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9640);

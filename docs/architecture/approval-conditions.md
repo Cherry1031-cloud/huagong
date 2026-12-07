@@ -35,6 +35,6 @@ sys_approval_flow_step
 ## 未完成
 
 - 仅支持金额条件，不支持表单字段/部门/角色等任意表达式
-- 会签（ALL）未实现，仍是一个角色任务、任意具备角色的人通过
+- 会签（ALL）已在 10n-5e 实现，见 `docs/architecture/approval-countersign.md`
 - 新 approval-service 仍是顺序步骤引擎，尚未接入条件分支和该设计器页面
 - 条件分支尚无浏览器 E2E

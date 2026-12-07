@@ -34,6 +34,13 @@ function money(value: number | null | undefined) {
   return Number(value || 0).toFixed(2);
 }
 
+const modeOptions: SelectOption[] = [
+  { label: '或签（任一人）', value: 'ANY' },
+  { label: '会签（全部人）', value: 'ALL' }
+];
+
+const modeLabel: Record<string, string> = { ANY: '或签', ALL: '会签' };
+
 const conditionOptions: SelectOption[] = [
   { label: '总是执行', value: 'ALWAYS' },
   { label: '金额 ≥', value: 'GTE' },
@@ -63,7 +70,16 @@ const columns: DataTableColumns<FlowView> = [
     title: '审批步骤',
     key: 'steps',
     minWidth: 220,
-    render: row => row.steps.map(step => `${step.stepNo}. ${step.roleName || step.roleCode}`).join(' → ') || '-'
+    render: row =>
+      row.steps
+        .map(
+          step =>
+            `${step.stepNo}. ${step.roleName || step.roleCode}［${modeLabel[step.approvalMode || 'ANY'] || '或签'}］${conditionLabel(
+              step.conditionOperator,
+              step.conditionAmount
+            )}`
+        )
+        .join(' → ') || '-'
   },
   {
     title: '状态',
@@ -108,6 +124,7 @@ const columns: DataTableColumns<FlowView> = [
 
 interface StepForm {
   roleCode: string | null;
+  approvalMode: string;
   conditionOperator: string;
   conditionAmount: number | null;
 }
@@ -130,7 +147,7 @@ function emptyForm(): FlowForm {
     minAmount: 0,
     enabled: 1,
     remark: '',
-    steps: [{ roleCode: null, conditionOperator: 'ALWAYS', conditionAmount: null }]
+    steps: [{ roleCode: null, approvalMode: 'ANY', conditionOperator: 'ALWAYS', conditionAmount: null }]
   };
 }
 
@@ -175,17 +192,20 @@ function openEdit(row: FlowView) {
     remark: row.remark || '',
     steps: row.steps.map(step => ({
       roleCode: step.roleCode,
+      approvalMode: step.approvalMode || 'ANY',
       conditionOperator: step.conditionOperator || 'ALWAYS',
       conditionAmount: step.conditionAmount == null ? null : Number(step.conditionAmount)
     }))
   });
-  if (!form.steps.length) form.steps.push({ roleCode: null, conditionOperator: 'ALWAYS', conditionAmount: null });
+  if (!form.steps.length) {
+    form.steps.push({ roleCode: null, approvalMode: 'ANY', conditionOperator: 'ALWAYS', conditionAmount: null });
+  }
   editing.value = true;
   showModal.value = true;
 }
 
 function addStep() {
-  form.steps.push({ roleCode: null, conditionOperator: 'ALWAYS', conditionAmount: null });
+  form.steps.push({ roleCode: null, approvalMode: 'ANY', conditionOperator: 'ALWAYS', conditionAmount: null });
 }
 
 function removeStep(index: number) {
@@ -210,6 +230,7 @@ async function submit() {
     remark: form.remark || null,
     steps: steps.map(step => ({
       roleCode: step.roleCode as string,
+      approvalMode: step.approvalMode || 'ANY',
       conditionOperator: step.conditionOperator || 'ALWAYS',
       conditionAmount: step.conditionOperator && step.conditionOperator !== 'ALWAYS' ? step.conditionAmount : null
     }))
@@ -281,7 +302,7 @@ onMounted(async () => {
       v-model:show="showModal"
       preset="card"
       :title="editing ? '编辑审批流程' : '新增审批流程'"
-      style="width: 680px"
+      style="width: 920px"
     >
       <NForm label-placement="left" label-width="90">
         <NGrid :cols="2" :x-gap="16">
@@ -311,16 +332,17 @@ onMounted(async () => {
           <span class="w-70px text-13px text-#888">第 {{ index + 1 }} 步</span>
           <NSelect
             v-model:value="step.roleCode"
-            class="flex-1"
+            class="step-role flex-1"
             :options="roleOptions"
             placeholder="选择审批角色"
             filterable
           />
-          <NSelect v-model:value="step.conditionOperator" class="w-120px" :options="conditionOptions" />
+          <NSelect v-model:value="step.approvalMode" class="step-approval-mode w-150px" :options="modeOptions" />
+          <NSelect v-model:value="step.conditionOperator" class="step-condition w-120px" :options="conditionOptions" />
           <NInputNumber
             v-if="step.conditionOperator !== 'ALWAYS'"
             v-model:value="step.conditionAmount"
-            class="w-140px"
+            class="step-condition-amount w-140px"
             :min="0"
             :precision="2"
             placeholder="条件金额"

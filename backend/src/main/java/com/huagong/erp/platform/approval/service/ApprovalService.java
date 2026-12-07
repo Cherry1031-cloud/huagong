@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.approval.dto.ApprovalInstanceView;
 import com.huagong.erp.platform.approval.dto.ApprovalQuery;
 import com.huagong.erp.platform.approval.dto.ApprovalTaskView;
@@ -23,8 +24,11 @@ import com.huagong.erp.platform.integration.webhook.service.WebhookService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -41,6 +45,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ApprovalService {
 
+    private static final Logger log = LoggerFactory.getLogger(ApprovalService.class);
+
     public static final String PENDING = "PENDING";
     public static final String APPROVED = "APPROVED";
     public static final String REJECTED = "REJECTED";
@@ -53,6 +59,7 @@ public class ApprovalService {
     private final SysUserMapper userMapper;
     private final WebhookService webhookService;
     private final ApplicationEventPublisher eventPublisher;
+    private final JdbcTemplate jdbc;
 
     @Value("${app.approval.enabled:true}")
     private boolean approvalEnabled;
@@ -88,6 +95,11 @@ public class ApprovalService {
         if (steps.isEmpty()) {
             throw BizException.conflict("没有满足金额条件的审批步骤");
         }
+        for (SysApprovalFlowStep step : steps) {
+            if (isAll(step) && eligibleUserIds(step.getRoleCode()).isEmpty()) {
+                throw BizException.conflict("会签步骤没有可审批用户：" + step.getRoleCode());
+            }
+        }
         LoginUser user = CurrentUser.get();
         SysApprovalInstance instance = new SysApprovalInstance();
         instance.setFlowId(flow.getId());
@@ -102,7 +114,7 @@ public class ApprovalService {
         instance.setCurrentStep(1);
         instance.setTotalSteps(steps.size());
         instanceMapper.insert(instance);
-        createTask(instance.getId(), steps.get(0).getStepNo(), steps.get(0).getRoleCode());
+        enterStep(instance, steps.get(0));
         webhookService.notify("APPROVAL_PENDING", "待审批：" + title,
                 "单号 " + bizNo + "，金额 " + value.stripTrailingZeros().toPlainString());
         return instance.getId();
@@ -181,9 +193,18 @@ public class ApprovalService {
         if (!PENDING.equals(instance.getStatus())) {
             throw BizException.conflict("审批已结束");
         }
-        SysApprovalTask task = currentTask(instance);
         LoginUser user = CurrentUser.require();
-        if (!canAct(user, task)) {
+        List<SysApprovalFlowStep> applicable = steps(instance.getFlowId()).stream()
+                .filter(step -> matches(step, instance.getAmount()))
+                .toList();
+        int position = instance.getCurrentStep();
+        if (position < 1 || position > applicable.size()) {
+            throw BizException.conflict("审批步骤状态异常");
+        }
+        SysApprovalFlowStep currentStep = applicable.get(position - 1);
+        SysApprovalTask task = pickTask(
+                pendingTasksForUpdate(instance.getId(), currentStep.getStepNo()), user);
+        if (task == null) {
             throw new BizException(ErrorCode.FORBIDDEN, "当前用户无权审批该节点");
         }
         task.setStatus(approved ? APPROVED : REJECTED);
@@ -196,19 +217,19 @@ public class ApprovalService {
             instance.setStatus(REJECTED);
             instance.setCompletedAt(LocalDateTime.now());
             instanceMapper.updateById(instance);
+            cancelPendingTasks(instance.getId());
             publish(instance, false, comment);
             return;
         }
-        List<SysApprovalFlowStep> applicable = steps(instance.getFlowId()).stream()
-                .filter(step -> matches(step, instance.getAmount()))
-                .toList();
-        int position = instance.getCurrentStep();
+        if (!pendingTasksForUpdate(instance.getId(), currentStep.getStepNo()).isEmpty()) {
+            return;
+        }
         if (position < applicable.size()) {
             SysApprovalFlowStep next = applicable.get(position);
             instance.setCurrentStep(position + 1);
             instance.setTotalSteps(applicable.size());
             instanceMapper.updateById(instance);
-            createTask(instance.getId(), next.getStepNo(), next.getRoleCode());
+            enterStep(instance, next);
             return;
         }
         instance.setStatus(APPROVED);
@@ -217,32 +238,90 @@ public class ApprovalService {
         publish(instance, true, comment);
     }
 
+    /** Creates the tasks for one step: one per user for ALL, one role task for ANY. */
+    private void enterStep(SysApprovalInstance instance, SysApprovalFlowStep step) {
+        if (isAll(step)) {
+            List<Long> users = eligibleUserIds(step.getRoleCode());
+            if (users.isEmpty()) {
+                log.warn("ALL step {} of flow {} has no eligible users; falling back to a role task",
+                        step.getStepNo(), instance.getFlowId());
+                createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ANY", null);
+                return;
+            }
+            for (Long userId : users) {
+                createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ALL", userId);
+            }
+            return;
+        }
+        createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ANY", null);
+    }
+
+    private List<Long> eligibleUserIds(String roleCode) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT u.id
+                FROM sys_user u
+                JOIN sys_user_role ur ON ur.user_id = u.id AND ur.tenant_id = u.tenant_id
+                JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id
+                WHERE u.tenant_id = ? AND u.deleted_at IS NULL AND u.status = 1
+                  AND r.deleted_at IS NULL AND r.code = ?
+                ORDER BY u.id
+                """, Long.class, TenantContext.getOrDefault(), roleCode);
+    }
+
+    private SysApprovalTask pickTask(List<SysApprovalTask> pending, LoginUser user) {
+        for (SysApprovalTask task : pending) {
+            if (task.getApproverId() != null && task.getApproverId().equals(user.id())) {
+                return task;
+            }
+        }
+        boolean superUser = user.roles().contains("R_SUPER");
+        for (SysApprovalTask task : pending) {
+            if (task.getApproverId() == null
+                    && (superUser || user.roles().contains(task.getRoleCode()))) {
+                return task;
+            }
+        }
+        return superUser && !pending.isEmpty() ? pending.get(0) : null;
+    }
+
+    /**
+     * Locking read: concurrent countersign decisions must serialize on the
+     * step's pending tasks, otherwise two approvals can both observe a
+     * remaining task and neither advances the instance.
+     */
+    private List<SysApprovalTask> pendingTasksForUpdate(Long instanceId, Integer stepNo) {
+        return taskMapper.selectList(Wrappers.<SysApprovalTask>lambdaQuery()
+                .eq(SysApprovalTask::getInstanceId, instanceId)
+                .eq(SysApprovalTask::getStepNo, stepNo)
+                .eq(SysApprovalTask::getStatus, PENDING)
+                .orderByAsc(SysApprovalTask::getId)
+                .last("FOR UPDATE"));
+    }
+
+    private void cancelPendingTasks(Long instanceId) {
+        taskMapper.update(null, Wrappers.<SysApprovalTask>lambdaUpdate()
+                .eq(SysApprovalTask::getInstanceId, instanceId)
+                .eq(SysApprovalTask::getStatus, PENDING)
+                .set(SysApprovalTask::getStatus, CANCELLED));
+    }
+
+    private boolean isAll(SysApprovalFlowStep step) {
+        return "ALL".equalsIgnoreCase(step.getApprovalMode());
+    }
+
     private void publish(SysApprovalInstance instance, boolean approved, String comment) {
         eventPublisher.publishEvent(new ApprovalDecidedEvent(instance.getBizType(), instance.getBizId(),
                 approved, comment, instance.getPayload()));
     }
 
-    private SysApprovalTask currentTask(SysApprovalInstance instance) {
-        SysApprovalTask task = taskMapper.selectOne(Wrappers.<SysApprovalTask>lambdaQuery()
-                .eq(SysApprovalTask::getInstanceId, instance.getId())
-                .eq(SysApprovalTask::getStatus, PENDING)
-                .orderByDesc(SysApprovalTask::getId)
-                .last("limit 1"));
-        if (task == null) {
-            throw BizException.conflict("当前审批节点不存在");
-        }
-        return task;
-    }
-
-    private boolean canAct(LoginUser user, SysApprovalTask task) {
-        return user.roles().contains("R_SUPER") || user.roles().contains(task.getRoleCode());
-    }
-
-    private void createTask(Long instanceId, int stepNo, String roleCode) {
+    private void createTask(Long instanceId, int stepNo, String roleCode,
+                            String approvalMode, Long approverId) {
         SysApprovalTask task = new SysApprovalTask();
         task.setInstanceId(instanceId);
         task.setStepNo(stepNo);
         task.setRoleCode(roleCode);
+        task.setApprovalMode(approvalMode);
+        task.setApproverId(approverId);
         task.setStatus(PENDING);
         taskMapper.insert(task);
     }
@@ -295,21 +374,27 @@ public class ApprovalService {
                 .collect(Collectors.groupingBy(SysApprovalTask::getInstanceId));
         Map<Long, SysUser> users = users(instances.stream().map(SysApprovalInstance::getApplicantId).toList(),
                 tasks.stream().map(SysApprovalTask::getApproverId).toList());
-        Set<String> roles = currentRoles();
+        LoginUser actor = CurrentUser.get();
+        Long actorId = actor == null ? null : actor.id();
+        Set<String> roles = actor == null ? Set.of() : Set.copyOf(actor.roles());
+        boolean superUser = roles.contains("R_SUPER");
         return instances.stream().map(instance -> {
             List<SysApprovalTask> instanceTasks = byInstance.getOrDefault(instance.getId(), List.of());
             SysUser applicant = instance.getApplicantId() == null ? null : users.get(instance.getApplicantId());
             List<ApprovalTaskView> taskViews = instanceTasks.stream()
                     .map(task -> new ApprovalTaskView(task.getId(), task.getStepNo(), task.getRoleCode(),
-                            task.getStatus(), task.getApproverId(),
+                            task.getApprovalMode(), task.getStatus(), task.getApproverId(),
                             task.getApproverId() == null || users.get(task.getApproverId()) == null ? null
                                     : displayName(users.get(task.getApproverId())),
                             task.getComment(), task.getActedAt()))
                     .toList();
             boolean canApprove = PENDING.equals(instance.getStatus())
-                    && instanceTasks.stream().anyMatch(task -> task.getStepNo().equals(instance.getCurrentStep())
-                    && task.getStatus().equals(PENDING)
-                    && (roles.contains("R_SUPER") || roles.contains(task.getRoleCode())));
+                    && instanceTasks.stream()
+                    .filter(task -> PENDING.equals(task.getStatus()))
+                    .anyMatch(task -> (actorId != null && actorId.equals(task.getApproverId()))
+                            || (task.getApproverId() == null
+                                && (superUser || roles.contains(task.getRoleCode())))
+                            || (superUser && task.getApproverId() != null));
             return new ApprovalInstanceView(instance.getId(), instance.getBizType(), instance.getBizId(),
                     instance.getBizNo(), instance.getTitle(), instance.getAmount(), instance.getApplicantId(),
                     applicant == null ? null : displayName(applicant), instance.getStatus(),
@@ -332,10 +417,5 @@ public class ApprovalService {
 
     private String displayName(SysUser user) {
         return user.getRealName() == null ? user.getUsername() : user.getRealName();
-    }
-
-    private Set<String> currentRoles() {
-        LoginUser user = CurrentUser.get();
-        return user == null ? Set.of() : Set.copyOf(user.roles());
     }
 }
