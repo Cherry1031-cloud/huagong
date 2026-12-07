@@ -32,6 +32,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -59,6 +61,7 @@ public class ApprovalService {
     private final SysUserMapper userMapper;
     private final WebhookService webhookService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbc;
 
     @Value("${app.approval.enabled:true}")
@@ -89,8 +92,9 @@ public class ApprovalService {
         if (pending != null && pending > 0) {
             throw BizException.conflict("该业务已有待审批记录");
         }
+        ConditionContext conditions = new ConditionContext(bizType, bizNo, value, payloadFields(payload));
         List<SysApprovalFlowStep> steps = steps(flow.getId()).stream()
-                .filter(step -> matches(step, value))
+                .filter(step -> matches(step, conditions))
                 .toList();
         if (steps.isEmpty()) {
             throw BizException.conflict("没有满足金额条件的审批步骤");
@@ -194,8 +198,10 @@ public class ApprovalService {
             throw BizException.conflict("审批已结束");
         }
         LoginUser user = CurrentUser.require();
+        ConditionContext conditions = new ConditionContext(instance.getBizType(),
+                instance.getBizNo(), instance.getAmount(), payloadFields(instance.getPayload()));
         List<SysApprovalFlowStep> applicable = steps(instance.getFlowId()).stream()
-                .filter(step -> matches(step, instance.getAmount()))
+                .filter(step -> matches(step, conditions))
                 .toList();
         int position = instance.getCurrentStep();
         if (position < 1 || position > applicable.size()) {
@@ -326,7 +332,10 @@ public class ApprovalService {
         taskMapper.insert(task);
     }
 
-    private boolean matches(SysApprovalFlowStep step, BigDecimal amount) {
+    private boolean matches(SysApprovalFlowStep step, ConditionContext context) {
+        if (StringUtils.hasText(step.getConditionExpression())) {
+            return evaluate(step.getConditionExpression(), context);
+        }
         String operator = step.getConditionOperator();
         if (operator == null || operator.isBlank() || "ALWAYS".equalsIgnoreCase(operator)) {
             return true;
@@ -335,8 +344,7 @@ public class ApprovalService {
         if (threshold == null) {
             return false;
         }
-        BigDecimal value = amount == null ? BigDecimal.ZERO : amount;
-        int cmp = value.compareTo(threshold);
+        int cmp = context.amount().compareTo(threshold);
         return switch (operator.toUpperCase()) {
             case "GT" -> cmp > 0;
             case "GTE" -> cmp >= 0;
@@ -346,6 +354,86 @@ public class ApprovalService {
             case "NE" -> cmp != 0;
             default -> false;
         };
+    }
+
+    private boolean evaluate(String expression, ConditionContext context) {
+        var matcher = ApprovalFlowService.EXPRESSION.matcher(expression);
+        if (!matcher.matches()) {
+            return false;
+        }
+        String field = matcher.group(1).toLowerCase();
+        String operator = matcher.group(2).toLowerCase();
+        String rawValue = unquote(matcher.group(3).trim());
+        String actual;
+        if ("amount".equals(field)) {
+            actual = context.amount().stripTrailingZeros().toPlainString();
+        } else if ("biztype".equals(field)) {
+            actual = context.bizType();
+        } else if ("bizno".equals(field)) {
+            actual = context.bizNo();
+        } else {
+            actual = context.payload().get(field.substring("payload.".length()));
+        }
+        if (actual == null) {
+            return false;
+        }
+        if ("contains".equals(operator)) {
+            return actual.toLowerCase().contains(rawValue.toLowerCase());
+        }
+        BigDecimal left = numeric(actual);
+        BigDecimal right = numeric(rawValue);
+        int cmp = left != null && right != null
+                ? left.compareTo(right) : actual.compareToIgnoreCase(rawValue);
+        return switch (operator) {
+            case "gt" -> cmp > 0;
+            case "gte" -> cmp >= 0;
+            case "lt" -> cmp < 0;
+            case "lte" -> cmp <= 0;
+            case "eq", "==", "=" -> cmp == 0;
+            case "ne", "!=" -> cmp != 0;
+            default -> false;
+        };
+    }
+
+    private String unquote(String value) {
+        if (value.length() >= 2) {
+            char first = value.charAt(0);
+            char last = value.charAt(value.length() - 1);
+            if ((first == '\'' || first == '"') && first == last) {
+                return value.substring(1, value.length() - 1);
+            }
+        }
+        return value;
+    }
+
+    private BigDecimal numeric(String value) {
+        try {
+            return new BigDecimal(value);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private Map<String, String> payloadFields(String payload) {
+        if (!StringUtils.hasText(payload)) {
+            return Map.of();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(payload);
+            if (node == null || !node.isObject()) {
+                return Map.of();
+            }
+            Map<String, String> result = new java.util.LinkedHashMap<>();
+            node.properties().forEach(entry -> {
+                JsonNode value = entry.getValue();
+                if (value != null && (value.isValueNode())) {
+                    result.put(entry.getKey(), value.asText());
+                }
+            });
+            return result;
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
     }
 
     private List<SysApprovalFlowStep> steps(Long flowId) {
@@ -417,5 +505,9 @@ public class ApprovalService {
 
     private String displayName(SysUser user) {
         return user.getRealName() == null ? user.getUsername() : user.getRealName();
+    }
+
+    private record ConditionContext(String bizType, String bizNo, BigDecimal amount,
+                                    Map<String, String> payload) {
     }
 }

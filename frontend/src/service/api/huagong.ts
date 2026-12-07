@@ -1779,6 +1779,7 @@ export interface FlowStepView {
   approvalMode: string | null;
   conditionOperator: string | null;
   conditionAmount: number | null;
+  conditionExpression: string | null;
 }
 
 export interface FlowView {
@@ -1797,6 +1798,7 @@ export interface FlowStepPayload {
   approvalMode?: string;
   conditionOperator?: string;
   conditionAmount?: number | null;
+  conditionExpression?: string | null;
 }
 
 export interface FlowPayload {

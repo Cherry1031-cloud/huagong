@@ -12,6 +12,7 @@ public record FlowStepView(
         String roleName,
         String approvalMode,
         String conditionOperator,
-        BigDecimal conditionAmount
+        BigDecimal conditionAmount,
+        String conditionExpression
 ) {
 }

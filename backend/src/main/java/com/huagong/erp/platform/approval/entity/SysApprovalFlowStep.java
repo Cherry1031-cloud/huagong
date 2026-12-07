@@ -23,4 +23,6 @@ public class SysApprovalFlowStep extends BaseEntity {
     private String conditionOperator;
 
     private BigDecimal conditionAmount;
+
+    private String conditionExpression;
 }

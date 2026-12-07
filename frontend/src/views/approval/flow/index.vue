@@ -51,7 +51,8 @@ const conditionOptions: SelectOption[] = [
   { label: '金额 ≠', value: 'NE' }
 ];
 
-function conditionLabel(operator: string | null, amount: number | null) {
+function conditionLabel(operator: string | null, amount: number | null, expression: string | null) {
+  if (expression) return `（${expression}）`;
   if (!operator || operator === 'ALWAYS') return '';
   const label = conditionOptions.find(item => item.value === operator)?.label || operator;
   return `（${label} ${money(amount)}）`;
@@ -76,7 +77,8 @@ const columns: DataTableColumns<FlowView> = [
           step =>
             `${step.stepNo}. ${step.roleName || step.roleCode}［${modeLabel[step.approvalMode || 'ANY'] || '或签'}］${conditionLabel(
               step.conditionOperator,
-              step.conditionAmount
+              step.conditionAmount,
+              step.conditionExpression
             )}`
         )
         .join(' → ') || '-'
@@ -127,6 +129,7 @@ interface StepForm {
   approvalMode: string;
   conditionOperator: string;
   conditionAmount: number | null;
+  conditionExpression: string;
 }
 
 interface FlowForm {
@@ -147,7 +150,15 @@ function emptyForm(): FlowForm {
     minAmount: 0,
     enabled: 1,
     remark: '',
-    steps: [{ roleCode: null, approvalMode: 'ANY', conditionOperator: 'ALWAYS', conditionAmount: null }]
+    steps: [
+      {
+        roleCode: null,
+        approvalMode: 'ANY',
+        conditionOperator: 'ALWAYS',
+        conditionAmount: null,
+        conditionExpression: ''
+      }
+    ]
   };
 }
 
@@ -194,18 +205,31 @@ function openEdit(row: FlowView) {
       roleCode: step.roleCode,
       approvalMode: step.approvalMode || 'ANY',
       conditionOperator: step.conditionOperator || 'ALWAYS',
-      conditionAmount: step.conditionAmount == null ? null : Number(step.conditionAmount)
+      conditionAmount: step.conditionAmount == null ? null : Number(step.conditionAmount),
+      conditionExpression: step.conditionExpression || ''
     }))
   });
   if (!form.steps.length) {
-    form.steps.push({ roleCode: null, approvalMode: 'ANY', conditionOperator: 'ALWAYS', conditionAmount: null });
+    form.steps.push({
+      roleCode: null,
+      approvalMode: 'ANY',
+      conditionOperator: 'ALWAYS',
+      conditionAmount: null,
+      conditionExpression: ''
+    });
   }
   editing.value = true;
   showModal.value = true;
 }
 
 function addStep() {
-  form.steps.push({ roleCode: null, approvalMode: 'ANY', conditionOperator: 'ALWAYS', conditionAmount: null });
+  form.steps.push({
+    roleCode: null,
+    approvalMode: 'ANY',
+    conditionOperator: 'ALWAYS',
+    conditionAmount: null,
+    conditionExpression: ''
+  });
 }
 
 function removeStep(index: number) {
@@ -232,7 +256,8 @@ async function submit() {
       roleCode: step.roleCode as string,
       approvalMode: step.approvalMode || 'ANY',
       conditionOperator: step.conditionOperator || 'ALWAYS',
-      conditionAmount: step.conditionOperator && step.conditionOperator !== 'ALWAYS' ? step.conditionAmount : null
+      conditionAmount: step.conditionOperator && step.conditionOperator !== 'ALWAYS' ? step.conditionAmount : null,
+      conditionExpression: step.conditionExpression.trim() || null
     }))
   };
   saving.value = true;
@@ -346,6 +371,12 @@ onMounted(async () => {
             :min="0"
             :precision="2"
             placeholder="条件金额"
+          />
+          <NInput
+            v-model:value="step.conditionExpression"
+            class="w-220px"
+            placeholder="表达式，如 payload.method = BANK"
+            clearable
           />
           <NButton text type="error" :disabled="form.steps.length === 1" @click="removeStep(index)">删除</NButton>
         </div>

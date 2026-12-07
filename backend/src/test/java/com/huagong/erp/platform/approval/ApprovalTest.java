@@ -156,6 +156,57 @@ class ApprovalTest {
     }
 
     @Test
+    void expressionConditionsRouteByBizFields() throws Exception {
+        mvc.perform(post("/api/v1/approval-flows")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "PURCHASE_ORDER",
+                                "name", "表达式流程_" + suffix(),
+                                "minAmount", 0,
+                                "enabled", 1,
+                                "steps", List.of(
+                                        Map.of("roleCode", "R_ADMIN",
+                                                "conditionExpression",
+                                                "bizType = EXPENSE_REIMBURSEMENT"),
+                                        Map.of("roleCode", "R_PURCHASE",
+                                                "conditionExpression",
+                                                "bizType = PURCHASE_ORDER"))))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(post("/api/v1/approval-flows")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "PURCHASE_ORDER",
+                                "name", "非法表达式_" + suffix(),
+                                "minAmount", 0,
+                                "enabled", 1,
+                                "steps", List.of(Map.of(
+                                        "roleCode", "R_ADMIN",
+                                        "conditionExpression", "unknownField = 1"))))))
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(
+                "name", "表达式供应商_" + suffix(), "status", 1));
+        String productId = postForId("/api/v1/inventory/products", Map.of(
+                "name", "表达式产品_" + suffix(), "unit", "袋",
+                "purchasePrice", new BigDecimal("10"), "status", 1));
+        String orderId = createOrder(supplierId, productId);
+        mvc.perform(post("/api/v1/purchase/orders/" + orderId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String orderCode = getJson("/api/v1/purchase/orders/" + orderId)
+                .path("data").path("code").asText();
+        JsonNode instance = approvalByKeyword(orderCode);
+        assertThat(instance.path("totalSteps").asInt()).isEqualTo(1);
+        assertThat(instance.path("tasks").get(0).path("stepNo").asInt()).isEqualTo(2);
+        approve(instance.path("id").asText(), "表达式匹配");
+        assertThat(getJson("/api/v1/purchase/orders/" + orderId)
+                .path("data").path("status").asText()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
     void countersignStepRequiresEveryEligibleUser() throws Exception {
         String suffix = suffix();
         String roleCode = "R_COUNTER_" + suffix;

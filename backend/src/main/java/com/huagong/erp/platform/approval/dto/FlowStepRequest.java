@@ -11,6 +11,7 @@ public record FlowStepRequest(
         @Pattern(regexp = "ANY|ALL", message = "审批方式只能是 ANY 或 ALL")
         String approvalMode,
         @Size(max = 20) String conditionOperator,
-        BigDecimal conditionAmount
+        BigDecimal conditionAmount,
+        @Size(max = 500) String conditionExpression
 ) {
 }

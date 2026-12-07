@@ -18,6 +18,7 @@ import com.huagong.erp.platform.role.mapper.SysRoleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -99,8 +100,12 @@ public class ApprovalFlowService {
             if (!CONDITION_OPERATORS.contains(operator)) {
                 throw BizException.badRequest("不支持的条件运算符：" + step.conditionOperator());
             }
-            if (!"ALWAYS".equals(operator) && step.conditionAmount() == null) {
+            if (!"ALWAYS".equals(operator) && step.conditionAmount() == null
+                    && !StringUtils.hasText(step.conditionExpression())) {
                 throw BizException.badRequest("条件金额不能为空：" + step.roleCode());
+            }
+            if (StringUtils.hasText(step.conditionExpression())) {
+                validateExpression(step.conditionExpression());
             }
         }
     }
@@ -131,6 +136,8 @@ public class ApprovalFlowService {
             step.setApprovalMode(normalizeMode(request.approvalMode()));
             step.setConditionOperator(normalizeOperator(request.conditionOperator()));
             step.setConditionAmount(request.conditionAmount());
+            step.setConditionExpression(StringUtils.hasText(request.conditionExpression())
+                    ? request.conditionExpression().trim() : null);
             stepMapper.insert(step);
         }
     }
@@ -151,7 +158,8 @@ public class ApprovalFlowService {
             for (SysApprovalFlowStep step : byFlow.getOrDefault(flow.getId(), List.of())) {
                 views.add(new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
                         roleNames.get(step.getRoleCode()), step.getApprovalMode(),
-                        step.getConditionOperator(), step.getConditionAmount()));
+                        step.getConditionOperator(), step.getConditionAmount(),
+                        step.getConditionExpression()));
             }
             return new FlowView(flow.getId(), flow.getBizType(), flow.getName(), flow.getMinAmount(),
                     flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
@@ -166,10 +174,38 @@ public class ApprovalFlowService {
         List<FlowStepView> views = steps.stream()
                 .map(step -> new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
                         roleNames.get(step.getRoleCode()), step.getApprovalMode(),
-                        step.getConditionOperator(), step.getConditionAmount()))
+                        step.getConditionOperator(), step.getConditionAmount(),
+                        step.getConditionExpression()))
                 .toList();
         return new FlowView(flow.getId(), flow.getBizType(), flow.getName(), flow.getMinAmount(),
                 flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
+    }
+
+    static final java.util.regex.Pattern EXPRESSION = java.util.regex.Pattern.compile(
+            "\\s*([A-Za-z][A-Za-z0-9_.-]{0,80})\\s*(>=|<=|!=|==|=|>|<|contains)\\s*(.+?)\\s*",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private void validateExpression(String expression) {
+        var matcher = EXPRESSION.matcher(expression);
+        if (!matcher.matches()) {
+            throw BizException.badRequest("条件表达式格式不正确");
+        }
+        String field = matcher.group(1);
+        if (!"amount".equals(field) && !"bizType".equals(field) && !"bizNo".equals(field)
+                && !field.matches("payload\\.[A-Za-z][A-Za-z0-9_]{0,49}")) {
+            throw BizException.badRequest("不支持的条件字段：" + field);
+        }
+        String value = matcher.group(3).trim();
+        if (value.isEmpty()) {
+            throw BizException.badRequest("条件值不能为空");
+        }
+        if ("amount".equals(field)) {
+            try {
+                new BigDecimal(value.replace("\"", "").replace("'", ""));
+            } catch (NumberFormatException ex) {
+                throw BizException.badRequest("金额条件值必须是数字");
+            }
+        }
     }
 
     private String normalizeOperator(String operator) {
