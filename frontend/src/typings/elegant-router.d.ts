@@ -94,10 +94,12 @@ declare module "@elegant-router/types" {
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?";
     "manage": "/manage";
     "manage_audit": "/manage/audit";
+    "manage_custom-field": "/manage/custom-field";
     "manage_dept": "/manage/dept";
     "manage_dict": "/manage/dict";
     "manage_menu": "/manage/menu";
     "manage_permission-template": "/manage/permission-template";
+    "manage_print-template": "/manage/print-template";
     "manage_role": "/manage/role";
     "manage_session": "/manage/session";
     "manage_user": "/manage/user";
@@ -315,10 +317,12 @@ declare module "@elegant-router/types" {
     | "inventory_transfer"
     | "inventory_warehouse"
     | "manage_audit"
+    | "manage_custom-field"
     | "manage_dept"
     | "manage_dict"
     | "manage_menu"
     | "manage_permission-template"
+    | "manage_print-template"
     | "manage_role"
     | "manage_session"
     | "manage_user-detail"

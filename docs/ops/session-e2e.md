@@ -46,7 +46,20 @@ pnpm exec playwright test tests/permission-templates.spec.ts
 
 种子额外创建租户 2 的权限模板菜单（9604）、角色 `R_TPL` 与平台角色
 `R_TPL_PLATFORM`；以及租户 2 的两家公司（9701/9702）和移动端菜单
-（9610/9611），用于验证 COMPANY/MOBILE 模板项真正生效。
+（9610/9611），用于验证 COMPANY/MOBILE 模板项真正生效。种子还包含
+设计器菜单（9620 自定义字段、9621 打印模板）和客户菜单（9630），
+供 `designer.spec.ts` 使用。
+
+设计器 E2E：
+
+```bash
+cd e2e
+E2E_DESIGNER=1 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/designer.spec.ts
+```
 
 种子数据：
 

@@ -238,6 +238,8 @@ const local: App.I18n.Schema = {
     document_antd: 'Ant Design Vue文档',
     document_alova: 'Alova文档',
     'user-center': '个人中心',
+    'manage_custom-field': '自定义字段',
+    'manage_print-template': '打印模板',
     billing: '账单中心',
     billing_my: '账单中心',
     about: '关于',

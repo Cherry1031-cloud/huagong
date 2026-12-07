@@ -91,3 +91,45 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9610), (2, 20, 9611);
+
+-- Designer pages for tenant2. 9620/9621 are reserved for this seed.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9620, 9621);
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` IN (9620, 9621);
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9620, 2, 9601, 'system_custom_fields', '自定义字段', 'C', '/system/custom-fields',
+ 'view.manage_custom-field', NULL, 'system:custom-field:manage',
+ 'carbon:data-structured', 10, 1, 0, 0, 1, 0),
+(9621, 2, 9601, 'system_print_templates', '打印模板', 'C', '/system/print-templates',
+ 'view.manage_print-template', NULL, 'system:print-template:manage',
+ 'carbon:printer', 11, 1, 0, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9620), (2, 20, 9621);
+
+-- Customer page for the custom-field form test. 9630 is reserved for this seed.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9630;
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9630;
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9630, 2, 0, 'crm_customer', '客户列表', 'C', '/crm/customer', 'view.crm_customer',
+ NULL, 'crm:customer:query', 'carbon:list', 20, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9630);
+
+INSERT INTO `sys_number_rule`
+(`id`, `tenant_id`, `code`, `name`, `prefix`, `date_pattern`, `seq_length`,
+ `reset_cycle`, `current_seq`, `current_period`, `status`)
+VALUES (9710, 2, 'CUSTOMER', '客户编号', 'KH', 'yyyyMMdd', 4, 'DAILY', 0, '', 1)
+ON DUPLICATE KEY UPDATE `status` = 1;

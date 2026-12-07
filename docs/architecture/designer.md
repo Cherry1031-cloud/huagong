@@ -1,0 +1,125 @@
+# 设计器：自定义字段 / 打印模板（Phase 10n-5a/5b）
+
+两个设计器都是**租户级配置**，存储在单体库，由系统管理菜单进入：
+
+```text
+/system/custom-fields    自定义字段
+/system/print-templates  打印模板
+```
+
+权限码：
+
+```text
+system:custom-field:manage    字段定义增删改（列表对所有登录用户开放）
+system:print-template:manage  模板增删改（列表/渲染对所有登录用户开放）
+```
+
+## 自定义字段
+
+表：
+
+```text
+sys_custom_field_definition
+  id, tenant_id, entity_type, field_key, label, field_type,
+  options_json, required_flag, sort, status, created_at, updated_at, version
+  UNIQUE (tenant_id, entity_type, field_key)
+
+sys_custom_field_value
+  id, tenant_id, entity_type, entity_id, field_key, value_text, updated_at
+  UNIQUE (tenant_id, entity_type, entity_id, field_key)
+```
+
+支持类型：`TEXT / NUMBER / DATE / SELECT / BOOLEAN`。服务端按类型校验：
+
+- `NUMBER` 必须是合法数字
+- `DATE` 必须是 `yyyy-MM-dd`
+- `BOOLEAN` 必须是 `true/false`
+- `SELECT` 值必须在选项内
+- 必填字段为空时拒绝保存
+
+API：
+
+```text
+GET    /api/v1/system/custom-fields?entityType=
+POST   /api/v1/system/custom-fields
+PUT    /api/v1/system/custom-fields/{id}
+DELETE /api/v1/system/custom-fields/{id}
+GET    /api/v1/system/custom-fields/values?entityType=&entityId=
+PUT    /api/v1/system/custom-fields/values
+```
+
+删除是硬删除，同时清理该字段的所有值（字段键因此可以重新创建）。
+
+### 客户表单接入
+
+`views/crm/customer` 在新增/编辑弹窗中按 `CUSTOMER` 定义动态渲染表单项，
+详情抽屉展示已填值。保存客户成功后，前端把当前定义对应的值写到
+`/custom-fields/values`；客户已保存但值保存失败时会明确提示，不吞错。
+
+新增其他业务表单（合同、采购订单等）时，只需：
+
+1. 定义 `entityType`（如 `CONTRACT`）
+2. 在表单中调用 `fetchCustomFieldDefinitions` / `fetchCustomFieldValues`
+3. 保存时调用 `saveCustomFieldValues`
+
+## 打印模板
+
+表：
+
+```text
+sys_print_template
+  id, tenant_id, biz_type, code, name, content, status,
+  created_at, updated_at, version
+  UNIQUE (tenant_id, biz_type, code)
+```
+
+模板内容是 HTML，占位符为 `{{field}}`。渲染时：
+
+- 只替换 `[A-Za-z0-9_.-]` 组成的字段名
+- 每个替换值都做 HTML 转义（防注入）
+- 缺失字段替换为空，并在响应 `missing` 中返回
+
+API：
+
+```text
+GET    /api/v1/system/print-templates?bizType=
+GET    /api/v1/system/print-templates/{id}
+POST   /api/v1/system/print-templates
+PUT    /api/v1/system/print-templates/{id}
+DELETE /api/v1/system/print-templates/{id}
+POST   /api/v1/system/print-templates/{id}/render   { data: { key: value } }
+```
+
+前端设计页左侧编辑 HTML、右侧 iframe 样例预览，占位符标签可点击插入；
+“打印样例”会打开新窗口并调用浏览器打印。业务页接入时传入真实单据字段即可。
+
+## 与微服务的边界
+
+`services/common` 已有同类的
+`/{service}/custom-fields`、`/{service}/print-templates` 端点，供各业务
+微服务独立使用（表名带服务前缀）。本次交付的是单体路径
+`/api/v1/system/**`，生产默认走单体；微服务切流后需要把前端 API 前缀与
+数据迁移一起切换，不能同时在两边写。
+
+## 验证（10n-5a/5b）
+
+```text
+backend 全量 184 / 0 fail / 0 skip（DesignerTest 3 个用例）
+identity 全量 58 / 0 fail / 0 skip
+frontend vue-tsc 通过，vite build 通过
+E2E designer.spec.ts 2/2：客户动态字段保存并回显、打印模板保存与预览
+E2E permission-templates.spec.ts 5/5
+E2E roles-users.spec.ts 5/5
+E2E session-admin.spec.ts 8/8
+```
+
+客户 E2E 首次执行发现租户 2 缺少 `CUSTOMER` 编号规则，已在
+`deploy/session-e2e/seed.sql` 补齐（9710），这是种子数据缺口而不是业务代码
+问题。
+
+## 未完成
+
+- 字段类型暂无附件、多选、公式、关联单据
+- 打印模板是 HTML 编辑 + 样例预览，不是可视化拖拽排版
+- 审批流设计器仍是步骤列表（角色顺序），未做条件分支/会签
+- 仅客户表单接入了动态字段；合同、采购等表单待接入

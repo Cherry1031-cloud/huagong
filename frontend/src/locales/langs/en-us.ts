@@ -242,6 +242,8 @@ const local: App.I18n.Schema = {
     document_antd: 'Ant Design Vue Document',
     document_alova: 'Alova Document',
     'user-center': 'User Center',
+    'manage_custom-field': 'Custom Fields',
+    'manage_print-template': 'Print Templates',
     billing: 'Billing',
     billing_my: 'Billing',
     about: 'About',

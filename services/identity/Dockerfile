@@ -4,8 +4,10 @@ WORKDIR /build
 # Build context is the repository root because the tenant migration scripts
 # still live in the monolith until services own their tables.
 COPY services/identity/pom.xml services/identity/pom.xml
-COPY backend/src/main/resources/db/migration backend/src/main/resources/db/migration
 RUN mvn -q -f services/identity/pom.xml -DskipTests dependency:go-offline
+# Copy migrations after the dependency layer so adding a migration does not
+# re-download the whole Maven dependency tree.
+COPY backend/src/main/resources/db/migration backend/src/main/resources/db/migration
 COPY services/identity/src services/identity/src
 RUN mvn -q -f services/identity/pom.xml -DskipTests package
 

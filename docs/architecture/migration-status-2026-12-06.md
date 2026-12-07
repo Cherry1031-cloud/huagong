@@ -43,6 +43,7 @@
 | Phase 10n-2g | 会话过期独立扫描（Redis ZSET + Lua 原子领取） | `b93529e` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 | Phase 10n-3g | COMPANY/MOBILE 模板项应用、角色公司范围、E2E 5/5 + 5/5 + 8/8 | `7e131d9` |
+| Phase 10n-5a/5b | 自定义字段设计器 + 客户表单接入、打印模板设计器 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。

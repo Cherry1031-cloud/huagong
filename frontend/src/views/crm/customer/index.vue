@@ -12,9 +12,12 @@ import {
   deleteContact,
   deleteCustomer,
   fetchContacts,
+  fetchCustomFieldDefinitions,
+  fetchCustomFieldValues,
   fetchCustomerCredit,
   fetchCustomerFollowUps,
   fetchCustomerPage,
+  saveCustomFieldValues,
   updateContact,
   updateCustomer
 } from '@/service/api';
@@ -22,6 +25,7 @@ import type {
   Contact,
   ContactPayload,
   CreditView,
+  CustomFieldDefinition,
   CustomerPayload,
   CustomerView,
   FollowUpPayload,
@@ -203,6 +207,39 @@ const editing = ref(false);
 const saving = ref(false);
 const form = reactive<CustomerForm>(emptyForm());
 
+const customDefinitions = ref<CustomFieldDefinition[]>([]);
+const customValues = reactive<Record<string, string>>({});
+const detailCustomValues = reactive<Record<string, string>>({});
+
+function fieldOptions(definition: CustomFieldDefinition): SelectOption[] {
+  if (definition.fieldType === 'BOOLEAN') {
+    return [
+      { label: '是', value: 'true' },
+      { label: '否', value: 'false' }
+    ];
+  }
+  return definition.options.map(option => ({ label: option, value: option }));
+}
+
+function clearMap(target: Record<string, string>) {
+  Object.keys(target).forEach(key => delete target[key]);
+}
+
+async function loadCustomDefinitions() {
+  const { data, error } = await fetchCustomFieldDefinitions('CUSTOMER');
+  if (!error && data) {
+    customDefinitions.value = data;
+  }
+}
+
+async function loadCustomValues(target: Record<string, string>, customerId: string) {
+  clearMap(target);
+  const { data, error } = await fetchCustomFieldValues('CUSTOMER', customerId);
+  if (!error && data) {
+    Object.assign(target, data.values || {});
+  }
+}
+
 const drawerVisible = ref(false);
 const currentCustomer = ref<CustomerView | null>(null);
 const contacts = ref<Contact[]>([]);
@@ -356,11 +393,13 @@ function onPageSizeChange(size: number) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  clearMap(customValues);
   editing.value = false;
   showModal.value = true;
+  void loadCustomDefinitions();
 }
 
-function openEdit(row: CustomerView) {
+async function openEdit(row: CustomerView) {
   Object.assign(form, {
     id: row.id,
     name: row.name,
@@ -379,6 +418,7 @@ function openEdit(row: CustomerView) {
     remark: row.remark || ''
   });
   editing.value = true;
+  await Promise.all([loadCustomDefinitions(), loadCustomValues(customValues, row.id)]);
   showModal.value = true;
 }
 
@@ -405,8 +445,24 @@ async function submit() {
     remark: form.remark || null
   };
   const res = editing.value ? await updateCustomer(form.id, payload) : await createCustomer(payload);
+  if (res.error) {
+    saving.value = false;
+    return;
+  }
+  const customerId = editing.value ? form.id : String(res.data ?? '');
+  if (customerId && customDefinitions.value.length) {
+    const values: Record<string, string> = {};
+    customDefinitions.value.forEach(definition => {
+      values[definition.fieldKey] = customValues[definition.fieldKey] ?? '';
+    });
+    const fieldRes = await saveCustomFieldValues('CUSTOMER', customerId, values);
+    if (fieldRes.error) {
+      saving.value = false;
+      message.error('客户已保存，但自定义字段保存失败，请修正后重新保存');
+      return;
+    }
+  }
   saving.value = false;
-  if (res.error) return;
   message.success('保存成功');
   showModal.value = false;
   await load();
@@ -437,7 +493,12 @@ async function exportCustomers() {
 async function openDetail(row: CustomerView) {
   currentCustomer.value = row;
   drawerVisible.value = true;
-  await Promise.all([loadContacts(row.id), loadFollowUps(row.id)]);
+  await Promise.all([
+    loadContacts(row.id),
+    loadFollowUps(row.id),
+    loadCustomDefinitions(),
+    loadCustomValues(detailCustomValues, row.id)
+  ]);
 }
 
 async function loadFollowUps(customerId: string) {
@@ -557,7 +618,9 @@ async function removeContact(row: Contact) {
   }
 }
 
-onMounted(load);
+onMounted(async () => {
+  await Promise.all([load(), loadCustomDefinitions()]);
+});
 </script>
 
 <template>
@@ -647,6 +710,26 @@ onMounted(load);
         </NGrid>
         <NFormItem label="地址"><NInput v-model:value="form.address" /></NFormItem>
         <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
+        <template v-if="customDefinitions.length">
+          <NDivider>自定义字段</NDivider>
+          <NGrid :cols="2" :x-gap="16">
+            <NGi v-for="definition in customDefinitions" :key="definition.id">
+              <NFormItem :label="definition.label" :required="definition.required">
+                <NSelect
+                  v-if="definition.fieldType === 'SELECT' || definition.fieldType === 'BOOLEAN'"
+                  v-model:value="customValues[definition.fieldKey]"
+                  :options="fieldOptions(definition)"
+                  clearable
+                />
+                <NInput
+                  v-else
+                  v-model:value="customValues[definition.fieldKey]"
+                  :placeholder="definition.fieldType === 'DATE' ? 'yyyy-MM-dd' : ''"
+                />
+              </NFormItem>
+            </NGi>
+          </NGrid>
+        </template>
       </NForm>
       <template #footer>
         <div class="flex justify-end gap-12px">
@@ -689,6 +772,11 @@ onMounted(load);
           <NDescriptionsItem label="邮箱">{{ currentCustomer.email || '-' }}</NDescriptionsItem>
           <NDescriptionsItem label="地址" :span="2">{{ currentCustomer.address || '-' }}</NDescriptionsItem>
           <NDescriptionsItem label="备注" :span="2">{{ currentCustomer.remark || '-' }}</NDescriptionsItem>
+        </NDescriptions>
+        <NDescriptions v-if="customDefinitions.length" class="mt-12px" :column="2" label-placement="left" bordered>
+          <NDescriptionsItem v-for="definition in customDefinitions" :key="definition.id" :label="definition.label">
+            {{ detailCustomValues[definition.fieldKey] || '-' }}
+          </NDescriptionsItem>
         </NDescriptions>
 
         <div class="mb-12px mt-20px flex items-center justify-between">

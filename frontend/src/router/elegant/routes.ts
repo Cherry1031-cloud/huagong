@@ -635,6 +635,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'manage_custom-field',
+        path: '/manage/custom-field',
+        component: 'view.manage_custom-field',
+        meta: {
+          title: 'manage_custom-field',
+          i18nKey: 'route.manage_custom-field'
+        }
+      },
+      {
         name: 'manage_dept',
         path: '/manage/dept',
         component: 'view.manage_dept',
@@ -672,6 +681,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'manage_permission-template',
           i18nKey: 'route.manage_permission-template'
+        }
+      },
+      {
+        name: 'manage_print-template',
+        path: '/manage/print-template',
+        component: 'view.manage_print-template',
+        meta: {
+          title: 'manage_print-template',
+          i18nKey: 'route.manage_print-template'
         }
       },
       {
