@@ -55,3 +55,76 @@ export function reportExportUrl(code: string, params: Record<string, string>) {
   const suffix = query.toString();
   return `${import.meta.env.VITE_SERVICE_BASE_URL}/reports/${code}/export${suffix ? `?${suffix}` : ''}`;
 }
+
+export interface CustomReportSourceColumn {
+  key: string;
+  label: string;
+  type: 'STRING' | 'NUMBER' | 'DATE';
+  operators: string[];
+}
+
+export interface CustomReportSource {
+  key: string;
+  label: string;
+  columns: CustomReportSourceColumn[];
+}
+
+export interface CustomReportFilter {
+  field: string;
+  operator: string;
+  value: string;
+}
+
+export interface CustomReportDefinition {
+  id: string;
+  name: string;
+  sourceKey: string;
+  sourceLabel: string;
+  fields: CustomReportSourceColumn[];
+  filters: CustomReportFilter[];
+  ownerId: string;
+  shared: boolean;
+  status: number;
+  updatedAt: string;
+}
+
+export interface CustomReportSavePayload {
+  name: string;
+  sourceKey: string;
+  fields: string[];
+  filters: CustomReportFilter[];
+  shared: boolean;
+  status?: number;
+}
+
+export function fetchCustomReportSources() {
+  return request<CustomReportSource[]>({ url: '/reports/custom/sources', method: 'get' });
+}
+
+export function fetchCustomReports() {
+  return request<CustomReportDefinition[]>({ url: '/reports/custom', method: 'get' });
+}
+
+export function createCustomReport(data: CustomReportSavePayload) {
+  return request<string>({ url: '/reports/custom', method: 'post', data });
+}
+
+export function updateCustomReport(id: string, data: CustomReportSavePayload) {
+  return request<void>({ url: `/reports/custom/${id}`, method: 'put', data });
+}
+
+export function deleteCustomReport(id: string) {
+  return request<void>({ url: `/reports/custom/${id}`, method: 'delete' });
+}
+
+export function queryCustomReport(id: string, page: number, size: number, params: Record<string, string> = {}) {
+  return request<ReportQueryResult>({
+    url: `/reports/custom/${id}/query`,
+    method: 'post',
+    data: { params, page, size }
+  });
+}
+
+export function customReportExportUrl(id: string) {
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/reports/custom/${id}/export`;
+}

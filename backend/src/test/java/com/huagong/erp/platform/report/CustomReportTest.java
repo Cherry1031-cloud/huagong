@@ -1,0 +1,186 @@
+package com.huagong.erp.platform.report;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class CustomReportTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private String token;
+
+    @BeforeEach
+    void login() throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", "admin", "password", "Admin@123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        token = objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    @Test
+    void sourceMetadataIsExposed() throws Exception {
+        mvc.perform(get("/api/v1/reports/custom/sources")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data[?(@.key == 'SALES_CONTRACT')]").exists())
+                .andExpect(jsonPath("$.data[0].columns[0].operators").isArray());
+    }
+
+    @Test
+    void customReportLifecycleAndTenantIsolation() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String code = "CUS-" + suffix;
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, 1, '自定义报表合同', 'DRAFT', '2032-01-01', 123)
+                """, 8_820_000_000L + Math.abs(code.hashCode()), code);
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 2, ?, 1, '其他租户合同', 'DRAFT', '2032-01-01', 999)
+                """, 8_830_000_000L + Math.abs(code.hashCode()), code);
+
+        String created = mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "合同筛选报表 " + suffix,
+                                "sourceKey", "SALES_CONTRACT",
+                                "fields", List.of("code", "title", "customerName", "totalAmount"),
+                                "filters", List.of(Map.of(
+                                        "field", "code", "operator", "CONTAINS", "value", code)),
+                                "shared", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(created).path("data").asLong();
+
+        MvcResult result = mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"page\":1,\"size\":20}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andReturn();
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data");
+        assertThat(data.path("columns")).hasSize(4);
+        assertThat(data.path("rows").get(0).get(0).asText()).isEqualTo(code);
+        assertThat(data.path("rows").get(0).get(3).decimalValue()).isEqualByComparingTo("123");
+
+        mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("code", "NO-MATCH-" + suffix)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        MvcResult exported = mvc.perform(get("/api/v1/reports/custom/" + id + "/export")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(exported.getResponse().getContentType()).contains("spreadsheetml");
+        assertThat(exported.getResponse().getContentAsByteArray()).isNotEmpty();
+
+        mvc.perform(put("/api/v1/reports/custom/" + id)
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "合同筛选报表改 " + suffix,
+                                "sourceKey", "SALES_CONTRACT",
+                                "fields", List.of("code", "totalAmount"),
+                                "filters", List.of(Map.of(
+                                        "field", "code", "operator", "EQ", "value", code))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.columns").value(org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.data.total").value(1));
+
+        mvc.perform(delete("/api/v1/reports/custom/" + id)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0404"));
+    }
+
+    @Test
+    void invalidFieldOrOperatorIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "非法字段报表",
+                                "sourceKey", "SALES_CONTRACT",
+                                "fields", List.of("code", "notAField")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "非法运算符报表",
+                                "sourceKey", "SALES_CONTRACT",
+                                "fields", List.of("totalAmount"),
+                                "filters", List.of(Map.of(
+                                        "field", "totalAmount", "operator", "CONTAINS",
+                                        "value", "1"))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+    }
+}

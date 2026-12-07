@@ -246,6 +246,7 @@ const local: App.I18n.Schema = {
     'manage_print-template': 'Print Templates',
     report: 'Report Center',
     report_center: 'Report Center',
+    report_custom: 'Custom Reports',
     billing: 'Billing',
     billing_my: 'Billing',
     about: 'About',

@@ -4,9 +4,10 @@
 
 1. **10n-6a 报表目录与参数化查询**：报表定义、分类、权限、参数表单、
    分页查询、Excel 导出。
-2. **10n-6b 业务主题报表**（本次）：客户销售汇总、销售月度趋势、
+2. **10n-6b 业务主题报表**：客户销售汇总、销售月度趋势、
    供应商采购汇总、仓库库存汇总。
-3. 10n-6c 自定义报表：用户配置字段、筛选和保存视图。
+3. **10n-6c 自定义报表**（本次）：用户选择数据源、字段和固定筛选条件，
+   保存为私有或租户共享报表，可运行、分页与导出。
 
 ## 模型
 
@@ -39,20 +40,51 @@ JOIN。查询返回 `rows`（按列顺序的二维数组）、`total`、`columns
 参数校验：未知参数、必填缺失、日期格式、数字格式在服务端拒绝；分页大小限制
 1–200，导出行数上限 10000。
 
+## 自定义报表（10n-6c）
+
+`sys_custom_report` 保存报表名称、数据源、字段列表、固定筛选条件、共享标记和
+所有者。数据源是代码白名单（`CustomReportSourceRegistry`）：
+
+| 数据源 | 可用字段 |
+|---|---|
+| `SALES_CONTRACT` | 合同编号/标题、客户、状态、签约日期、金额、创建时间 |
+| `PURCHASE_ORDER` | 采购单号、供应商、下单日期、状态、数量、金额、创建时间 |
+| `INVENTORY_STOCK` | 产品编码/名称、仓库、库存数量、更新时间 |
+| `CRM_CUSTOMER` | 客户编码/名称、状态、电话、信用额度、创建时间 |
+
+字段和 SQL 表达式全部来自服务端白名单，用户输入只作为绑定参数；筛选运算符按
+类型限制（字符串 EQ/CONTAINS，数字与日期 EQ/GTE/LTE）。查询时租户、软删除
+过滤固定注入，不跨服务或 Schema。私有报表仅所有者可见，共享报表同租户可见；
+修改和删除仅所有者或 `R_SUPER`。接口：
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| GET | `/api/v1/reports/custom/sources` | `report:query` |
+| GET | `/api/v1/reports/custom` | `report:query` |
+| POST/PUT/DELETE | `/api/v1/reports/custom[/{id}]` | `report:design:manage` |
+| POST | `/api/v1/reports/custom/{id}/query` | `report:query` |
+| GET | `/api/v1/reports/custom/{id}/export` | `report:query` |
+
+菜单 1151 `/system/reports/custom` 和按钮权限 1261 已授权角色 1、2。
+
 ## 迁移与回滚
 
 V97 创建 `sys_report_definition`、3 个明细报表和菜单；V98 增加 4 个汇总主题
-报表。生产执行前按通用流程做整库备份。回滚 SQL（仅撤销本阶段对象）：
+报表；V99 增加 `sys_custom_report` 与自定义报表菜单。生产执行前按通用流程
+做整库备份。回滚 SQL（仅撤销本阶段对象）：
 
 ```sql
-DELETE FROM sys_role_menu WHERE menu_id = 1150;
-DELETE FROM sys_menu WHERE id = 1150;
+DELETE FROM sys_role_menu WHERE menu_id IN (1150, 1151, 1261);
+DELETE FROM sys_menu WHERE id IN (1150, 1151, 1261);
 DELETE FROM sys_report_definition
  WHERE code IN ('SALES_CONTRACT_LIST', 'PURCHASE_ORDER_LIST', 'INVENTORY_STOCK_LIST',
                 'SALES_CUSTOMER_SUMMARY', 'SALES_MONTHLY_TREND',
                 'PURCHASE_SUPPLIER_SUMMARY', 'INVENTORY_WAREHOUSE_SUMMARY');
+DROP TABLE IF EXISTS sys_custom_report;
 DROP TABLE IF EXISTS sys_report_definition;
 ```
+
+`sys_custom_report` 回滚会丢失用户自建报表，执行前先导出或备份。
 
 回滚会删除自定义报表定义；如已产生自定义数据，先导出备份。
 
@@ -61,3 +93,6 @@ DROP TABLE IF EXISTS sys_report_definition;
 `ReportTest` 覆盖：目录与参数返回、分页列映射、租户过滤（同编码的租户 2
 记录不出现）、未知参数/非法日期拒绝、未知报表 404、Excel 流输出，
 以及客户销售汇总与月度趋势的聚合结果。
+
+`CustomReportTest` 覆盖：数据源元数据、创建/查询/修改/删除、筛选参数覆盖、
+租户过滤、Excel 导出，以及非法字段和运算符拒绝。

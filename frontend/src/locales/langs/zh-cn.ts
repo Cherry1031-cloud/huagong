@@ -242,6 +242,7 @@ const local: App.I18n.Schema = {
     'manage_print-template': '打印模板',
     report: '报表中心',
     report_center: '报表中心',
+    report_custom: '自定义报表',
     billing: '账单中心',
     billing_my: '账单中心',
     about: '关于',
