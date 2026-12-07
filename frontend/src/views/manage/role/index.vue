@@ -353,7 +353,7 @@ onMounted(async () => {
           <NInput v-model:value="form.code" placeholder="如 R_SALES" />
         </NFormItem>
         <NFormItem label="角色名称" required>
-          <NInput v-model:value="form.name" />
+          <NInput v-model:value="form.name" placeholder="角色名称" />
         </NFormItem>
         <NFormItem label="数据范围">
           <NSelect v-model:value="form.dataScope" :options="dataScopeOptions" />

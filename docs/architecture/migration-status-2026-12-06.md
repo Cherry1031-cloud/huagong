@@ -39,6 +39,7 @@
 | Phase 10n-3/4 E2E | 权限模板页面 4 个浏览器用例 | `621593d` |
 | Phase 10n-3d | 旧 RBAC 写接口开关 + 前端只读 | `ccc4589` |
 | Phase 10n-3e | identity 角色 CRUD、菜单/数据范围授权、用户角色分配 + 审计 | `8748a5e` |
+| Phase 10n-3f | 角色/用户页 E2E 用例（5 个，未执行：Docker 不可用） | `待记录` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
@@ -55,6 +56,7 @@ identity:        53 tests, 0 failures（本轮 Docker 不可用，15 个容器�
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 e2e permission:  4 tests, 0 failures（创建/应用/审计、租户隔离、开关关闭）
+e2e roles:       5 tests defined；未执行（Docker 不可用），仅 --list 通过
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
@@ -154,6 +156,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
   范围授权、用户角色分配；`/system/roles/**` 纳入 permissions 网关前缀；
   角色与用户角色变更写入 `sys_permission_change`；用户页
   `VITE_IDENTITY_ROLE_ASSIGNMENT=Y` 后角色分配走 identity
+- 10n-3f 角色/用户页 E2E：5 个用例（角色 CRUD/菜单授权/审计、R_SUPER 保护、
+  已分配角色不可删、租户隔离、用户页 identity 分配、旧 roleIds 写入 403）；
+  `--list` 通过，**未执行**（Docker 不可用）
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -161,7 +166,7 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - COMPANY/MOBILE 模板项只存储、未应用
 - 旧 RBAC 写开关已实现但默认仍开启；打开 permissions 网关并验证 identity
   角色 CRUD 后再显式停写
-- 角色页/用户页浏览器 E2E 未做
+- 角色页/用户页 E2E 用例已写但尚未在 Docker 环境执行
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 独立定时扫描会话过期（目前过期在刷新时记录）
 - 权限模板/权限变更追踪
@@ -218,8 +223,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
      `SESSION_AUDIT_CLEANUP_CRON` 可调；旧 `sys_session_audit` 会自动补
      `actor_id`/`ip`/`ua` 列。
    - 角色 CRUD：打开 permissions 网关后验证 `/api/v1/system/roles`（分页、菜单
-     授权、数据范围、用户角色分配）；用户页构建
-     `VITE_IDENTITY_ROLE_ASSIGNMENT=Y`，确认后再停用旧写开关。
+     授权、数据范围、用户角色分配）；前端构建同时设置
+     `VITE_IDENTITY_ROLE_ASSIGNMENT=Y` 与 `VITE_LEGACY_RBAC_WRITE_ENABLED=N`，
+     确认后再停用旧写开关。
    - 权限模板：先以 `SPRING_FLYWAY_TARGET=87` 部署 backend（只建表、不建菜单），
      部署 identity 并打开 `GATEWAY_PERMISSIONS_ENABLED=true`，验证 API 后再
      去掉 target 执行 V88/V89，菜单出现后验证页面。E2E 通过后，后端设置
