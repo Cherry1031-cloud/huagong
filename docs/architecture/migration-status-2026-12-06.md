@@ -49,7 +49,7 @@
 | Phase 10n-5c | 客户列表接入真实打印（模板选择 + 服务端渲染 + 弹窗打印） | `91704f6` |
 | Phase 10n-5e | 审批会签 ANY/ALL：按角色成员预分配任务、全通过推进、驳回取消其余 | `41d5aa2` |
 | Phase 10n-5g | 合同/采购表单接入自定义字段与模板打印（共用表单组件） | `005fd0c` |
-| Phase 10n-6a | 报表中心：目录/分类/权限、参数表单、分页查询、Excel 导出 | `待补` |
+| Phase 10n-6a | 报表中心：目录/分类/权限、参数表单、分页查询、Excel 导出 | `38f3405` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
