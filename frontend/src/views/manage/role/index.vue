@@ -20,7 +20,8 @@ defineOptions({
 });
 
 const message = useMessage();
-const rbacWritable = import.meta.env.VITE_LEGACY_RBAC_WRITE_ENABLED !== 'N';
+const rbacWritable =
+  import.meta.env.VITE_IDENTITY_ROLE_ASSIGNMENT === 'Y' || import.meta.env.VITE_LEGACY_RBAC_WRITE_ENABLED !== 'N';
 
 const loading = ref(false);
 const rows = ref<Role[]>([]);

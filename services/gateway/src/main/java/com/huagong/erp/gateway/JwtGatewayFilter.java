@@ -71,6 +71,10 @@ public class JwtGatewayFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        if (org.springframework.http.HttpMethod.OPTIONS.equals(
+                exchange.getRequest().getMethod())) {
+            return chain.filter(exchange);
+        }
         String path = exchange.getRequest().getURI().getPath();
         if (path.equals("/internal") || path.startsWith("/internal/")) {
             return writeError(exchange, HttpStatus.NOT_FOUND, "A0404", "资源不存在");

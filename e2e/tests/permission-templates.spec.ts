@@ -81,7 +81,8 @@ async function applyTemplate(page: Page, code: string, roleName: string) {
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: '应用到角色' }).click();
   await page.locator('.n-modal').last().locator('.n-base-selection').first().click();
-  await page.getByText(new RegExp(roleName)).first().click();
+  await page.keyboard.type(roleName);
+  await page.keyboard.press('Enter');
   await page.locator('.n-modal').last().getByRole('button', { name: '应用', exact: true }).click();
   await expect(page.getByText(/已应用：/)).toBeVisible();
 }

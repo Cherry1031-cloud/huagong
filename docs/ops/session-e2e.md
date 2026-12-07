@@ -38,6 +38,8 @@ docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
 
 ```bash
 E2E_PERMISSION_TEMPLATES=1 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
 E2E_PERMISSIONS_OFF_API_URL=http://127.0.0.1:18082/api/v1 \
 pnpm exec playwright test tests/permission-templates.spec.ts
 ```
@@ -53,26 +55,26 @@ tenant2 / 普通员工 plain_user / Admin@123（R_SALES）
 platform admin / Admin@123
 ```
 
-## 3. 启动前端并指向 session gateway
+## 3. 前端
 
-```bash
-cd frontend
-VITE_SERVICE_BASE_URL=http://127.0.0.1:18081/api/v1 pnpm dev --port 9527
+compose 的 `frontend-e2e` 服务已在 `19527` 启动 Vite，并设置为：
+
+```text
+VITE_SERVICE_BASE_URL=http://127.0.0.1:18081/api/v1
+VITE_HTTP_PROXY=N
+VITE_LEGACY_RBAC_WRITE_ENABLED=N
+VITE_IDENTITY_ROLE_ASSIGNMENT=Y
 ```
 
-确认浏览器登录请求走 `18081`；若 Vite 未采用进程环境变量，修改 `.env.test`
-临时指向 `http://127.0.0.1:18081/api/v1`。
-
-gateway 必须设置 `SESSIONS_SERVICE_URI` 指向 identity（compose 中默认
-`http://identity:8080`）；本地手动启动时需显式设置并将其加入
-`CORS_ALLOWED_ORIGINS`（如 `http://127.0.0.1:9527`）。
+gateway-session 已设置 `SESSIONS_SERVICE_URI`/`PERMISSIONS_SERVICE_URI` 指向
+identity，并放行前端来源；不需要手工设置环境变量。
 
 ## 4. 运行用例
 
 ```bash
 cd e2e
 E2E_SESSION_ADMIN=1 \
-E2E_BASE_URL=http://127.0.0.1:9527 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
 E2E_API_URL=http://127.0.0.1:18081/api/v1 \
 E2E_SESSIONS_OFF_API_URL=http://127.0.0.1:18082/api/v1 \
 PW_CHANNEL=chrome \

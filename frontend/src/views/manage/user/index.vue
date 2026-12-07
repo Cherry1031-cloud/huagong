@@ -436,7 +436,14 @@ onMounted(async () => {
           <NSelect v-model:value="form.postId" :options="postOptions" clearable placeholder="选择岗位" />
         </NFormItem>
         <NFormItem label="角色">
-          <NSelect v-model:value="form.roleIds" :options="roleOptions" multiple clearable placeholder="选择角色" />
+          <NSelect
+            v-model:value="form.roleIds"
+            :options="roleOptions"
+            multiple
+            clearable
+            filterable
+            placeholder="选择角色"
+          />
         </NFormItem>
         <NFormItem label="可见公司">
           <NSelect

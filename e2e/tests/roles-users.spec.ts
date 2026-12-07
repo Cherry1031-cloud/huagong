@@ -63,7 +63,7 @@ test('platform admin creates, grants and deletes a role', async ({ page, request
   const stamp = Date.now();
   const code = `E2E_ROLE_${stamp}`;
   await loginViaUi(page, platformUser);
-  await page.goto('/system/roles');
+  await page.goto('/system/role');
   await expect(page.getByRole('button', { name: '新增角色' })).toBeVisible();
 
   await page.getByRole('button', { name: '新增角色' }).click();
@@ -71,6 +71,8 @@ test('platform admin creates, grants and deletes a role', async ({ page, request
   await page.getByPlaceholder('角色名称').fill('E2E角色');
   await page.getByRole('button', { name: '保存' }).click();
   await expect(page.getByText('保存成功')).toBeVisible();
+  await page.getByPlaceholder('角色编码 / 名称').fill(code);
+  await page.getByRole('button', { name: '查询' }).click();
 
   const row = page.locator('.n-data-table-tbody .n-data-table-tr', {
     hasText: code
@@ -148,7 +150,7 @@ test('R_SUPER is protected and assigned roles cannot be deleted', async ({ reque
 
 test('tenant admin only sees its own tenant roles', async ({ page, request }) => {
   await loginViaUi(page, tenantUser);
-  await page.goto('/system/roles');
+  await page.goto('/system/role');
   await expect(page.getByRole('button', { name: '新增角色' })).toBeVisible();
   await expect(page.getByText('选择租户')).toHaveCount(0);
 
@@ -175,12 +177,13 @@ test('user page assigns roles through identity', async ({ page, request }) => {
   expect(createdUser.code).toBe('0000');
   const userId = createdUser.data as string;
 
-  const role = await apiJson(await request.post(`${apiUrl}/system/roles`, {
-    headers: auth(token),
-    data: { code: `E2E_USER_ROLE_${stamp}`, name: 'E2E用户角色', dataScope: 'SELF' }
+  const roleName = 'E2E固定角色';
+  const roles = await apiJson(await request.get(`${apiUrl}/system/roles/all`, {
+    headers: auth(token)
   }));
-  expect(role.code).toBe('0000');
-  const roleId = role.data as string;
+  const roleId = (roles.data as Array<{ id: string; code: string }>)
+    .find(item => item.code === 'R_E2E_FIXED')?.id;
+  expect(roleId).toBeTruthy();
 
   await loginViaUi(page, platformUser);
   await page.goto('/system/user');
@@ -194,7 +197,13 @@ test('user page assigns roles through identity', async ({ page, request }) => {
   await page.locator('.n-modal').last()
     .locator('.n-form-item', { hasText: '角色' })
     .locator('.n-base-selection').first().click();
-  await page.getByText('E2E用户角色').first().click();
+  const roleSearch = page.getByPlaceholder('选择角色');
+  if (await roleSearch.count()) {
+    await roleSearch.fill(roleName);
+  } else {
+    await page.keyboard.type(roleName);
+  }
+  await page.locator('.n-base-select-option', { hasText: roleName }).first().click();
   await page.getByRole('button', { name: '保存' }).click();
   await expect(page.getByText('保存成功')).toBeVisible();
 
