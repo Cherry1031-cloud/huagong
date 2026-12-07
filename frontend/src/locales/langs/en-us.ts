@@ -244,6 +244,8 @@ const local: App.I18n.Schema = {
     'user-center': 'User Center',
     'manage_custom-field': 'Custom Fields',
     'manage_print-template': 'Print Templates',
+    report: 'Report Center',
+    report_center: 'Report Center',
     billing: 'Billing',
     billing_my: 'Billing',
     about: 'About',

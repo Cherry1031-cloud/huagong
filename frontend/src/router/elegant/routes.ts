@@ -1324,6 +1324,26 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'report',
+    path: '/report',
+    component: 'layout.base',
+    meta: {
+      title: 'report',
+      i18nKey: 'route.report'
+    },
+    children: [
+      {
+        name: 'report_center',
+        path: '/report/center',
+        component: 'view.report_center',
+        meta: {
+          title: 'report_center',
+          i18nKey: 'route.report_center'
+        }
+      }
+    ]
+  },
+  {
     name: 'sales',
     path: '/sales',
     component: 'layout.base',

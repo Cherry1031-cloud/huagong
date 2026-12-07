@@ -1,0 +1,156 @@
+package com.huagong.erp.platform.report;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class ReportTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private String token;
+
+    @BeforeEach
+    void login() throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", "admin", "password", "Admin@123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        token = objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    @Test
+    void catalogListsSeededReportsWithParameters() throws Exception {
+        MvcResult result = mvc.perform(get("/api/v1/reports/catalog")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn();
+
+        JsonNode catalog = objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data");
+        JsonNode sales = null;
+        for (JsonNode group : catalog) {
+            for (JsonNode report : group.path("reports")) {
+                if ("SALES_CONTRACT_LIST".equals(report.path("code").asText())) {
+                    sales = report;
+                }
+            }
+        }
+        assertThat(sales).isNotNull();
+        assertThat(sales.path("name").asText()).isEqualTo("销售合同明细");
+        assertThat(sales.path("parameters").toString()).contains("startDate");
+    }
+
+    @Test
+    void queryReturnsColumnsAndFiltersByTenant() throws Exception {
+        String code = "RPT-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        long tenantRowId = 8_800_000_000L + Math.abs(code.hashCode());
+        long otherRowId = tenantRowId + 1;
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, 1, '报表测试合同', 'DRAFT', '2026-01-10', 100)
+                """, tenantRowId, code);
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 2, ?, 1, '其他租户合同', 'DRAFT', '2026-01-10', 200)
+                """, otherRowId, code);
+
+        MvcResult result = mvc.perform(post("/api/v1/reports/SALES_CONTRACT_LIST/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("keyword", code),
+                                "page", 1,
+                                "size", 20))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andReturn();
+
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data");
+        assertThat(data.path("columns")).hasSize(7);
+        assertThat(data.path("rows")).hasSize(1);
+        assertThat(data.path("rows").get(0).get(0).asText()).isEqualTo(code);
+        assertThat(data.path("rows").get(0).get(2).asText()).isEmpty();
+    }
+
+    @Test
+    void queryRejectsUnknownParameterAndInvalidDate() throws Exception {
+        mvc.perform(post("/api/v1/reports/SALES_CONTRACT_LIST/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("unknown", "1")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        mvc.perform(post("/api/v1/reports/SALES_CONTRACT_LIST/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("startDate", "not-a-date")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+    }
+
+    @Test
+    void unknownReportReturnsNotFound() throws Exception {
+        mvc.perform(post("/api/v1/reports/NOT_EXISTS/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("params", Map.of()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0404"));
+    }
+
+    @Test
+    void exportStreamsExcel() throws Exception {
+        MvcResult result = mvc.perform(get("/api/v1/reports/PURCHASE_ORDER_LIST/export")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(result.getResponse().getContentType())
+                .contains("spreadsheetml");
+        assertThat(result.getResponse().getContentAsByteArray()).isNotEmpty();
+    }
+}
