@@ -53,6 +53,7 @@
 | Phase 10n-6b | 业务主题报表：客户销售、月度趋势、供应商采购、仓库库存汇总 | `4ff96b7` |
 | Phase 10n-6c | 自定义报表：白名单数据源、字段/筛选配置、私有/共享、运行与导出 | `6e7ebc9` |
 | Phase 10n-6d | 报表页浏览器 E2E + 修复切换竞态与自定义报表 ID 精度 | `1e04bee` |
+| Phase 10n-6b2 | 报表图表视图：折线/柱状/饼图切换、维度与指标选择（纯前端） | `待补` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -63,6 +64,7 @@
 
 ```text
 backend:         196 tests, 0 failures（含金额/表达式条件、会签与报表中心）
+frontend:        vue-tsc / vite build 通过（含报表图表视图）
 identity:        57 tests, 0 failures, 0 skipped（含 Redis 过期扫描与并发领取）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
@@ -187,6 +189,8 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-6c 自定义报表：V99 `sys_custom_report` + 菜单 1151/1261；4 个白名单
   数据源、字段/筛选校验、私有/共享可见性、运行分页与导出；前端
   `/system/reports/custom` 设计器；`report:design:manage` 控制写入
+- 10n-6b2 报表图表视图：报表中心结果区切换表格/图表，支持折线、柱状、饼图，
+  可选择维度与数值指标；按当前页数据聚合，纯前端 ECharts 实现
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -197,7 +201,7 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 角色页/用户页 E2E 已执行并通过
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 权限模板/权限变更追踪
-- 报表中心 6b 暂未提供图表视图；6c 暂不支持自定义计算字段或跨数据源关联
+- 报表中心 6c 暂不支持自定义计算字段或跨数据源关联；图表仅聚合当前页数据
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账

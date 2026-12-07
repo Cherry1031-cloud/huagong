@@ -10,6 +10,9 @@ import {
   NInputNumber,
   NMenu,
   NPagination,
+  NRadioButton,
+  NRadioGroup,
+  NSelect,
   NSpin,
   NTag,
   useMessage
@@ -19,6 +22,7 @@ import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
 import { fetchReportCatalog, queryReport, reportExportUrl } from '@/service/api';
 import type { ReportCatalogGroup, ReportColumn, ReportDefinition } from '@/service/api';
+import ReportChart from './components/report-chart.vue';
 
 defineOptions({
   name: 'ReportCenter'
@@ -38,6 +42,31 @@ const total = ref(0);
 const page = ref(1);
 const size = ref(20);
 const exporting = ref(false);
+
+const viewMode = ref<'table' | 'chart'>('table');
+const chartType = ref('line');
+const dimensionKey = ref<string | null>(null);
+const metricKey = ref<string | null>(null);
+
+const chartTypeOptions = [
+  { label: '折线图', value: 'line' },
+  { label: '柱状图', value: 'bar' },
+  { label: '饼图', value: 'pie' }
+];
+
+const numericColumnKeys = computed(() =>
+  columns.value
+    .filter((_column, index) => rows.value.some(row => typeof row[index] === 'number'))
+    .map(column => column.key)
+);
+
+const dimensionOptions = computed(() => columns.value.map(column => ({ label: column.label, value: column.key })));
+
+const metricOptions = computed(() =>
+  columns.value
+    .filter(column => numericColumnKeys.value.includes(column.key))
+    .map(column => ({ label: column.label, value: column.key }))
+);
 
 const menuOptions = computed<MenuOption[]>(() =>
   groups.value.map(group => ({
@@ -93,6 +122,15 @@ function formatCell(value: unknown) {
   if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'number') return Number.isInteger(value) ? String(value) : Number(value).toFixed(2);
   return String(value);
+}
+
+function prepareChartSelectors() {
+  if (!columns.value.some(column => column.key === dimensionKey.value)) {
+    dimensionKey.value = columns.value[0]?.key || null;
+  }
+  if (!numericColumnKeys.value.includes(metricKey.value || '')) {
+    metricKey.value = numericColumnKeys.value[0] || null;
+  }
 }
 
 function initParams(report: ReportDefinition) {
@@ -164,6 +202,7 @@ async function load() {
   columns.value = data.columns || [];
   rows.value = data.rows || [];
   total.value = data.total || 0;
+  prepareChartSelectors();
 }
 
 function search() {
@@ -248,16 +287,53 @@ onMounted(loadCatalog);
                 </div>
               </div>
 
-              <NDataTable
-                remote
-                :columns="tableColumns"
-                :data="tableData"
-                :loading="loading"
-                :row-key="rowKey"
-                :pagination="false"
-                :scroll-x="900"
-                size="small"
+              <div v-if="columns.length" class="mb-12px flex flex-wrap items-center gap-8px">
+                <NRadioGroup v-model:value="viewMode" size="small">
+                  <NRadioButton value="table">表格</NRadioButton>
+                  <NRadioButton value="chart">图表</NRadioButton>
+                </NRadioGroup>
+                <template v-if="viewMode === 'chart'">
+                  <NSelect v-model:value="chartType" :options="chartTypeOptions" class="w-110px" size="small" />
+                  <NSelect
+                    v-model:value="dimensionKey"
+                    :options="dimensionOptions"
+                    class="w-150px"
+                    size="small"
+                    placeholder="维度"
+                  />
+                  <NSelect
+                    v-model:value="metricKey"
+                    :options="metricOptions"
+                    class="w-150px"
+                    size="small"
+                    placeholder="数值指标"
+                  />
+                  <span class="text-12px text-gray-500">按维度汇总当前页数据</span>
+                </template>
+              </div>
+
+              <template v-if="viewMode === 'table'">
+                <NDataTable
+                  remote
+                  :columns="tableColumns"
+                  :data="tableData"
+                  :loading="loading"
+                  :row-key="rowKey"
+                  :pagination="false"
+                  :scroll-x="900"
+                  size="small"
+                />
+              </template>
+              <ReportChart
+                v-else-if="metricKey"
+                :columns="columns"
+                :rows="rows"
+                :dimension-key="dimensionKey"
+                :metric-key="metricKey"
+                :chart-type="chartType"
               />
+              <NEmpty v-else description="当前报表没有可绘制的数值列" class="py-48px" />
+
               <div class="mt-12px flex items-center justify-between">
                 <span class="text-12px text-gray-500">共 {{ total }} 条</span>
                 <NPagination v-bind="pagination" />
