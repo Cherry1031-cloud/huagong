@@ -46,6 +46,8 @@ identity:
   session-audit:
     retention-days: ${SESSION_AUDIT_RETENTION_DAYS:90}
     cleanup-cron: ${SESSION_AUDIT_CLEANUP_CRON:0 30 3 * * *}
+  session:
+    expiry-scan-ms: ${SESSION_EXPIRY_SCAN_MS:60000}
   security:
     max-login-failures: ${MAX_LOGIN_FAILURES:5}
     lock-minutes: ${LOCK_MINUTES:15}

@@ -78,6 +78,18 @@ POST /internal/sessions/kick-user?tenantId=&userId=
 
 - 踢下线删除 Redis 会话并拉黑 refresh JTI
 
+## 会话过期独立扫描（Phase 10n-2g）
+
+- Redis ZSET `huagong:session:expiry`，member=`tenantId:sessionId`，
+  score=会话过期时间；登录/刷新写入或更新，退出/踢人删除
+- `SessionExpiryScanner` 默认每 60 秒扫描（`SESSION_EXPIRY_SCAN_MS`）
+- Lua 脚本原子 `ZRANGEBYSCORE + ZREM` 领取到期成员，多副本只有一个实例处理
+- 领取后若会话已刷新（`expiresAt` 在未来）则重新入队，不写审计
+- 真正过期：写 `SESSION_EXPIRED` 审计，删除 hash、user/tenant 索引和会话
+- 会话已退出/被踢（hash 不存在）时不重复写审计
+- 处理异常会将成员重新入队；Redis 故障只记录日志，不影响登录
+- 无 Redis 时退化为内存扫描
+
 ## 网关键权（2026-12-06，Phase 10n-2b）
 
 网关在解析 JWT 后、透传租户头前检查：
@@ -163,8 +175,8 @@ LOGOUT / KICK / KICK_USER
 - 登录、MFA、刷新、退出、会话失效、踢人/按用户踢人都会写审计
 - 审计写入失败只记录日志，不阻断登录/退出/踢人
 - 不记录 token、refreshJti、密码
-- `SESSION_EXPIRED` 在刷新时发现会话不存在且 token 未被撤销时记录；不是独立
-  定时扫描
+- `SESSION_EXPIRED`：刷新时发现会话不存在且 token 未被撤销时记录；同时有
+  独立过期扫描（见下）
 - 清理任务：`SESSION_AUDIT_RETENTION_DAYS`（默认 90 天）与
   `SESSION_AUDIT_CLEANUP_CRON`（默认每天 03:30）
 - 从 10n-2d 旧表升级时，启动后会检查列并自动补 `actor_id`、`ip`、`ua`；

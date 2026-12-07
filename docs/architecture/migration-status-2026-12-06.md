@@ -40,6 +40,7 @@
 | Phase 10n-3d | 旧 RBAC 写接口开关 + 前端只读 | `ccc4589` |
 | Phase 10n-3e | identity 角色 CRUD、菜单/数据范围授权、用户角色分配 + 审计 | `8748a5e` |
 | Phase 10n-3f | 角色/用户页 E2E：compose 自适应环境 + 5/5 通过 | `1c05fc3` |
+| Phase 10n-2g | 会话过期独立扫描（Redis ZSET + Lua 原子领取） | `待记录` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
@@ -51,7 +52,7 @@
 
 ```text
 backend:         181 tests, 0 failures
-identity:        53 tests, 0 failures, 0 skipped（MySQL/Redis 容器测试真实执行）
+identity:        57 tests, 0 failures, 0 skipped（含 Redis 过期扫描与并发领取）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 e2e permission:  4 tests, 0 failures（创建/应用/审计、租户隔离、开关关闭）
@@ -158,6 +159,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-3f 角色/用户页 E2E：5/5 通过（角色 CRUD/菜单授权/审计、R_SUPER 保护、
   已分配角色不可删、租户隔离、用户页 identity 分配、旧 roleIds 写入 403）；
   compose 新增 `frontend-e2e`，backend/gateway 与前端开关全部内置，无需手工设置
+- 10n-2g 会话过期独立扫描：Redis ZSET + Lua 原子领取，多副本只处理一次；
+  登录/刷新写 score，退出/踢人删除；过期写 `SESSION_EXPIRED` 并清理会话；
+  `SESSION_EXPIRY_SCAN_MS` 默认 60000
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -167,7 +171,6 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
   角色 CRUD 后再显式停写
 - 角色页/用户页 E2E 已执行并通过
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
-- 独立定时扫描会话过期（目前过期在刷新时记录）
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）

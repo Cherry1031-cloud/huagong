@@ -3,6 +3,7 @@ package com.huagong.erp.identity.auth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -29,6 +30,15 @@ public class SessionRegistryService {
     private static final String SESSION_PREFIX = "huagong:session:";
     private static final String USER_PREFIX = "huagong:session:user:";
     private static final String TENANT_PREFIX = "huagong:session:tenant:";
+    private static final String EXPIRY_KEY = "huagong:session:expiry";
+    private static final String CLAIM_SCRIPT = """
+            local due = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1],
+                'LIMIT', 0, tonumber(ARGV[2]))
+            if #due > 0 then
+              redis.call('ZREM', KEYS[1], unpack(due))
+            end
+            return due
+            """;
 
     private final IdentityProperties properties;
     private final StringRedisTemplate redis;
@@ -99,6 +109,8 @@ public class SessionRegistryService {
                     redis.opsForSet().remove(userKey(tenantId, record.userId()), sessionId);
                 }
                 redis.opsForSet().remove(tenantKey(tenantId), sessionId);
+                redis.opsForZSet().remove(EXPIRY_KEY,
+                        tenantId + ":" + sessionId);
                 fallback.remove(sessionKey(tenantId, sessionId));
                 return;
             } catch (RuntimeException ex) {
@@ -117,6 +129,73 @@ public class SessionRegistryService {
                 tenantIndex.remove(sessionId);
             }
         }
+    }
+
+    public void recordExpiry(SessionRecord record) {
+        if (!properties.redisEnabled()) {
+            return;
+        }
+        try {
+            redis.opsForZSet().add(EXPIRY_KEY, member(record),
+                    record.expiresAt().toEpochMilli());
+        } catch (RuntimeException ex) {
+            log.warn("redis unavailable, cannot record session expiry: {}", ex.getMessage());
+        }
+    }
+
+    /**
+     * Atomically removes and returns due expiry members. The Lua pop ensures
+     * only one replica processes a given expired session.
+     */
+    public List<SessionRecord> claimExpired(Instant now, int limit) {
+        List<SessionRecord> records = new ArrayList<>();
+        if (properties.redisEnabled()) {
+            try {
+                DefaultRedisScript<List> script =
+                        new DefaultRedisScript<>(CLAIM_SCRIPT, List.class);
+                Object result = redis.execute(script, List.of(EXPIRY_KEY),
+                        String.valueOf(now.toEpochMilli()), String.valueOf(limit));
+                if (result instanceof List<?> members) {
+                    for (Object member : members) {
+                        String value = String.valueOf(member);
+                        int split = value.indexOf(':');
+                        if (split <= 0) {
+                            continue;
+                        }
+                        long tenantId = Long.parseLong(value.substring(0, split));
+                        String sessionId = value.substring(split + 1);
+                        SessionRecord record = read(tenantId, sessionId);
+                        if (record != null) {
+                            records.add(record);
+                        }
+                    }
+                }
+                return records;
+            } catch (RuntimeException ex) {
+                log.warn("redis unavailable, scanning sessions in memory: {}",
+                        ex.getMessage());
+            }
+        }
+        synchronized (fallback) {
+            for (SessionRecord record : fallback.values()) {
+                if (!record.expiresAt().isAfter(now)) {
+                    records.add(record);
+                }
+            }
+            for (SessionRecord record : records) {
+                fallback.remove(sessionKey(record.tenantId(), record.sessionId()));
+                Set<String> userIndex = fallbackIndex.get(
+                        userKey(record.tenantId(), record.userId()));
+                if (userIndex != null) {
+                    userIndex.remove(record.sessionId());
+                }
+                Set<String> tenantIndex = fallbackIndex.get(tenantKey(record.tenantId()));
+                if (tenantIndex != null) {
+                    tenantIndex.remove(record.sessionId());
+                }
+            }
+        }
+        return records;
     }
 
     public List<SessionRecord> list(long tenantId) {
@@ -164,6 +243,8 @@ public class SessionRegistryService {
                 redis.expire(userIndex, ttl);
                 redis.opsForSet().add(tenantIndex, record.sessionId());
                 redis.expire(tenantIndex, ttl);
+                redis.opsForZSet().add(EXPIRY_KEY, member(record),
+                        record.expiresAt().toEpochMilli());
                 fallback.put(key, record);
                 fallbackIndex.computeIfAbsent(userIndex,
                         ignored -> ConcurrentHashMap.newKeySet()).add(record.sessionId());
@@ -236,6 +317,10 @@ public class SessionRegistryService {
 
     private static String tenantKey(long tenantId) {
         return TENANT_PREFIX + tenantId;
+    }
+
+    private static String member(SessionRecord record) {
+        return record.tenantId() + ":" + record.sessionId();
     }
 
     private static String truncate(String value, int maxLength) {

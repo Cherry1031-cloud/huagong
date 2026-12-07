@@ -71,6 +71,9 @@ class AuthFlowTest {
     @Autowired
     private SessionAuditCleanupJob auditCleanupJob;
 
+    @Autowired
+    private SessionExpiryScanner sessionExpiryScanner;
+
     private WebTestClient client;
 
     @BeforeEach
@@ -588,6 +591,23 @@ class AuthFlowTest {
                 .expectBody(String.class)
                 .returnResult().getResponseBody();
         return read(response);
+    }
+
+    @Test
+    void expiryScanWorksWithInMemorySessions() {
+        SessionRegistryService.SessionRecord record = sessions.create(1L, 9999L,
+                "memory_expiry", "127.0.0.1", "test", "jti",
+                java.time.Duration.ofSeconds(-1));
+
+        int expired = sessionExpiryScanner.scanOnce();
+
+        assertThat(expired).isGreaterThanOrEqualTo(1);
+        assertThat(sessions.find(1L, record.sessionId())).isEmpty();
+        Integer audits = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_session_audit WHERE session_id = ?"
+                        + " AND action = 'SESSION_EXPIRED'",
+                Integer.class, record.sessionId());
+        assertThat(audits).isEqualTo(1);
     }
 
     @Test

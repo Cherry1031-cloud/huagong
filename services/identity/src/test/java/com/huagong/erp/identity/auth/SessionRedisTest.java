@@ -18,8 +18,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,6 +47,7 @@ class SessionRedisTest {
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("identity.redis-enabled", () -> "true");
+        registry.add("identity.session.expiry-scan-ms", () -> "3600000");
     }
 
     @LocalServerPort
@@ -68,6 +73,12 @@ class SessionRedisTest {
 
     @Autowired
     private SessionRegistryService sessions;
+
+    @Autowired
+    private SessionAuditService audit;
+
+    @Autowired
+    private SessionExpiryScanner expiryScanner;
 
     private WebTestClient client;
 
@@ -153,6 +164,79 @@ class SessionRedisTest {
                 .isTrue();
         assertThat(Boolean.FALSE.equals(redis.hasKey("huagong:session:1:" + secondSid)))
                 .isTrue();
+    }
+
+    @Test
+    void expiryScanAuditsAndRemovesExpiredSession() throws Exception {
+        SessionRegistryService.SessionRecord record = sessions.create(1L, 9101L,
+                "expiry_user", "127.0.0.1", "test", "jti", Duration.ofMinutes(5));
+        expireForTest(record);
+
+        expiryScanner.scanOnce();
+
+        // A scheduled scanner in the same context may have claimed it first;
+        // the final state and single audit row are what matter.
+        assertThat(sessions.find(1L, record.sessionId())).isEmpty();
+        assertThat(Boolean.FALSE.equals(redis.hasKey(
+                "huagong:session:1:" + record.sessionId()))).isTrue();
+        Integer audits = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_session_audit WHERE session_id = ?"
+                        + " AND action = 'SESSION_EXPIRED'",
+                Integer.class, record.sessionId());
+        assertThat(audits).isEqualTo(1);
+    }
+
+    @Test
+    void refreshedOrDeletedSessionsAreNotAuditedAsExpired() {
+        SessionRegistryService.SessionRecord refreshed = sessions.create(1L, 9102L,
+                "refresh_user", "127.0.0.1", "test", "jti", Duration.ofMinutes(5));
+        redis.opsForZSet().add("huagong:session:expiry",
+                "1:" + refreshed.sessionId(), Instant.now().minusSeconds(1).toEpochMilli());
+
+        expiryScanner.scanOnce();
+        assertThat(sessions.find(1L, refreshed.sessionId())).isPresent();
+        assertThat(expiredAudits(refreshed.sessionId())).isZero();
+
+        SessionRegistryService.SessionRecord deleted = sessions.create(1L, 9103L,
+                "deleted_user", "127.0.0.1", "test", "jti", Duration.ofMinutes(5));
+        expireForTest(deleted);
+        sessions.delete(1L, deleted.sessionId());
+        expiryScanner.scanOnce();
+        assertThat(expiredAudits(deleted.sessionId())).isZero();
+    }
+
+    @Test
+    void concurrentScannersAuditAnExpiredSessionOnce() throws Exception {
+        SessionRegistryService.SessionRecord record = sessions.create(1L, 9104L,
+                "concurrent_user", "127.0.0.1", "test", "jti", Duration.ofMinutes(5));
+        expireForTest(record);
+
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> new SessionExpiryScanner(sessions, audit).scanOnce());
+            var second = pool.submit(() -> new SessionExpiryScanner(sessions, audit).scanOnce());
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(expiredAudits(record.sessionId())).isEqualTo(1);
+    }
+
+    private void expireForTest(SessionRegistryService.SessionRecord record) {
+        String key = "huagong:session:" + record.tenantId() + ":" + record.sessionId();
+        long past = Instant.now().minusSeconds(5).toEpochMilli();
+        redis.opsForHash().put(key, "expiresAt", String.valueOf(past));
+        redis.opsForZSet().add("huagong:session:expiry",
+                record.tenantId() + ":" + record.sessionId(), past);
+    }
+
+    private int expiredAudits(String sessionId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_session_audit WHERE session_id = ?"
+                        + " AND action = 'SESSION_EXPIRED'",
+                Integer.class, sessionId);
+        return count == null ? 0 : count;
     }
 
     private void createUser(long id, String username) {
