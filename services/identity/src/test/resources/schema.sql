@@ -46,6 +46,7 @@ CREATE TABLE sys_role (
     data_scope VARCHAR(20) NOT NULL DEFAULT 'SELF',
     sort       INT         NOT NULL DEFAULT 0,
     status     TINYINT     NOT NULL DEFAULT 1,
+    remark     VARCHAR(255) NULL,
     deleted_at TIMESTAMP   NULL
 );
 

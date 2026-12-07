@@ -3,6 +3,7 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeSelectOption } from 'naive-ui';
 import {
+  assignUserRoles,
   createUser,
   deleteUser,
   fetchAllRoles,
@@ -22,6 +23,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const identityRoleAssignment = import.meta.env.VITE_IDENTITY_ROLE_ASSIGNMENT === 'Y';
 
 const loading = ref(false);
 const rows = ref<UserView[]>([]);
@@ -267,16 +269,31 @@ async function submit() {
     deptId: form.deptId,
     postId: form.postId,
     status: form.status,
-    roleIds: form.roleIds,
+    roleIds: identityRoleAssignment ? undefined : form.roleIds,
     companyIds: form.companyIds
   };
   const res = editing.value
     ? await updateUser(form.id, payload)
     : await createUser({ ...payload, username: form.username, password: form.password });
-  saving.value = false;
   if (res.error) {
+    saving.value = false;
     return;
   }
+  if (identityRoleAssignment) {
+    const userId = editing.value ? form.id : String(res.data || '');
+    if (!userId) {
+      saving.value = false;
+      message.error('用户已保存，但无法获取用户 ID');
+      return;
+    }
+    const assignment = await assignUserRoles(userId, form.roleIds);
+    if (assignment.error) {
+      saving.value = false;
+      message.error('用户已保存，但角色分配失败');
+      return;
+    }
+  }
+  saving.value = false;
   message.success('保存成功');
   showModal.value = false;
   await load();

@@ -35,6 +35,7 @@ declare namespace Env {
      */
     readonly VITE_SERVICE_SUCCESS_CODE: string;
     readonly VITE_LEGACY_RBAC_WRITE_ENABLED: string;
+    readonly VITE_IDENTITY_ROLE_ASSIGNMENT: string;
     /**
      * logout codes of backend service
      *

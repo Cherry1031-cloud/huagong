@@ -2,6 +2,9 @@ package com.huagong.erp.platform.user.controller;
 
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.platform.auth.legacy.LegacyRbacWriteGuard;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.mfa.service.MfaService;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
@@ -32,6 +35,7 @@ public class UserController {
 
     private final UserService userService;
     private final MfaService mfaService;
+    private final LegacyRbacWriteGuard rbacWriteGuard;
 
     @GetMapping
     @RequiresPermission("system:user:query")
@@ -49,6 +53,7 @@ public class UserController {
     @AuditLog(module = "user", action = "create")
     @RequiresPermission("system:user:create")
     public Result<String> create(@Valid @RequestBody UserCreateRequest request) {
+        guardRoleAssignment(request.roleIds());
         return Result.success(String.valueOf(userService.create(request)));
     }
 
@@ -56,6 +61,7 @@ public class UserController {
     @AuditLog(module = "user", action = "update")
     @RequiresPermission("system:user:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
+        guardRoleAssignment(request.roleIds());
         userService.update(id, request);
         return Result.success();
     }
@@ -90,6 +96,13 @@ public class UserController {
     public Result<Void> resetMfa(@PathVariable Long id) {
         mfaService.reset(id);
         return Result.success();
+    }
+
+    private void guardRoleAssignment(java.util.List<Long> roleIds) {
+        if (roleIds != null && !roleIds.isEmpty() && !rbacWriteGuard.enabled()) {
+            throw new BizException(ErrorCode.FORBIDDEN,
+                    "旧版用户角色分配已停用，请使用身份服务授权");
+        }
     }
 
     @GetMapping("/{id}/roles")

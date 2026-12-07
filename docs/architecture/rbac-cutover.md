@@ -44,8 +44,18 @@ POST/PUT/DELETE /api/v1/system/menus/**
 回滚：先恢复前端可编辑，再恢复后端开关；已通过模板写入的权限不会自动回滚，
 需要按模板重新应用或从备份恢复。
 
+## identity 角色 CRUD（10n-3e）
+
+`/api/v1/system/roles/**` 已由 identity 提供与旧单体一致的 CRUD、菜单/数据范围
+授权和用户角色分配，详见 `role-admin.md`。网关 `GATEWAY_PERMISSIONS_ENABLED=true`
+时该前缀切到 identity；用户页通过 `VITE_IDENTITY_ROLE_ASSIGNMENT=Y` 调用
+identity 的用户角色接口。
+
+因此停写顺序为：先打开 permissions 网关、验证 identity 角色 CRUD，再关闭旧
+RBAC 写开关。旧写开关关闭后，后端的用户角色 `roleIds` 写入也会被拒绝。
+
 ## 尚未完成
 
-- identity 尚无完整角色 CRUD，不能把 `/system/roles/**` 整体切到 identity
-- 用户角色分配（`sys_user_role`）变更仍未进入 identity 权限审计
+- 角色页/用户页浏览器 E2E
+- 旧单体用户 CRUD 仍在 backend
 - COMPANY/MOBILE 模板项未应用

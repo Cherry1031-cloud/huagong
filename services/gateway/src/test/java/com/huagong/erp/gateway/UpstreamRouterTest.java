@@ -105,6 +105,8 @@ class UpstreamRouterTest {
                 .isEqualTo(identity);
         assertThat(router.resolve("/api/v1/system/permission-templates/1/apply"))
                 .isEqualTo(identity);
+        assertThat(router.resolve("/api/v1/system/roles")).isEqualTo(identity);
+        assertThat(router.resolve("/api/v1/system/roles/1/menus")).isEqualTo(identity);
         assertThat(router.resolve("/api/v1/system/sessions")).isEqualTo(MONOLITH);
     }
 

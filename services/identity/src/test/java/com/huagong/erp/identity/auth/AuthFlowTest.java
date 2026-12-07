@@ -503,6 +503,94 @@ class AuthFlowTest {
     }
 
     @Test
+    void identityRoleCrudAndUserAssignmentAreAudited() throws Exception {
+        createUser(1L, 5001L, "role_admin", 1L);
+        createUser(1L, 5002L, "role_target", 1L);
+        jdbc.update("""
+                INSERT INTO sys_menu (id, tenant_id, parent_id, route_name, title, type,
+                                      path, component, permission, status)
+                VALUES (1000, 1, 0, 'system', '系统管理', 'M', '/system', 'layout.base', NULL, 1),
+                       (1130, 1, 1000, 'system_sessions', '在线用户', 'C', '/system/sessions',
+                        'view.manage_session', 'system:session:query', 1)
+                """);
+        String token = login("role_admin", PASSWORD).path("token").asText();
+
+        JsonNode created = postWithToken("/api/v1/system/roles", token,
+                Map.of("code", "R_IDENTITY", "name", "Identity角色",
+                        "dataScope", "SELF", "sort", 5, "status", 1));
+        assertThat(created.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        String roleId = created.path("data").asText();
+
+        JsonNode assignedMenus = putWithToken(
+                "/api/v1/system/roles/" + roleId + "/menus", token,
+                Map.of("ids", List.of(1130)));
+        assertThat(assignedMenus.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        JsonNode scope = putWithToken(
+                "/api/v1/system/roles/" + roleId + "/data-scope", token,
+                Map.of("dataScope", "CUSTOM", "deptIds", List.of(100)));
+        assertThat(scope.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+
+        JsonNode view = getWithToken("/api/v1/system/roles/" + roleId, token);
+        assertThat(texts(view.path("data").path("menuIds"))).contains("1130");
+        assertThat(view.path("data").path("dataScope").asText()).isEqualTo("CUSTOM");
+        assertThat(texts(view.path("data").path("deptIds"))).contains("100");
+
+        JsonNode userAssigned = putWithToken(
+                "/api/v1/system/roles/users/5002", token,
+                Map.of("roleIds", List.of(Long.parseLong(roleId))));
+        assertThat(userAssigned.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        JsonNode userRoles = getWithToken("/api/v1/system/roles/users/5002", token);
+        assertThat(texts(userRoles.path("data"))).contains(roleId);
+
+        JsonNode conflictDelete = deleteWithToken(
+                "/api/v1/system/roles/" + roleId, token);
+        assertThat(conflictDelete.path("code").asText()).isEqualTo(AuthErrorCodes.CONFLICT);
+
+        putWithToken("/api/v1/system/roles/users/5002", token,
+                Map.of("roleIds", List.of()));
+        JsonNode deleted = deleteWithToken("/api/v1/system/roles/" + roleId, token);
+        assertThat(deleted.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+
+        JsonNode audit = getWithToken("/api/v1/system/permission-changes", token);
+        List<String> actions = new java.util.ArrayList<>();
+        audit.path("data").path("records")
+                .forEach(node -> actions.add(node.path("action").asText()));
+        assertThat(actions).contains(PermissionChangeService.ROLE_CREATED,
+                PermissionChangeService.ROLE_MENUS_ASSIGNED,
+                PermissionChangeService.ROLE_DATA_SCOPE_ASSIGNED,
+                PermissionChangeService.USER_ROLES_ASSIGNED,
+                PermissionChangeService.ROLE_DELETED);
+    }
+
+    private List<String> texts(JsonNode node) {
+        List<String> values = new java.util.ArrayList<>();
+        node.forEach(item -> values.add(item.asText()));
+        return values;
+    }
+
+    private JsonNode putWithToken(String uri, String token, Object body) {
+        String response = client.put().uri(uri)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        return read(response);
+    }
+
+    private JsonNode deleteWithToken(String uri, String token) {
+        String response = client.delete().uri(uri)
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult().getResponseBody();
+        return read(response);
+    }
+
+    @Test
     void systemSessionApiEnforcesPlatformAndTenantScope() throws Exception {
         jdbc.update("""
                 INSERT INTO sys_tenant (id, code, name, status, isolation_mode)

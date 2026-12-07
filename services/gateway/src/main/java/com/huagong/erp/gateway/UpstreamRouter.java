@@ -28,7 +28,7 @@ public class UpstreamRouter {
             Map.entry("manufacturing", List.of("/api/v1/manufacturing/")),
             Map.entry("sessions", List.of("/api/v1/system/sessions")),
             Map.entry("permissions", List.of("/api/v1/system/permission-templates",
-                    "/api/v1/system/permission-changes")));
+                    "/api/v1/system/permission-changes", "/api/v1/system/roles")));
 
     private final GatewayProperties properties;
 

@@ -116,3 +116,20 @@ export function fetchPermissionChanges(params: {
     params
   });
 }
+
+export function fetchUserRoles(userId: string, tenantId?: string) {
+  return request<string[]>({
+    url: `/system/roles/users/${userId}`,
+    method: 'get',
+    params: { tenantId }
+  });
+}
+
+export function assignUserRoles(userId: string, roleIds: string[], tenantId?: string) {
+  return request<void>({
+    url: `/system/roles/users/${userId}`,
+    method: 'put',
+    params: { tenantId },
+    data: { roleIds }
+  });
+}

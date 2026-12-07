@@ -147,7 +147,8 @@ Redis 6379。
 在线用户对外 API 另用 `GATEWAY_SESSIONS_ENABLED=false`（默认关闭）控制
 `/api/v1/system/sessions` 是否切到 identity；权限模板用
 `GATEWAY_PERMISSIONS_ENABLED=false` 控制
-`/api/v1/system/permission-templates`。网关拒绝外部 `/internal/**`。
+`/api/v1/system/permission-templates`、`/api/v1/system/roles` 与
+`/api/v1/system/permission-changes`。网关拒绝外部 `/internal/**`。
 
 服务级迁移开关（默认关闭）：
 
