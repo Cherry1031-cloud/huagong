@@ -50,6 +50,7 @@
 | Phase 10n-5e | 审批会签 ANY/ALL：按角色成员预分配任务、全通过推进、驳回取消其余 | `41d5aa2` |
 | Phase 10n-5g | 合同/采购表单接入自定义字段与模板打印（共用表单组件） | `005fd0c` |
 | Phase 10n-6a | 报表中心：目录/分类/权限、参数表单、分页查询、Excel 导出 | `38f3405` |
+| Phase 10n-6b | 业务主题报表：客户销售、月度趋势、供应商采购、仓库库存汇总 | `待补` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -59,7 +60,7 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-backend:         192 tests, 0 failures（含金额/表达式条件、会签与报表中心）
+backend:         193 tests, 0 failures（含金额/表达式条件、会签与报表中心）
 identity:        57 tests, 0 failures, 0 skipped（含 Redis 过期扫描与并发领取）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
@@ -178,6 +179,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
   采购订单、库存余额）和菜单 1150；`ReportHandler` 代码注册、参数白名单校验、
   服务端分页、Excel 导出；前端 `/system/reports` 目录 + 动态参数表单；
   详见 `docs/architecture/report-center.md`
+- 10n-6b 业务主题报表：V98 新增客户销售汇总、销售月度趋势、供应商采购汇总、
+  仓库库存汇总 4 个聚合报表，复用 6a 的目录、参数校验、分页与导出；测试覆盖
+  客户/月份聚合结果与租户过滤
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -188,7 +192,7 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 角色页/用户页 E2E 已执行并通过
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 权限模板/权限变更追踪
-- 报表中心 10n-6b（业务主题报表与图表）和 10n-6c（自定义报表）尚未实现
+- 报表中心 10n-6c（自定义报表）尚未实现；6b 暂未提供图表视图
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账

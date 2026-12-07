@@ -91,7 +91,7 @@ const pagination = computed(() => ({
 
 function formatCell(value: unknown) {
   if (value === null || value === undefined || value === '') return '-';
-  if (typeof value === 'number') return Number(value).toFixed(2);
+  if (typeof value === 'number') return Number.isInteger(value) ? String(value) : Number(value).toFixed(2);
   return String(value);
 }
 

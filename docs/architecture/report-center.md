@@ -2,9 +2,10 @@
 
 报表中心分三个阶段交付：
 
-1. **10n-6a 报表目录与参数化查询**（本次）：报表定义、分类、权限、参数表单、
+1. **10n-6a 报表目录与参数化查询**：报表定义、分类、权限、参数表单、
    分页查询、Excel 导出。
-2. 10n-6b 业务主题报表：销售/采购/库存/财务等跨表汇总与图表。
+2. **10n-6b 业务主题报表**（本次）：客户销售汇总、销售月度趋势、
+   供应商采购汇总、仓库库存汇总。
 3. 10n-6c 自定义报表：用户配置字段、筛选和保存视图。
 
 ## 模型
@@ -40,14 +41,16 @@ JOIN。查询返回 `rows`（按列顺序的二维数组）、`total`、`columns
 
 ## 迁移与回滚
 
-V97 创建 `sys_report_definition`、3 个内置报表和菜单。生产执行前按通用流程
-做整库备份。回滚 SQL（仅撤销本阶段对象）：
+V97 创建 `sys_report_definition`、3 个明细报表和菜单；V98 增加 4 个汇总主题
+报表。生产执行前按通用流程做整库备份。回滚 SQL（仅撤销本阶段对象）：
 
 ```sql
 DELETE FROM sys_role_menu WHERE menu_id = 1150;
 DELETE FROM sys_menu WHERE id = 1150;
 DELETE FROM sys_report_definition
- WHERE code IN ('SALES_CONTRACT_LIST', 'PURCHASE_ORDER_LIST', 'INVENTORY_STOCK_LIST');
+ WHERE code IN ('SALES_CONTRACT_LIST', 'PURCHASE_ORDER_LIST', 'INVENTORY_STOCK_LIST',
+                'SALES_CUSTOMER_SUMMARY', 'SALES_MONTHLY_TREND',
+                'PURCHASE_SUPPLIER_SUMMARY', 'INVENTORY_WAREHOUSE_SUMMARY');
 DROP TABLE IF EXISTS sys_report_definition;
 ```
 
@@ -56,4 +59,5 @@ DROP TABLE IF EXISTS sys_report_definition;
 ## 测试
 
 `ReportTest` 覆盖：目录与参数返回、分页列映射、租户过滤（同编码的租户 2
-记录不出现）、未知参数/非法日期拒绝、未知报表 404、Excel 流输出。
+记录不出现）、未知参数/非法日期拒绝、未知报表 404、Excel 流输出，
+以及客户销售汇总与月度趋势的聚合结果。

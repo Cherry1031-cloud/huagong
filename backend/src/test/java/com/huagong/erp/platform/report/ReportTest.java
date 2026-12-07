@@ -115,6 +115,59 @@ class ReportTest {
     }
 
     @Test
+    void themeReportsAggregateByCustomerAndMonth() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String customerName = "汇总客户_" + suffix;
+        long customerId = 8_810_000_000L + Math.abs(customerName.hashCode());
+        jdbc.update("""
+                INSERT INTO crm_customer (id, tenant_id, code, name, status)
+                VALUES (?, 1, ?, ?, 1)
+                """, customerId, "CUST-" + suffix, customerName);
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, ?, '汇总合同一', 'SIGNED', '2031-07-01', 100)
+                """, customerId + 1, "SUM-" + suffix + "-1", customerId);
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, ?, '汇总合同二', 'SIGNED', '2031-07-02', 200)
+                """, customerId + 2, "SUM-" + suffix + "-2", customerId);
+
+        MvcResult customer = mvc.perform(post("/api/v1/reports/SALES_CUSTOMER_SUMMARY/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("keyword", customerName)))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andReturn();
+        JsonNode customerRows = objectMapper
+                .readTree(customer.getResponse().getContentAsString()).path("data").path("rows");
+        assertThat(customerRows).hasSize(1);
+        assertThat(customerRows.get(0).get(0).asText()).isEqualTo(customerName);
+        assertThat(customerRows.get(0).get(1).asLong()).isEqualTo(2);
+        assertThat(customerRows.get(0).get(2).decimalValue()).isEqualByComparingTo("300");
+
+        MvcResult monthly = mvc.perform(post("/api/v1/reports/SALES_MONTHLY_TREND/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("startDate", "2031-07-01",
+                                        "endDate", "2031-07-31")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn();
+        JsonNode monthRows = objectMapper
+                .readTree(monthly.getResponse().getContentAsString()).path("data").path("rows");
+        assertThat(monthRows).hasSize(1);
+        assertThat(monthRows.get(0).get(0).asText()).isEqualTo("2031-07");
+        assertThat(monthRows.get(0).get(1).asLong()).isEqualTo(2);
+        assertThat(monthRows.get(0).get(3).decimalValue()).isEqualByComparingTo("300");
+    }
+
+    @Test
     void queryRejectsUnknownParameterAndInvalidDate() throws Exception {
         mvc.perform(post("/api/v1/reports/SALES_CONTRACT_LIST/query")
                         .header(AUTH, "Bearer " + token)
