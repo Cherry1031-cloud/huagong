@@ -46,7 +46,7 @@
 | Phase 10n-3g | COMPANY/MOBILE 模板项应用、角色公司范围、E2E 5/5 + 5/5 + 8/8 | `7e131d9` |
 | Phase 10n-5a/5b | 自定义字段设计器 + 客户表单接入、打印模板设计器 | `1219e26` |
 | Phase 10n-5c | 客户列表接入真实打印（模板选择 + 服务端渲染 + 弹窗打印） | `91704f6` |
-| Phase 10n-5e | 审批会签 ANY/ALL：按角色成员预分配任务、全通过推进、驳回取消其余 | `待记录` |
+| Phase 10n-5e | 审批会签 ANY/ALL：按角色成员预分配任务、全通过推进、驳回取消其余 | `41d5aa2` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
