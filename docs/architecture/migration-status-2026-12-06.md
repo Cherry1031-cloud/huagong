@@ -54,7 +54,7 @@
 | Phase 10n-6c | 自定义报表：白名单数据源、字段/筛选配置、私有/共享、运行与导出 | `6e7ebc9` |
 | Phase 10n-6d | 报表页浏览器 E2E + 修复切换竞态与自定义报表 ID 精度 | `1e04bee` |
 | Phase 10n-6b2 | 报表图表视图：折线/柱状/饼图切换、维度与指标选择（纯前端） | `fd15a8e` |
-| Phase 10n-6c2 | 自定义报表计算字段：安全算术表达式、查询与导出结果追加 | `待补` |
+| Phase 10n-6c2 | 自定义报表计算字段：安全算术表达式、查询与导出结果追加 | `b6dabbc` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
