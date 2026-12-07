@@ -34,7 +34,7 @@
 | Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `92ebea2` |
 | Phase 10n-2e | 前端在线用户页面 + 菜单 + sessions 网关开关 | `76bd497` |
 | Phase 10n-2f | 会话全量审计 + 保留期清理 | `83f9163` |
-| Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `待记录` |
+| Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
