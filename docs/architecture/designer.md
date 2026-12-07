@@ -91,7 +91,17 @@ POST   /api/v1/system/print-templates/{id}/render   { data: { key: value } }
 ```
 
 前端设计页左侧编辑 HTML、右侧 iframe 样例预览，占位符标签可点击插入；
-“打印样例”会打开新窗口并调用浏览器打印。业务页接入时传入真实单据字段即可。
+“打印样例”会打开新窗口并调用浏览器打印。
+
+客户列表已接入真实打印：行操作“打印”→选择 `CUSTOMER` 模板→服务端渲染
+当前客户数据→新窗口打印；缺少的占位符会提示。可用的客户占位符：
+
+```text
+code name shortName level source phone email address
+ownerName deptName createdAt remark
+```
+
+其他单据接入时按同样方式传入 `bizType` 对应字段即可。
 
 ## 与微服务的边界
 
@@ -107,7 +117,8 @@ POST   /api/v1/system/print-templates/{id}/render   { data: { key: value } }
 backend 全量 184 / 0 fail / 0 skip（DesignerTest 3 个用例）
 identity 全量 58 / 0 fail / 0 skip
 frontend vue-tsc 通过，vite build 通过
-E2E designer.spec.ts 2/2：客户动态字段保存并回显、打印模板保存与预览
+E2E designer.spec.ts 2/2：客户动态字段保存并回显、打印模板保存与预览、
+客户列表按真实数据打印（拦截弹窗校验内容）
 E2E permission-templates.spec.ts 5/5
 E2E roles-users.spec.ts 5/5
 E2E session-admin.spec.ts 8/8

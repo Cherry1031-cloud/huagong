@@ -17,6 +17,8 @@ import {
   fetchCustomerCredit,
   fetchCustomerFollowUps,
   fetchCustomerPage,
+  fetchPrintTemplates,
+  renderPrintTemplate,
   saveCustomFieldValues,
   updateContact,
   updateCustomer
@@ -29,7 +31,8 @@ import type {
   CustomerPayload,
   CustomerView,
   FollowUpPayload,
-  FollowUpView
+  FollowUpView,
+  PrintTemplate
 } from '@/service/api';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
@@ -128,7 +131,7 @@ const columns: DataTableColumns<CustomerView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 260,
+    width: 320,
     render: row =>
       h(
         NSpace,
@@ -139,6 +142,11 @@ const columns: DataTableColumns<CustomerView> = [
               NButton,
               { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
               { default: () => '详情' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+              { default: () => '打印' }
             ),
             h(
               NButton,
@@ -210,6 +218,60 @@ const form = reactive<CustomerForm>(emptyForm());
 const customDefinitions = ref<CustomFieldDefinition[]>([]);
 const customValues = reactive<Record<string, string>>({});
 const detailCustomValues = reactive<Record<string, string>>({});
+
+const printVisible = ref(false);
+const printLoading = ref(false);
+const printTarget = ref<CustomerView | null>(null);
+const printTemplates = ref<PrintTemplate[]>([]);
+const printTemplateId = ref<string | null>(null);
+
+async function openPrint(row: CustomerView) {
+  printTarget.value = row;
+  printLoading.value = true;
+  const { data, error } = await fetchPrintTemplates('CUSTOMER');
+  printLoading.value = false;
+  if (error) return;
+  printTemplates.value = data || [];
+  if (!printTemplates.value.length) {
+    message.warning('请先在“打印模板”中配置客户模板');
+    return;
+  }
+  printTemplateId.value = printTemplates.value[0].id;
+  printVisible.value = true;
+}
+
+async function executePrint() {
+  if (!printTarget.value || !printTemplateId.value) return;
+  const row = printTarget.value;
+  const { data, error } = await renderPrintTemplate(printTemplateId.value, {
+    code: row.code,
+    name: row.name,
+    shortName: row.shortName || '',
+    level: row.level || '',
+    source: row.source || '',
+    phone: row.phone || '',
+    email: row.email || '',
+    address: row.address || '',
+    ownerName: row.ownerName || '',
+    deptName: row.deptName || '',
+    createdAt: row.createdAt || '',
+    remark: row.remark || ''
+  });
+  if (error || !data) return;
+  if (data.missing.length) {
+    message.warning(`模板缺少字段：${data.missing.join('、')}`);
+  }
+  const win = window.open('', '_blank');
+  if (!win) {
+    message.error('浏览器拦截了打印窗口，请允许弹窗后重试');
+    return;
+  }
+  win.document.write(data.html);
+  win.document.close();
+  win.focus();
+  win.print();
+  printVisible.value = false;
+}
 
 function fieldOptions(definition: CustomFieldDefinition): SelectOption[] {
   if (definition.fieldType === 'BOOLEAN') {
@@ -753,6 +815,25 @@ onMounted(async () => {
           <div class="mt-12px text-12px text-gray-500">已占用额度按合同未收款计划余额汇总；额度为 0 表示不限额。</div>
         </template>
       </NSpin>
+    </NModal>
+
+    <NModal v-model:show="printVisible" preset="card" title="打印客户资料" style="width: 480px">
+      <NSpin :show="printLoading">
+        <NForm label-placement="left" label-width="90">
+          <NFormItem label="打印模板">
+            <NSelect
+              v-model:value="printTemplateId"
+              :options="printTemplates.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))"
+            />
+          </NFormItem>
+        </NForm>
+      </NSpin>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="printVisible = false">取消</NButton>
+          <NButton type="primary" :disabled="!printTemplateId" @click="executePrint">打印</NButton>
+        </div>
+      </template>
     </NModal>
 
     <NDrawer v-model:show="drawerVisible" :width="760">

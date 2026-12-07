@@ -74,6 +74,7 @@ test('custom field appears on the customer form and persists', async ({ page, re
   ).json();
   expect(created.code, JSON.stringify(created)).toBe('0000');
   const definitionId = created.data as string;
+  let templateId = '';
 
   try {
     await loginViaUi(page, tenantUser);
@@ -93,7 +94,35 @@ test('custom field appears on the customer form and persists', async ({ page, re
     await firstRow.getByRole('button', { name: '编辑' }).click();
     const editModal = page.locator('.n-modal').last();
     await expect(formItem(editModal, label).locator('input')).toHaveValue('HT-E2E');
+    await editModal.getByRole('button', { name: '取消' }).click();
+
+    const printCode = `E2E-CUST-PRINT-${stamp}`;
+    const template = await (
+      await request.post(`${apiUrl}/system/print-templates`, {
+        headers,
+        data: {
+          bizType: 'CUSTOMER',
+          code: printCode,
+          name: `E2E客户打印${String(stamp).slice(-5)}`,
+          content: '<p>客户：{{name}}（{{code}}）</p>'
+        }
+      })
+    ).json();
+    expect(template.code, JSON.stringify(template)).toBe('0000');
+    templateId = template.data as string;
+
+    await firstRow.getByRole('button', { name: '打印' }).click();
+    const printModal = page.locator('.n-modal').last();
+    await expect(printModal).toContainText(printCode);
+    const popupPromise = page.waitForEvent('popup');
+    await printModal.getByRole('button', { name: '打印', exact: true }).click();
+    const popup = await popupPromise;
+    await expect.poll(() => popup.content()).toContain(`客户：${customerName}`);
+    await popup.close();
   } finally {
+    if (templateId) {
+      await request.delete(`${apiUrl}/system/print-templates/${templateId}`, { headers });
+    }
     await request.delete(`${apiUrl}/system/custom-fields/${definitionId}`, { headers });
   }
 });
