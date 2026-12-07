@@ -1,0 +1,84 @@
+# 在线用户 E2E（Phase 10n-2e2）
+
+本用例需要 MySQL、Redis、backend、identity，以及打开会话开关的 gateway：
+
+```text
+GATEWAY_SESSION_CHECK_ENABLED=true
+GATEWAY_SESSIONS_ENABLED=true
+```
+
+Docker 不可用时用例会因 `E2E_SESSION_ADMIN` 未设置或容器缺失而跳过；不要把它
+当成已执行。
+
+## 1. 启动服务
+
+```bash
+docker compose -f deploy/docker-compose.auth-test.yml up -d \
+  mysql redis backend identity gateway-session gateway-session-off
+```
+
+`gateway-session` 暴露 `18081`（开关全开），`gateway-session-off` 暴露 `18082`
+（sessions 开关关闭，用于验证不切流）。
+
+## 2. 写入 E2E 租户与用户
+
+等待 backend Flyway 完成（V86 菜单迁移）后执行：
+
+```bash
+docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
+  mysql -uroot -pauth_test_root huagong_auth_test \
+  < deploy/session-e2e/seed.sql
+```
+
+种子数据：
+
+```text
+tenant2 / 租户管理员 tenant_admin / Admin@123（R_SUPER）
+tenant2 / 普通员工 plain_user / Admin@123（R_SALES）
+platform admin / Admin@123
+```
+
+## 3. 启动前端并指向 session gateway
+
+```bash
+cd frontend
+VITE_SERVICE_BASE_URL=http://127.0.0.1:18081/api/v1 pnpm dev --port 9527
+```
+
+确认浏览器登录请求走 `18081`；若 Vite 未采用进程环境变量，修改 `.env.test`
+临时指向 `http://127.0.0.1:18081/api/v1`。
+
+## 4. 运行用例
+
+```bash
+cd e2e
+E2E_SESSION_ADMIN=1 \
+E2E_BASE_URL=http://127.0.0.1:9527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
+E2E_SESSIONS_OFF_API_URL=http://127.0.0.1:18082/api/v1 \
+PW_CHANNEL=chrome \
+pnpm test:session
+```
+
+账号可用环境变量覆盖：`E2E_PLATFORM_USER/PASSWORD/TENANT`、
+`E2E_TENANT_USER/PASSWORD/CODE`、`E2E_PLAIN_USER/PASSWORD`。
+
+## 5. 覆盖场景
+
+- 平台超管显示租户筛选，可切到租户 2 查看会话
+- 租户超管不显示租户筛选，只能看本租户
+- 普通员工菜单不可见，接口返回 A0403
+- 平台跨租户单会话踢出：原因必填、二次确认、列表刷新
+- 踢出后 refresh 返回 8888；网关缓存窗口（1 秒）后 access 返回 HTTP 401
+- 按用户踢出使该用户全部会话失效
+- 跨租户踢人未填原因时提示
+- 网关拒绝外部 `/internal/**`（404）
+- sessions 开关关闭的 gateway 不返回 `0000`
+- 审计写入由 identity 集成测试覆盖，E2E 不直连数据库
+
+## 6. 已知限制
+
+- E2E 依赖固定种子账号与租户 ID 2；修改种子需同步 `session-admin.spec.ts`
+- E2E 不验证 `sys_session_audit` 内容（需要数据库直连；由
+  `AuthFlowTest` 覆盖）
+- 本仓库当前 Docker 不可用，以上命令尚未在本机执行

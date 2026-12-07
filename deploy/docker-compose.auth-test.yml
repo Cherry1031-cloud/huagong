@@ -115,6 +115,65 @@ services:
       start_period: 30s
       retries: 20
 
+  gateway-session:
+    build:
+      context: ../services/gateway
+    ports:
+      - "18081:8080"
+    environment:
+      GATEWAY_UPSTREAM: http://backend:8080
+      GATEWAY_AUTH_NATIVE_ENABLED: "true"
+      IDENTITY_SERVICE_URI: http://identity:8080
+      GATEWAY_SESSION_CHECK_ENABLED: "true"
+      GATEWAY_SESSIONS_ENABLED: "true"
+      GATEWAY_SESSION_STRICT_SID: "false"
+      GATEWAY_SESSION_FAIL_OPEN: "false"
+      GATEWAY_SESSION_CACHE_MS: "1000"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  gateway-session-off:
+    build:
+      context: ../services/gateway
+    ports:
+      - "18082:8080"
+    environment:
+      GATEWAY_UPSTREAM: http://backend:8080
+      GATEWAY_AUTH_NATIVE_ENABLED: "true"
+      IDENTITY_SERVICE_URI: http://identity:8080
+      GATEWAY_SESSION_CHECK_ENABLED: "false"
+      GATEWAY_SESSIONS_ENABLED: "false"
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
   gateway-legacy:
     build:
       context: ../services/gateway

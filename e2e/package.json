@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.10.1",
   "scripts": {
     "test": "playwright test",
+    "test:session": "playwright test tests/session-admin.spec.ts",
     "test:headed": "playwright test --headed",
     "install-browsers": "playwright install --with-deps chromium"
   },

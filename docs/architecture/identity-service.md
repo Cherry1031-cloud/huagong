@@ -167,8 +167,8 @@ LOGOUT / KICK / KICK_USER
   定时扫描
 - 清理任务：`SESSION_AUDIT_RETENTION_DAYS`（默认 90 天）与
   `SESSION_AUDIT_CLEANUP_CRON`（默认每天 03:30）
-- 若从 10n-2d 的旧表结构升级，开发/测试库需先删除旧的
-  `sys_session_audit` 再启动（未写兼容 ALTER）
+- 从 10n-2d 旧表升级时，启动后会检查列并自动补 `actor_id`、`ip`、`ua`；
+  旧 `operator_id/operator_tenant_id` 保留为冗余列（不再写入）
 
 尚未实现：权限模板/变更追踪；前端页面尚未接入审计查询。
 

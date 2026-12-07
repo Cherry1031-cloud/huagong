@@ -6,6 +6,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -84,6 +87,7 @@ public class SessionAuditService {
                         PRIMARY KEY (id)
                     )
                     """);
+            upgradeLegacyColumns();
             createIndex("CREATE INDEX idx_session_audit_tenant_time"
                     + " ON sys_session_audit (tenant_id, created_at)");
             createIndex("CREATE INDEX idx_session_audit_user_time"
@@ -91,6 +95,35 @@ public class SessionAuditService {
         } catch (RuntimeException ex) {
             ensured.set(false);
             throw ex;
+        }
+    }
+
+    /**
+     * The 10n-2d table used operator_id and had no ip/ua. CREATE TABLE IF NOT
+     * EXISTS does not add columns, so upgrade an existing table in place.
+     */
+    private void upgradeLegacyColumns() {
+        Set<String> columns = new HashSet<>();
+        jdbc.query("SELECT * FROM sys_session_audit WHERE 1 = 0", rs -> {
+            java.sql.ResultSetMetaData meta = rs.getMetaData();
+            for (int index = 1; index <= meta.getColumnCount(); index++) {
+                columns.add(meta.getColumnLabel(index).toLowerCase(Locale.ROOT));
+            }
+        });
+        addColumnIfMissing(columns, "actor_id", "BIGINT NULL");
+        addColumnIfMissing(columns, "ip", "VARCHAR(64) NULL");
+        addColumnIfMissing(columns, "ua", "VARCHAR(500) NULL");
+    }
+
+    private void addColumnIfMissing(Set<String> columns, String name, String definition) {
+        if (columns.contains(name)) {
+            return;
+        }
+        try {
+            jdbc.execute("ALTER TABLE sys_session_audit ADD COLUMN " + name + " " + definition);
+            log.info("upgraded sys_session_audit with column {}", name);
+        } catch (RuntimeException ex) {
+            log.warn("cannot add sys_session_audit column {}: {}", name, ex.getMessage());
         }
     }
 

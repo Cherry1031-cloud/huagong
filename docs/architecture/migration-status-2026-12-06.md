@@ -34,6 +34,7 @@
 | Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `92ebea2` |
 | Phase 10n-2e | 前端在线用户页面 + 菜单 + sessions 网关开关 | `76bd497` |
 | Phase 10n-2f | 会话全量审计 + 保留期清理 | `83f9163` |
+| Phase 10n-2e2 | 在线用户 E2E 用例 + 测试编排/种子（未执行：Docker 不可用） | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
@@ -124,10 +125,15 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
 - 10n-2f 会话审计：登录成功/失败、MFA 成功/失败、刷新、会话过期、退出、
   踢人/按用户踢人写入 `sys_session_audit`；含 ip/ua、双索引、90 天保留清理，
   审计失败不阻断业务
+- 10n-2e2 在线用户 E2E：Playwright 8 个用例、auth-test compose 的
+  `gateway-session` / `gateway-session-off`、E2E 种子与运行文档；
+  `playwright test --list` 通过；**未执行**（当前 Docker 不可用）
+- 审计旧表兼容：自动检测并补 `actor_id`/`ip`/`ua`，不再依赖人工删表
 
 仍未实现，不能宣称 Phase 10 完成：
 
 - 独立定时扫描会话过期（目前过期在刷新时记录）
+- 在线用户 E2E 尚未在 Docker 环境实际执行
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
@@ -179,8 +185,8 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
      （`STRICT_SID=false`）观察 401/503；旧 token 过期后改
      `STRICT_SID=true`。生产保持 `FAIL_OPEN=false`，Redis 故障返回 503。
    - 会话审计：`SESSION_AUDIT_RETENTION_DAYS`（默认 90）与
-     `SESSION_AUDIT_CLEANUP_CRON` 可调；从 10n-2d 旧表升级的开发库需重建
-     `sys_session_audit`。
+     `SESSION_AUDIT_CLEANUP_CRON` 可调；旧 `sys_session_audit` 会自动补
+     `actor_id`/`ip`/`ua` 列。
    - 在线用户 API 与页面：确认 identity、Redis、菜单迁移正常后，先打开
      `GATEWAY_SESSION_CHECK_ENABLED=true`，再打开
      `GATEWAY_SESSIONS_ENABLED=true`；两个开关必须同时开启，踢下线才会立即
