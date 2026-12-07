@@ -145,13 +145,17 @@ async function loadCatalog() {
 }
 
 async function load() {
-  if (!selected.value) return;
+  const report = selected.value;
+  if (!report) return;
+  const code = report.code;
   loading.value = true;
-  const { data, error } = await queryReport(selected.value.code, {
+  const { data, error } = await queryReport(code, {
     params: collectParams(),
     page: page.value,
     size: size.value
   });
+  // Ignore a slower response for a report the user already switched away from.
+  if (selected.value?.code !== code) return;
   loading.value = false;
   if (error) {
     message.error('报表查询失败，请检查参数');

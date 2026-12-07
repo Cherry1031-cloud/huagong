@@ -52,6 +52,7 @@
 | Phase 10n-6a | 报表中心：目录/分类/权限、参数表单、分页查询、Excel 导出 | `38f3405` |
 | Phase 10n-6b | 业务主题报表：客户销售、月度趋势、供应商采购、仓库库存汇总 | `4ff96b7` |
 | Phase 10n-6c | 自定义报表：白名单数据源、字段/筛选配置、私有/共享、运行与导出 | `6e7ebc9` |
+| Phase 10n-6d | 报表页浏览器 E2E + 修复切换竞态与自定义报表 ID 精度 | `待记录` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。

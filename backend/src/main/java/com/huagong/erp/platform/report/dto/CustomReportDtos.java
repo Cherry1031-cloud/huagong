@@ -1,5 +1,8 @@
 package com.huagong.erp.platform.report.dto;
 
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.ToStringSerializer;
+
 import java.util.List;
 import java.util.Map;
 
@@ -22,9 +25,11 @@ public final class CustomReportDtos {
                               List<FilterPayload> filters, Boolean shared, Integer status) {
     }
 
-    public record DefinitionView(Long id, String name, String sourceKey, String sourceLabel,
+    public record DefinitionView(@JsonSerialize(using = ToStringSerializer.class) Long id,
+                                 String name, String sourceKey, String sourceLabel,
                                  List<SourceColumnView> fields, List<FilterPayload> filters,
-                                 Long ownerId, boolean shared, int status, String updatedAt) {
+                                 @JsonSerialize(using = ToStringSerializer.class) Long ownerId,
+                                 boolean shared, int status, String updatedAt) {
     }
 
     public record QueryRequest(Map<String, String> params, Integer page, Integer size) {

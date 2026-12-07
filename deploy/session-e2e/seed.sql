@@ -177,3 +177,56 @@ VALUES (9801, 2, 'E2E-CT-001', 0, 'E2E模板打印合同', 'PRODUCT', 'DRAFT', '
  'CNY', 0, 100000.0000, 28000.0000, 128000.0000, 128000.0000, 0, 128000.0000)
 ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 'DRAFT';
 
+-- Report center: tenant2 needs its own report definitions and menus.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9670, 9671, 9672);
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` IN (9670, 9671, 9672);
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9670, 2, 9601, 'system_reports', '报表中心', 'C', '/system/reports', 'view.report_center',
+ NULL, 'report:query', 'carbon:chart-line', 12, 1, 1, 0, 1, 0),
+(9671, 2, 9601, 'system_custom_reports', '自定义报表', 'C', '/system/reports/custom',
+ 'view.report_custom', NULL, 'report:query', 'carbon:data-table', 13, 1, 0, 0, 1, 0),
+(9672, 2, 9671, 'report_design_manage', '设计报表', 'F', '', '', NULL,
+ 'report:design:manage', NULL, 1, 0, 0, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9670), (2, 20, 9671), (2, 20, 9672);
+
+INSERT INTO `sys_report_definition`
+(`id`, `tenant_id`, `code`, `name`, `category`, `description`, `handler_key`,
+ `param_schema`, `permission`, `sort`, `status`) VALUES
+(9901, 2, 'SALES_CONTRACT_LIST', '销售合同明细', '销售',
+ '按关键字、状态和签约日期查询合同金额明细', 'SALES_CONTRACT_LIST',
+ '[{"key":"keyword","label":"关键字","type":"STRING","required":false},{"key":"status","label":"状态","type":"STRING","required":false},{"key":"startDate","label":"开始日期","type":"DATE","required":false},{"key":"endDate","label":"结束日期","type":"DATE","required":false}]',
+ 'report:query', 1, 1),
+(9902, 2, 'PURCHASE_ORDER_LIST', '采购订单明细', '采购',
+ '按关键字、状态和下单日期查询采购订单', 'PURCHASE_ORDER_LIST',
+ '[{"key":"keyword","label":"关键字","type":"STRING","required":false},{"key":"status","label":"状态","type":"STRING","required":false},{"key":"startDate","label":"开始日期","type":"DATE","required":false},{"key":"endDate","label":"结束日期","type":"DATE","required":false}]',
+ 'report:query', 2, 1),
+(9903, 2, 'INVENTORY_STOCK_LIST', '库存余额', '库存',
+ '按产品/仓库关键字查询当前库存余额', 'INVENTORY_STOCK_LIST',
+ '[{"key":"keyword","label":"产品/仓库","type":"STRING","required":false}]',
+ 'report:query', 3, 1),
+(9904, 2, 'SALES_CUSTOMER_SUMMARY', '客户销售汇总', '销售',
+ '按客户汇总合同数与合同金额', 'SALES_CUSTOMER_SUMMARY',
+ '[{"key":"keyword","label":"客户","type":"STRING","required":false},{"key":"startDate","label":"开始日期","type":"DATE","required":false},{"key":"endDate","label":"结束日期","type":"DATE","required":false}]',
+ 'report:query', 4, 1),
+(9905, 2, 'SALES_MONTHLY_TREND', '销售月度趋势', '销售',
+ '按签约月份汇总合同数、客户数与合同金额', 'SALES_MONTHLY_TREND',
+ '[{"key":"startDate","label":"开始日期","type":"DATE","required":false},{"key":"endDate","label":"结束日期","type":"DATE","required":false}]',
+ 'report:query', 5, 1),
+(9906, 2, 'PURCHASE_SUPPLIER_SUMMARY', '供应商采购汇总', '采购',
+ '按供应商汇总采购单数、数量与金额', 'PURCHASE_SUPPLIER_SUMMARY',
+ '[{"key":"keyword","label":"供应商","type":"STRING","required":false},{"key":"startDate","label":"开始日期","type":"DATE","required":false},{"key":"endDate","label":"结束日期","type":"DATE","required":false}]',
+ 'report:query', 4, 1),
+(9907, 2, 'INVENTORY_WAREHOUSE_SUMMARY', '仓库库存汇总', '库存',
+ '按仓库汇总产品数、库存数量与采购成本价值', 'INVENTORY_WAREHOUSE_SUMMARY',
+ '[{"key":"keyword","label":"仓库编码/名称","type":"STRING","required":false}]',
+ 'report:query', 4, 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
+

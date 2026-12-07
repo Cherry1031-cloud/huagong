@@ -96,3 +96,33 @@ DROP TABLE IF EXISTS sys_report_definition;
 
 `CustomReportTest` 覆盖：数据源元数据、创建/查询/修改/删除、筛选参数覆盖、
 租户过滤、Excel 导出，以及非法字段和运算符拒绝。
+
+## 浏览器 E2E（10n-6d）
+
+`e2e/tests/reports.spec.ts`（需种子中的报表菜单 9670/9671 与 7 条 tenant2
+报表定义）：
+
+- 报表目录：切到“销售合同明细”，按关键字查询命中 `E2E-CT-001`，导出 Excel
+  触发文件下载
+- 自定义报表：界面新建（数据源=销售合同、字段=合同编号/金额、筛选
+  合同编号=E2E-CT-001）→ 保存 → 运行命中 `E2E-CT-001` → 删除
+- 普通员工看不到报表菜单，`GET /reports/catalog` 返回 A0403
+
+E2E 发现并修复了两个真实缺陷：
+
+1. **报表切换竞态**：先加载默认报表再快速切换时，较慢的旧响应会覆盖新报表
+   的列和数据。`report/center` 现在丢弃与当前选中编码不一致的响应。
+2. **自定义报表 ID 精度丢失**：`DefinitionView.id/ownerId` 原为 JSON number，
+   雪花 ID 超出 JS 安全整数后“运行”请求变成不存在的 ID（A0404）。现统一
+   `ToStringSerializer` 输出字符串，创建接口也返回字符串。
+
+执行：
+
+```bash
+cd e2e
+E2E_REPORTS=1 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/reports.spec.ts
+```

@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+
+/**
+ * Report center E2E: catalog query/export and custom report lifecycle.
+ * Requires the session E2E stack plus report seed menus (9670/9671).
+ * Skipped unless E2E_REPORTS=1.
+ */
+const enabled = process.env.E2E_REPORTS === '1';
+const apiUrl = process.env.E2E_API_URL || 'http://localhost:18081/api/v1';
+
+const tenantUser = {
+  userName: process.env.E2E_TENANT_USER || 'tenant_admin',
+  password: process.env.E2E_TENANT_PASSWORD || 'Admin@123',
+  tenantCode: process.env.E2E_TENANT_CODE || 'tenant2'
+};
+const plainUser = {
+  userName: process.env.E2E_PLAIN_USER || 'plain_user',
+  password: process.env.E2E_PLAIN_PASSWORD || 'Admin@123',
+  tenantCode: process.env.E2E_TENANT_CODE || 'tenant2'
+};
+
+test.skip(!enabled, 'set E2E_REPORTS=1 with the report seed applied');
+
+async function loginApi(request: APIRequestContext, user: typeof tenantUser) {
+  const response = await request.post(`${apiUrl}/auth/login`, {
+    data: { userName: user.userName, password: user.password, tenantCode: user.tenantCode }
+  });
+  const body = await response.json();
+  expect(body.code, JSON.stringify(body)).toBe('0000');
+  return body.data.token as string;
+}
+
+async function loginViaUi(page: Page, user: typeof tenantUser) {
+  await page.goto('/login');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByPlaceholder('请输入用户名').fill(user.userName);
+  await page.getByPlaceholder('请输入密码').fill(user.password);
+  await page.getByPlaceholder('租户编码（默认 default）').fill(user.tenantCode);
+  await page.getByRole('button', { name: '确认' }).click();
+  await expect(page).toHaveURL(/\/home/, { timeout: 20_000 });
+}
+
+test('built-in report queries filtered rows and exports Excel', async ({ page }) => {
+  await loginViaUi(page, tenantUser);
+  await page.goto('/system/reports');
+  await expect(page.getByText('报表目录')).toBeVisible();
+
+  await page.getByText('销售合同明细', { exact: true }).first().click();
+  await expect(page.getByText('合同编号').first()).toBeVisible();
+  await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
+
+  await page.getByPlaceholder('请输入关键字').fill('E2E-CT');
+  await page.getByRole('button', { name: '查询' }).click();
+  await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出 Excel' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('销售合同明细');
+});
+
+test('custom report is designed, run and deleted', async ({ page, request }) => {
+  const stamp = Date.now();
+  const name = `E2E自定义报表${String(stamp).slice(-5)}`;
+  const token = await loginApi(request, tenantUser);
+  const headers = { Authorization: `Bearer ${token}` };
+
+  try {
+    await loginViaUi(page, tenantUser);
+    await page.goto('/system/reports/custom');
+    await page.getByRole('button', { name: '新建自定义报表' }).click();
+    const drawer = page.locator('.n-drawer').last();
+
+    await drawer.getByPlaceholder('例如：本月草稿合同').fill(name);
+    await drawer.locator('.n-form-item', { hasText: '数据源' }).locator('.n-base-selection').click();
+    await page.getByText('销售合同', { exact: true }).last().click();
+
+    await drawer.locator('.n-checkbox', { hasText: '合同编号' }).click();
+    await drawer.locator('.n-checkbox', { hasText: '合同金额' }).click();
+
+    await drawer.getByRole('button', { name: '添加筛选条件' }).click();
+    await drawer.locator('.filter-value').locator('input').fill('E2E-CT-001');
+
+    await drawer.getByRole('button', { name: '保存' }).click();
+    await expect(page.getByText('保存成功').first()).toBeVisible();
+
+    const row = page.locator('.n-data-table-tbody .n-data-table-tr', { hasText: name }).first();
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: '运行' }).click();
+    const runModal = page.locator('.n-modal').last();
+    await expect(runModal).toContainText('E2E-CT-001');
+    await runModal.getByRole('button', { name: 'close' }).click();
+
+    await row.getByRole('button', { name: '删除' }).click();
+    await page.getByRole('button', { name: '确认', exact: true }).last().click();
+    await expect(page.getByText('已删除').first()).toBeVisible();
+    await expect(page.getByText(name)).toHaveCount(0);
+  } finally {
+    const listed = await (await request.get(`${apiUrl}/reports/custom`, { headers })).json();
+    for (const item of listed.data || []) {
+      if (item.name === name) {
+        await request.delete(`${apiUrl}/reports/custom/${item.id}`, { headers });
+      }
+    }
+  }
+});
+
+test('plain user cannot see or call reports', async ({ page, request }) => {
+  await loginViaUi(page, plainUser);
+  await expect(page.getByText('报表中心')).toHaveCount(0);
+
+  const token = await loginApi(request, plainUser);
+  const response = await request.get(`${apiUrl}/reports/catalog`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  expect((await response.json()).code).toBe('A0403');
+});

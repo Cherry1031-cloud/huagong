@@ -41,8 +41,8 @@ public class CustomReportController {
 
     @PostMapping
     @RequiresPermission("report:design:manage")
-    public Result<Long> create(@RequestBody CustomReportDtos.SaveRequest request) {
-        return Result.success(service.create(request));
+    public Result<String> create(@RequestBody CustomReportDtos.SaveRequest request) {
+        return Result.success(String.valueOf(service.create(request)));
     }
 
     @PutMapping("/{id}")

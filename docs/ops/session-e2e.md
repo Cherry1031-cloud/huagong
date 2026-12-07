@@ -54,6 +54,20 @@ pnpm exec playwright test tests/permission-templates.spec.ts
 DRAFT 合同（9801），分别供 `approval-flow.spec.ts` 和
 `document-designer.spec.ts` 使用。
 
+种子还包含报表中心菜单（9670 报表中心、9671 自定义报表）和 7 条 tenant2
+报表定义（9901–9907）。
+
+报表 E2E：
+
+```bash
+cd e2e
+E2E_REPORTS=1 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/reports.spec.ts
+```
+
 合同/采购设计器 E2E：
 
 ```bash

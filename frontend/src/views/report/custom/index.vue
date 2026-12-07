@@ -427,17 +427,21 @@ onMounted(() => {
                 <NSelect
                   v-model:value="filter.field"
                   :options="filterFieldOptions"
-                  class="w-130px"
+                  class="filter-field w-130px"
                   placeholder="字段"
                   @update:value="onFilterFieldChange(filter)"
                 />
                 <NSelect
                   v-model:value="filter.operator"
                   :options="operatorsOf(filter.field)"
-                  class="w-110px"
+                  class="filter-operator w-110px"
                   placeholder="运算符"
                 />
-                <NInput v-model:value="filter.value" class="flex-1" placeholder="筛选值（日期 YYYY-MM-DD）" />
+                <NInput
+                  v-model:value="filter.value"
+                  class="filter-value flex-1"
+                  placeholder="筛选值（日期 YYYY-MM-DD）"
+                />
                 <NButton size="small" quaternary type="error" @click="form.filters.splice(index, 1)">删除</NButton>
               </div>
               <NButton size="small" dashed @click="addFilter">添加筛选条件</NButton>
