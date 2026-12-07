@@ -293,18 +293,23 @@ onMounted(loadCatalog);
                   <NRadioButton value="chart">图表</NRadioButton>
                 </NRadioGroup>
                 <template v-if="viewMode === 'chart'">
-                  <NSelect v-model:value="chartType" :options="chartTypeOptions" class="w-110px" size="small" />
+                  <NSelect
+                    v-model:value="chartType"
+                    :options="chartTypeOptions"
+                    class="chart-type w-110px"
+                    size="small"
+                  />
                   <NSelect
                     v-model:value="dimensionKey"
                     :options="dimensionOptions"
-                    class="w-150px"
+                    class="chart-dimension w-150px"
                     size="small"
                     placeholder="维度"
                   />
                   <NSelect
                     v-model:value="metricKey"
                     :options="metricOptions"
-                    class="w-150px"
+                    class="chart-metric w-150px"
                     size="small"
                     placeholder="数值指标"
                   />

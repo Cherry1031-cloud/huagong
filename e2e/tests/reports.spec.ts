@@ -55,6 +55,14 @@ test('built-in report queries filtered rows and exports Excel', async ({ page })
   await page.getByRole('button', { name: '查询' }).click();
   await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
 
+  await page.getByText('图表', { exact: true }).click();
+  await expect(page.locator('.report-center canvas').first()).toBeVisible();
+  await page.locator('.chart-type').click();
+  await page.getByText('饼图', { exact: true }).last().click();
+  await expect(page.locator('.report-center canvas').first()).toBeVisible();
+  await page.getByText('表格', { exact: true }).click();
+  await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
+
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出 Excel' }).click();
   const download = await downloadPromise;
@@ -83,6 +91,13 @@ test('custom report is designed, run and deleted', async ({ page, request }) => 
     await drawer.getByRole('button', { name: '添加筛选条件' }).click();
     await drawer.locator('.filter-value').locator('input').fill('E2E-CT-001');
 
+    await drawer.getByRole('button', { name: '添加计算字段' }).click();
+    await drawer.getByPlaceholder('标识，如 amount2').fill('halfAmount');
+    await drawer.getByPlaceholder('显示名称').fill('半额');
+    await drawer
+      .getByPlaceholder('表达式，如 totalAmount / 2')
+      .fill('totalAmount / 2', { force: true });
+
     await drawer.getByRole('button', { name: '保存' }).click();
     await expect(page.getByText('保存成功').first()).toBeVisible();
 
@@ -91,6 +106,8 @@ test('custom report is designed, run and deleted', async ({ page, request }) => 
     await row.getByRole('button', { name: '运行' }).click();
     const runModal = page.locator('.n-modal').last();
     await expect(runModal).toContainText('E2E-CT-001');
+    await expect(runModal).toContainText('半额');
+    await expect(runModal).toContainText('64000');
     await runModal.getByRole('button', { name: 'close' }).click();
 
     await row.getByRole('button', { name: '删除' }).click();
