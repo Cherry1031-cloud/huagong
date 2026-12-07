@@ -83,3 +83,36 @@ export function applyPermissionTemplate(id: string, roleId: string, tenantId?: s
     data: { roleId }
   });
 }
+
+export interface PermissionChange {
+  id: string;
+  targetType: string;
+  targetId: string;
+  actorId: string | null;
+  action: string;
+  beforeJson: string | null;
+  afterJson: string | null;
+  ip: string | null;
+  ua: string | null;
+  createdAt: string;
+}
+
+export interface PermissionChangePage {
+  records: PermissionChange[];
+  total: number;
+  current: number;
+  size: number;
+}
+
+export function fetchPermissionChanges(params: {
+  tenantId?: string;
+  targetType?: string;
+  page?: number;
+  size?: number;
+}) {
+  return request<PermissionChangePage>({
+    url: '/system/permission-changes',
+    method: 'get',
+    params
+  });
+}

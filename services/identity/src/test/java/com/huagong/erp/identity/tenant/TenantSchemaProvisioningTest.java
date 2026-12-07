@@ -146,7 +146,7 @@ class TenantSchemaProvisioningTest {
 
         assertThat(view.isolationMode()).isEqualTo("SCHEMA");
         assertThat(view.dbName()).matches("tenant_\\d+");
-        assertThat(view.migrationVersion()).isEqualTo("88");
+        assertThat(view.migrationVersion()).isEqualTo("89");
         assertThat(view.tables()).isGreaterThan(50);
 
         TenantDescriptor tenant = tenants.findByCode("acme").orElseThrow();
@@ -179,7 +179,7 @@ class TenantSchemaProvisioningTest {
         assertThat(schema.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 "
                         + "ORDER BY installed_rank DESC LIMIT 1", String.class))
-                .isEqualTo("88");
+                .isEqualTo("89");
 
         // Login proves TenantDataSourceRegistry routes to the new schema.
         JsonNode login = post("/api/v1/auth/login",
@@ -233,7 +233,7 @@ class TenantSchemaProvisioningTest {
         assertThat(restored.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 "
                         + "ORDER BY installed_rank DESC LIMIT 1", String.class))
-                .isEqualTo("88");
+                .isEqualTo("89");
         String loginLogDdl = restored.queryForObject(
                 "SHOW CREATE TABLE sys_login_log", (rs, rowNum) -> rs.getString(2));
         assertThat(loginLogDdl).contains("PARTITION BY");

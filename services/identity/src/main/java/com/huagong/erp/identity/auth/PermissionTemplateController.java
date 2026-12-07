@@ -2,6 +2,7 @@ package com.huagong.erp.identity.auth;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,11 +22,14 @@ public class PermissionTemplateController {
 
     private final SessionAuthorizationService authorization;
     private final PermissionTemplateService service;
+    private final PermissionChangeService changes;
 
     public PermissionTemplateController(SessionAuthorizationService authorization,
-                                        PermissionTemplateService service) {
+                                        PermissionTemplateService service,
+                                        PermissionChangeService changes) {
         this.authorization = authorization;
         this.service = service;
+        this.changes = changes;
     }
 
     @GetMapping
@@ -56,10 +60,16 @@ public class PermissionTemplateController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)
             String authorizationHeader,
             @RequestParam(required = false) Long tenantId,
-            @Valid @RequestBody PermissionTemplateDtos.TemplateRequest request) {
+            @Valid @RequestBody PermissionTemplateDtos.TemplateRequest request,
+            ServerHttpRequest httpRequest) {
         SessionAuthorizationService.Actor actor = manageActor(authorizationHeader);
         long scope = authorization.resolveTenant(actor, tenantId);
-        return ApiResult.success(String.valueOf(service.create(scope, request)));
+        long id = service.create(scope, request);
+        ClientInfo client = ClientInfo.from(httpRequest);
+        changes.record(scope, "TEMPLATE", String.valueOf(id), actor.userId(),
+                PermissionChangeService.TEMPLATE_CREATED, null, service.get(scope, id),
+                client.ip(), client.userAgent());
+        return ApiResult.success(String.valueOf(id));
     }
 
     @PutMapping("/{id}")
@@ -68,9 +78,16 @@ public class PermissionTemplateController {
             String authorizationHeader,
             @PathVariable long id,
             @RequestParam(required = false) Long tenantId,
-            @Valid @RequestBody PermissionTemplateDtos.TemplateRequest request) {
+            @Valid @RequestBody PermissionTemplateDtos.TemplateRequest request,
+            ServerHttpRequest httpRequest) {
         SessionAuthorizationService.Actor actor = manageActor(authorizationHeader);
-        service.update(authorization.resolveTenant(actor, tenantId), id, request);
+        long scope = authorization.resolveTenant(actor, tenantId);
+        PermissionTemplateDtos.TemplateView before = service.get(scope, id);
+        service.update(scope, id, request);
+        ClientInfo client = ClientInfo.from(httpRequest);
+        changes.record(scope, "TEMPLATE", String.valueOf(id), actor.userId(),
+                PermissionChangeService.TEMPLATE_UPDATED, before, service.get(scope, id),
+                client.ip(), client.userAgent());
         return ApiResult.success();
     }
 
@@ -79,9 +96,16 @@ public class PermissionTemplateController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)
             String authorizationHeader,
             @PathVariable long id,
-            @RequestParam(required = false) Long tenantId) {
+            @RequestParam(required = false) Long tenantId,
+            ServerHttpRequest httpRequest) {
         SessionAuthorizationService.Actor actor = manageActor(authorizationHeader);
-        service.delete(authorization.resolveTenant(actor, tenantId), id);
+        long scope = authorization.resolveTenant(actor, tenantId);
+        PermissionTemplateDtos.TemplateView before = service.get(scope, id);
+        service.delete(scope, id);
+        ClientInfo client = ClientInfo.from(httpRequest);
+        changes.record(scope, "TEMPLATE", String.valueOf(id), actor.userId(),
+                PermissionChangeService.TEMPLATE_DELETED, before, null,
+                client.ip(), client.userAgent());
         return ApiResult.success();
     }
 
@@ -91,10 +115,27 @@ public class PermissionTemplateController {
             String authorizationHeader,
             @PathVariable long id,
             @RequestParam(required = false) Long tenantId,
-            @Valid @RequestBody PermissionTemplateDtos.SettleRequest request) {
+            @Valid @RequestBody PermissionTemplateDtos.SettleRequest request,
+            ServerHttpRequest httpRequest) {
         SessionAuthorizationService.Actor actor = manageActor(authorizationHeader);
         long scope = authorization.resolveTenant(actor, tenantId);
-        return ApiResult.success(service.applyToRole(scope, id, request.roleId()));
+        PermissionTemplateDtos.RoleTemplateView before = null;
+        try {
+            before = service.roleTemplate(scope, request.roleId());
+        } catch (AuthException ignored) {
+            // No previous binding.
+        }
+        PermissionTemplateDtos.ApplyResult result =
+                service.applyToRole(scope, id, request.roleId());
+        ClientInfo client = ClientInfo.from(httpRequest);
+        changes.record(scope, "ROLE", String.valueOf(request.roleId()), actor.userId(),
+                PermissionChangeService.TEMPLATE_APPLIED, before,
+                java.util.Map.of("templateId", String.valueOf(id),
+                        "menuCount", result.menuCount(),
+                        "dataScope", result.dataScope(),
+                        "deptCount", result.deptCount()),
+                client.ip(), client.userAgent());
+        return ApiResult.success(result);
     }
 
     @GetMapping("/roles/{roleId}")

@@ -61,9 +61,35 @@ PERMISSIONS_SERVICE_URI=http://identity:8080
 
 关闭时 `/api/v1/system/permission-templates` 继续走旧单体（无该接口）。
 
+## 权限变更审计（10n-4）
+
+租户库表 `sys_permission_change`：
+
+```text
+id, tenant_id, target_type, target_id, actor_id, action,
+before_json, after_json, ip, ua, created_at
+索引：(tenant_id, created_at)、(tenant_id, target_type, target_id)
+```
+
+identity 记录：
+
+```text
+TEMPLATE_CREATED / TEMPLATE_UPDATED / TEMPLATE_DELETED
+TEMPLATE_APPLIED（target_type=ROLE，after 含 templateId/menuCount/dataScope/deptCount）
+```
+
+查询：
+
+```text
+GET /api/v1/system/permission-changes?tenantId=&targetType=&page=&size=
+```
+
+前端权限模板页底部展示最近变更记录。审计写入失败只记录日志，不阻断变更。
+
 ## 未完成
 
 - 用户级模板（`sys_user_template`）未实现，避免与角色覆盖规则冲突
 - COMPANY/MOBILE 项只存储，未应用到角色/移动端菜单
-- 模板变更、应用、角色菜单/数据范围变更尚未写权限变更审计（10n-4）
+- 旧单体直接改角色/菜单/数据范围的变更不在 identity 审计范围内；迁移写接口
+  后才能完整追踪
 - 旧单体的角色/菜单写接口仍保留；切换到 identity 前不能双写

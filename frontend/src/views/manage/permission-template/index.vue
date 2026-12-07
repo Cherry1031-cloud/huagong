@@ -7,11 +7,13 @@ import {
   createPermissionTemplate,
   deletePermissionTemplate,
   fetchAllRoles,
+  fetchPermissionChanges,
   fetchPermissionTemplates,
   fetchTenantPage,
   updatePermissionTemplate
 } from '@/service/api';
 import type {
+  PermissionChange,
   PermissionTemplate,
   Role,
   TemplateItem,
@@ -97,6 +99,21 @@ const applying = ref(false);
 const applyTemplateId = ref('');
 const applyRoleId = ref<string | null>(null);
 const roles = ref<Role[]>([]);
+const changes = ref<PermissionChange[]>([]);
+const changesTotal = ref(0);
+
+const changeColumns: DataTableColumns<PermissionChange> = [
+  {
+    title: '时间',
+    key: 'createdAt',
+    width: 170,
+    render: row => row.createdAt.replace('T', ' ').slice(0, 19)
+  },
+  { title: '目标', key: 'target', width: 160, render: row => `${row.targetType}#${row.targetId}` },
+  { title: '动作', key: 'action', width: 180 },
+  { title: '操作人', key: 'actorId', width: 110, render: row => row.actorId || '-' },
+  { title: 'IP', key: 'ip', width: 130, render: row => row.ip || '-' }
+];
 
 const columns: DataTableColumns<PermissionTemplate> = [
   { title: '编码', key: 'code', minWidth: 150 },
@@ -194,6 +211,18 @@ async function load() {
     return;
   }
   templates.value = data;
+  await loadChanges();
+}
+
+async function loadChanges() {
+  const { data, error } = await fetchPermissionChanges({
+    tenantId: tenantParam(),
+    page: 1,
+    size: 20
+  });
+  if (error || !data) return;
+  changes.value = data.records;
+  changesTotal.value = data.total;
 }
 
 function itemRow(itemType: TemplateItemType = 'MENU'): TemplateItem {
@@ -338,6 +367,14 @@ onMounted(async () => {
         :row-key="row => row.id"
         :pagination="false"
       />
+    </NCard>
+
+    <NCard :bordered="false" class="mt-16px">
+      <div class="mb-12px flex items-center justify-between">
+        <div class="text-15px font-500">权限变更记录</div>
+        <span class="text-13px text-#888">共 {{ changesTotal }} 条</span>
+      </div>
+      <NDataTable :columns="changeColumns" :data="changes" :row-key="row => row.id" :pagination="false" />
     </NCard>
 
     <NModal

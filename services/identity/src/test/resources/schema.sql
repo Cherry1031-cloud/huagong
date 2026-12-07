@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS sys_permission_change;
 DROP TABLE IF EXISTS sys_role_template;
 DROP TABLE IF EXISTS sys_permission_template_item;
 DROP TABLE IF EXISTS sys_permission_template;
@@ -142,4 +143,18 @@ CREATE TABLE sys_role_template (
     template_id BIGINT    NOT NULL,
     applied_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (tenant_id, role_id)
+);
+
+CREATE TABLE sys_permission_change (
+    id          BIGINT       NOT NULL PRIMARY KEY,
+    tenant_id   BIGINT       NOT NULL,
+    target_type VARCHAR(30)  NOT NULL,
+    target_id   VARCHAR(64)  NOT NULL,
+    actor_id    BIGINT       NULL,
+    action      VARCHAR(50)  NOT NULL,
+    before_json MEDIUMTEXT   NULL,
+    after_json  MEDIUMTEXT   NULL,
+    ip          VARCHAR(64)  NULL,
+    ua          VARCHAR(500) NULL,
+    created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

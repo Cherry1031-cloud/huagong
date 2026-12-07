@@ -490,6 +490,16 @@ class AuthFlowTest {
                 "/api/v1/system/sessions", templateLogin.path("token").asText());
         assertThat(sessionsByPermission.path("code").asText())
                 .isEqualTo(AuthErrorCodes.SUCCESS);
+
+        JsonNode audit = getWithToken("/api/v1/system/permission-changes", token);
+        assertThat(audit.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        List<String> actions = new java.util.ArrayList<>();
+        audit.path("data").path("records")
+                .forEach(node -> actions.add(node.path("action").asText()));
+        assertThat(actions).contains(PermissionChangeService.TEMPLATE_CREATED,
+                PermissionChangeService.TEMPLATE_APPLIED);
+        assertThat(audit.path("data").path("records").get(0).path("actorId").asText())
+                .isEqualTo("4001");
     }
 
     @Test
