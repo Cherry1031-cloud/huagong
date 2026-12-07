@@ -16,17 +16,18 @@ public class UpstreamRouter {
 
     private static final String AUTH_PREFIX = "/api/v1/auth";
 
-    static final Map<String, List<String>> SERVICE_PREFIXES = Map.of(
-            "crm", List.of("/api/v1/crm/"),
-            "sales", List.of("/api/v1/sales/"),
-            "inventory", List.of("/api/v1/inventory/"),
-            "purchase", List.of("/api/v1/purchase/"),
-            "finance", List.of("/api/v1/finance/"),
-            "hr", List.of("/api/v1/hr/", "/api/v1/performance/"),
-            "approval", List.of("/api/v1/approval/"),
-            "quality", List.of("/api/v1/quality/"),
-            "manufacturing", List.of("/api/v1/manufacturing/"),
-            "sessions", List.of("/api/v1/system/sessions"));
+    static final Map<String, List<String>> SERVICE_PREFIXES = Map.ofEntries(
+            Map.entry("crm", List.of("/api/v1/crm/")),
+            Map.entry("sales", List.of("/api/v1/sales/")),
+            Map.entry("inventory", List.of("/api/v1/inventory/")),
+            Map.entry("purchase", List.of("/api/v1/purchase/")),
+            Map.entry("finance", List.of("/api/v1/finance/")),
+            Map.entry("hr", List.of("/api/v1/hr/", "/api/v1/performance/")),
+            Map.entry("approval", List.of("/api/v1/approval/")),
+            Map.entry("quality", List.of("/api/v1/quality/")),
+            Map.entry("manufacturing", List.of("/api/v1/manufacturing/")),
+            Map.entry("sessions", List.of("/api/v1/system/sessions")),
+            Map.entry("permissions", List.of("/api/v1/system/permission-templates")));
 
     private final GatewayProperties properties;
 

@@ -2,4 +2,5 @@ export * from './auth';
 export * from './huagong';
 export * from './route';
 export * from './session';
+export * from './permission-template';
 export * from './system-manage';

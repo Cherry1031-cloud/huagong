@@ -1,3 +1,9 @@
+DROP TABLE IF EXISTS sys_role_template;
+DROP TABLE IF EXISTS sys_permission_template_item;
+DROP TABLE IF EXISTS sys_permission_template;
+DROP TABLE IF EXISTS sys_role_menu;
+DROP TABLE IF EXISTS sys_role_dept;
+DROP TABLE IF EXISTS sys_menu;
 DROP TABLE IF EXISTS sys_login_log;
 DROP TABLE IF EXISTS sys_user_mfa;
 DROP TABLE IF EXISTS sys_user_role;
@@ -75,3 +81,65 @@ CREATE TABLE sys_login_log (
 
 INSERT INTO sys_tenant (id, code, name, status, isolation_mode, require_mfa)
 VALUES (1, 'default', '默认租户', 1, 'SHARED', 0);
+
+CREATE TABLE sys_menu (
+    id         BIGINT       NOT NULL PRIMARY KEY,
+    tenant_id  BIGINT       NOT NULL,
+    parent_id  BIGINT       NOT NULL DEFAULT 0,
+    route_name VARCHAR(64)  NOT NULL,
+    title      VARCHAR(64)  NOT NULL,
+    type       CHAR(1)      NOT NULL DEFAULT 'C',
+    path       VARCHAR(200) NOT NULL DEFAULT '',
+    component  VARCHAR(200) NOT NULL DEFAULT '',
+    permission VARCHAR(100) NULL,
+    sort       INT          NOT NULL DEFAULT 0,
+    visible    TINYINT      NOT NULL DEFAULT 1,
+    keep_alive TINYINT      NOT NULL DEFAULT 1,
+    constant   TINYINT      NOT NULL DEFAULT 0,
+    status     TINYINT      NOT NULL DEFAULT 1,
+    deleted_at TIMESTAMP    NULL
+);
+
+CREATE TABLE sys_role_menu (
+    tenant_id BIGINT NOT NULL,
+    role_id   BIGINT NOT NULL,
+    menu_id   BIGINT NOT NULL,
+    PRIMARY KEY (tenant_id, role_id, menu_id)
+);
+
+CREATE TABLE sys_role_dept (
+    tenant_id BIGINT NOT NULL,
+    role_id   BIGINT NOT NULL,
+    dept_id   BIGINT NOT NULL,
+    PRIMARY KEY (tenant_id, role_id, dept_id)
+);
+
+CREATE TABLE sys_permission_template (
+    id         BIGINT       NOT NULL PRIMARY KEY,
+    tenant_id  BIGINT       NOT NULL,
+    code       VARCHAR(50)  NOT NULL,
+    name       VARCHAR(100) NOT NULL,
+    scope_type VARCHAR(20)  NOT NULL DEFAULT 'ROLE',
+    status     TINYINT      NOT NULL DEFAULT 1,
+    remark     VARCHAR(500) NULL,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP    NULL,
+    version    INT          NOT NULL DEFAULT 0
+);
+
+CREATE TABLE sys_permission_template_item (
+    id          BIGINT       NOT NULL PRIMARY KEY,
+    tenant_id   BIGINT       NOT NULL,
+    template_id BIGINT       NOT NULL,
+    item_type   VARCHAR(20)  NOT NULL,
+    item_value  VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE sys_role_template (
+    tenant_id   BIGINT    NOT NULL,
+    role_id     BIGINT    NOT NULL,
+    template_id BIGINT    NOT NULL,
+    applied_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, role_id)
+);

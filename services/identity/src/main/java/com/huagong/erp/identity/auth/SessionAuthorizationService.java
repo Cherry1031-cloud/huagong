@@ -17,16 +17,23 @@ public class SessionAuthorizationService {
     public static final long PLATFORM_TENANT_ID = 1L;
     public static final String SUPER_ROLE = "R_SUPER";
 
+    public static final String SESSION_QUERY = "system:session:query";
+    public static final String SESSION_KICK = "system:session:kick";
+    public static final String TEMPLATE_MANAGE = "system:permission-template:manage";
+
     private final JwtTokenService jwt;
     private final TokenRevocationService revocation;
     private final SessionRegistryService sessions;
+    private final IdentityTenantAccess tenantAccess;
 
     public SessionAuthorizationService(JwtTokenService jwt,
                                        TokenRevocationService revocation,
-                                       SessionRegistryService sessions) {
+                                       SessionRegistryService sessions,
+                                       IdentityTenantAccess tenantAccess) {
         this.jwt = jwt;
         this.revocation = revocation;
         this.sessions = sessions;
+        this.tenantAccess = tenantAccess;
     }
 
     public Actor resolveActor(String authorization) {
@@ -61,17 +68,39 @@ public class SessionAuthorizationService {
     }
 
     public boolean canListSessions(Actor actor) {
-        return isSuper(actor);
+        return hasPermission(actor, SESSION_QUERY);
+    }
+
+    public boolean canManagePermissions(Actor actor) {
+        return hasPermission(actor, TEMPLATE_MANAGE);
     }
 
     public boolean canKickTenant(Actor actor, Long tenantId) {
-        if (!isSuper(actor)) {
+        if (!hasPermission(actor, SESSION_KICK)) {
             return false;
         }
-        if (actor.tenantId() == PLATFORM_TENANT_ID) {
+        if (isPlatformAdmin(actor)) {
             return true;
         }
         return tenantId == null || tenantId == actor.tenantId();
+    }
+
+    public boolean hasPermission(Actor actor, String permission) {
+        if (isSuper(actor)) {
+            return true;
+        }
+        Integer count = tenantAccess.jdbc(actor.tenantId()).queryForObject("""
+                SELECT COUNT(DISTINCT m.id)
+                FROM sys_menu m
+                JOIN sys_role_menu rm ON rm.menu_id = m.id
+                  AND rm.tenant_id = m.tenant_id
+                JOIN sys_user_role ur ON ur.role_id = rm.role_id
+                  AND ur.tenant_id = rm.tenant_id
+                WHERE ur.user_id = ? AND m.tenant_id = ?
+                  AND m.deleted_at IS NULL AND m.status = 1
+                  AND m.permission = ?
+                """, Integer.class, actor.userId(), actor.tenantId(), permission);
+        return count != null && count > 0;
     }
 
     public boolean canKickUser(Actor actor, long tenantId, long userId) {

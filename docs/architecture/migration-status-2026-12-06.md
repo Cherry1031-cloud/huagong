@@ -34,6 +34,7 @@
 | Phase 10n-2d | 在线用户对外 API + JWT 角色授权 + 踢人审计 | `92ebea2` |
 | Phase 10n-2e | 前端在线用户页面 + 菜单 + sessions 网关开关 | `76bd497` |
 | Phase 10n-2f | 会话全量审计 + 保留期清理 | `83f9163` |
+| Phase 10n-3a-c | 权限模板模型/API、应用到角色、前端管理页 | `待记录` |
 | Phase 10n-2e2 | 在线用户 E2E：8/8 通过，修复 CORS/菜单种子/网关常量路由 | `5b7d2a3` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
@@ -44,9 +45,8 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-identity:        51 tests, 0 failures, 0 skipped（MySQL/Redis 容器测试真实执行）
-gateway:         26 tests, 0 failures（含网关键权、内部路径拦截、sessions 路由、
-                 常量路由放行）
+identity:        52 tests, 0 failures（含权限模板/权限码鉴权）
+gateway:         27 tests, 0 failures（含 sessions/permissions 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
@@ -58,7 +58,7 @@ quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品�
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
                  合计 37 tests，0 failures
 auth smoke:      17 assertions（tools/auth-switch-smoke.sh）
-frontend:        pnpm typecheck 通过（含在线用户页面）
+frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 ```
 
 每个服务的集成测试均覆盖 SHARED CRUD、SCHEMA 迁移开通、租户隔离；核心服务
@@ -133,8 +133,15 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
   - E2E 种子按租户写入独立菜单（ID 9600-9603）并使用 UTF-8 连接
 - 审计旧表兼容：自动检测并补 `actor_id`/`ip`/`ua`，不再依赖人工删表
 
+- 10n-3a-c 权限模板：租户库 V87 模型、identity CRUD/应用 API、前端
+  `/system/permission-templates` 页面；应用为覆盖角色菜单/数据范围/CUSTOM 部门；
+  会话管理改为 `system:session:query/kick` 权限码（R_SUPER 仍直通）
+
 仍未实现，不能宣称 Phase 10 完成：
 
+- 用户级权限模板（仅角色模板）
+- COMPANY/MOBILE 模板项只存储、未应用
+- 10n-4 权限变更审计
 - 独立定时扫描会话过期（目前过期在刷新时记录）
 - 权限模板/权限变更追踪
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
@@ -189,6 +196,9 @@ frontend:        pnpm typecheck 通过（含在线用户页面）
    - 会话审计：`SESSION_AUDIT_RETENTION_DAYS`（默认 90）与
      `SESSION_AUDIT_CLEANUP_CRON` 可调；旧 `sys_session_audit` 会自动补
      `actor_id`/`ip`/`ua` 列。
+   - 权限模板：确认 identity 已执行 V87/V88 后，再打开
+     `GATEWAY_PERMISSIONS_ENABLED=true`；切换前旧单体角色/菜单写接口不能与
+     identity 双写。
    - 在线用户 API 与页面：确认 identity、Redis、菜单迁移正常后，先打开
      `GATEWAY_SESSION_CHECK_ENABLED=true`，再打开
      `GATEWAY_SESSIONS_ENABLED=true`；两个开关必须同时开启，踢下线才会立即

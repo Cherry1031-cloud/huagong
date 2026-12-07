@@ -95,6 +95,20 @@ class UpstreamRouterTest {
     }
 
     @Test
+    void permissionsSwitchMovesOnlyTheTemplatePrefix() {
+        String identity = "http://identity:8080";
+        UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
+                Map.of("permissions",
+                        new GatewayProperties.ServiceSwitch(true, identity))));
+
+        assertThat(router.resolve("/api/v1/system/permission-templates"))
+                .isEqualTo(identity);
+        assertThat(router.resolve("/api/v1/system/permission-templates/1/apply"))
+                .isEqualTo(identity);
+        assertThat(router.resolve("/api/v1/system/sessions")).isEqualTo(MONOLITH);
+    }
+
+    @Test
     void serviceSwitchDefaultsOff() {
         UpstreamRouter router = new UpstreamRouter(properties(true, Map.of(),
                 Map.of("crm", new GatewayProperties.ServiceSwitch(false, CRM))));

@@ -101,6 +101,10 @@ spec:
               value: "false"
             - name: SESSIONS_SERVICE_URI
               value: "http://identity.huagong.svc.cluster.local"
+            - name: GATEWAY_PERMISSIONS_ENABLED
+              value: "false"
+            - name: PERMISSIONS_SERVICE_URI
+              value: "http://identity.huagong.svc.cluster.local"
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

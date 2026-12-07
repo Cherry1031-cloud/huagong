@@ -666,6 +666,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'manage_permission-template',
+        path: '/manage/permission-template',
+        component: 'view.manage_permission-template',
+        meta: {
+          title: 'manage_permission-template',
+          i18nKey: 'route.manage_permission-template'
+        }
+      },
+      {
         name: 'manage_role',
         path: '/manage/role',
         component: 'view.manage_role',

@@ -82,6 +82,12 @@ class AuthFlowTest {
         jdbc.update("DELETE FROM sys_user_mfa");
         jdbc.update("DELETE FROM sys_user_role");
         jdbc.update("DELETE FROM sys_user");
+        jdbc.update("DELETE FROM sys_role_template");
+        jdbc.update("DELETE FROM sys_permission_template_item");
+        jdbc.update("DELETE FROM sys_permission_template");
+        jdbc.update("DELETE FROM sys_role_menu");
+        jdbc.update("DELETE FROM sys_role_dept");
+        jdbc.update("DELETE FROM sys_menu");
         jdbc.update("DELETE FROM sys_role");
         sessions.list(1L).forEach(session ->
                 sessions.delete(1L, session.sessionId()));
@@ -416,6 +422,77 @@ class AuthFlowTest {
     }
 
     @Test
+    void permissionTemplateAppliesMenusAndDataScope() throws Exception {
+        createUser(1L, 4001L, "perm_admin", 1L);
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status)
+                VALUES (30, 1, 'R_TEST', '测试角色', 'SELF', 3, 1)
+                """);
+        jdbc.update("""
+                INSERT INTO sys_menu (id, tenant_id, parent_id, route_name, title, type,
+                                      path, component, permission, status)
+                VALUES
+                (1000, 1, 0, 'system', '系统管理', 'M', '/system', 'layout.base', NULL, 1),
+                (1130, 1, 1000, 'system_sessions', '在线用户', 'C', '/system/sessions',
+                 'view.manage_session', 'system:session:query', 1),
+                (1260, 1, 1130, 'system_session_kick', '踢下线', 'F', '', '',
+                 'system:session:kick', 1)
+                """);
+        JsonNode login = login("perm_admin", PASSWORD);
+        String token = login.path("token").asText();
+
+        JsonNode created = postWithToken("/api/v1/system/permission-templates", token,
+                Map.of("code", "TPL-SESSION", "name", "会话管理模板",
+                        "scopeType", "ROLE",
+                        "items", List.of(
+                                Map.of("itemType", "MENU",
+                                        "itemValue", "system:session:query"),
+                                Map.of("itemType", "BUTTON",
+                                        "itemValue", "system:session:kick"),
+                                Map.of("itemType", "DATA_SCOPE",
+                                        "itemValue", "CUSTOM"),
+                                Map.of("itemType", "DEPT", "itemValue", "100"))));
+        assertThat(created.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        String templateId = created.path("data").asText();
+
+        JsonNode applied = postWithToken(
+                "/api/v1/system/permission-templates/" + templateId + "/apply", token,
+                Map.of("roleId", 30));
+        assertThat(applied.path("code").asText()).isEqualTo(AuthErrorCodes.SUCCESS);
+        assertThat(applied.path("data").path("dataScope").asText()).isEqualTo("CUSTOM");
+        assertThat(applied.path("data").path("menuCount").asInt()).isEqualTo(3);
+        assertThat(applied.path("data").path("deptCount").asInt()).isEqualTo(1);
+
+        Integer menus = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_role_menu WHERE tenant_id = 1 AND role_id = 30",
+                Integer.class);
+        String scope = jdbc.queryForObject(
+                "SELECT data_scope FROM sys_role WHERE tenant_id = 1 AND id = 30",
+                String.class);
+        Integer depts = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_role_dept WHERE tenant_id = 1 AND role_id = 30",
+                Integer.class);
+        Integer bindings = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_role_template WHERE tenant_id = 1 AND role_id = 30",
+                Integer.class);
+        assertThat(menus).isEqualTo(3);
+        assertThat(scope).isEqualTo("CUSTOM");
+        assertThat(depts).isEqualTo(1);
+        assertThat(bindings).isEqualTo(1);
+
+        JsonNode listed = getWithToken("/api/v1/system/permission-templates", token);
+        assertThat(listed.path("data").size()).isEqualTo(1);
+        assertThat(listed.path("data").get(0).path("items").size()).isEqualTo(4);
+
+        createUser(1L, 4002L, "template_user", 30L);
+        JsonNode templateLogin = login("template_user", PASSWORD);
+        JsonNode sessionsByPermission = getWithToken(
+                "/api/v1/system/sessions", templateLogin.path("token").asText());
+        assertThat(sessionsByPermission.path("code").asText())
+                .isEqualTo(AuthErrorCodes.SUCCESS);
+    }
+
+    @Test
     void systemSessionApiEnforcesPlatformAndTenantScope() throws Exception {
         jdbc.update("""
                 INSERT INTO sys_tenant (id, code, name, status, isolation_mode)
@@ -505,9 +582,18 @@ class AuthFlowTest {
     }
 
     private JsonNode postWithToken(String uri, String token) {
-        String response = client.post().uri(uri)
-                .header("Authorization", "Bearer " + token)
-                .exchange()
+        return postWithToken(uri, token, null);
+    }
+
+    private JsonNode postWithToken(String uri, String token, Object body) {
+        var responseSpec = body == null
+                ? client.post().uri(uri)
+                        .header("Authorization", "Bearer " + token).exchange()
+                : client.post().uri(uri)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(body).exchange();
+        String response = responseSpec
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .returnResult().getResponseBody();
