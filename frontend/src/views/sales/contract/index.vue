@@ -16,12 +16,14 @@ import {
   fetchCustomer,
   fetchCurrencyOptions,
   fetchCustomerPage,
+  fetchMyCompanies,
   fetchPaymentPlans,
   receivePaymentPlan,
   submitContract,
   updateContract
 } from '@/service/api';
 import type {
+  Company,
   ContractItemView,
   ContractPayload,
   ContractView,
@@ -233,6 +235,7 @@ interface ContractForm {
   deliveryAddress: string;
   deliveryDate: number | null;
   remark: string;
+  companyId: string | null;
   items: ItemForm[];
 }
 
@@ -270,9 +273,15 @@ function emptyForm(): ContractForm {
     deliveryAddress: '',
     deliveryDate: null,
     remark: '',
+    companyId: null,
     items: [newItem()]
   };
 }
+
+const companies = ref<Company[]>([]);
+const companyOptions = computed<SelectOption[]>(() =>
+  companies.value.map(item => ({ label: item.name, value: item.id }))
+);
 
 const currencies = ref<CurrencyView[]>([]);
 const currencyOptions = computed<SelectOption[]>(() =>
@@ -389,6 +398,7 @@ async function openEdit(row: ContractView) {
     deliveryAddress: data.deliveryAddress || '',
     deliveryDate: data.deliveryDate ? dayjs(data.deliveryDate).valueOf() : null,
     remark: data.remark || '',
+    companyId: data.companyId || null,
     items: data.items.map(item => ({
       key: itemKey++,
       productName: item.productName,
@@ -445,6 +455,7 @@ async function submit() {
     deliveryAddress: form.deliveryAddress || null,
     deliveryDate: dateString(form.deliveryDate),
     remark: form.remark || null,
+    companyId: form.companyId || null,
     items: form.items.map(item => ({
       productName: item.productName,
       spec: item.spec || null,
@@ -605,6 +616,13 @@ const planColumns: DataTableColumns<PaymentPlanView> = [
 ];
 
 onMounted(async () => {
+  const companyRes = await fetchMyCompanies();
+  if (!companyRes.error && companyRes.data) {
+    companies.value = companyRes.data;
+    if (!form.companyId && companies.value.length) {
+      form.companyId = companies.value.find(item => item.isDefault)?.id || companies.value[0].id;
+    }
+  }
   const [customerRes, currencyRes] = await Promise.all([
     fetchCustomerPage({ current: 1, size: 200 }),
     fetchCurrencyOptions()
@@ -664,6 +682,11 @@ onMounted(async () => {
           <NGi>
             <NFormItem label="客户" required>
               <NSelect v-model:value="form.customerId" :options="customerOptions" filterable placeholder="选择客户" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
             </NFormItem>
           </NGi>
           <NGi>

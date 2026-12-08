@@ -3,12 +3,16 @@ package com.huagong.erp.platform.dashboard.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.dto.CompanyView;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.dashboard.dto.AgingBucket;
 import com.huagong.erp.platform.dashboard.dto.DashboardInsights;
+import com.huagong.erp.platform.dashboard.dto.CompanySummary;
 import com.huagong.erp.platform.dashboard.dto.DashboardSummary;
 import com.huagong.erp.platform.dashboard.dto.LowStockItem;
+import com.huagong.erp.platform.dashboard.dto.ShippedUnreceivedItem;
 import com.huagong.erp.platform.dashboard.dto.TrendPoint;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
@@ -20,6 +24,8 @@ import com.huagong.erp.platform.purchase.order.entity.PurOrder;
 import com.huagong.erp.platform.purchase.order.mapper.PurOrderMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.sales.delivery.entity.SalDelivery;
+import com.huagong.erp.platform.sales.delivery.mapper.SalDeliveryMapper;
 import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
 import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import lombok.RequiredArgsConstructor;
@@ -50,11 +56,115 @@ public class DashboardService {
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final SalPaymentPlanMapper planMapper;
+    private final SalDeliveryMapper deliveryMapper;
     private final PurOrderMapper purchaseOrderMapper;
     private final InvInventoryMapper inventoryMapper;
     private final InvProductMapper productMapper;
     private final FinCommissionMapper commissionMapper;
     private final DataScopeService dataScopeService;
+    private final CompanyService companyService;
+
+    /**
+     * Shipped but still unpaid: delivered amount of each contract minus the
+     * amount already received on its payment plans.
+     */
+    public List<ShippedUnreceivedItem> shippedUnreceived() {
+        List<SalDelivery> deliveries = deliveryMapper.selectList(
+                Wrappers.<SalDelivery>lambdaQuery().isNotNull(SalDelivery::getShippedAt));
+        if (deliveries.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<SalDelivery>> byContract = deliveries.stream()
+                .filter(delivery -> delivery.getContractId() != null)
+                .collect(Collectors.groupingBy(SalDelivery::getContractId));
+        var contractWrapper = Wrappers.<SalContract>lambdaQuery()
+                .in(SalContract::getId, byContract.keySet());
+        if (CompanyContext.get() != null) {
+            contractWrapper.eq(SalContract::getCompanyId, CompanyContext.get());
+        }
+        dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
+        Map<Long, SalContract> contracts = contractMapper.selectList(contractWrapper).stream()
+                .collect(Collectors.toMap(SalContract::getId, contract -> contract));
+        if (contracts.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, BigDecimal> received = planMapper.selectList(
+                        Wrappers.<SalPaymentPlan>lambdaQuery()
+                                .in(SalPaymentPlan::getContractId, contracts.keySet()))
+                .stream()
+                .collect(Collectors.groupingBy(SalPaymentPlan::getContractId,
+                        Collectors.reducing(BigDecimal.ZERO,
+                                plan -> plan.getReceivedAmount() == null ? BigDecimal.ZERO : plan.getReceivedAmount(),
+                                BigDecimal::add)));
+        Set<Long> customerIds = contracts.values().stream().map(SalContract::getCustomerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> customerNames = customerIds.isEmpty()
+                ? Map.of()
+                : customerMapper.selectBatchIds(customerIds).stream()
+                        .collect(Collectors.toMap(CrmCustomer::getId, CrmCustomer::getName));
+
+        List<ShippedUnreceivedItem> result = new ArrayList<>();
+        for (SalContract contract : contracts.values()) {
+            List<SalDelivery> rows = byContract.get(contract.getId());
+            BigDecimal delivered = rows.stream().map(SalDelivery::getTotalAmount)
+                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (delivered.signum() <= 0) {
+                continue;
+            }
+            BigDecimal paid = received.getOrDefault(contract.getId(), BigDecimal.ZERO);
+            BigDecimal unpaid = delivered.subtract(paid);
+            if (unpaid.signum() <= 0) {
+                continue;
+            }
+            LocalDate lastDate = rows.stream().map(SalDelivery::getDeliveryDate)
+                    .filter(Objects::nonNull).max(LocalDate::compareTo).orElse(null);
+            result.add(new ShippedUnreceivedItem(contract.getId(), contract.getCode(),
+                    contract.getTitle(),
+                    contract.getCustomerId() == null ? null : customerNames.get(contract.getCustomerId()),
+                    delivered, paid, unpaid, lastDate));
+        }
+        result.sort(Comparator.comparing(ShippedUnreceivedItem::unpaidAmount).reversed());
+        return result.size() > 50 ? result.subList(0, 50) : result;
+    }
+
+    /** Per-company totals for the "all companies" overview. */
+    public List<CompanySummary> companySummary() {
+        List<CompanyView> companies = companyService.mine();
+        List<CompanySummary> result = new ArrayList<>();
+        for (CompanyView company : companies) {
+            var customerWrapper = Wrappers.<CrmCustomer>lambdaQuery()
+                    .eq(CrmCustomer::getCompanyId, company.id());
+            dataScopeService.apply(customerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
+            long customers = customerMapper.selectCount(customerWrapper);
+
+            var contractWrapper = Wrappers.<SalContract>lambdaQuery()
+                    .eq(SalContract::getCompanyId, company.id());
+            dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
+            List<SalContract> contracts = contractMapper.selectList(contractWrapper);
+            BigDecimal contractAmount = contracts.stream().map(SalContract::getTotalAmount)
+                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            Set<Long> contractIds = contracts.stream().map(SalContract::getId)
+                    .collect(Collectors.toSet());
+            BigDecimal receivable = BigDecimal.ZERO;
+            if (!contractIds.isEmpty()) {
+                for (SalPaymentPlan plan : planMapper.selectList(
+                        Wrappers.<SalPaymentPlan>lambdaQuery()
+                                .in(SalPaymentPlan::getContractId, contractIds)
+                                .ne(SalPaymentPlan::getStatus, "PAID"))) {
+                    BigDecimal amount = plan.getAmount() == null ? BigDecimal.ZERO : plan.getAmount();
+                    BigDecimal paid = plan.getReceivedAmount() == null
+                            ? BigDecimal.ZERO : plan.getReceivedAmount();
+                    BigDecimal remaining = amount.subtract(paid);
+                    if (remaining.signum() > 0) {
+                        receivable = receivable.add(remaining);
+                    }
+                }
+            }
+            result.add(new CompanySummary(company.id(), company.code(), company.name(),
+                    customers, contractAmount, receivable));
+        }
+        return result;
+    }
 
     public DashboardSummary summary() {
         var customerWrapper = Wrappers.<CrmCustomer>lambdaQuery();

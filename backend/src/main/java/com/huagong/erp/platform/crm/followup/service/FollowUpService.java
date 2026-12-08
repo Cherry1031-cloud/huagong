@@ -26,7 +26,11 @@ import com.huagong.erp.platform.crm.followup.dto.WorkLogView;
 import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
 import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.performance.attendance.entity.HrAttendanceClock;
+import com.huagong.erp.platform.performance.attendance.mapper.HrAttendanceClockMapper;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.sales.payment.entity.SalReceiptRecord;
+import com.huagong.erp.platform.sales.payment.mapper.SalReceiptRecordMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
@@ -55,6 +59,8 @@ public class FollowUpService {
     private final CrmFollowUpMapper followUpMapper;
     private final SalContractMapper contractMapper;
     private final SysApprovalInstanceMapper approvalInstanceMapper;
+    private final SalReceiptRecordMapper receiptRecordMapper;
+    private final HrAttendanceClockMapper attendanceClockMapper;
     private final CustomerService customerService;
     private final CrmCustomerMapper customerMapper;
     private final CrmContactMapper contactMapper;
@@ -124,17 +130,21 @@ public class FollowUpService {
 
         List<SalContract> contracts = contractsSignedOn(date, query.getOwnerId());
         List<SysApprovalInstance> approvals = approvalsSubmittedOn(date, query.getOwnerId());
+        List<SalReceiptRecord> receipts = receiptsOn(start, end, query.getOwnerId());
+        List<HrAttendanceClock> attendanceIssues = attendanceIssuesOn(date, query.getOwnerId());
         BigDecimal contractAmount = contracts.stream()
                 .map(SalContract::getTotalAmount).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        BigDecimal receiptAmount = receipts.stream().map(SalReceiptRecord::getAmount)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
         WorkLogSummary summary = new WorkLogSummary(date, all.size(),
                 all.stream().filter(f -> "VISIT".equals(f.getType())).count(),
                 visitedCustomers.size(), highIntent, newCustomers.size(),
-                contracts.size(), contractAmount);
+                contracts.size(), contractAmount, receipts.size(), receiptAmount);
         return new WorkLogReport(summary, new PageResult<>(toWorkLogViews(page.getRecords(), customers),
                 page.getTotal(), page.getCurrent(), page.getSize()),
-                activities(all, newCustomers, contracts, approvals));
+                activities(all, newCustomers, contracts, approvals, receipts, attendanceIssues));
     }
 
     private List<SalContract> contractsSignedOn(LocalDate date, Long ownerId) {
@@ -156,15 +166,40 @@ public class FollowUpService {
         return approvalInstanceMapper.selectList(wrapper);
     }
 
+    private List<SalReceiptRecord> receiptsOn(LocalDateTime start, LocalDateTime end, Long ownerId) {
+        var wrapper = Wrappers.<SalReceiptRecord>lambdaQuery()
+                .ge(SalReceiptRecord::getReceivedAt, start)
+                .lt(SalReceiptRecord::getReceivedAt, end);
+        if (ownerId != null) {
+            wrapper.eq(SalReceiptRecord::getReceivedBy, ownerId);
+        }
+        return receiptRecordMapper.selectList(wrapper);
+    }
+
+    private List<HrAttendanceClock> attendanceIssuesOn(LocalDate date, Long ownerId) {
+        var wrapper = Wrappers.<HrAttendanceClock>lambdaQuery()
+                .eq(HrAttendanceClock::getWorkDate, date)
+                .in(HrAttendanceClock::getStatus,
+                        HrAttendanceClock.STATUS_LATE, HrAttendanceClock.STATUS_EARLY);
+        if (ownerId != null) {
+            wrapper.eq(HrAttendanceClock::getUserId, ownerId);
+        }
+        return attendanceClockMapper.selectList(wrapper);
+    }
+
     private List<EmployeeActivity> activities(List<CrmFollowUp> followUps,
                                               List<CrmCustomer> newCustomers,
                                               List<SalContract> contracts,
-                                              List<SysApprovalInstance> approvals) {
+                                              List<SysApprovalInstance> approvals,
+                                              List<SalReceiptRecord> receipts,
+                                              List<HrAttendanceClock> attendanceIssues) {
         Set<Long> owners = new LinkedHashSet<>();
         followUps.forEach(f -> owners.add(f.getOwnerId()));
         newCustomers.forEach(c -> owners.add(c.getOwnerId()));
         contracts.forEach(c -> owners.add(c.getOwnerId()));
         approvals.forEach(a -> owners.add(a.getApplicantId()));
+        receipts.forEach(r -> owners.add(r.getReceivedBy()));
+        attendanceIssues.forEach(a -> owners.add(a.getUserId()));
         if (owners.isEmpty()) {
             return List.of();
         }
@@ -188,13 +223,20 @@ public class FollowUpService {
                     .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
             long approvalCount = approvals.stream()
                     .filter(a -> Objects.equals(a.getApplicantId(), ownerId)).count();
+            List<SalReceiptRecord> myReceipts = receipts.stream()
+                    .filter(r -> Objects.equals(r.getReceivedBy(), ownerId)).toList();
+            BigDecimal receiptAmount = myReceipts.stream().map(SalReceiptRecord::getAmount)
+                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            long attendanceIssueCount = attendanceIssues.stream()
+                    .filter(a -> Objects.equals(a.getUserId(), ownerId)).count();
             result.add(new EmployeeActivity(ownerId,
                     ownerId == null ? "未分配" : names.get(ownerId),
                     mine.size(),
                     mine.stream().filter(f -> "VISIT".equals(f.getType())).count(),
                     mine.stream().map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
                             .distinct().count(),
-                    newCount, myContracts.size(), amount, approvalCount));
+                    newCount, myContracts.size(), amount, approvalCount,
+                    myReceipts.size(), receiptAmount, attendanceIssueCount));
         }
         result.sort((a, b) -> {
             int byFollow = Long.compare(b.followUpCount(), a.followUpCount());

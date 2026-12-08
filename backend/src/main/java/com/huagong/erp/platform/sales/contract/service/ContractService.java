@@ -160,7 +160,7 @@ public class ContractService {
         contract.setStatus(DRAFT);
         contract.setOwnerId(owner.id());
         contract.setDeptId(owner.deptId());
-        contract.setCompanyId(companyService.resolveForCreate());
+        contract.setCompanyId(resolveCompany(request.companyId()));
         apply(contract, request, calculated);
         contractMapper.insert(contract);
         saveItems(contract.getId(), calculated.items());
@@ -175,6 +175,10 @@ public class ContractService {
         }
         customerService.assertVisible(request.customerId());
         Calculated calculated = calculate(request);
+        if (request.companyId() != null) {
+            companyService.assertAccess(request.companyId());
+            contract.setCompanyId(request.companyId());
+        }
         apply(contract, request, calculated);
         contractMapper.updateById(contract);
 
@@ -343,6 +347,14 @@ public class ContractService {
         }
     }
 
+    private Long resolveCompany(Long requested) {
+        if (requested == null) {
+            return companyService.resolveForCreate();
+        }
+        companyService.assertAccess(requested);
+        return requested;
+    }
+
     private Calculated calculate(ContractRequest request) {
         BigDecimal contractTax = nz(request.taxRate());
         List<SalContractItem> items = new ArrayList<>();
@@ -439,6 +451,7 @@ public class ContractService {
                     contract.getOwnerId() == null ? null : ownerNames.get(contract.getOwnerId()),
                     contract.getDeptId(),
                     contract.getDeptId() == null ? null : deptNames.get(contract.getDeptId()),
+                    contract.getCompanyId(),
                     contract.getCurrency(),
                     contract.getExchangeRate(),
                     contract.getTaxRate(),

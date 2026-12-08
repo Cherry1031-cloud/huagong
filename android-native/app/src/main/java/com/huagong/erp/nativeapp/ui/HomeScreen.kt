@@ -153,6 +153,9 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (session.can("sal:contract:create")) {
+                    QuickAction("报业绩", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("performance_report") }
+                }
                 QuickAction("工资条", Icons.Outlined.Payments, Modifier.weight(1f)) { onOpen("payroll") }
                 QuickAction("通知", Icons.Outlined.Notifications, Modifier.weight(1f)) { onOpen("notifications") }
                 QuickAction("分析", Icons.Outlined.Analytics, Modifier.weight(1f)) { onOpen("insights") }

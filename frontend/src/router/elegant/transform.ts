@@ -314,6 +314,7 @@ const routeMap: RouteMap = {
   "report": "/report",
   "report_center": "/report/center",
   "report_custom": "/report/custom",
+  "report_price": "/report/price",
   "sales": "/sales",
   "sales_after": "/sales/after",
   "sales_after_sale": "/sales/after/sale",

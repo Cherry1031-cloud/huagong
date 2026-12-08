@@ -125,6 +125,20 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("POST", "crm/follow-ups", body))
     }
 
+    suspend fun products(keyword: String? = null): PageData<Product> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "100")
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+        }
+        return decode(execute("GET", "inventory/products", params = params))
+    }
+
+    suspend fun createContract(body: ContractBody): String {
+        val jsonBody = json.encodeToString(ContractBody.serializer(), body)
+        return decode(execute("POST", "sales/contracts", jsonBody))
+    }
+
     suspend fun contracts(keyword: String? = null): PageData<Contract> {
         val params = buildList {
             add("current" to "1")

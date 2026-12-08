@@ -23,6 +23,7 @@ public record ContractView(
         String ownerName,
         @JsonSerialize(using = ToStringSerializer.class) Long deptId,
         String deptName,
+        @JsonSerialize(using = ToStringSerializer.class) Long companyId,
         String currency,
         BigDecimal exchangeRate,
         BigDecimal taxRate,

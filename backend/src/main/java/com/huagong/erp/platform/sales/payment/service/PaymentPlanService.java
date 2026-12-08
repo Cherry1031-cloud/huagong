@@ -2,6 +2,7 @@ package com.huagong.erp.platform.sales.payment.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
@@ -121,6 +122,8 @@ public class PaymentPlanService {
         receipt.setContractId(plan.getContractId());
         receipt.setCustomerId(plan.getCustomerId());
         receipt.setAmount(request.amount());
+        receipt.setReceivedBy(CurrentUser.require().id());
+        receipt.setReceivedAt(java.time.LocalDateTime.now());
         receipt.setReceiveDate(LocalDate.now());
         receipt.setRemark(request.remark());
         receiptRecordMapper.insert(receipt);

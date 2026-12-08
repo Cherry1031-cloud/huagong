@@ -168,6 +168,7 @@ declare module "@elegant-router/types" {
     "report": "/report";
     "report_center": "/report/center";
     "report_custom": "/report/custom";
+    "report_price": "/report/price";
     "sales": "/sales";
     "sales_after": "/sales/after";
     "sales_after_sale": "/sales/after/sale";
@@ -382,6 +383,7 @@ declare module "@elegant-router/types" {
     | "purchase_supplier"
     | "report_center"
     | "report_custom"
+    | "report_price"
     | "sales_after_sale"
     | "sales_channel_orders"
     | "sales_contract"

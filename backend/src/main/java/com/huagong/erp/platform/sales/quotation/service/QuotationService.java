@@ -188,7 +188,7 @@ public class QuotationService {
                 quotation.getDeliveryAddress(),
                 null,
                 quotation.getRemark(),
-                items.stream().map(this::toContractItem).toList());
+                items.stream().map(this::toContractItem).toList(), null);
         Long contractId = contractService.create(request);
         quotation.setStatus(CONVERTED);
         quotation.setContractId(contractId);

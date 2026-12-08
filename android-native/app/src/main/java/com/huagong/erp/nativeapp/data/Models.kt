@@ -287,3 +287,30 @@ data class FollowUpBody(
     val content: String,
     val nextTime: String? = null
 )
+
+@Serializable
+data class Product(
+    val id: String,
+    val code: String? = null,
+    val name: String? = null,
+    val unit: String? = null,
+    val salePrice: Double? = null
+)
+
+@Serializable
+data class ContractItemBody(
+    val productId: String? = null,
+    val productName: String,
+    val unit: String? = null,
+    val quantity: Double,
+    val unitPrice: Double
+)
+
+@Serializable
+data class ContractBody(
+    val customerId: String,
+    val title: String,
+    val type: String = "PRODUCT",
+    val companyId: String? = null,
+    val items: List<ContractItemBody>
+)

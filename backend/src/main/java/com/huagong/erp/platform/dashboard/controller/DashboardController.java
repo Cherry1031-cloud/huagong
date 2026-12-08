@@ -21,6 +21,18 @@ public class DashboardController {
         return Result.success(dashboardService.summary());
     }
 
+    @GetMapping("/shipped-unreceived")
+    public Result<java.util.List<com.huagong.erp.platform.dashboard.dto.ShippedUnreceivedItem>>
+            shippedUnreceived() {
+        return Result.success(dashboardService.shippedUnreceived());
+    }
+
+    @GetMapping("/company-summary")
+    public Result<java.util.List<com.huagong.erp.platform.dashboard.dto.CompanySummary>>
+            companySummary() {
+        return Result.success(dashboardService.companySummary());
+    }
+
     @GetMapping("/insights")
     public Result<DashboardInsights> insights() {
         return Result.success(dashboardService.insights());

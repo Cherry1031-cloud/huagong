@@ -7,6 +7,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
@@ -20,6 +21,10 @@ public class SalReceiptRecord extends BaseEntity {
     private Long customerId;
 
     private BigDecimal amount;
+
+    private Long receivedBy;
+
+    private LocalDateTime receivedAt;
 
     private LocalDate receiveDate;
 

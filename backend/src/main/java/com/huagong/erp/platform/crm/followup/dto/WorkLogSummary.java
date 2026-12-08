@@ -11,6 +11,8 @@ public record WorkLogSummary(
         long highIntentCustomerCount,
         long newCustomerCount,
         long contractCount,
-        BigDecimal contractAmount
+        BigDecimal contractAmount,
+        long receiptCount,
+        BigDecimal receiptAmount
 ) {
 }

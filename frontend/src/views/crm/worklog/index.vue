@@ -105,7 +105,15 @@ const activityColumns: DataTableColumns<EmployeeActivity> = [
     width: 140,
     render: row => `¥${Number(row.contractAmount || 0).toFixed(2)}`
   },
-  { title: '提交审批', key: 'approvalCount', width: 90 }
+  { title: '提交审批', key: 'approvalCount', width: 90 },
+  { title: '收款笔数', key: 'receiptCount', width: 90 },
+  {
+    title: '收款金额',
+    key: 'receiptAmount',
+    width: 130,
+    render: row => `¥${Number(row.receiptAmount || 0).toFixed(2)}`
+  },
+  { title: '考勤异常', key: 'attendanceIssueCount', width: 90 }
 ];
 
 const dateText = computed(() => (query.date ? dayjs(query.date).format('YYYY-MM-DD') : ''));
@@ -193,7 +201,7 @@ onMounted(() => {
       </div>
     </NCard>
 
-    <div class="grid grid-cols-2 gap-12px md:grid-cols-3 xl:grid-cols-7">
+    <div class="grid grid-cols-2 gap-12px md:grid-cols-3 xl:grid-cols-5">
       <NCard :bordered="false" size="small" class="card-wrapper">
         <NStatistic label="跟进次数" :value="summary?.followUpCount ?? 0" />
       </NCard>
@@ -214,6 +222,12 @@ onMounted(() => {
       </NCard>
       <NCard :bordered="false" size="small" class="card-wrapper">
         <NStatistic label="合同金额" :value="`¥${Number(summary?.contractAmount || 0).toFixed(2)}`" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="收款笔数" :value="summary?.receiptCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="收款金额" :value="`¥${Number(summary?.receiptAmount || 0).toFixed(2)}`" />
       </NCard>
     </div>
 

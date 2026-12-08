@@ -246,6 +246,7 @@ const local: App.I18n.Schema = {
     'manage_print-template': 'Print Templates',
     report: 'Report Center',
     approval_callbacks: 'Approval Callbacks',
+    report_price: 'Product Price Ledger',
     report_center: 'Report Center',
     report_custom: 'Custom Reports',
     billing: 'Billing',

@@ -1367,6 +1367,15 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'report_custom',
           i18nKey: 'route.report_custom'
         }
+      },
+      {
+        name: 'report_price',
+        path: '/report/price',
+        component: 'view.report_price',
+        meta: {
+          title: 'report_price',
+          i18nKey: 'route.report_price'
+        }
       }
     ]
   },

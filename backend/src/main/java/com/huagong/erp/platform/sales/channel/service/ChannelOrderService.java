@@ -203,7 +203,7 @@ public class ChannelOrderService {
         ContractRequest request = new ContractRequest(order.getCustomerId(),
                 "渠道订单 " + order.getExternalNo(), "PRODUCT", order.getOrderDate(), null, null,
                 "CNY", null, ZERO, ZERO, ZERO, null, null, null,
-                "渠道订单导入：" + order.getChannel(), itemRequests);
+                "渠道订单导入：" + order.getChannel(), itemRequests, null);
         Long contractId = contractService.create(request);
         order.setStatus(CONVERTED);
         order.setContractId(contractId);

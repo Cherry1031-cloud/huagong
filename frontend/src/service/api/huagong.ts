@@ -625,6 +625,8 @@ export interface WorkLogSummary {
   newCustomerCount: number;
   contractCount: number;
   contractAmount: number;
+  receiptCount: number;
+  receiptAmount: number;
 }
 
 export interface AttachmentView {
@@ -681,6 +683,9 @@ export interface EmployeeActivity {
   contractCount: number;
   contractAmount: number;
   approvalCount: number;
+  receiptCount: number;
+  receiptAmount: number;
+  attendanceIssueCount: number;
 }
 
 export interface WorkLogReport {
@@ -697,6 +702,41 @@ export function fetchWorkLogs(params: {
   type?: string;
 }) {
   return request<WorkLogReport>({ url: '/crm/work-logs', method: 'get', params });
+}
+
+export interface ProductPriceEntry {
+  id: string;
+  type: 'PURCHASE' | 'SALE';
+  date: string | null;
+  code: string;
+  batchNo: string | null;
+  productName: string | null;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface ProductPriceLedger {
+  summary: {
+    productId: string | null;
+    productName: string | null;
+    year: number;
+    purchaseQuantity: number;
+    purchaseAmount: number;
+    purchaseAverage: number;
+    saleQuantity: number;
+    saleAmount: number;
+    saleAverage: number;
+  };
+  entries: ProductPriceEntry[];
+}
+
+export function fetchProductPriceLedger(params: { productId?: string; year?: number }) {
+  return request<ProductPriceLedger>({
+    url: '/reports/product-price-ledger',
+    method: 'get',
+    params
+  });
 }
 
 export function workLogExportUrl(params: { date?: string; ownerId?: string; type?: string }) {
@@ -743,6 +783,7 @@ export interface ContractView {
   ownerName: string | null;
   deptId: string | null;
   deptName: string | null;
+  companyId: string | null;
   currency: string;
   exchangeRate: number;
   taxRate: number;
@@ -797,6 +838,7 @@ export interface ContractPayload {
   deliveryDate?: string | null;
   remark?: string | null;
   items: ContractItemPayload[];
+  companyId?: string | null;
 }
 
 export function fetchContractPage(params: {
@@ -1707,6 +1749,34 @@ export interface LowStockItem {
   name: string;
   quantity: number;
   safetyStock: number;
+}
+
+export interface CompanySummary {
+  companyId: string;
+  code: string;
+  name: string;
+  customerCount: number;
+  contractAmount: number;
+  receivableAmount: number;
+}
+
+export function fetchCompanySummary() {
+  return request<CompanySummary[]>({ url: '/dashboard/company-summary' });
+}
+
+export interface ShippedUnreceivedItem {
+  contractId: string;
+  code: string;
+  title: string | null;
+  customerName: string | null;
+  deliveredAmount: number;
+  receivedAmount: number;
+  unpaidAmount: number;
+  lastDeliveryDate: string | null;
+}
+
+export function fetchShippedUnreceived() {
+  return request<ShippedUnreceivedItem[]>({ url: '/dashboard/shipped-unreceived' });
 }
 
 export interface DashboardInsights {

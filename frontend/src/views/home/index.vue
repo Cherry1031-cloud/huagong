@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { fetchDashboardInsights, fetchDashboardSummary } from '@/service/api';
-import type { DashboardInsights, DashboardSummary } from '@/service/api';
+import {
+  fetchDashboardInsights,
+  fetchCompanySummary,
+  fetchDashboardSummary,
+  fetchShippedUnreceived
+} from '@/service/api';
+import type { CompanySummary, DashboardInsights, DashboardSummary, ShippedUnreceivedItem } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
 import { useBrandingStore } from '@/store/modules/branding';
 import { useEcharts } from '@/hooks/common/echarts';
@@ -14,9 +19,10 @@ const brandingStore = useBrandingStore();
 
 const brandName = computed(() => brandingStore.name || '山东宇硕化工有限公司');
 const userName = computed(() => authStore.userInfo.userName || '用户');
-const isPlatformWorkspace = computed(() => authStore.userInfo.tenantId === '1');
 const summary = ref<DashboardSummary | null>(null);
 const insights = ref<DashboardInsights | null>(null);
+const shipped = ref<ShippedUnreceivedItem[]>([]);
+const companies = ref<CompanySummary[]>([]);
 
 function money(value: number | null | undefined) {
   return value === null || value === undefined ? '--' : Number(value).toFixed(2);
@@ -122,8 +128,15 @@ function go(path: string) {
 }
 
 onMounted(async () => {
-  const [summaryRes, insightsRes] = await Promise.all([fetchDashboardSummary(), fetchDashboardInsights()]);
+  const [summaryRes, insightsRes, shippedRes, companyRes] = await Promise.all([
+    fetchDashboardSummary(),
+    fetchDashboardInsights(),
+    fetchShippedUnreceived(),
+    fetchCompanySummary()
+  ]);
   if (!summaryRes.error && summaryRes.data) summary.value = summaryRes.data;
+  if (!shippedRes.error && shippedRes.data) shipped.value = shippedRes.data;
+  if (!companyRes.error && companyRes.data) companies.value = companyRes.data;
   if (!insightsRes.error && insightsRes.data) {
     insights.value = insightsRes.data;
     const sales = insightsRes.data.salesTrend;
@@ -186,6 +199,41 @@ onMounted(async () => {
       </NGi>
     </NGrid>
 
+    <NCard v-if="companies.length > 1" title="各公司概览" :bordered="false" class="card-wrapper mt-16px">
+      <div class="flex flex-col gap-10px">
+        <div
+          v-for="company in companies"
+          :key="company.companyId"
+          class="flex flex-wrap items-center justify-between gap-6px text-13px"
+        >
+          <span class="font-500">{{ company.name }}</span>
+          <span class="text-gray-500">客户 {{ company.customerCount }}</span>
+          <span class="text-gray-500">合同 ¥{{ money(company.contractAmount) }}</span>
+          <span class="font-600 text-orange-500">待收 ¥{{ money(company.receivableAmount) }}</span>
+        </div>
+      </div>
+    </NCard>
+
+    <NCard title="已发货未收款" :bordered="false" class="card-wrapper mt-16px">
+      <div v-if="shipped.length" class="flex flex-col gap-10px">
+        <div
+          v-for="item in shipped.slice(0, 5)"
+          :key="item.contractId"
+          class="flex flex-wrap items-center justify-between gap-6px text-13px"
+        >
+          <span class="font-500">{{ item.code }} · {{ item.customerName || '-' }}</span>
+          <span class="text-gray-500">
+            发货 ¥{{ money(item.deliveredAmount) }} · 已收 ¥{{ money(item.receivedAmount) }}
+          </span>
+          <span class="font-600 text-red-500">未收 ¥{{ money(item.unpaidAmount) }}</span>
+        </div>
+        <div v-if="shipped.length > 5" class="text-right text-12px text-gray-400">
+          共 {{ shipped.length }} 个合同，完整列表见“应收管理 → 应收账款”
+        </div>
+      </div>
+      <div v-else class="text-13px text-gray-400">暂无已发货未收款</div>
+    </NCard>
+
     <NGrid class="mt-16px" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
       <NGi span="24 m:16">
         <NCard title="近 6 个月销售 / 采购趋势" :bordered="false" class="card-wrapper">
@@ -236,22 +284,6 @@ onMounted(async () => {
               <span class="text-#888">{{ item.desc }}</span>
             </div>
           </div>
-        </NCard>
-      </NGi>
-    </NGrid>
-
-    <NGrid class="mt-16px" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-      <NGi v-if="isPlatformWorkspace" span="24">
-        <NCard title="当前进度" :bordered="false" class="card-wrapper">
-          <NSteps :current="7">
-            <NStep title="M0 平台基座" status="finish" />
-            <NStep title="M1 CRM 与销售" status="finish" />
-            <NStep title="M2 库存与批次" status="finish" />
-            <NStep title="M3 采购" status="finish" />
-            <NStep title="M4 财务" status="finish" />
-            <NStep title="M5 绩效工资" status="finish" />
-            <NStep title="M6 可视化工作台" status="process" />
-          </NSteps>
         </NCard>
       </NGi>
     </NGrid>

@@ -31,6 +31,7 @@ public record ContractRequest(
         @Size(max = 255) String deliveryAddress,
         LocalDate deliveryDate,
         @Size(max = 1000) String remark,
-        @Valid List<ContractItemRequest> items
+        @Valid List<ContractItemRequest> items,
+        Long companyId
 ) {
 }
