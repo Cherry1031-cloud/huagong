@@ -698,6 +698,8 @@ export function fetchWorkLogs(params: {
   current: number;
   size: number;
   date?: string;
+  dateFrom?: string;
+  dateTo?: string;
   ownerId?: string;
   type?: string;
 }) {

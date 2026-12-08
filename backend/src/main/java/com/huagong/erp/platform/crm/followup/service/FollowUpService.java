@@ -105,8 +105,10 @@ public class FollowUpService {
      */
     public WorkLogReport workLog(WorkLogQuery query) {
         LocalDate date = query.getDate() == null ? LocalDate.now() : query.getDate();
-        LocalDateTime start = date.atStartOfDay();
-        LocalDateTime end = start.plusDays(1);
+        LocalDate from = query.getDateFrom() == null ? date : query.getDateFrom();
+        LocalDate to = query.getDateTo() == null ? from : query.getDateTo();
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = to.plusDays(1).atStartOfDay();
 
         List<CrmFollowUp> all = followUpMapper.selectList(workLogWrapper(query, start, end));
         Map<Long, CrmCustomer> customers = customersOf(all.stream()

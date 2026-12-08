@@ -21,6 +21,7 @@ const query = reactive({
   current: 1,
   size: 20,
   date: dayjs().startOf('day').valueOf(),
+  mode: 'day' as 'day' | 'week' | 'month',
   ownerId: null as string | null,
   type: null as string | null
 });
@@ -120,11 +121,27 @@ const dateText = computed(() => (query.date ? dayjs(query.date).format('YYYY-MM-
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; date?: string; ownerId?: string; type?: string } = {
+  const params: {
+    current: number;
+    size: number;
+    date?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    ownerId?: string;
+    type?: string;
+  } = {
     current: query.current,
     size: query.size
   };
-  if (query.date) params.date = dayjs(query.date).format('YYYY-MM-DD');
+  if (query.mode === 'day') {
+    if (query.date) params.date = dayjs(query.date).format('YYYY-MM-DD');
+  } else if (query.mode === 'week') {
+    params.dateFrom = dayjs(query.date).startOf('week').format('YYYY-MM-DD');
+    params.dateTo = dayjs(query.date).endOf('week').format('YYYY-MM-DD');
+  } else {
+    params.dateFrom = dayjs(query.date).startOf('month').format('YYYY-MM-DD');
+    params.dateTo = dayjs(query.date).endOf('month').format('YYYY-MM-DD');
+  }
   if (query.ownerId) params.ownerId = query.ownerId;
   if (query.type) params.type = query.type;
   const { data, error } = await fetchWorkLogs(params);
@@ -185,6 +202,16 @@ onMounted(() => {
   <div class="flex-col-stretch gap-16px">
     <NCard :bordered="false" size="small" class="card-wrapper">
       <div class="flex flex-wrap items-center gap-12px">
+        <NSelect
+          v-model:value="query.mode"
+          class="w-110px"
+          :options="[
+            { label: '日报', value: 'day' },
+            { label: '周报', value: 'week' },
+            { label: '月报', value: 'month' }
+          ]"
+          @update:value="search"
+        />
         <NDatePicker v-model:value="query.date" type="date" class="w-150px" :clearable="false" />
         <NSelect
           v-model:value="query.ownerId"
