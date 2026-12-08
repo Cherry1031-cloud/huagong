@@ -84,6 +84,11 @@ class FinancialReportTest {
         assertThat(income.path("expense").decimalValue()).isEqualByComparingTo("30");
         assertThat(income.path("profit").decimalValue()).isEqualByComparingTo("70");
 
+        JsonNode cash = getJson("/api/v1/finance/ledger/cash-flow",
+                "from", DATE, "to", DATE).path("data");
+        assertThat(cash.path("operatingNet").decimalValue()).isEqualByComparingTo("-30");
+        assertThat(cash.path("net").decimalValue()).isEqualByComparingTo("-30");
+
         JsonNode balance = balanceSheet();
         assertThat(balance.path("totalAssets").decimalValue())
                 .isEqualByComparingTo(balance.path("totalLiabilities").decimalValue()

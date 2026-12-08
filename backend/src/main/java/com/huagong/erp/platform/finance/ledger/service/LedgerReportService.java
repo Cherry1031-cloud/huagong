@@ -3,6 +3,7 @@ package com.huagong.erp.platform.finance.ledger.service;
 import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
+import com.huagong.erp.platform.finance.ledger.dto.CashFlowView;
 import com.huagong.erp.platform.finance.ledger.dto.FinancialReportRow;
 import com.huagong.erp.platform.finance.ledger.dto.IncomeStatementView;
 import com.huagong.erp.platform.finance.ledger.dto.TrialBalanceRow;
@@ -107,6 +108,50 @@ public class LedgerReportService {
         }
         return new IncomeStatementView(start, end, scale2(revenue), scale2(expense),
                 scale2(revenue.subtract(expense)), rows);
+    }
+
+
+    public CashFlowView cashFlow(LocalDate from, LocalDate to) {
+        LocalDate start = from == null ? LocalDate.now().withDayOfMonth(1) : from;
+        LocalDate end = to == null ? LocalDate.now() : to;
+        long tenant = TenantContext.getOrDefault();
+        Long company = CompanyContext.get();
+        List<Map<String, Object>> records = jdbc.queryForList("""
+                SELECT COALESCE(v.source_type, 'MANUAL') AS source_type,
+                       SUM(e.debit - e.credit) AS net
+                FROM fin_voucher_entry e
+                JOIN fin_voucher v ON v.id = e.voucher_id
+                JOIN fin_account a ON a.id = e.account_id
+                WHERE e.tenant_id = ? AND v.tenant_id = ? AND v.status = 'POSTED'
+                  AND v.deleted_at IS NULL AND e.deleted_at IS NULL
+                  AND (? IS NULL OR v.company_id = ?)
+                  AND v.voucher_date BETWEEN ? AND ?
+                  AND (a.code LIKE '1001%' OR a.code LIKE '1002%' OR a.code LIKE '1012%')
+                GROUP BY COALESCE(v.source_type, 'MANUAL')
+                ORDER BY source_type
+                """, tenant, tenant, company, company, start, end);
+        List<CashFlowView.CashFlowRow> rows = new ArrayList<>();
+        BigDecimal operating = ZERO;
+        for (Map<String, Object> record : records) {
+            String source = string(record.get("source_type"));
+            BigDecimal amount = decimal(record.get("net")).setScale(2, RoundingMode.HALF_UP);
+            operating = operating.add(amount);
+            rows.add(new CashFlowView.CashFlowRow(source, sourceLabel(source), amount));
+        }
+        return new CashFlowView(start, end, operating, ZERO, ZERO,
+                operating, rows);
+    }
+
+    private static String sourceLabel(String source) {
+        return switch (source) {
+            case "SALES_RECEIPT" -> "销售收款";
+            case "PURCHASE_PAYMENT" -> "采购付款";
+            case "EXPENSE_PAYMENT" -> "费用报销付款";
+            case "SALES_REFUND" -> "销售退款";
+            case "PURCHASE_REFUND" -> "采购退款";
+            case "MANUAL" -> "手工凭证";
+            default -> source;
+        };
     }
 
     public BalanceSheetView balanceSheet(LocalDate asOf) {

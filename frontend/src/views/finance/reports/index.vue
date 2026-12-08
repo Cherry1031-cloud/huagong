@@ -3,21 +3,28 @@ import { computed, h, onMounted, ref } from 'vue';
 import { NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchBalanceSheet, fetchIncomeStatement } from '@/service/api';
-import type { BalanceSheetView, FinancialReportRow, IncomeStatementView } from '@/service/api';
+import { fetchBalanceSheet, fetchCashFlow, fetchIncomeStatement } from '@/service/api';
+import type {
+  BalanceSheetView,
+  CashFlowRow,
+  CashFlowView,
+  FinancialReportRow,
+  IncomeStatementView
+} from '@/service/api';
 
 defineOptions({
   name: 'FinanceReports'
 });
 
 const message = useMessage();
-const tab = ref<'income' | 'balance'>('income');
+const tab = ref<'income' | 'balance' | 'cash'>('income');
 const loading = ref(false);
 
 const incomeRange = ref<[number, number] | null>([dayjs().startOf('month').valueOf(), dayjs().valueOf()]);
 const income = ref<IncomeStatementView | null>(null);
 const asOf = ref<number>(Date.now());
 const balance = ref<BalanceSheetView | null>(null);
+const cash = ref<CashFlowView | null>(null);
 
 const categoryLabels: Record<string, string> = {
   ASSET: '资产',
@@ -41,6 +48,11 @@ const columns: DataTableColumns<FinancialReportRow> = [
     render: row => categoryLabels[row.category || ''] || row.category || '-'
   },
   { title: '金额', key: 'amount', width: 160, render: row => money(row.amount) }
+];
+
+const cashColumns: DataTableColumns<CashFlowRow> = [
+  { title: '来源', key: 'label', minWidth: 180 },
+  { title: '净现金流', key: 'amount', width: 160, render: row => money(row.amount) }
 ];
 
 const balanced = computed(() => {
@@ -80,10 +92,27 @@ async function loadBalance() {
   balance.value = data;
 }
 
-function onTabChange(value: 'income' | 'balance') {
+async function loadCash() {
+  loading.value = true;
+  const params: { from?: string; to?: string } = {};
+  if (incomeRange.value) {
+    params.from = dayjs(incomeRange.value[0]).format('YYYY-MM-DD');
+    params.to = dayjs(incomeRange.value[1]).format('YYYY-MM-DD');
+  }
+  const { data, error } = await fetchCashFlow(params);
+  loading.value = false;
+  if (error) {
+    message.error('现金流量表查询失败');
+    return;
+  }
+  cash.value = data;
+}
+
+function onTabChange(value: 'income' | 'balance' | 'cash') {
   tab.value = value;
   if (value === 'income' && !income.value) loadIncome();
   if (value === 'balance' && !balance.value) loadBalance();
+  if (value === 'cash' && !cash.value) loadCash();
 }
 
 onMounted(loadIncome);
@@ -95,6 +124,7 @@ onMounted(loadIncome);
       <NTabs :value="tab" type="line" animated @update:value="onTabChange">
         <NTab name="income" tab="利润表" />
         <NTab name="balance" tab="资产负债表" />
+        <NTab name="cash" tab="现金流量表" />
       </NTabs>
 
       <div v-if="tab === 'income'" class="mt-16px">
@@ -124,6 +154,32 @@ onMounted(loadIncome);
           :row-key="row => row.code"
           :pagination="false"
           :scroll-x="800"
+        />
+      </div>
+
+      <div v-else-if="tab === 'cash'" class="mt-16px">
+        <div class="mb-16px flex flex-wrap items-center gap-12px">
+          <NDatePicker v-model:value="incomeRange" type="daterange" class="w-280px" clearable />
+          <NButton type="primary" :loading="loading" @click="loadCash">查询</NButton>
+          <span class="text-12px text-gray-500">现金/银行存款科目净变动，按业务来源汇总</span>
+        </div>
+        <div v-if="cash" class="mb-16px grid grid-cols-2 gap-12px">
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">经营活动净现金流</div>
+            <div class="mt-4px text-18px font-600">{{ money(cash.operatingNet) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">现金净增加额</div>
+            <div class="mt-4px text-18px font-600">{{ money(cash.net) }}</div>
+          </div>
+        </div>
+        <NDataTable
+          :columns="cashColumns"
+          :data="cash?.rows || []"
+          :loading="loading"
+          :row-key="row => row.sourceType"
+          :pagination="false"
+          :scroll-x="600"
         />
       </div>
 

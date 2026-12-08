@@ -3528,6 +3528,26 @@ export function fetchBalanceSheet(params: { asOf?: string }) {
   return request<BalanceSheetView>({ url: '/finance/ledger/balance-sheet', method: 'get', params });
 }
 
+export interface CashFlowRow {
+  sourceType: string;
+  label: string;
+  amount: number;
+}
+
+export interface CashFlowView {
+  from: string;
+  to: string;
+  operatingNet: number;
+  investingNet: number;
+  financingNet: number;
+  net: number;
+  rows: CashFlowRow[];
+}
+
+export function fetchCashFlow(params: { from?: string; to?: string }) {
+  return request<CashFlowView>({ url: '/finance/ledger/cash-flow', method: 'get', params });
+}
+
 export interface OpeningBalanceRow {
   accountId: string;
   code: string;
