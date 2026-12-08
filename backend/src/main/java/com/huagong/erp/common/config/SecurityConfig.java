@@ -98,7 +98,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/refreshToken",
                                 "/api/v1/route/getConstantRoutes",
                                 "/api/v1/public/**",
-                                "/api/open/**"
+                                "/api/open/**",
+                                "/internal/**"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling

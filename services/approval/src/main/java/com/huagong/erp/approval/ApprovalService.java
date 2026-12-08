@@ -43,10 +43,12 @@ public class ApprovalService {
     private final ObjectMapper json;
     private final RoleMemberClient roleMembers;
     private final UserDirectoryClient userDirectory;
+    private final ApprovalDecisionNotifier decisionNotifier;
 
     public ApprovalService(JdbcTemplate jdbc, IdGenerator ids, OutboxWriter outbox,
                            ObjectMapper json, RoleMemberClient roleMembers,
-                           UserDirectoryClient userDirectory) {
+                           UserDirectoryClient userDirectory,
+                           ApprovalDecisionNotifier decisionNotifier) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.ids = ids;
@@ -54,6 +56,7 @@ public class ApprovalService {
         this.json = json;
         this.roleMembers = roleMembers;
         this.userDirectory = userDirectory;
+        this.decisionNotifier = decisionNotifier;
     }
 
     public PageResult<ApprovalDtos.DefinitionView> definitions(ApprovalQuery query) {
@@ -242,7 +245,44 @@ public class ApprovalService {
         if (definitions.isEmpty()) {
             throw BizException.notFound("审批流不存在或已停用");
         }
-        DefinitionRecord definition = definitions.get(0);
+        return doSubmit(definitions.get(0), request);
+    }
+
+    /**
+     * Monolith-compatible start semantics: pick the enabled flow for a business
+     * type whose min_amount is the highest one not above the document amount.
+     * Returns null when no flow matches so the caller can proceed without approval.
+     */
+    @Transactional
+    public Long submitByBiz(ApprovalDtos.BizInstanceRequest request) {
+        BigDecimal amount = request.amount() == null ? BigDecimal.ZERO : request.amount();
+        List<DefinitionRecord> definitions = jdbc.query("""
+                SELECT * FROM appr_definition
+                WHERE tenant_id = ? AND biz_type = ? AND status = 1
+                  AND min_amount <= ? AND deleted_at IS NULL
+                ORDER BY min_amount DESC, id DESC
+                LIMIT 1
+                """, (rs, rowNum) -> new DefinitionRecord(rs.getLong("id"),
+                rs.getString("code"), rs.getString("biz_type")),
+                TenantContext.tenantId(), request.bizType(), amount);
+        if (definitions.isEmpty()) {
+            return null;
+        }
+        Long pending = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM appr_instance
+                WHERE tenant_id = ? AND biz_type = ? AND biz_id = ?
+                  AND status = 'PENDING' AND deleted_at IS NULL
+                """, Long.class, TenantContext.tenantId(), request.bizType(),
+                request.bizId());
+        if (pending != null && pending > 0) {
+            throw BizException.conflict("该业务已有待审批记录");
+        }
+        return doSubmit(definitions.get(0), new ApprovalDtos.InstanceRequest(
+                definitions.get(0).code(), request.bizId(), request.bizNo(), request.title(),
+                request.amount(), request.payload(), request.remark()));
+    }
+
+    private long doSubmit(DefinitionRecord definition, ApprovalDtos.InstanceRequest request) {
         List<StepRecord> steps = steps(definition.id());
         if (steps.isEmpty()) {
             throw BizException.conflict("审批流没有配置步骤");
@@ -509,6 +549,8 @@ public class ApprovalService {
                     Map.of("id", String.valueOf(task.instanceId()),
                             "bizType", task.bizType(),
                             "bizId", task.bizId() == null ? "" : String.valueOf(task.bizId())));
+            decisionNotifier.decision(task.bizType(), task.bizId(), true, comment,
+                    task.payload());
         }
     }
 
@@ -538,6 +580,8 @@ public class ApprovalService {
                         "bizType", task.bizType(),
                         "bizId", task.bizId() == null ? "" : String.valueOf(task.bizId()),
                         "comment", comment == null ? "" : comment));
+        decisionNotifier.decision(task.bizType(), task.bizId(), false, comment,
+                task.payload());
     }
 
     private void authorize(TaskRecord task) {

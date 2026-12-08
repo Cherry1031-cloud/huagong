@@ -74,6 +74,9 @@ springdoc:
 app:
   approval:
     enabled: ${APPROVAL_ENABLED:true}
+    remote-enabled: ${APPROVAL_REMOTE_ENABLED:false}
+    remote-url: ${APPROVAL_SERVICE_URL:}
+    callback-token: ${APPROVAL_CALLBACK_TOKEN:}
   billing:
     daily-cron: "${TENANT_BILLING_CRON:0 30 1 * * ?}"
     mail-from: ${BILLING_MAIL_FROM:}

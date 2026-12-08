@@ -12,6 +12,7 @@ spring:
 
 approval:
   identity-url: ${APPROVAL_IDENTITY_URL:}
+  callback-url: ${APPROVAL_CALLBACK_URL:}
 
 service:
   tenant:

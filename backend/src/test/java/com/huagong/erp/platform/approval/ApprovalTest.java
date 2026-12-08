@@ -31,7 +31,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.approval.enabled=true")
+@SpringBootTest(properties = {
+        "app.approval.enabled=true",
+        "app.approval.callback-token=test-callback-token"
+})
 @AutoConfigureMockMvc
 @Transactional
 class ApprovalTest {
@@ -459,6 +462,29 @@ class ApprovalTest {
         assertThat(active.path("status").asText()).isEqualTo("ACTIVE");
         assertThat(getJson("/api/v1/sales/contracts/" + contractId + "/payment-plans")
                 .path("data").size()).isEqualTo(3);
+    }
+
+    @Test
+    void internalDecisionCallbackRequiresToken() throws Exception {
+        mvc.perform(post("/internal/approval/decisions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "UNKNOWN_CALLBACK",
+                                "bizId", 1,
+                                "approved", true))))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/internal/approval/decisions")
+                        .header("X-Internal-Token", "test-callback-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "UNKNOWN_CALLBACK",
+                                "bizId", 1,
+                                "approved", true,
+                                "comment", "ok",
+                                "payload", "{}"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
     }
 
     private void createFlow(String bizType, List<String> roleCodes) throws Exception {

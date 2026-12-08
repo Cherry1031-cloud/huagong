@@ -61,6 +61,17 @@ public final class ApprovalDtos {
     ) {
     }
 
+    public record BizInstanceRequest(
+            @NotBlank String bizType,
+            Long bizId,
+            String bizNo,
+            @NotBlank String title,
+            java.math.BigDecimal amount,
+            String payload,
+            String remark
+    ) {
+    }
+
     public record ActionRequest(String comment) {
     }
 

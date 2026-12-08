@@ -13,6 +13,7 @@ import com.huagong.erp.platform.approval.entity.SysApprovalFlow;
 import com.huagong.erp.platform.approval.entity.SysApprovalFlowStep;
 import com.huagong.erp.platform.approval.entity.SysApprovalInstance;
 import com.huagong.erp.platform.approval.entity.SysApprovalTask;
+import com.huagong.erp.platform.approval.client.ApprovalRemoteClient;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.mapper.SysApprovalFlowMapper;
 import com.huagong.erp.platform.approval.mapper.SysApprovalFlowStepMapper;
@@ -63,6 +64,7 @@ public class ApprovalService {
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbc;
+    private final ApprovalRemoteClient approvalRemoteClient;
 
     @Value("${app.approval.enabled:true}")
     private boolean approvalEnabled;
@@ -74,6 +76,9 @@ public class ApprovalService {
     public Long start(String bizType, Long bizId, String bizNo, String title, BigDecimal amount, String payload) {
         if (!approvalEnabled) {
             return null;
+        }
+        if (approvalRemoteClient.enabled()) {
+            return approvalRemoteClient.start(bizType, bizId, bizNo, title, amount, payload);
         }
         BigDecimal value = amount == null ? BigDecimal.ZERO : amount;
         SysApprovalFlow flow = flowMapper.selectOne(Wrappers.<SysApprovalFlow>lambdaQuery()

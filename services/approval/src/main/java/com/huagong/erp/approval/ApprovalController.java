@@ -70,6 +70,13 @@ public class ApprovalController {
         return ApiResult.success(String.valueOf(service.submit(request)));
     }
 
+    @PostMapping("/instances/by-biz")
+    public ApiResult<String> submitByBiz(
+            @Valid @RequestBody ApprovalDtos.BizInstanceRequest request) {
+        Long id = service.submitByBiz(request);
+        return ApiResult.success(id == null ? null : String.valueOf(id));
+    }
+
     @PostMapping("/instances/{id}/cancel")
     public ApiResult<Void> cancel(@PathVariable long id) {
         service.cancel(id);

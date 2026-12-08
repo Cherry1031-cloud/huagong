@@ -78,10 +78,26 @@ E2E 期间修复：R_SUPER 原先只能代处理预分配任务，不能处理�
 approval-service 的 V1–V3 表在 E2E 共享库中需要先手动执行一次（见
 `docs/ops/session-e2e.md`）；服务启动时的自动迁移只覆盖服务级 Schema。
 
+## 已完成：按业务类型发起（Phase 10n-7f）
+
+- approval-service 新增 `POST /api/v1/approval/instances/by-biz`：
+  按 `bizType + enabled + min_amount <= amount` 选择阈值最高的流程；
+  无匹配返回 `data:null`（业务据此直接执行）；同一业务已有 PENDING 时 A0409
+- 单体 `ApprovalService.start` 增加远程开关：
+  - `APPROVAL_REMOTE_ENABLED=false`（默认）：继续走本地引擎
+  - `true`：调用 `APPROVAL_SERVICE_URL/api/v1/approval/instances/by-biz`，
+    业务调用方（采购/付款/收款/费用/折扣/请假）无需改动
+- 远程实例最终通过/驳回时，approval-service 回调
+  `APPROVAL_CALLBACK_URL/internal/approval/decisions`；单体校验
+  `APPROVAL_CALLBACK_TOKEN` 后重新发布 `ApprovalDecidedEvent`，驱动业务单据
+  状态流转。回调失败只记录 ERROR，不推翻已提交的审批决定
+- 单体安全配置放行 `/internal/**`，由各内部接口自行校验内部 token
+
 ## 仍未对齐
 
-- 业务侧发起仍由单体内部调用 `start(bizType, ...)`；`bizType + min_amount`
-  的流程选择尚未迁入 approval-service 的 HTTP 发起入口
+- 远程开关与回调尚未做浏览器/E2E 全链路验证；当前只验证了服务入口和
+  单体回调端点
+- 回调失败没有自动重试/补偿；生产开启前需接入 Outbox 或重试任务
 - 移动端审批仍走单体
 - E2E 只覆盖或签；会签由 approval-service 集成测试覆盖，尚未加入浏览器用例
 
@@ -124,4 +140,12 @@ approval-service 的 V1–V3 表在 E2E 共享库中需要先手动执行一次�
   approval-service 集成测试覆盖
 
 `approval-service.spec.ts`：设计器创建流程 → 原生入口提交实例 → 审批中心
-通过 → 删除流程，1/1 通过（真实 MySQL、identity、独立网关与前端）。
+通过 → 删除流程；会签用例覆盖两次通过，2/2 通过（真实 MySQL、identity、
+独立网关与前端）。
+
+`ApprovalApiTest#bizTypeStartSelectsHighestMinAmountFlow`：同一 bizType 下
+0/100 两个阈值流程，金额 150 选 100 阈值、金额 50 选 0 阈值；无匹配返回空；
+同业务重复发起返回 A0409。
+
+`ApprovalTest#internalDecisionCallbackRequiresToken`：无内部 token 返回 401，
+正确 token 返回 0000。
