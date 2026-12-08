@@ -1220,6 +1220,8 @@ export interface TransferItemPayload {
 
 export interface TransferPayload {
   companyId?: string | null;
+  fromLocationId?: string | null;
+  toLocationId?: string | null;
   fromWarehouseId: string;
   toWarehouseId: string;
   bizDate?: string | null;
@@ -1295,6 +1297,7 @@ export interface StocktakeItemPayload {
 
 export interface StocktakePayload {
   companyId?: string | null;
+  locationId?: string | null;
   warehouseId: string;
   bizDate?: string | null;
   remark?: string | null;

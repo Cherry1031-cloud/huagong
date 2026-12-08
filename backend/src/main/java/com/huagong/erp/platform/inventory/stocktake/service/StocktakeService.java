@@ -8,6 +8,9 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.company.service.CompanyService;
+import com.huagong.erp.platform.inventory.location.entity.InvLocation;
+import com.huagong.erp.platform.inventory.location.mapper.InvLocationMapper;
+import com.huagong.erp.platform.inventory.location.service.LocationStockService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
@@ -58,6 +61,8 @@ public class StocktakeService {
     private final StockBatchService batchService;
     private final PeriodService periodService;
     private final CompanyService companyService;
+    private final InvLocationMapper locationMapper;
+    private final LocationStockService locationStockService;
     private final ApprovalService approvalService;
 
     public PageResult<StocktakeView> page(StocktakeQuery query) {
@@ -103,6 +108,8 @@ public class StocktakeService {
         InvStocktake doc = new InvStocktake();
         doc.setCode(numberRuleService.next("STOCKTAKE"));
         doc.setCompanyId(companyId);
+        requireLocation(request.locationId(), warehouse.getId());
+        doc.setLocationId(request.locationId());
         doc.setWarehouseId(warehouse.getId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
@@ -124,6 +131,8 @@ public class StocktakeService {
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
         requireCompanyWarehouse(warehouse, doc.getCompanyId());
         Built built = buildItems(request.warehouseId(), request.items());
+        requireLocation(request.locationId(), request.warehouseId());
+        doc.setLocationId(request.locationId());
         doc.setWarehouseId(request.warehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setTotalQuantity(built.totalQuantity());
@@ -200,6 +209,15 @@ public class StocktakeService {
             }
             ledgerService.adjust(item.getProductId(), doc.getWarehouseId(), item.getDiffQty(),
                     item.getUnitPrice(), "STOCKTAKE", doc.getId(), doc.getCode(), item.getBookQty());
+            if (doc.getLocationId() != null) {
+                if (item.getDiffQty().signum() > 0) {
+                    locationStockService.increase(item.getProductId(), doc.getWarehouseId(),
+                            doc.getLocationId(), item.getDiffQty());
+                } else {
+                    locationStockService.decrease(item.getProductId(), doc.getWarehouseId(),
+                            doc.getLocationId(), item.getDiffQty().abs());
+                }
+            }
             if (item.getDiffQty().signum() < 0) {
                 batchService.consumeFefo(item.getProductId(), doc.getWarehouseId(), item.getDiffQty().abs());
             } else if (batchService.hasAnyBatch(item.getProductId(), doc.getWarehouseId())) {
@@ -290,6 +308,16 @@ public class StocktakeService {
             throw BizException.notFound("盘点单不存在");
         }
         return doc;
+    }
+
+    private void requireLocation(Long locationId, Long warehouseId) {
+        if (locationId == null) {
+            return;
+        }
+        InvLocation location = locationMapper.selectById(locationId);
+        if (location == null || !warehouseId.equals(location.getWarehouseId())) {
+            throw BizException.badRequest("库位不存在或不属于该仓库");
+        }
     }
 
     private void requireCompanyWarehouse(InvWarehouse warehouse, Long companyId) {

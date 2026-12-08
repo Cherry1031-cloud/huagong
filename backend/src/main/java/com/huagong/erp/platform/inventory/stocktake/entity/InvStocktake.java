@@ -19,6 +19,8 @@ public class InvStocktake extends BaseEntity {
 
     private Long warehouseId;
 
+    private Long locationId;
+
     private LocalDate bizDate;
 
     private String status;

@@ -12,11 +12,19 @@ import {
   fetchProductPage,
   fetchTransfer,
   fetchTransferPage,
+  fetchLocationPage,
   fetchWarehousePage,
   transferExportUrl,
   updateTransfer
 } from '@/service/api';
-import type { Product, TransferItemView, TransferPayload, TransferView, Warehouse } from '@/service/api';
+import type {
+  InventoryLocation,
+  Product,
+  TransferItemView,
+  TransferPayload,
+  TransferView,
+  Warehouse
+} from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
@@ -81,6 +89,17 @@ const warehouses = ref<Warehouse[]>([]);
 const products = ref<Product[]>([]);
 const warehouseOptions = computed<SelectOption[]>(() =>
   warehouses.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
+);
+const locations = ref<InventoryLocation[]>([]);
+const fromLocationOptions = computed<SelectOption[]>(() =>
+  locations.value
+    .filter(item => item.warehouseId === form.fromWarehouseId)
+    .map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
+);
+const toLocationOptions = computed<SelectOption[]>(() =>
+  locations.value
+    .filter(item => item.warehouseId === form.toWarehouseId)
+    .map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
 );
 const productOptions = computed<SelectOption[]>(() =>
   products.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
@@ -213,6 +232,8 @@ interface TransferForm {
   companyId: string | null;
   fromWarehouseId: string | null;
   toWarehouseId: string | null;
+  fromLocationId: string | null;
+  toLocationId: string | null;
   bizDate: number | null;
   remark: string;
   items: ItemForm[];
@@ -228,6 +249,8 @@ function emptyForm(): TransferForm {
     companyId: null,
     fromWarehouseId: null,
     toWarehouseId: null,
+    fromLocationId: null,
+    toLocationId: null,
     bizDate: Date.now(),
     remark: '',
     items: [emptyItem()]
@@ -270,12 +293,14 @@ async function load() {
 }
 
 async function loadOptions() {
-  const [warehouseRes, productRes] = await Promise.all([
+  const [warehouseRes, productRes, locationRes] = await Promise.all([
     fetchWarehousePage({ current: 1, size: 200 }),
-    fetchProductPage({ current: 1, size: 200, status: 1 })
+    fetchProductPage({ current: 1, size: 200, status: 1 }),
+    fetchLocationPage({ current: 1, size: 200 })
   ]);
   if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
+  if (!locationRes.error && locationRes.data) locations.value = locationRes.data.records;
 }
 
 function search() {
@@ -399,6 +424,8 @@ async function submit() {
   }
   const payload: TransferPayload = {
     companyId: form.companyId,
+    fromLocationId: form.fromLocationId,
+    toLocationId: form.toLocationId,
     fromWarehouseId: form.fromWarehouseId,
     toWarehouseId: form.toWarehouseId,
     bizDate: dateString(form.bizDate),
@@ -516,8 +543,28 @@ onMounted(async () => {
             </NFormItem>
           </NGi>
           <NGi>
+            <NFormItem label="调出库位">
+              <NSelect
+                v-model:value="form.fromLocationId"
+                :options="fromLocationOptions"
+                clearable
+                placeholder="可选库位"
+              />
+            </NFormItem>
+          </NGi>
+          <NGi>
             <NFormItem label="调入仓库" required>
               <NSelect v-model:value="form.toWarehouseId" :options="warehouseOptions" placeholder="选择仓库" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="调入库位">
+              <NSelect
+                v-model:value="form.toLocationId"
+                :options="toLocationOptions"
+                clearable
+                placeholder="可选库位"
+              />
             </NFormItem>
           </NGi>
           <NGi>

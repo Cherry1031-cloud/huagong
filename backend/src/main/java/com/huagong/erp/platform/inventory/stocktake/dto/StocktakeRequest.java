@@ -9,6 +9,7 @@ import java.util.List;
 
 public record StocktakeRequest(
         @NotNull(message = "仓库不能为空") Long warehouseId,
+        Long locationId,
         Long companyId,
         LocalDate bizDate,
         @Size(max = 500) String remark,

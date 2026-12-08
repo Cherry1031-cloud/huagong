@@ -19,7 +19,11 @@ public class InvTransfer extends BaseEntity {
 
     private Long fromWarehouseId;
 
+    private Long fromLocationId;
+
     private Long toWarehouseId;
+
+    private Long toLocationId;
 
     private LocalDate bizDate;
 

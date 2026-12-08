@@ -6,6 +6,9 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.company.service.CompanyService;
+import com.huagong.erp.platform.inventory.location.entity.InvLocation;
+import com.huagong.erp.platform.inventory.location.mapper.InvLocationMapper;
+import com.huagong.erp.platform.inventory.location.service.LocationStockService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
@@ -51,6 +54,8 @@ public class TransferService {
     private final StockBatchService batchService;
     private final PeriodService periodService;
     private final CompanyService companyService;
+    private final InvLocationMapper locationMapper;
+    private final LocationStockService locationStockService;
 
     public PageResult<TransferView> page(TransferQuery query) {
         var wrapper = Wrappers.<InvTransfer>lambdaQuery();
@@ -94,6 +99,12 @@ public class TransferService {
         InvTransfer doc = new InvTransfer();
         doc.setCode(numberRuleService.next("TRANSFER"));
         doc.setCompanyId(companyId);
+        requireLocation(request.fromLocationId(), request.fromWarehouseId());
+        requireLocation(request.toLocationId(), request.toWarehouseId());
+        doc.setFromLocationId(request.fromLocationId());
+        doc.setToLocationId(request.toLocationId());
+        doc.setFromLocationId(request.fromLocationId());
+        doc.setToLocationId(request.toLocationId());
         doc.setFromWarehouseId(request.fromWarehouseId());
         doc.setToWarehouseId(request.toWarehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
@@ -116,6 +127,10 @@ public class TransferService {
         validateWarehouses(request.fromWarehouseId(), request.toWarehouseId(),
                 doc.getCompanyId());
         Built built = buildItems(request);
+        requireLocation(request.fromLocationId(), request.fromWarehouseId());
+        requireLocation(request.toLocationId(), request.toWarehouseId());
+        doc.setFromLocationId(request.fromLocationId());
+        doc.setToLocationId(request.toLocationId());
         doc.setFromWarehouseId(request.fromWarehouseId());
         doc.setToWarehouseId(request.toWarehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
@@ -165,15 +180,29 @@ public class TransferService {
             } else if (batchService.hasStock(item.getProductId(), doc.getFromWarehouseId())) {
                 throw BizException.conflict("该产品存在批次库存，请选择批次后再调拨");
             }
+            locationStockService.decrease(item.getProductId(), doc.getFromWarehouseId(),
+                    doc.getFromLocationId(), item.getQuantity());
             BigDecimal unitCost = ledgerService.decrease(item.getProductId(), doc.getFromWarehouseId(),
                     item.getQuantity(), item.getUnitPrice(), "STOCK_TRANSFER", doc.getId(), doc.getCode(),
-                    batchNo, expiryDate);
+                    batchNo, expiryDate, doc.getFromLocationId());
             ledgerService.increase(item.getProductId(), doc.getToWarehouseId(), item.getQuantity(),
                     item.getUnitPrice(), unitCost, "STOCK_TRANSFER", doc.getId(), doc.getCode(),
-                    batchNo, expiryDate);
+                    batchNo, expiryDate, doc.getToLocationId());
+            locationStockService.increase(item.getProductId(), doc.getToWarehouseId(),
+                    doc.getToLocationId(), item.getQuantity());
         }
         doc.setStatus(CONFIRMED);
         transferMapper.updateById(doc);
+    }
+
+    private void requireLocation(Long locationId, Long warehouseId) {
+        if (locationId == null) {
+            return;
+        }
+        InvLocation location = locationMapper.selectById(locationId);
+        if (location == null || !warehouseId.equals(location.getWarehouseId())) {
+            throw BizException.badRequest("库位不存在或不属于该仓库");
+        }
     }
 
     private void validateWarehouses(Long fromId, Long toId, Long companyId) {

@@ -11,11 +11,12 @@ import {
   fetchInventoryPage,
   fetchStocktake,
   fetchStocktakePage,
+  fetchLocationPage,
   fetchWarehousePage,
   stocktakeExportUrl,
   updateStocktake
 } from '@/service/api';
-import type { StocktakeItemView, StocktakePayload, StocktakeView, Warehouse } from '@/service/api';
+import type { InventoryLocation, StocktakeItemView, StocktakePayload, StocktakeView, Warehouse } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
@@ -78,6 +79,12 @@ const query = reactive({
 const warehouses = ref<Warehouse[]>([]);
 const warehouseOptions = computed<SelectOption[]>(() =>
   warehouses.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
+);
+const locations = ref<InventoryLocation[]>([]);
+const locationOptions = computed<SelectOption[]>(() =>
+  locations.value
+    .filter(item => item.warehouseId === form.warehouseId)
+    .map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
 );
 
 function quantity(value: number | null | undefined) {
@@ -217,13 +224,14 @@ interface StocktakeForm {
   id: string;
   companyId: string | null;
   warehouseId: string | null;
+  locationId: string | null;
   bizDate: number | null;
   remark: string;
   items: ItemForm[];
 }
 
 function emptyForm(): StocktakeForm {
-  return { id: '', companyId: null, warehouseId: null, bizDate: Date.now(), remark: '', items: [] };
+  return { id: '', companyId: null, warehouseId: null, locationId: null, bizDate: Date.now(), remark: '', items: [] };
 }
 
 const showModal = ref(false);
@@ -373,6 +381,7 @@ async function submit() {
   }
   const payload: StocktakePayload = {
     companyId: form.companyId,
+    locationId: form.locationId,
     warehouseId: form.warehouseId,
     bizDate: dateString(form.bizDate),
     remark: form.remark || null,
@@ -485,6 +494,11 @@ onMounted(async () => {
                 :disabled="editing"
                 @update:value="onWarehouseChange"
               />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="库位">
+              <NSelect v-model:value="form.locationId" :options="locationOptions" clearable placeholder="可选库位" />
             </NFormItem>
           </NGi>
           <NGi>
