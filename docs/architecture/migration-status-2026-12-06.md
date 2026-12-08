@@ -61,6 +61,7 @@
 | Phase 10n-7a | approval-service 条件分支与表达式引擎对齐 | `3c3e537` |
 | Phase 10n-7b | approval-service 会签 + identity 角色成员内部接口 | `0d7a6c5` |
 | Phase 10n-7c | approval-service 单体兼容路由（流程/实例/批量）、姓名与 canApprove、网关前缀 | `7d9c5f5` |
+| Phase 10n-7d | approval-service 浏览器 E2E：独立 compose 网关/前端、设计器→提交→审批 | `待补` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
 
@@ -74,17 +75,18 @@
 ```text
 backend:         197 tests, 0 failures（含金额/表达式条件、会签与报表中心）
 frontend:        vue-tsc / vite build 通过（含报表图表视图与受控关联）
-identity:        59 tests, 0 failures, 0 skipped（含 Redis 过期扫描、并发领取与角色成员目录）
+identity:        60 tests, 0 failures, 0 skipped（含 Redis 过期扫描、并发领取、角色成员与用户目录）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 e2e permission:  4 tests, 0 failures（创建/应用/审计、租户隔离、开关关闭）
 e2e roles:       5 tests, 0 failures（compose frontend-e2e + permissions 网关）
+e2e approval-svc:1 test, 0 failures（独立 gateway-approval + frontend-approval）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
 inventory:       5 个 Testcontainers 集成测试（含自动出入库、失败补偿与重放）
 finance:         8 个 Testcontainers 集成测试（含事件消费、暂估/发票冲回、发货收入/成本、退款凭证）
-approval:        5 个 Testcontainers 集成测试（含金额/表达式条件与会签）
+approval:        6 个 Testcontainers 集成测试（含条件、会签与单体兼容路由）
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
                  合计 37 tests，0 failures
@@ -211,6 +213,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
   发起和通过时按条件重算适用步骤，无适用步骤拒绝发起。
   详见 `docs/architecture/approval-service-parity.md`
+- 10n-7d approval-service 浏览器 E2E：compose 增加 approval、gateway-approval、
+  frontend-approval；设计器创建流程 → 原生入口提交实例 → 审批中心通过；
+  修复 R_SUPER 不能处理未分配 ROLE 任务；approval-service 表需先手工迁移
 - 10n-7b approval-service 会签：V3 任务增加 approvalMode/approverId；identity
   内部角色成员接口 + approval-service 客户端；发起时按成员预分配任务，
   `FOR UPDATE` 串行推进，全员通过才继续，驳回取消其余任务；无成员拒绝发起
@@ -225,7 +230,8 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 权限模板/权限变更追踪
 - 报表中心图表最多汇总 5000 行；计算字段只支持四则运算；自定义报表仅支持一个受控关联
-- approval-service 已提供单体兼容路由，但业务侧发起仍走单体；浏览器 E2E 未覆盖
+- approval-service 已提供兼容路由与浏览器 E2E，但业务侧发起仍走单体，
+  `bizType + min_amount` 流程选择尚未迁入 HTTP 发起入口
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账

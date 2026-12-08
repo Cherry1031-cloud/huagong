@@ -150,6 +150,22 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9640);
 
+-- Approval center for the approval-service E2E. 9641 is reserved for this seed.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9641;
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9641;
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9641, 2, 0, 'approval_center', '审批中心', 'C', '/approval/center',
+ 'view.approval_center', NULL, 'approval:query', 'carbon:task-approved', 34, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9641);
+
 -- Contract / purchase pages for custom-field and template printing E2E.
 -- 9650/9660 are menus, 9801 is a minimal DRAFT contract row.
 DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9650, 9660);

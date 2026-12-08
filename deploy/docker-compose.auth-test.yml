@@ -92,6 +92,36 @@ services:
       start_period: 40s
       retries: 20
 
+  approval:
+    build:
+      context: ..
+      dockerfile: services/approval/Dockerfile
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/huagong_auth_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: auth_test_root
+      TENANT_DB_URL_TEMPLATE: jdbc:mysql://mysql:3306/%s?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      TENANT_DB_USERNAME: root
+      TENANT_DB_PASSWORD: auth_test_root
+      APPROVAL_MIGRATION_ENABLED: "true"
+      APPROVAL_MIGRATION_APPLY_ENABLED: "true"
+      APPROVAL_OUTBOX_ENABLED: "false"
+      APPROVAL_IDENTITY_URL: http://identity:8080
+      SERVICE_INTERNAL_TOKEN: auth-test-internal-token
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 20
+
   gateway-auth:
     build:
       context: ../services/gateway
@@ -166,6 +196,57 @@ services:
       TZ: Asia/Shanghai
     depends_on:
       gateway-session:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+
+  gateway-approval:
+    build:
+      context: ../services/gateway
+    ports:
+      - "18083:8080"
+    environment:
+      GATEWAY_UPSTREAM: http://backend:8080
+      GATEWAY_AUTH_NATIVE_ENABLED: "true"
+      IDENTITY_SERVICE_URI: http://identity:8080
+      GATEWAY_APPROVAL_ENABLED: "true"
+      APPROVAL_SERVICE_URI: http://approval:8080
+      CORS_ALLOWED_ORIGINS: "http://127.0.0.1:19528,http://localhost:19528"
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+      approval:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  frontend-approval:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.e2e
+    ports:
+      - "19528:8080"
+    environment:
+      VITE_SERVICE_BASE_URL: http://127.0.0.1:18083/api/v1
+      VITE_HTTP_PROXY: "N"
+      VITE_LEGACY_RBAC_WRITE_ENABLED: "N"
+      VITE_IDENTITY_ROLE_ASSIGNMENT: "Y"
+      TZ: Asia/Shanghai
+    depends_on:
+      gateway-approval:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]

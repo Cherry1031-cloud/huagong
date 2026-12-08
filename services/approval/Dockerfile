@@ -1,12 +1,12 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 
-COPY services/pom.xml services/pom.xml
 COPY services/common/pom.xml services/common/pom.xml
 COPY services/common/src services/common/src
 COPY services/approval/pom.xml services/approval/pom.xml
 COPY services/approval/src services/approval/src
-RUN mvn -q -f services/pom.xml -pl approval -am -DskipTests package
+RUN mvn -q -f services/common/pom.xml -DskipTests install
+RUN mvn -q -f services/approval/pom.xml -DskipTests package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app

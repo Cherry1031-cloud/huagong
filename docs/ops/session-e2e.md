@@ -58,6 +58,29 @@ DRAFT 合同（9801），分别供 `approval-flow.spec.ts` 和
 报表定义（9901–9907）、24 张 `E2E-RPT-*` 合同（9831–9854，用于验证图表
 跨页聚合），以及 `E2E-CT-001` 的两条收款计划（9861/9862，用于验证受控关联）。
 
+审批服务 E2E 使用独立网关与前端实例，不改变现有 27 个用例的链路：
+
+```bash
+docker compose -f deploy/docker-compose.auth-test.yml up -d --build \
+  mysql redis backend identity approval gateway-approval frontend-approval
+
+# approval-service 的表在共享 E2E 库中需要手工执行一次（V1–V3）
+for f in services/approval/src/main/resources/db/migration/V*.sql; do
+  docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
+    mysql --default-character-set=utf8mb4 -uroot -pauth_test_root huagong_auth_test < "$f"
+done
+
+cd e2e
+E2E_APPROVAL_SERVICE=1 \
+E2E_APPROVAL_BASE_URL=http://127.0.0.1:19528 \
+E2E_APPROVAL_API_URL=http://127.0.0.1:18083/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/approval-service.spec.ts
+```
+
+重复执行 V1–V3 会因表/列已存在而报错，重跑前请确认只执行一次，或忽略这些
+`already exists` 错误（E2E 数据可随时销毁）。
+
 报表 E2E：
 
 ```bash

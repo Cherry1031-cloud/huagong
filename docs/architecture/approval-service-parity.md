@@ -56,12 +56,34 @@ appr_instance.payload
   前缀；打开 `GATEWAY_APPROVAL_ENABLED` 即可让现有设计器/审批页直连
   approval-service
 
+## 已完成：浏览器 E2E（Phase 10n-7d）
+
+`deploy/docker-compose.auth-test.yml` 增加：
+
+- `approval`：独立服务，共享 E2E 库，identity 角色/用户目录可达
+- `gateway-approval`：`GATEWAY_APPROVAL_ENABLED=true`，审批前缀路由到
+  approval-service，其余仍回单体
+- `frontend-approval`：独立前端实例，API 指向 `gateway-approval`
+
+`e2e/tests/approval-service.spec.ts` 走真实浏览器：
+
+1. 设计器创建流程（R_SALES、或签）
+2. 通过 API 由 `approval-service` 原生入口提交实例
+3. 审批中心打开实例并通过，状态变为“已通过”
+4. 回到设计器删除流程
+
+E2E 期间修复：R_SUPER 原先只能代处理预分配任务，不能处理未分配的 ROLE
+任务；已改为 R_SUPER 直接放行，与单体一致。
+
+approval-service 的 V1–V3 表在 E2E 共享库中需要先手动执行一次（见
+`docs/ops/session-e2e.md`）；服务启动时的自动迁移只覆盖服务级 Schema。
+
 ## 仍未对齐
 
 - 业务侧发起仍由单体内部调用 `start(bizType, ...)`；`bizType + min_amount`
   的流程选择尚未迁入 approval-service 的 HTTP 发起入口
-- 条件/会签尚未补浏览器 E2E（approval-service 路由）
 - 移动端审批仍走单体
+- E2E 只覆盖或签；会签由 approval-service 集成测试覆盖，尚未加入浏览器用例
 
 ## 测试
 
@@ -89,3 +111,6 @@ appr_instance.payload
 
 `AuthFlowTest#userDirectoryReturnsNamesAndRejectsBadToken`：内部用户目录返回
 显示名，错误 token 返回 401。
+
+`approval-service.spec.ts`：设计器创建流程 → 原生入口提交实例 → 审批中心
+通过 → 删除流程，1/1 通过（真实 MySQL、identity、独立网关与前端）。

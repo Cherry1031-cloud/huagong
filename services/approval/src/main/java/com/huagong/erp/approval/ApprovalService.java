@@ -543,8 +543,11 @@ public class ApprovalService {
     private void authorize(TaskRecord task) {
         String userId = String.valueOf(TenantContext.userId());
         boolean superUser = TenantContext.require().roles().contains("R_SUPER");
+        if (superUser) {
+            return;
+        }
         if (task.approverId() != null) {
-            if (userId.equals(String.valueOf(task.approverId())) || superUser) {
+            if (userId.equals(String.valueOf(task.approverId()))) {
                 return;
             }
             throw BizException.forbidden("不是该审批任务的审批人");
