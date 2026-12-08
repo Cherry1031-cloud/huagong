@@ -5,6 +5,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
+import com.huagong.erp.platform.hr.employee.entity.HrEmployee;
+import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeMapper;
 import com.huagong.erp.platform.performance.attendance.entity.HrAttendance;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceService;
 import com.huagong.erp.platform.performance.commission.service.CommissionService;
@@ -46,6 +50,8 @@ public class PayrollService {
     private final AttendanceService attendanceService;
     private final IncomeTaxService incomeTaxService;
     private final SysUserMapper userMapper;
+    private final HrEmployeeMapper employeeMapper;
+    private final CompanyService companyService;
 
     @Transactional
     public int generate(String period) {
@@ -64,6 +70,7 @@ public class PayrollService {
             HrAttendance attendance = attendanceService.find(period, config.getUserId());
             if (payroll == null) {
                 payroll = new HrPayroll();
+                payroll.setCompanyId(companyForUser(config.getUserId()));
                 payroll.setPeriod(period);
                 payroll.setUserId(config.getUserId());
                 payroll.setBonusAmount(ZERO);
@@ -82,6 +89,7 @@ public class PayrollService {
 
     public PayrollView get(Long id) {
         HrPayroll payroll = require(id);
+        assertCompany(payroll);
         SysUser user = payroll.getUserId() == null ? null : userMapper.selectById(payroll.getUserId());
         return toView(payroll, user);
     }
@@ -114,6 +122,16 @@ public class PayrollService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(HrPayroll::getStatus, query.getStatus());
         }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(HrPayroll::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(HrPayroll::getCompanyId, allowed);
+            }
+        }
         wrapper.orderByAsc(HrPayroll::getUserId).orderByDesc(HrPayroll::getId);
 
         Page<HrPayroll> page = payrollMapper.selectPage(query.toPage(), wrapper);
@@ -123,6 +141,7 @@ public class PayrollService {
     @Transactional
     public void update(Long id, PayrollUpdateRequest request) {
         HrPayroll payroll = require(id);
+        assertCompany(payroll);
         if (!DRAFT.equals(payroll.getStatus())) {
             throw BizException.conflict("已发放的工资单不能修改");
         }
@@ -140,11 +159,28 @@ public class PayrollService {
     @Transactional
     public void pay(Long id) {
         HrPayroll payroll = require(id);
+        assertCompany(payroll);
         if (!DRAFT.equals(payroll.getStatus())) {
             throw BizException.conflict("工资单已发放");
         }
         payroll.setStatus(PAID);
         payrollMapper.updateById(payroll);
+    }
+
+    private Long companyForUser(Long userId) {
+        HrEmployee employee = employeeMapper.selectOne(Wrappers.<HrEmployee>lambdaQuery()
+                .eq(HrEmployee::getUserId, userId)
+                .last("limit 1"));
+        if (employee != null && employee.getCompanyId() != null) {
+            return employee.getCompanyId();
+        }
+        return companyService.resolveForCreate();
+    }
+
+    private void assertCompany(HrPayroll payroll) {
+        if (payroll.getCompanyId() != null) {
+            companyService.assertAccess(payroll.getCompanyId());
+        }
     }
 
     private void applyGenerated(HrPayroll payroll, HrSalaryConfig config, HrAttendance attendance,

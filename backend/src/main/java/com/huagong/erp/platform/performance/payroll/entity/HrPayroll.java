@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 @TableName("hr_payroll")
 public class HrPayroll extends BaseEntity {
 
+    private Long companyId;
+
     private String period;
 
     private Long userId;
