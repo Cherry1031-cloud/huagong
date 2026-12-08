@@ -77,6 +77,7 @@ E2E designer / permission / roles / session 20/20（回归）
 - 仍不支持会签中的“任意一人（ANY）”与“全部（ALL）”以外的比例/或签人数
 - 会签成员在发起时快照，之后新加的同角色用户不会自动补任务
 - 条件仍只支持金额，不支持任意表单字段表达式
-- 新 approval-service 尚未接入条件/会签；本轮只改单体内审批引擎
+- 新 approval-service 已在 10n-7a/7b 接入条件与会签，但兼容路由、设计器和
+  视图字段仍未对齐，见 `docs/architecture/approval-service-parity.md`
 - E2E 只验证设计器保存与列表摘要，不构造真实会签单据（引擎行为由
   `ApprovalTest` 覆盖）

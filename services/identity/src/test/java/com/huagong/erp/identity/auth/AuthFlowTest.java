@@ -833,6 +833,42 @@ class AuthFlowTest {
         assertThat(result.path("code").asText()).isEqualTo(AuthErrorCodes.BAD_REQUEST);
     }
 
+    @Test
+    void roleDirectoryReturnsOnlyEnabledMembers() {
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status)
+                VALUES (9101, 1, 'R_TEST', '测试角色', 'SELF', 0, 1)
+                """);
+        createUser(1L, 7101L, "alice", 9101L);
+        createUser(1L, 7102L, "bob", 9101L);
+        createUser(1L, 7103L, "carol", 9101L);
+        jdbc.update("UPDATE sys_user SET status = 0 WHERE id = 7103");
+
+        client.get()
+                .uri("/internal/identity/roles/R_TEST/members")
+                .header("X-Internal-Token", "test-internal-token")
+                .header("X-Tenant-Id", "1")
+                .header("X-Tenant-Isolation", "SHARED")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(JsonNode.class)
+                .value(body -> {
+                    assertThat(body.path("code").asText()).isEqualTo("R_TEST");
+                    assertThat(body.path("members")).hasSize(2);
+                    assertThat(body.path("members").get(0).path("id").asText())
+                            .isEqualTo("7101");
+                    assertThat(body.path("members").get(0).path("name").asText())
+                            .isEqualTo("alice");
+                });
+
+        client.get()
+                .uri("/internal/identity/roles/R_TEST/members")
+                .header("X-Internal-Token", "wrong")
+                .header("X-Tenant-Id", "1")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
     private void createUser(long id, String username) {
         createUser(1L, id, username, 1L);
     }

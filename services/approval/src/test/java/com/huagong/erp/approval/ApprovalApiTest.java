@@ -5,7 +5,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -30,7 +34,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(ApprovalApiTest.FakeRoleMembers.class)
 class ApprovalApiTest {
+
+    @TestConfiguration
+    static class FakeRoleMembers {
+        @Bean
+        @Primary
+        RoleMemberClient roleMemberClient() {
+            return role -> switch (role) {
+                case "R_COUNTER" -> List.of(6001L, 6002L);
+                case "R_EMPTY" -> List.of();
+                default -> List.of(APPLICANT);
+            };
+        }
+    }
 
     private static final String TOKEN = "test-internal-token";
     private static final long TENANT = 7901L;
@@ -248,6 +266,86 @@ class ApprovalApiTest {
                         .content(body(Map.of("definitionCode", "EXPRESSION_FLOW",
                                 "bizId", 2004, "bizNo", "PAY-2004", "title", "现金付款",
                                 "amount", 10, "payload", "{\"method\":\"CASH\"}"))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.code").value("A0409"));
+    }
+
+    @Test
+    void countersignRequiresEveryMemberAndRejectsEmptyRole() throws Exception {
+        data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "code", "COUNTER_FLOW",
+                        "name", "会签审批",
+                        "bizType", "PAYMENT",
+                        "steps", List.of(Map.of(
+                                "name", "会签",
+                                "approverType", "ROLE",
+                                "approverRef", "R_COUNTER",
+                                "approvalMode", "ALL"))))));
+
+        String instance = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "COUNTER_FLOW",
+                        "bizId", 3001, "bizNo", "PAY-3001", "title", "会签付款",
+                        "amount", 100)))).asText();
+
+        JsonNode firstTasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), 6001L, "R_USER"));
+        assertThat(firstTasks.path("total").asLong()).isEqualTo(1);
+        assertThat(firstTasks.path("records").get(0).path("approvalMode").asText())
+                .isEqualTo("ALL");
+        data(auth(post("/api/v1/approval/tasks/"
+                + firstTasks.path("records").get(0).path("id").asText() + "/approve"),
+                6001L, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("comment", "同意"))));
+        assertThat(data(auth(get("/api/v1/approval/instances/" + instance), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("PENDING");
+
+        JsonNode secondTasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), 6002L, "R_USER"));
+        assertThat(secondTasks.path("total").asLong()).isEqualTo(1);
+        data(auth(post("/api/v1/approval/tasks/"
+                + secondTasks.path("records").get(0).path("id").asText() + "/approve"),
+                6002L, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("comment", "同意"))));
+        assertThat(data(auth(get("/api/v1/approval/instances/" + instance), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("APPROVED");
+
+        String rejected = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "COUNTER_FLOW",
+                        "bizId", 3002, "bizNo", "PAY-3002", "title", "会签驳回",
+                        "amount", 100)))).asText();
+        JsonNode rejectTasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), 6001L, "R_USER"));
+        data(auth(post("/api/v1/approval/tasks/"
+                + rejectTasks.path("records").get(0).path("id").asText() + "/reject"),
+                6001L, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("comment", "不同意"))));
+        assertThat(data(auth(get("/api/v1/approval/instances/" + rejected), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("REJECTED");
+        JsonNode remaining = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), 6002L, "R_USER"));
+        assertThat(remaining.path("total").asLong()).isZero();
+
+        data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "code", "EMPTY_FLOW",
+                        "name", "无成员会签",
+                        "bizType", "PAYMENT",
+                        "steps", List.of(Map.of(
+                                "name", "空会签",
+                                "approverType", "ROLE",
+                                "approverRef", "R_EMPTY",
+                                "approvalMode", "ALL"))))));
+        mvc.perform(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("definitionCode", "EMPTY_FLOW",
+                                "bizId", 3003, "bizNo", "PAY-3003", "title", "空会签",
+                                "amount", 100))))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .jsonPath("$.code").value("A0409"));

@@ -8,6 +8,8 @@ import com.huagong.erp.common.tenant.TenantContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,19 +33,23 @@ public class ApprovalService {
             "\\s*([A-Za-z][A-Za-z0-9_.-]{0,80})\\s*(>=|<=|!=|==|=|>|<|contains)\\s*(.+?)\\s*",
             Pattern.CASE_INSENSITIVE);
 
+    private static final Logger log = LoggerFactory.getLogger(ApprovalService.class);
+
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
     private final IdGenerator ids;
     private final OutboxWriter outbox;
     private final ObjectMapper json;
+    private final RoleMemberClient roleMembers;
 
     public ApprovalService(JdbcTemplate jdbc, IdGenerator ids, OutboxWriter outbox,
-                           ObjectMapper json) {
+                           ObjectMapper json, RoleMemberClient roleMembers) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.ids = ids;
         this.outbox = outbox;
         this.json = json;
+        this.roleMembers = roleMembers;
     }
 
     public PageResult<ApprovalDtos.DefinitionView> definitions(ApprovalQuery query) {
@@ -132,9 +138,6 @@ public class ApprovalService {
             String mode = normalizeMode(step.approvalMode());
             if (!APPROVAL_MODES.contains(mode)) {
                 throw BizException.badRequest("不支持的审批方式：" + step.approvalMode());
-            }
-            if ("ALL".equals(mode)) {
-                throw BizException.badRequest("approval-service 暂未启用会签（ALL）");
             }
             String operator = normalizeOperator(step.conditionOperator());
             if (!CONDITION_OPERATORS.contains(operator)) {
@@ -238,8 +241,20 @@ public class ApprovalService {
         }
         BigDecimal amount = request.amount() == null ? BigDecimal.ZERO : request.amount();
         Map<String, String> payload = payloadFields(request.payload());
-        StepRecord first = firstApplicable(steps, definition.bizType(), request.bizNo(),
-                amount, payload);
+        List<StepRecord> applicable = steps.stream()
+                .filter(step -> matches(step, definition.bizType(), request.bizNo(),
+                        amount, payload))
+                .toList();
+        if (applicable.isEmpty()) {
+            throw BizException.conflict("没有满足条件的审批步骤");
+        }
+        for (StepRecord step : applicable) {
+            if ("ALL".equalsIgnoreCase(step.approvalMode())
+                    && roleMembers.members(step.approverRef()).isEmpty()) {
+                throw BizException.conflict("会签步骤没有可审批用户：" + step.approverRef());
+            }
+        }
+        StepRecord first = applicable.get(0);
         long id = ids.next();
         jdbc.update("""
                 INSERT INTO appr_instance
@@ -250,7 +265,7 @@ public class ApprovalService {
                 request.bizId(), request.bizNo(), request.title(), amount,
                 StringUtils.hasText(request.payload()) ? request.payload() : null,
                 TenantContext.userId(), first.seq(), request.remark());
-        createTask(id, first);
+        enterStep(id, first);
         event("APPROVAL_INSTANCE", id, "approval_instance.submitted", Map.of(
                 "id", String.valueOf(id), "bizType", definition.bizType(),
                 "bizId", request.bizId() == null ? "" : String.valueOf(request.bizId()),
@@ -258,14 +273,32 @@ public class ApprovalService {
         return id;
     }
 
-    private void createTask(long instanceId, StepRecord step) {
+    private void enterStep(long instanceId, StepRecord step) {
+        if ("ALL".equalsIgnoreCase(step.approvalMode())) {
+            List<Long> members = roleMembers.members(step.approverRef());
+            if (members.isEmpty()) {
+                log.warn("ALL step {} of instance {} has no eligible users; falling back to a role task",
+                        step.seq(), instanceId);
+                createTask(instanceId, step, "ANY", null);
+                return;
+            }
+            for (Long member : members) {
+                createTask(instanceId, step, "ALL", member);
+            }
+            return;
+        }
+        createTask(instanceId, step, "ANY", null);
+    }
+
+    private void createTask(long instanceId, StepRecord step, String approvalMode,
+                            Long approverId) {
         jdbc.update("""
                 INSERT INTO appr_task
                     (id, tenant_id, instance_id, step_seq, step_name, approver_type,
-                     approver_ref, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING')
+                     approver_ref, approval_mode, approver_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
                 """, ids.next(), TenantContext.tenantId(), instanceId, step.seq(), step.name(),
-                step.approverType(), step.approverRef());
+                step.approverType(), step.approverRef(), approvalMode, approverId);
     }
 
     public PageResult<ApprovalDtos.InstanceView> instances(ApprovalQuery query) {
@@ -385,13 +418,14 @@ public class ApprovalService {
         }
         if (query.isMine()) {
             List<String> roles = TenantContext.require().roles();
-            where.append(" AND ((t.approver_type = 'USER' AND t.approver_ref = :userId)");
+            where.append(" AND ((t.approver_id = :userId) OR (t.approver_id IS NULL AND ("
+                    + "(t.approver_type = 'USER' AND t.approver_ref = :userId)");
             params.addValue("userId", String.valueOf(TenantContext.userId()));
             if (!roles.isEmpty()) {
                 where.append(" OR (t.approver_type = 'ROLE' AND t.approver_ref IN (:roles))");
                 params.addValue("roles", roles);
             }
-            where.append(")");
+            where.append(")))");
         }
         if (StringUtils.hasText(query.getKeyword())) {
             where.append(" AND (i.title LIKE :keyword OR i.biz_no LIKE :keyword)");
@@ -416,11 +450,19 @@ public class ApprovalService {
         if (!"PENDING".equals(task.status())) {
             throw BizException.conflict("任务已处理");
         }
+        // Locking read serializes concurrent countersign decisions on this step.
+        List<PendingTask> pending = pendingTasksForUpdate(task.instanceId(), task.stepSeq());
+        if (pending.stream().noneMatch(item -> item.id() == taskId)) {
+            throw BizException.conflict("任务已处理");
+        }
         jdbc.update("""
                 UPDATE appr_task SET status = 'APPROVED', action_at = NOW(3), comment = ?,
-                    updated_at = NOW(3)
+                    approver_id = ?, updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND status = 'PENDING'
-                """, comment, taskId, TenantContext.tenantId());
+                """, comment, TenantContext.userId(), taskId, TenantContext.tenantId());
+        if (pending.size() > 1) {
+            return;
+        }
         List<StepRecord> applicable = steps(task.definitionId()).stream()
                 .filter(step -> matches(step, task.bizType(), task.bizNo(), task.amount(),
                         payloadFields(task.payload())))
@@ -437,7 +479,7 @@ public class ApprovalService {
         }
         if (position + 1 < applicable.size()) {
             StepRecord step = applicable.get(position + 1);
-            createTask(task.instanceId(), step);
+            enterStep(task.instanceId(), step);
             jdbc.update("""
                     UPDATE appr_instance SET current_step = ?, updated_at = NOW(3)
                     WHERE id = ? AND tenant_id = ?
@@ -488,6 +530,13 @@ public class ApprovalService {
 
     private void authorize(TaskRecord task) {
         String userId = String.valueOf(TenantContext.userId());
+        boolean superUser = TenantContext.require().roles().contains("R_SUPER");
+        if (task.approverId() != null) {
+            if (userId.equals(String.valueOf(task.approverId())) || superUser) {
+                return;
+            }
+            throw BizException.forbidden("不是该审批任务的审批人");
+        }
         if ("USER".equals(task.approverType())) {
             if (!userId.equals(task.approverRef())) {
                 throw BizException.forbidden("不是该审批任务的审批人");
@@ -503,6 +552,19 @@ public class ApprovalService {
         throw BizException.forbidden("不支持的审批人类型");
     }
 
+    private List<PendingTask> pendingTasksForUpdate(long instanceId, int stepSeq) {
+        return jdbc.query("""
+                SELECT id, approver_type, approver_ref, approver_id
+                FROM appr_task
+                WHERE tenant_id = ? AND instance_id = ? AND step_seq = ?
+                  AND status = 'PENDING' AND deleted_at IS NULL
+                ORDER BY id FOR UPDATE
+                """, (rs, rowNum) -> new PendingTask(rs.getLong("id"),
+                rs.getString("approver_type"), rs.getString("approver_ref"),
+                rs.getObject("approver_id", Long.class)),
+                TenantContext.tenantId(), instanceId, stepSeq);
+    }
+
     private TaskRecord requireTask(long id) {
         List<TaskRecord> rows = jdbc.query("""
                 SELECT t.*, i.definition_id, i.biz_type, i.biz_id, i.biz_no,
@@ -514,6 +576,7 @@ public class ApprovalService {
                 rs.getLong("instance_id"), rs.getLong("definition_id"),
                 rs.getInt("step_seq"), rs.getString("approver_type"),
                 rs.getString("approver_ref"), rs.getString("status"),
+                rs.getString("approval_mode"), rs.getObject("approver_id", Long.class),
                 rs.getString("biz_type"), rs.getObject("biz_id", Long.class),
                 rs.getString("biz_no"), rs.getBigDecimal("amount"),
                 rs.getString("payload")),
@@ -659,6 +722,9 @@ public class ApprovalService {
                     String.valueOf(rs.getLong("applicant_id")),
                     rs.getInt("step_seq"), rs.getString("step_name"),
                     rs.getString("approver_type"), rs.getString("approver_ref"),
+                    rs.getString("approval_mode"),
+                    rs.getObject("approver_id") == null ? null
+                            : String.valueOf(rs.getLong("approver_id")),
                     rs.getString("status"),
                     rs.getObject("action_at", LocalDateTime.class), rs.getString("comment"),
                     rs.getObject("created_at", LocalDateTime.class));
@@ -682,7 +748,12 @@ public class ApprovalService {
 
     private record TaskRecord(long id, long instanceId, long definitionId, int stepSeq,
                               String approverType, String approverRef, String status,
+                              String approvalMode, Long approverId,
                               String bizType, Long bizId, String bizNo, BigDecimal amount,
                               String payload) {
+    }
+
+    private record PendingTask(long id, String approverType, String approverRef,
+                               Long approverId) {
     }
 }

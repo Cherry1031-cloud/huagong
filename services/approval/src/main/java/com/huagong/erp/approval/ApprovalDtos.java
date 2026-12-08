@@ -65,7 +65,7 @@ public final class ApprovalDtos {
     public record TaskView(
             String id, String instanceId, String title, String bizType, String bizNo,
             String applicantId, Integer stepSeq, String stepName, String approverType,
-            String approverRef, String status,
+            String approverRef, String approvalMode, String approverId, String status,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime actionAt,
             String comment,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt

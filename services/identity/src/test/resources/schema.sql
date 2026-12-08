@@ -32,6 +32,7 @@ CREATE TABLE sys_user (
     tenant_id     BIGINT       NOT NULL,
     username      VARCHAR(64)  NOT NULL,
     password_hash VARCHAR(100) NOT NULL,
+    real_name     VARCHAR(64)  NULL,
     status        TINYINT      NOT NULL DEFAULT 1,
     last_login_at TIMESTAMP    NULL,
     last_login_ip VARCHAR(64)  NULL,

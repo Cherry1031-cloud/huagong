@@ -10,6 +10,9 @@ spring:
     init:
       mode: never
 
+approval:
+  identity-url: ${APPROVAL_IDENTITY_URL:}
+
 service:
   tenant:
     service-name: approval
