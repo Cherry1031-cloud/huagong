@@ -1,6 +1,8 @@
 package com.huagong.erp.platform.purchase.preturn.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
@@ -28,6 +30,7 @@ import com.huagong.erp.platform.purchase.preturn.mapper.PurReturnMapper;
 import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -44,6 +47,7 @@ public class PurReturnService {
 
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private final PurReturnMapper returnMapper;
@@ -57,6 +61,7 @@ public class PurReturnService {
     private final StockLedgerService ledgerService;
     private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
+    private final ApprovalService approvalService;
 
     public PageResult<ReturnView> page(ReturnQuery query) {
         var wrapper = Wrappers.<PurReturn>lambdaQuery();
@@ -133,13 +138,45 @@ public class PurReturnService {
     public void confirm(Long id) {
         PurReturn doc = require(id);
         if (!DRAFT.equals(doc.getStatus())) {
-            throw BizException.conflict("单据已确认");
+            throw BizException.conflict("单据已确认或审批中");
         }
         periodService.assertOpen(doc.getReturnDate());
         List<PurReturnItem> items = loadItems(id);
         if (items.isEmpty()) {
             throw BizException.conflict("退货单没有明细");
         }
+        Long approvalId = approvalService.start("PURCHASE_RETURN", doc.getId(), doc.getCode(),
+                "采购退货审批：" + doc.getCode(), doc.getTotalAmount(), null);
+        if (approvalId == null) {
+            postConfirm(doc, items);
+            return;
+        }
+        doc.setStatus(PENDING_APPROVAL);
+        returnMapper.updateById(doc);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"PURCHASE_RETURN".equals(event.bizType())) {
+            return;
+        }
+        PurReturn doc = returnMapper.selectById(event.bizId());
+        if (doc == null || !PENDING_APPROVAL.equals(doc.getStatus())) {
+            return;
+        }
+        if (!event.approved()) {
+            doc.setStatus(DRAFT);
+            if (event.comment() != null) {
+                doc.setRemark(event.comment());
+            }
+            returnMapper.updateById(doc);
+            return;
+        }
+        postConfirm(doc, loadItems(doc.getId()));
+    }
+
+    private void postConfirm(PurReturn doc, List<PurReturnItem> items) {
+        periodService.assertOpen(doc.getReturnDate());
         BigDecimal totalCost = ZERO;
         for (PurReturnItem item : items) {
             BigDecimal unitCost = ledgerService.decrease(item.getProductId(), doc.getWarehouseId(),
