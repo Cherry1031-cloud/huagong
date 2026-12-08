@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
@@ -33,6 +35,7 @@ import com.huagong.erp.platform.sales.sreturn.entity.SalReturnItem;
 import com.huagong.erp.platform.sales.sreturn.mapper.SalReturnItemMapper;
 import com.huagong.erp.platform.sales.sreturn.mapper.SalReturnMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -56,6 +59,7 @@ public class SalesReturnService {
 
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final Set<String> RETURNABLE_CONTRACT_STATUS =
             Set.of("ACTIVE", "COMPLETED", "CLOSED");
@@ -73,6 +77,7 @@ public class SalesReturnService {
     private final PeriodService periodService;
     private final CommissionService commissionService;
     private final LedgerPostingService ledgerPostingService;
+    private final ApprovalService approvalService;
 
     public PageResult<SalesReturnView> page(SalesReturnQuery query) {
         var wrapper = Wrappers.<SalReturn>lambdaQuery();
@@ -172,7 +177,7 @@ public class SalesReturnService {
     public void confirm(Long id) {
         SalReturn doc = require(id);
         if (!DRAFT.equals(doc.getStatus())) {
-            throw BizException.conflict("单据已确认");
+            throw BizException.conflict("单据已确认或审批中");
         }
         periodService.assertOpen(doc.getReturnDate());
         List<SalReturnItem> items = loadItems(id);
@@ -183,6 +188,45 @@ public class SalesReturnService {
         if (contract != null) {
             assertContractReturnable(contract);
             validateQuantities(contract, items);
+        }
+        Long approvalId = approvalService.start("SALES_RETURN", doc.getId(), doc.getCode(),
+                "销售退货审批：" + doc.getCode(), doc.getTotalAmount(), null);
+        if (approvalId == null) {
+            postConfirm(doc, items, contract);
+            return;
+        }
+        doc.setStatus(PENDING_APPROVAL);
+        returnMapper.updateById(doc);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"SALES_RETURN".equals(event.bizType())) {
+            return;
+        }
+        SalReturn doc = returnMapper.selectById(event.bizId());
+        if (doc == null || !PENDING_APPROVAL.equals(doc.getStatus())) {
+            return;
+        }
+        if (!event.approved()) {
+            doc.setStatus(DRAFT);
+            if (event.comment() != null) {
+                doc.setRemark(event.comment());
+            }
+            returnMapper.updateById(doc);
+            return;
+        }
+        List<SalReturnItem> items = loadItems(doc.getId());
+        SalContract contract = doc.getContractId() == null ? null : requireContract(doc.getContractId());
+        if (contract != null) {
+            validateQuantities(contract, items);
+        }
+        postConfirm(doc, items, contract);
+    }
+
+    private void postConfirm(SalReturn doc, List<SalReturnItem> items, SalContract contract) {
+        periodService.assertOpen(doc.getReturnDate());
+        if (contract != null) {
             reduceReceivable(contract, doc.getTotalAmount());
         }
         for (SalReturnItem item : items) {
