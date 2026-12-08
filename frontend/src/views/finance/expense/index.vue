@@ -13,6 +13,7 @@ import {
   updateExpense
 } from '@/service/api';
 import type { ExpenseItemView, ExpensePayload, ExpenseView } from '@/service/api';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({
   name: 'FinanceExpense'
@@ -447,6 +448,9 @@ onMounted(load);
             />
           </template>
         </NSpin>
+        <div v-if="detail" class="mt-20px">
+          <AttachmentPanel biz-type="EXPENSE" :biz-id="detail.id" />
+        </div>
       </NDrawerContent>
     </NDrawer>
   </div>

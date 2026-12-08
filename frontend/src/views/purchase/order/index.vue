@@ -20,6 +20,7 @@ import {
 } from '@/service/api';
 import type { OrderItemView, OrderPayload, OrderView, Product, Supplier, Warehouse } from '@/service/api';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
@@ -741,6 +742,9 @@ onMounted(async () => {
             </div>
           </template>
         </NSpin>
+        <div v-if="detail" class="mt-20px">
+          <AttachmentPanel biz-type="PURCHASE_ORDER" :biz-id="detail.id" />
+        </div>
       </NDrawerContent>
     </NDrawer>
 
