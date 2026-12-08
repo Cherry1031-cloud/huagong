@@ -132,7 +132,9 @@ public class StocktakeService {
         requireCompanyWarehouse(warehouse, doc.getCompanyId());
         Built built = buildItems(request.warehouseId(), request.items());
         requireLocation(request.locationId(), request.warehouseId());
-        doc.setLocationId(request.locationId());
+        if (request.locationId() != null) {
+            doc.setLocationId(request.locationId());
+        }
         doc.setWarehouseId(request.warehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setTotalQuantity(built.totalQuantity());

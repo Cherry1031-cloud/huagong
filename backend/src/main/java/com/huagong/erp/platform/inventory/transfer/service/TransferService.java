@@ -103,8 +103,12 @@ public class TransferService {
         requireLocation(request.toLocationId(), request.toWarehouseId());
         doc.setFromLocationId(request.fromLocationId());
         doc.setToLocationId(request.toLocationId());
-        doc.setFromLocationId(request.fromLocationId());
-        doc.setToLocationId(request.toLocationId());
+        if (request.fromLocationId() != null) {
+            doc.setFromLocationId(request.fromLocationId());
+        }
+        if (request.toLocationId() != null) {
+            doc.setToLocationId(request.toLocationId());
+        }
         doc.setFromWarehouseId(request.fromWarehouseId());
         doc.setToWarehouseId(request.toWarehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
