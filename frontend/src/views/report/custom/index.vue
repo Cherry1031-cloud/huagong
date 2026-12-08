@@ -67,6 +67,7 @@ const editingId = ref<string | null>(null);
 const form = ref({
   name: '',
   sourceKey: null as string | null,
+  joinKey: null as string | null,
   fields: [] as string[],
   shared: false,
   filters: [] as FilterForm[],
@@ -86,20 +87,29 @@ const sourceOptions = computed(() => sources.value.map(source => ({ label: sourc
 
 const selectedSource = computed(() => sources.value.find(source => source.key === form.value.sourceKey));
 
-const fieldOptions = computed(() =>
-  (selectedSource.value?.columns || []).map(column => ({ label: column.label, value: column.key }))
+const joinOptions = computed(() =>
+  (selectedSource.value?.joins || []).map(join => ({ label: join.label, value: join.key }))
 );
 
+const selectedJoin = computed(() => selectedSource.value?.joins.find(join => join.key === form.value.joinKey));
+
+const availableColumns = computed(() => [
+  ...(selectedSource.value?.columns || []),
+  ...(selectedJoin.value?.columns || [])
+]);
+
+const fieldOptions = computed(() => availableColumns.value.map(column => ({ label: column.label, value: column.key })));
+
 const filterFieldOptions = computed(() =>
-  (selectedSource.value?.columns || []).map(column => ({ label: column.label, value: column.key }))
+  availableColumns.value.map(column => ({ label: column.label, value: column.key }))
 );
 
 const numericFieldKeys = computed(() =>
-  form.value.fields.filter(key => selectedSource.value?.columns.find(column => column.key === key)?.type === 'NUMBER')
+  form.value.fields.filter(key => availableColumns.value.find(column => column.key === key)?.type === 'NUMBER')
 );
 
 function operatorsOf(field: string | null) {
-  const column = selectedSource.value?.columns.find(item => item.key === field);
+  const column = availableColumns.value.find(item => item.key === field);
   return (column?.operators || []).map(operator => ({ label: operatorLabel(operator), value: operator }));
 }
 
@@ -109,7 +119,12 @@ function operatorLabel(operator: string) {
 
 const listColumns: DataTableColumns<CustomReportDefinition> = [
   { title: '报表名称', key: 'name', minWidth: 180 },
-  { title: '数据源', key: 'sourceLabel', width: 120 },
+  {
+    title: '数据源',
+    key: 'sourceLabel',
+    width: 160,
+    render: row => (row.joinLabel ? `${row.sourceLabel} + ${row.joinLabel}` : row.sourceLabel)
+  },
   {
     title: '字段',
     key: 'fields',
@@ -255,7 +270,15 @@ async function loadSources() {
 }
 
 function resetForm() {
-  form.value = { name: '', sourceKey: null, fields: [], shared: false, filters: [], computedFields: [] };
+  form.value = {
+    name: '',
+    sourceKey: null,
+    joinKey: null,
+    fields: [],
+    shared: false,
+    filters: [],
+    computedFields: []
+  };
 }
 
 function openCreate() {
@@ -269,6 +292,7 @@ function openEdit(definition: CustomReportDefinition) {
   form.value = {
     name: definition.name,
     sourceKey: definition.sourceKey,
+    joinKey: definition.joinKey,
     fields: definition.fields.map(field => field.key),
     shared: definition.shared,
     filters: definition.filters.map(filter => ({ ...filter })),
@@ -278,6 +302,15 @@ function openEdit(definition: CustomReportDefinition) {
 }
 
 function onSourceChange() {
+  form.value.joinKey = null;
+  resetRelationFields();
+}
+
+function onJoinChange() {
+  resetRelationFields();
+}
+
+function resetRelationFields() {
   form.value.fields = [];
   form.value.filters = [];
   form.value.computedFields = [];
@@ -333,6 +366,7 @@ async function save() {
   const payload: CustomReportSavePayload = {
     name: form.value.name.trim(),
     sourceKey: form.value.sourceKey!,
+    joinKey: form.value.joinKey,
     fields: form.value.fields,
     filters: form.value.filters.map<CustomReportFilter>(filter => ({
       field: filter.field!,
@@ -445,6 +479,19 @@ onMounted(() => {
               :disabled="!!editingId"
               @update:value="onSourceChange"
             />
+          </NFormItem>
+          <NFormItem v-if="selectedSource?.joins.length" label="关联数据源">
+            <div class="w-full">
+              <NSelect
+                v-model:value="form.joinKey"
+                :options="joinOptions"
+                clearable
+                placeholder="不关联"
+                :disabled="!!editingId"
+                @update:value="onJoinChange"
+              />
+              <div class="mt-4px text-12px text-gray-500">可选受控关联；一对多关联会让主表数据按关联行展开</div>
+            </div>
           </NFormItem>
           <NFormItem v-if="selectedSource" label="字段" required>
             <NCheckboxGroup v-model:value="form.fields">

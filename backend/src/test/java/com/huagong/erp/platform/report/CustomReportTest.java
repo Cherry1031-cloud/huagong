@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -63,7 +64,61 @@ class CustomReportTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andExpect(jsonPath("$.data[?(@.key == 'SALES_CONTRACT')]").exists())
-                .andExpect(jsonPath("$.data[0].columns[0].operators").isArray());
+                .andExpect(jsonPath("$.data[0].columns[0].operators").isArray())
+                .andExpect(jsonPath("$.data[0].joins[?(@.key == 'RECEIVABLE')]").exists());
+    }
+
+    @Test
+    void joinedSourceReturnsContractReceivableRows() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String code = "JOIN-" + suffix;
+        long contractId = 8_840_000_000L + Math.abs(code.hashCode());
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, 1, '关联报表合同', 'SIGNED', '2033-01-01', 160)
+                """, contractId, code);
+        jdbc.update("""
+                INSERT INTO sal_payment_plan (id, tenant_id, contract_id, seq, plan_date,
+                    ratio, amount, received_amount, status)
+                VALUES (?, 1, ?, 1, '2033-02-01', 0.5, 100, 40, 'PARTIAL')
+                """, contractId + 1, contractId);
+        jdbc.update("""
+                INSERT INTO sal_payment_plan (id, tenant_id, contract_id, seq, plan_date,
+                    ratio, amount, received_amount, status)
+                VALUES (?, 1, ?, 2, '2033-03-01', 0.5, 60, 60, 'PAID')
+                """, contractId + 2, contractId);
+
+        String created = mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "合同收款关联 " + suffix,
+                                "sourceKey", "SALES_CONTRACT",
+                                "joinKey", "RECEIVABLE",
+                                "fields", List.of("code", "totalAmount",
+                                        "planAmount", "outstandingAmount"),
+                                "filters", List.of(Map.of(
+                                        "field", "code", "operator", "EQ", "value", code))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(created).path("data").asLong();
+
+        MvcResult result = mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andReturn();
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data");
+        assertThat(data.path("columns")).hasSize(4);
+        List<Double> outstanding = new ArrayList<>();
+        data.path("rows").forEach(row -> outstanding.add(row.get(3).asDouble()));
+        assertThat(outstanding).containsExactlyInAnyOrder(60.0, 0.0);
     }
 
     @Test

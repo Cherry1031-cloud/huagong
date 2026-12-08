@@ -63,10 +63,17 @@ export interface CustomReportSourceColumn {
   operators: string[];
 }
 
+export interface CustomReportJoin {
+  key: string;
+  label: string;
+  columns: CustomReportSourceColumn[];
+}
+
 export interface CustomReportSource {
   key: string;
   label: string;
   columns: CustomReportSourceColumn[];
+  joins: CustomReportJoin[];
 }
 
 export interface CustomReportFilter {
@@ -86,6 +93,8 @@ export interface CustomReportDefinition {
   name: string;
   sourceKey: string;
   sourceLabel: string;
+  joinKey: string | null;
+  joinLabel: string | null;
   fields: CustomReportSourceColumn[];
   filters: CustomReportFilter[];
   computedFields: CustomReportComputedField[];
@@ -98,6 +107,7 @@ export interface CustomReportDefinition {
 export interface CustomReportSavePayload {
   name: string;
   sourceKey: string;
+  joinKey: string | null;
   fields: string[];
   filters: CustomReportFilter[];
   computedFields: CustomReportComputedField[];

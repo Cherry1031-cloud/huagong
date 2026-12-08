@@ -56,6 +56,7 @@
 | Phase 10n-6b2 | 报表图表视图：折线/柱状/饼图切换、维度与指标选择（纯前端） | `fd15a8e` |
 | Phase 10n-6c2 | 自定义报表计算字段：安全算术表达式、查询与导出结果追加 | `b6dabbc` |
 | Phase 10n-6e2 | 计算字段链式引用 + 报表图表跨页汇总 | `ecd8dfe` |
+| Phase 10n-6f | 自定义报表受控跨数据源关联 | `待补` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
 
@@ -67,8 +68,8 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-backend:         196 tests, 0 failures（含金额/表达式条件、会签与报表中心）
-frontend:        vue-tsc / vite build 通过（含报表图表视图）
+backend:         197 tests, 0 failures（含金额/表达式条件、会签与报表中心）
+frontend:        vue-tsc / vite build 通过（含报表图表视图与受控关联）
 identity:        57 tests, 0 failures, 0 skipped（含 Redis 过期扫描与并发领取）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
@@ -200,6 +201,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
   结果追加到查询与导出
 - 10n-6e2 计算字段可引用前面已定义的计算字段，按序求值并拒绝前向/循环引用；
   图表视图按 200 条/页拉取全部数据（上限 5000）后聚合，显示截断提示
+- 10n-6f 跨数据源受控关联：V101 `join_key`；销售合同→收款计划/合同明细、
+  采购订单→退货、客户→合同；关联 SQL 静态注册、LEFT JOIN 带租户与软删除，
+  字段/筛选/计算字段统一白名单校验；一对多按关联行展开
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -210,7 +214,7 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 角色页/用户页 E2E 已执行并通过
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 权限模板/权限变更追踪
-- 报表中心 6c 暂不支持跨数据源关联；图表最多汇总 5000 行；计算字段只支持四则运算
+- 报表中心图表最多汇总 5000 行；计算字段只支持四则运算；自定义报表仅支持一个受控关联
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账

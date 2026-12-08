@@ -51,8 +51,8 @@ public class CustomReportService {
                 ORDER BY updated_at DESC, id DESC
                 """, (rs, rowNum) -> view(new DefinitionRow(
                 rs.getLong("id"), rs.getString("name"), rs.getString("source_key"),
-                rs.getString("fields_json"), rs.getString("filters_json"),
-                rs.getString("computed_fields_json"),
+                rs.getString("join_key"), rs.getString("fields_json"),
+                rs.getString("filters_json"), rs.getString("computed_fields_json"),
                 rs.getLong("owner_id"), rs.getInt("shared") == 1,
                 rs.getInt("status"), String.valueOf(rs.getTimestamp("updated_at")))),
                 tenantId(), user.id());
@@ -64,11 +64,11 @@ public class CustomReportService {
         long id = IdWorker.getId();
         jdbc.update("""
                 INSERT INTO sys_custom_report
-                (id, tenant_id, name, source_key, fields_json, filters_json,
+                (id, tenant_id, name, source_key, join_key, fields_json, filters_json,
                  computed_fields_json, owner_id, shared, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, tenantId(), request.name().trim(), validated.source().key(),
-                json(validated.fields()), json(validated.filters()),
+                validated.joinKey(), json(validated.fields()), json(validated.filters()),
                 json(validated.computedFields()), user.id(),
                 Boolean.TRUE.equals(request.shared()) ? 1 : 0, validated.status());
         return id;
@@ -80,11 +80,11 @@ public class CustomReportService {
         Validated validated = validate(request);
         jdbc.update("""
                 UPDATE sys_custom_report
-                   SET name = ?, source_key = ?, fields_json = ?, filters_json = ?,
-                       computed_fields_json = ?, shared = ?, status = ?,
+                   SET name = ?, source_key = ?, join_key = ?, fields_json = ?,
+                       filters_json = ?, computed_fields_json = ?, shared = ?, status = ?,
                        updated_at = CURRENT_TIMESTAMP(3), version = version + 1
                  WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
-                """, request.name().trim(), validated.source().key(),
+                """, request.name().trim(), validated.source().key(), validated.joinKey(),
                 json(validated.fields()), json(validated.filters()),
                 json(validated.computedFields()),
                 Boolean.TRUE.equals(request.shared()) ? 1 : 0, validated.status(),
@@ -158,10 +158,17 @@ public class CustomReportService {
         if (source == null) {
             throw BizException.badRequest("报表数据源不存在：" + definition.sourceKey());
         }
+        CustomReportSourceRegistry.Join join = sources.join(
+                definition.sourceKey(), definition.joinKey());
+        if (StringUtils.hasText(definition.joinKey()) && join == null) {
+            throw BizException.badRequest("报表关联数据源不存在：" + definition.joinKey());
+        }
+        Map<String, CustomReportSourceRegistry.Column> available =
+                sources.columns(definition.sourceKey(), definition.joinKey());
         List<String> fields = strings(definition.fieldsJson());
         List<CustomReportDtos.FilterPayload> filters = filters(definition.filtersJson());
         List<ParsedComputed> computed = parseComputed(
-                computedFields(definition.computedJson()), fields, source);
+                computedFields(definition.computedJson()), fields, available);
         Set<String> filterFields = new HashSet<>();
         filters.forEach(filter -> filterFields.add(filter.field()));
         for (String key : overrides.keySet()) {
@@ -171,7 +178,7 @@ public class CustomReportService {
         }
 
         List<CustomReportSourceRegistry.Column> columns = fields.stream()
-                .map(source.columns()::get)
+                .map(available::get)
                 .filter(column -> column != null)
                 .toList();
         if (columns.isEmpty()) {
@@ -187,7 +194,7 @@ public class CustomReportService {
             where.append(" AND ").append(source.extraWhere());
         }
         for (CustomReportDtos.FilterPayload filter : filters) {
-            CustomReportSourceRegistry.Column column = source.columns().get(filter.field());
+            CustomReportSourceRegistry.Column column = available.get(filter.field());
             if (column == null || !column.filterable()) {
                 continue;
             }
@@ -199,7 +206,9 @@ public class CustomReportService {
                     .append(operatorSql(filter.operator())).append(" ?");
             args.add(filterValue(column, filter.operator(), value.trim()));
         }
-        return new QueryPlan(select, " FROM " + source.from(), where.toString(),
+        String from = " FROM " + source.from()
+                + (join == null ? "" : "\n" + join.from());
+        return new QueryPlan(select, from, where.toString(),
                 source.orderBy(), columns, computed, args);
     }
 
@@ -214,6 +223,13 @@ public class CustomReportService {
         if (source == null) {
             throw BizException.badRequest("报表数据源不存在");
         }
+        String joinKey = StringUtils.hasText(request.joinKey())
+                ? request.joinKey().trim() : null;
+        if (joinKey != null && sources.join(source.key(), joinKey) == null) {
+            throw BizException.badRequest("报表关联数据源不存在");
+        }
+        Map<String, CustomReportSourceRegistry.Column> availableColumns =
+                sources.columns(source.key(), joinKey);
         List<String> fields = request.fields() == null ? List.of() : request.fields();
         if (fields.isEmpty() || fields.size() > 20) {
             throw BizException.badRequest("请选择 1-20 个报表字段");
@@ -222,7 +238,7 @@ public class CustomReportService {
             throw BizException.badRequest("报表字段不能重复");
         }
         for (String key : fields) {
-            if (!source.columns().containsKey(key)) {
+            if (!availableColumns.containsKey(key)) {
                 throw BizException.badRequest("不支持的报表字段：" + key);
             }
         }
@@ -236,7 +252,7 @@ public class CustomReportService {
             if (filter == null || !StringUtils.hasText(filter.field())) {
                 throw BizException.badRequest("筛选字段不能为空");
             }
-            CustomReportSourceRegistry.Column column = source.columns().get(filter.field());
+            CustomReportSourceRegistry.Column column = availableColumns.get(filter.field());
             if (column == null || !column.filterable()) {
                 throw BizException.badRequest("不支持的筛选字段：" + filter.field());
             }
@@ -258,13 +274,13 @@ public class CustomReportService {
         }
         List<CustomReportDtos.ComputedFieldPayload> computed = request.computedFields() == null
                 ? List.of() : request.computedFields();
-        parseComputed(computed, fields, source);
-        return new Validated(source, fields, normalized, computed, status);
+        parseComputed(computed, fields, availableColumns);
+        return new Validated(source, joinKey, fields, normalized, computed, status);
     }
 
     private List<ParsedComputed> parseComputed(
             List<CustomReportDtos.ComputedFieldPayload> computed, List<String> fields,
-            CustomReportSourceRegistry.Source source) {
+            Map<String, CustomReportSourceRegistry.Column> columns) {
         if (computed.isEmpty()) {
             return List.of();
         }
@@ -273,7 +289,7 @@ public class CustomReportService {
         }
         Set<String> numericFields = new HashSet<>();
         for (String key : fields) {
-            CustomReportSourceRegistry.Column column = source.columns().get(key);
+            CustomReportSourceRegistry.Column column = columns.get(key);
             if (column != null && "NUMBER".equals(column.type())) {
                 numericFields.add(key);
             }
@@ -363,8 +379,8 @@ public class CustomReportService {
                 WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
                 """, (rs, rowNum) -> new DefinitionRow(
                 rs.getLong("id"), rs.getString("name"), rs.getString("source_key"),
-                rs.getString("fields_json"), rs.getString("filters_json"),
-                rs.getString("computed_fields_json"),
+                rs.getString("join_key"), rs.getString("fields_json"),
+                rs.getString("filters_json"), rs.getString("computed_fields_json"),
                 rs.getLong("owner_id"), rs.getInt("shared") == 1,
                 rs.getInt("status"), String.valueOf(rs.getTimestamp("updated_at"))),
                 id, tenantId());
@@ -400,19 +416,21 @@ public class CustomReportService {
 
     private CustomReportDtos.DefinitionView view(DefinitionRow row) {
         CustomReportSourceRegistry.Source source = sources.get(row.sourceKey());
+        CustomReportSourceRegistry.Join join = sources.join(row.sourceKey(), row.joinKey());
+        Map<String, CustomReportSourceRegistry.Column> columns =
+                sources.columns(row.sourceKey(), row.joinKey());
         List<CustomReportDtos.SourceColumnView> fields = new ArrayList<>();
-        if (source != null) {
-            for (String key : strings(row.fieldsJson())) {
-                CustomReportSourceRegistry.Column column = source.columns().get(key);
-                if (column != null) {
-                    fields.add(new CustomReportDtos.SourceColumnView(
-                            column.key(), column.label(), column.type(),
-                            CustomReportSourceRegistry.operators(column.type())));
-                }
+        for (String key : strings(row.fieldsJson())) {
+            CustomReportSourceRegistry.Column column = columns.get(key);
+            if (column != null) {
+                fields.add(new CustomReportDtos.SourceColumnView(
+                        column.key(), column.label(), column.type(),
+                        CustomReportSourceRegistry.operators(column.type())));
             }
         }
         return new CustomReportDtos.DefinitionView(row.id(), row.name(), row.sourceKey(),
-                source == null ? row.sourceKey() : source.label(), fields,
+                source == null ? row.sourceKey() : source.label(),
+                row.joinKey(), join == null ? null : join.label(), fields,
                 filters(row.filtersJson()), computedFields(row.computedJson()),
                 row.ownerId(), row.shared(), row.status(), row.updatedAt());
     }
@@ -464,12 +482,13 @@ public class CustomReportService {
         return TenantContext.getOrDefault();
     }
 
-    private record DefinitionRow(long id, String name, String sourceKey, String fieldsJson,
-                                 String filtersJson, String computedJson, long ownerId,
-                                 boolean shared, int status, String updatedAt) {
+    private record DefinitionRow(long id, String name, String sourceKey, String joinKey,
+                                 String fieldsJson, String filtersJson, String computedJson,
+                                 long ownerId, boolean shared, int status, String updatedAt) {
     }
 
-    private record Validated(CustomReportSourceRegistry.Source source, List<String> fields,
+    private record Validated(CustomReportSourceRegistry.Source source, String joinKey,
+                             List<String> fields,
                              List<CustomReportDtos.FilterPayload> filters,
                              List<CustomReportDtos.ComputedFieldPayload> computedFields,
                              int status) {
