@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 @TableName("fin_bank_account")
 public class FinBankAccount extends BaseEntity {
 
+    private Long companyId;
+
     private String name;
 
     private String accountNo;

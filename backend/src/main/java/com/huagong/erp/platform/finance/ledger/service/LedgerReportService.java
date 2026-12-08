@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.finance.ledger.service;
 
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
 import com.huagong.erp.platform.finance.ledger.dto.FinancialReportRow;
 import com.huagong.erp.platform.finance.ledger.dto.IncomeStatementView;
@@ -34,6 +35,7 @@ public class LedgerReportService {
         LocalDate start = from == null ? LocalDate.now().withDayOfMonth(1) : from;
         LocalDate end = to == null ? LocalDate.now() : to;
         long tenant = TenantContext.getOrDefault();
+        Long company = CompanyContext.get();
         List<Map<String, Object>> records = jdbc.queryForList("""
                 SELECT e.account_id, e.account_code AS code, e.account_name AS name,
                        a.category, a.direction,
@@ -43,10 +45,11 @@ public class LedgerReportService {
                 LEFT JOIN fin_account a ON a.id = e.account_id
                 WHERE e.tenant_id = ? AND v.tenant_id = ? AND v.status = 'POSTED'
                   AND v.deleted_at IS NULL AND e.deleted_at IS NULL
+                  AND (? IS NULL OR v.company_id = ?)
                   AND v.voucher_date BETWEEN ? AND ?
                 GROUP BY e.account_id, e.account_code, e.account_name, a.category, a.direction
                 ORDER BY e.account_code
-                """, tenant, tenant, start, end);
+                """, tenant, tenant, company, company, start, end);
         List<TrialBalanceRow> rows = new ArrayList<>();
         BigDecimal totalDebit = ZERO;
         BigDecimal totalCredit = ZERO;
@@ -66,6 +69,7 @@ public class LedgerReportService {
         LocalDate start = from == null ? LocalDate.now().withDayOfMonth(1) : from;
         LocalDate end = to == null ? LocalDate.now() : to;
         long tenant = TenantContext.getOrDefault();
+        Long company = CompanyContext.get();
         List<Map<String, Object>> records = jdbc.queryForList("""
                 SELECT e.account_code AS code, e.account_name AS name, a.category,
                        SUM(e.debit) AS debit_total, SUM(e.credit) AS credit_total
@@ -74,12 +78,13 @@ public class LedgerReportService {
                 JOIN fin_account a ON a.id = e.account_id
                 WHERE e.tenant_id = ? AND v.tenant_id = ? AND v.status = 'POSTED'
                   AND v.deleted_at IS NULL AND e.deleted_at IS NULL
+                  AND (? IS NULL OR v.company_id = ?)
                   AND v.voucher_date BETWEEN ? AND ?
                   AND (v.source_type IS NULL OR v.source_type <> 'PROFIT_CLOSE')
                   AND a.category IN ('INCOME', 'EXPENSE')
                 GROUP BY e.account_code, e.account_name, a.category
                 ORDER BY e.account_code
-                """, tenant, tenant, start, end);
+                """, tenant, tenant, company, company, start, end);
         List<FinancialReportRow> rows = new ArrayList<>();
         BigDecimal revenue = ZERO;
         BigDecimal expense = ZERO;
@@ -107,6 +112,7 @@ public class LedgerReportService {
     public BalanceSheetView balanceSheet(LocalDate asOf) {
         LocalDate end = asOf == null ? LocalDate.now() : asOf;
         long tenant = TenantContext.getOrDefault();
+        Long company = CompanyContext.get();
         List<Map<String, Object>> records = jdbc.queryForList("""
                 SELECT e.account_id, e.account_code AS code, e.account_name AS name, a.category,
                        SUM(e.debit) AS debit_total, SUM(e.credit) AS credit_total
@@ -115,9 +121,10 @@ public class LedgerReportService {
                 LEFT JOIN fin_account a ON a.id = e.account_id
                 WHERE e.tenant_id = ? AND v.tenant_id = ? AND v.status = 'POSTED'
                   AND v.deleted_at IS NULL AND e.deleted_at IS NULL
+                  AND (? IS NULL OR v.company_id = ?)
                   AND v.voucher_date <= ?
                 GROUP BY e.account_id, e.account_code, e.account_name, a.category
-                """, tenant, tenant, end);
+                """, tenant, tenant, company, company, end);
         Map<Long, AccountBalance> balances = new LinkedHashMap<>();
         for (Map<String, Object> record : records) {
             Long accountId = number(record.get("account_id"));

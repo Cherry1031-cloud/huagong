@@ -6,6 +6,8 @@ import com.huagong.erp.common.api.PageResult;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.finance.payable.dto.PaymentResult;
@@ -39,6 +41,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PayableService {
 
+    private final CompanyService companyService;
+
     public static final String UNPAID = "UNPAID";
     public static final String PARTIAL = "PARTIAL";
     public static final String PAID = "PAID";
@@ -63,6 +67,7 @@ public class PayableService {
                 .last("limit 1"));
         if (payable == null) {
             payable = new FinPayable();
+            payable.setCompanyId(order.getCompanyId());
             payable.setPurchaseOrderId(order.getId());
             payable.setSourceType("PURCHASE");
             payable.setOrderCode(order.getCode());
@@ -107,6 +112,16 @@ public class PayableService {
         } else if (UNPAID.equals(query.getStatus()) || PARTIAL.equals(query.getStatus())) {
             wrapper.eq(FinPayable::getStatus, query.getStatus())
                     .and(w -> w.isNull(FinPayable::getDueDate).or().ge(FinPayable::getDueDate, today));
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(FinPayable::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(FinPayable::getCompanyId, allowed);
+            }
         }
         wrapper.orderByAsc(FinPayable::getStatus).orderByAsc(FinPayable::getDueDate)
                 .orderByDesc(FinPayable::getId);

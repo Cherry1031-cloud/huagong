@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 @TableName("fin_voucher")
 public class FinVoucher extends BaseEntity {
 
+    private Long companyId;
+
     private String code;
 
     private LocalDate voucherDate;

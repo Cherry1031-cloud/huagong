@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.finance.currency.service.CurrencyService;
@@ -35,6 +37,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class InvoiceService {
+
+    private final CompanyService companyService;
 
     public static final String SALES = "SALES";
     public static final String PURCHASE = "PURCHASE";
@@ -75,6 +79,16 @@ public class InvoiceService {
         if (query.getTo() != null) {
             wrapper.le(FinInvoice::getInvoiceDate, query.getTo());
         }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(FinInvoice::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(FinInvoice::getCompanyId, allowed);
+            }
+        }
         wrapper.orderByDesc(FinInvoice::getInvoiceDate).orderByDesc(FinInvoice::getId);
         Page<FinInvoice> page = invoiceMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
@@ -88,6 +102,7 @@ public class InvoiceService {
     public Long create(InvoiceRequest request) {
         validate(request, null);
         FinInvoice invoice = new FinInvoice();
+        invoice.setCompanyId(companyService.resolveForCreate(request.companyId()));
         apply(invoice, request);
         assertContractInvoicingLimit(invoice, null);
         invoice.setStatus(NORMAL);

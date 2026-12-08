@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 @TableName("fin_expense")
 public class FinExpense extends BaseEntity {
 
+    private Long companyId;
+
     private String code;
 
     private Long applicantId;

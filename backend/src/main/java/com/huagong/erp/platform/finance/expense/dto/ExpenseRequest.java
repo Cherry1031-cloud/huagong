@@ -12,6 +12,7 @@ public record ExpenseRequest(
         @NotBlank(message = "报销事由不能为空") @Size(max = 200) String title,
         LocalDate expenseDate,
         @Size(max = 100) String payee,
+        Long companyId,
         @Size(max = 500) String remark,
         @Valid @NotEmpty(message = "报销明细不能为空") List<ExpenseItemRequest> items
 ) {

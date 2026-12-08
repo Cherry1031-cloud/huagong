@@ -2505,6 +2505,7 @@ export function matchPricePolicy(params: { customerId?: string; productId: strin
 }
 
 export interface InvoicePayload {
+  companyId?: string | null;
   direction: string;
   invoiceType?: string;
   currency?: string;
@@ -2662,6 +2663,7 @@ export interface ExpenseItemPayload {
 }
 
 export interface ExpensePayload {
+  companyId?: string | null;
   title: string;
   expenseDate?: string | null;
   payee?: string | null;
@@ -2989,6 +2991,7 @@ export interface VoucherEntryPayload {
 }
 
 export interface VoucherPayload {
+  companyId?: string | null;
   voucherDate: string;
   remark?: string | null;
   entries: VoucherEntryPayload[];
@@ -3080,6 +3083,7 @@ export function closeProfit(period: string) {
 }
 
 export interface BankAccountPayload {
+  companyId?: string | null;
   name: string;
   accountNo: string;
   bankName?: string | null;

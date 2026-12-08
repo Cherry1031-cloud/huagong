@@ -10,6 +10,7 @@ import java.util.List;
 
 public record VoucherRequest(
         @NotNull(message = "凭证日期不能为空") LocalDate voucherDate,
+        Long companyId,
         @Size(max = 500) String remark,
         @Valid @NotEmpty(message = "凭证分录不能为空") List<VoucherEntryRequest> entries
 ) {

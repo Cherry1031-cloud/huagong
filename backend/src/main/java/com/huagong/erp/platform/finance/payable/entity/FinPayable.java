@@ -13,6 +13,8 @@ import java.time.LocalDate;
 @TableName("fin_payable")
 public class FinPayable extends BaseEntity {
 
+    private Long companyId;
+
     private Long purchaseOrderId;
 
     private String sourceType;

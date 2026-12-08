@@ -13,6 +13,7 @@ public record BankAccountRequest(
         @Size(max = 10) String currency,
         BigDecimal openingBalance,
         Integer status,
+        Long companyId,
         @Size(max = 500) String remark
 ) {
 }

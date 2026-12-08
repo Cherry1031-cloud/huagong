@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.finance.invoice.entity.FinInvoice;
 import com.huagong.erp.platform.finance.ledger.dto.SystemVoucherLine;
 import com.huagong.erp.platform.finance.ledger.dto.VoucherEntryRequest;
@@ -38,6 +40,8 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class VoucherService {
+
+    private final CompanyService companyService;
 
     public static final String DRAFT = "DRAFT";
     public static final String POSTED = "POSTED";
@@ -77,6 +81,16 @@ public class VoucherService {
         if (StringUtils.hasText(query.getSourceType())) {
             wrapper.eq(FinVoucher::getSourceType, query.getSourceType());
         }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(FinVoucher::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(FinVoucher::getCompanyId, allowed);
+            }
+        }
         wrapper.orderByDesc(FinVoucher::getVoucherDate).orderByDesc(FinVoucher::getId);
         Page<FinVoucher> page = voucherMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(page.getRecords().stream().map(v -> toView(v, false)).toList(),
@@ -97,6 +111,7 @@ public class VoucherService {
     @Transactional
     public Long create(VoucherRequest request) {
         FinVoucher voucher = new FinVoucher();
+        voucher.setCompanyId(companyService.resolveForCreate(request.companyId()));
         voucher.setCode(numberRuleService.next("VOUCHER"));
         voucher.setVoucherDate(request.voucherDate());
         voucher.setPeriod(YearMonth.from(request.voucherDate()).toString());
@@ -324,6 +339,8 @@ public class VoucherService {
         periodService.assertOpen(date);
         FinVoucher voucher = new FinVoucher();
         voucher.setCode(numberRuleService.next("VOUCHER"));
+        voucher.setCompanyId(CompanyContext.get() == null
+                ? companyService.resolveForCreate() : CompanyContext.get());
         voucher.setVoucherDate(date);
         voucher.setPeriod(YearMonth.from(date).toString());
         voucher.setStatus(POSTED);

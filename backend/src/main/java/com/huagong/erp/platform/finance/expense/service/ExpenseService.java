@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
@@ -42,6 +44,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ExpenseService {
 
+    private final CompanyService companyService;
+
     public static final String DRAFT = "DRAFT";
     public static final String SUBMITTED = "SUBMITTED";
     public static final String APPROVED = "APPROVED";
@@ -71,6 +75,16 @@ public class ExpenseService {
         if (query.getApplicantId() != null) {
             wrapper.eq(FinExpense::getApplicantId, query.getApplicantId());
         }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(FinExpense::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(FinExpense::getCompanyId, allowed);
+            }
+        }
         dataScopeService.apply(wrapper, FinExpense::getDeptId, FinExpense::getApplicantId);
         wrapper.orderByDesc(FinExpense::getCreatedAt).orderByDesc(FinExpense::getId);
         Page<FinExpense> page = expenseMapper.selectPage(query.toPage(), wrapper);
@@ -86,6 +100,7 @@ public class ExpenseService {
         LoginUser applicant = CurrentUser.require();
         Built built = buildItems(request);
         FinExpense expense = new FinExpense();
+        expense.setCompanyId(companyService.resolveForCreate(request.companyId()));
         expense.setCode(numberRuleService.next("EXPENSE"));
         expense.setApplicantId(applicant.id());
         expense.setDeptId(applicant.deptId());

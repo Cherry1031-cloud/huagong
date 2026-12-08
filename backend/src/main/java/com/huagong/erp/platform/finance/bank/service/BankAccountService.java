@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.finance.bank.dto.BankAccountRequest;
 import com.huagong.erp.platform.finance.bank.dto.BankAccountView;
 import com.huagong.erp.platform.finance.bank.entity.FinBankAccount;
@@ -29,6 +31,7 @@ public class BankAccountService {
     private final FinBankAccountMapper accountMapper;
     private final FinBankStatementMapper statementMapper;
     private final AccountService ledgerAccountService;
+    private final CompanyService companyService;
 
     public PageResult<BankAccountView> page(com.huagong.erp.common.api.PageParam query) {
         var wrapper = Wrappers.<FinBankAccount>lambdaQuery();
@@ -37,6 +40,16 @@ public class BankAccountService {
             wrapper.and(w -> w.like(FinBankAccount::getName, keyword)
                     .or().like(FinBankAccount::getAccountNo, keyword)
                     .or().like(FinBankAccount::getBankName, keyword));
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(FinBankAccount::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(FinBankAccount::getCompanyId, allowed);
+            }
         }
         wrapper.orderByDesc(FinBankAccount::getId);
         Page<FinBankAccount> page = accountMapper.selectPage(query.toPage(), wrapper);
@@ -54,6 +67,7 @@ public class BankAccountService {
     public Long create(BankAccountRequest request) {
         validate(request, null);
         FinBankAccount account = new FinBankAccount();
+        account.setCompanyId(companyService.resolveForCreate(request.companyId()));
         apply(account, request);
         accountMapper.insert(account);
         return account.getId();

@@ -13,6 +13,8 @@ import java.time.LocalDate;
 @TableName("fin_invoice")
 public class FinInvoice extends BaseEntity {
 
+    private Long companyId;
+
     private String direction;
 
     private String invoiceType;

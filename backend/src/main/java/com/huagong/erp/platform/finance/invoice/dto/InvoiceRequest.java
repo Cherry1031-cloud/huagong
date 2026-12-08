@@ -26,6 +26,7 @@ public record InvoiceRequest(
         BigDecimal taxRate,
         Long contractId,
         Long purchaseOrderId,
+        Long companyId,
         @Size(max = 500) String remark
 ) {
 }
