@@ -13,6 +13,7 @@ import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmContactMapper;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
+import com.huagong.erp.platform.crm.followup.dto.EmployeeActivity;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogQuery;
@@ -21,6 +22,8 @@ import com.huagong.erp.platform.crm.followup.dto.WorkLogSummary;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogView;
 import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
 import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
+import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
@@ -30,8 +33,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,6 +50,7 @@ import java.util.stream.Collectors;
 public class FollowUpService {
 
     private final CrmFollowUpMapper followUpMapper;
+    private final SalContractMapper contractMapper;
     private final CustomerService customerService;
     private final CrmCustomerMapper customerMapper;
     private final CrmContactMapper contactMapper;
@@ -107,13 +115,76 @@ public class FollowUpService {
                 .map(customers::get).filter(Objects::nonNull)
                 .filter(customer -> "HIGH".equals(customer.getIntentLevel()))
                 .count();
-        long newCustomers = customerMapper.selectCount(newCustomerWrapper(query.getOwnerId(), start, end));
+        List<CrmCustomer> newCustomers = customerMapper.selectList(
+                newCustomerWrapper(query.getOwnerId(), start, end));
+
+        List<SalContract> contracts = contractsSignedOn(date, query.getOwnerId());
+        BigDecimal contractAmount = contracts.stream()
+                .map(SalContract::getTotalAmount).filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         WorkLogSummary summary = new WorkLogSummary(date, all.size(),
                 all.stream().filter(f -> "VISIT".equals(f.getType())).count(),
-                visitedCustomers.size(), highIntent, newCustomers);
+                visitedCustomers.size(), highIntent, newCustomers.size(),
+                contracts.size(), contractAmount);
         return new WorkLogReport(summary, new PageResult<>(toWorkLogViews(page.getRecords(), customers),
-                page.getTotal(), page.getCurrent(), page.getSize()));
+                page.getTotal(), page.getCurrent(), page.getSize()),
+                activities(all, newCustomers, contracts));
+    }
+
+    private List<SalContract> contractsSignedOn(LocalDate date, Long ownerId) {
+        var wrapper = Wrappers.<SalContract>lambdaQuery().eq(SalContract::getSignDate, date);
+        if (ownerId != null) {
+            wrapper.eq(SalContract::getOwnerId, ownerId);
+        }
+        dataScopeService.apply(wrapper, SalContract::getDeptId, SalContract::getOwnerId);
+        return contractMapper.selectList(wrapper);
+    }
+
+    private List<EmployeeActivity> activities(List<CrmFollowUp> followUps,
+                                              List<CrmCustomer> newCustomers,
+                                              List<SalContract> contracts) {
+        Set<Long> owners = new LinkedHashSet<>();
+        followUps.forEach(f -> owners.add(f.getOwnerId()));
+        newCustomers.forEach(c -> owners.add(c.getOwnerId()));
+        contracts.forEach(c -> owners.add(c.getOwnerId()));
+        if (owners.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> named = owners.stream().filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> names = new HashMap<>();
+        if (!named.isEmpty()) {
+            userMapper.selectBatchIds(named).forEach(user ->
+                    names.put(user.getId(), StringUtils.hasText(user.getRealName())
+                            ? user.getRealName() : user.getUsername()));
+        }
+
+        List<EmployeeActivity> result = new ArrayList<>();
+        for (Long ownerId : owners) {
+            List<CrmFollowUp> mine = followUps.stream()
+                    .filter(f -> Objects.equals(f.getOwnerId(), ownerId)).toList();
+            long newCount = newCustomers.stream()
+                    .filter(c -> Objects.equals(c.getOwnerId(), ownerId)).count();
+            List<SalContract> myContracts = contracts.stream()
+                    .filter(c -> Objects.equals(c.getOwnerId(), ownerId)).toList();
+            BigDecimal amount = myContracts.stream().map(SalContract::getTotalAmount)
+                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            result.add(new EmployeeActivity(ownerId,
+                    ownerId == null ? "未分配" : names.get(ownerId),
+                    mine.size(),
+                    mine.stream().filter(f -> "VISIT".equals(f.getType())).count(),
+                    mine.stream().map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
+                            .distinct().count(),
+                    newCount, myContracts.size(), amount));
+        }
+        result.sort((a, b) -> {
+            int byFollow = Long.compare(b.followUpCount(), a.followUpCount());
+            if (byFollow != 0) {
+                return byFollow;
+            }
+            return String.valueOf(a.ownerName()).compareTo(String.valueOf(b.ownerName()));
+        });
+        return result;
     }
 
     private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CrmFollowUp> workLogWrapper(

@@ -110,6 +110,12 @@ class FollowUpControllerTest {
         String records = report.path("data").path("records").path("records").toString();
         assertThat(records).contains("上门拜访").contains("HIGH").contains("高意向客户");
 
+        JsonNode employees = report.path("data").path("employees");
+        assertThat(employees.isArray()).isTrue();
+        assertThat(employees.size()).isGreaterThanOrEqualTo(1);
+        assertThat(employees.get(0).path("followUpCount").asLong()).isGreaterThanOrEqualTo(3);
+        assertThat(summary.path("contractCount").asLong()).isGreaterThanOrEqualTo(0);
+
         JsonNode visits = getJson("/api/v1/crm/work-logs?date=" + date + "&type=VISIT&size=50", adminToken);
         String visitRecords = visits.path("data").path("records").path("records").toString();
         assertThat(visitRecords).contains("上门拜访");

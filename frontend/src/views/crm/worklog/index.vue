@@ -4,7 +4,7 @@ import { NButton, NCard, NDataTable, NDatePicker, NSelect, NStatistic, NTag } fr
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { fetchUserPage, fetchWorkLogs } from '@/service/api';
-import type { UserView, WorkLogSummary, WorkLogView } from '@/service/api';
+import type { EmployeeActivity, UserView, WorkLogSummary, WorkLogView } from '@/service/api';
 
 defineOptions({
   name: 'CrmWorkLog'
@@ -14,6 +14,7 @@ const loading = ref(false);
 const rows = ref<WorkLogView[]>([]);
 const total = ref(0);
 const summary = ref<WorkLogSummary | null>(null);
+const employees = ref<EmployeeActivity[]>([]);
 
 const query = reactive({
   current: 1,
@@ -90,6 +91,21 @@ const columns: DataTableColumns<WorkLogView> = [
   }
 ];
 
+const activityColumns: DataTableColumns<EmployeeActivity> = [
+  { title: '员工', key: 'ownerName', width: 110, render: row => row.ownerName || '未分配' },
+  { title: '跟进', key: 'followUpCount', width: 80 },
+  { title: '拜访', key: 'visitCount', width: 80 },
+  { title: '客户', key: 'customerCount', width: 80 },
+  { title: '新增客户', key: 'newCustomerCount', width: 100 },
+  { title: '新签合同', key: 'contractCount', width: 100 },
+  {
+    title: '合同金额',
+    key: 'contractAmount',
+    width: 140,
+    render: row => `¥${Number(row.contractAmount || 0).toFixed(2)}`
+  }
+];
+
 const dateText = computed(() => (query.date ? dayjs(query.date).format('YYYY-MM-DD') : ''));
 
 async function load() {
@@ -105,6 +121,7 @@ async function load() {
   loading.value = false;
   if (error || !data) return;
   summary.value = data.summary;
+  employees.value = data.employees || [];
   rows.value = data.records.records;
   total.value = data.records.total;
 }
@@ -161,7 +178,7 @@ onMounted(() => {
       </div>
     </NCard>
 
-    <div class="grid grid-cols-2 gap-12px lg:grid-cols-5">
+    <div class="grid grid-cols-2 gap-12px md:grid-cols-3 xl:grid-cols-7">
       <NCard :bordered="false" size="small" class="card-wrapper">
         <NStatistic label="跟进次数" :value="summary?.followUpCount ?? 0" />
       </NCard>
@@ -177,7 +194,31 @@ onMounted(() => {
       <NCard :bordered="false" size="small" class="card-wrapper">
         <NStatistic label="新增客户" :value="summary?.newCustomerCount ?? 0" />
       </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="新签合同" :value="summary?.contractCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="合同金额" :value="`¥${Number(summary?.contractAmount || 0).toFixed(2)}`" />
+      </NCard>
     </div>
+
+    <NCard :bordered="false" size="small" class="card-wrapper">
+      <div class="mb-8px text-14px font-500">员工动态</div>
+      <NDataTable
+        :columns="activityColumns"
+        :data="employees"
+        :row-key="(row: EmployeeActivity) => row.ownerId || 'none'"
+        :row-props="
+          (row: EmployeeActivity) => ({
+            style: 'cursor: pointer',
+            onClick: () => {
+              query.ownerId = row.ownerId || null;
+              search();
+            }
+          })
+        "
+      />
+    </NCard>
 
     <NDataTable
       :columns="columns"

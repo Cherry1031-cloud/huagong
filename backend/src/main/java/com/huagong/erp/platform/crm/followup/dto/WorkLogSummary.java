@@ -1,5 +1,6 @@
 package com.huagong.erp.platform.crm.followup.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record WorkLogSummary(
@@ -8,6 +9,8 @@ public record WorkLogSummary(
         long visitCount,
         long customerCount,
         long highIntentCustomerCount,
-        long newCustomerCount
+        long newCustomerCount,
+        long contractCount,
+        BigDecimal contractAmount
 ) {
 }

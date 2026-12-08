@@ -623,11 +623,25 @@ export interface WorkLogSummary {
   customerCount: number;
   highIntentCustomerCount: number;
   newCustomerCount: number;
+  contractCount: number;
+  contractAmount: number;
+}
+
+export interface EmployeeActivity {
+  ownerId: string | null;
+  ownerName: string | null;
+  followUpCount: number;
+  visitCount: number;
+  customerCount: number;
+  newCustomerCount: number;
+  contractCount: number;
+  contractAmount: number;
 }
 
 export interface WorkLogReport {
   summary: WorkLogSummary;
   records: PageResult<WorkLogView>;
+  employees: EmployeeActivity[];
 }
 
 export function fetchWorkLogs(params: {
