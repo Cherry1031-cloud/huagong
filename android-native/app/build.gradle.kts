@@ -6,8 +6,8 @@ plugins {
 }
 
 val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-val versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
-val versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
+val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
+val appVersionName = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
 
 android {
     namespace = "com.huagong.erp.nativeapp"
@@ -17,8 +17,8 @@ android {
         applicationId = "com.huagong.erp.nativeapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = versionCode
-        versionName = versionName
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField(
             "boolean",
             "APPROVAL_REMOTE_ENABLED",
