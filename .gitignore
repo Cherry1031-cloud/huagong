@@ -76,3 +76,6 @@ android-native/local.properties
 
 # Microservice build outputs
 services/**/target/
+
+# Kotlin build caches
+android-native/.kotlin/
