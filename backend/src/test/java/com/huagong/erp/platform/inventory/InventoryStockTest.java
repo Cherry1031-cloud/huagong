@@ -99,6 +99,39 @@ class InventoryStockTest {
     }
 
     @Test
+    void manualStockOutEnforcesCustomerCreditLimit() throws Exception {
+        String customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "信用客户_" + suffix(), "status", 1,
+                "creditLimit", new BigDecimal("100")));
+        String stockInId = createStockIn(new BigDecimal("5"));
+        confirm("/api/v1/inventory/stock-ins", stockInId);
+
+        String response = mvc.perform(post("/api/v1/inventory/stock-outs")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "warehouseId", warehouseId,
+                                "customerId", customerId,
+                                "items", List.of(Map.of(
+                                        "productId", productId,
+                                        "quantity", BigDecimal.ONE,
+                                        "unitPrice", new BigDecimal("150")))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String stockOutId = objectMapper.readTree(response).path("data").asText();
+
+        JsonNode detail = getJson("/api/v1/inventory/stock-outs/" + stockOutId).path("data");
+        assertThat(detail.path("customerName").asText()).startsWith("信用客户_");
+
+        mvc.perform(post("/api/v1/inventory/stock-outs/" + stockOutId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0409"));
+        assertThat(stockQuantity()).isEqualByComparingTo("5");
+    }
+
+    @Test
     void rejectsOverStockOutAndKeepsBalance() throws Exception {
         String stockInId = createStockIn(new BigDecimal("20"));
         confirm("/api/v1/inventory/stock-ins", stockInId);

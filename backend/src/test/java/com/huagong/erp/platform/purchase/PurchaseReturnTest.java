@@ -116,6 +116,36 @@ class PurchaseReturnTest {
     }
 
     @Test
+    void cumulativeReturnsCannotExceedReceivedQuantity() throws Exception {
+        String first = postForId("/api/v1/purchase/returns", Map.of(
+                "supplierId", supplierId,
+                "purchaseOrderId", orderId,
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", new BigDecimal("6"),
+                        "unitPrice", new BigDecimal("50")))));
+        mvc.perform(post("/api/v1/purchase/returns/" + first + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(stock()).isEqualByComparingTo("4");
+
+        String second = postForId("/api/v1/purchase/returns", Map.of(
+                "supplierId", supplierId,
+                "purchaseOrderId", orderId,
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", new BigDecimal("6"),
+                        "unitPrice", new BigDecimal("50")))));
+        mvc.perform(post("/api/v1/purchase/returns/" + second + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0409"));
+        assertThat(stock()).isEqualByComparingTo("4");
+        assertThat(payableTotal()).isEqualByComparingTo("200");
+    }
+
+    @Test
     void returnsWithoutOrderDoNotTouchPayable() throws Exception {
         String returnId = postForId("/api/v1/purchase/returns", Map.of(
                 "supplierId", supplierId,

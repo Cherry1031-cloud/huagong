@@ -1049,6 +1049,7 @@ export interface StockItemPayload {
 
 export interface StockDocumentPayload {
   warehouseId: string;
+  customerId?: string | null;
   bizDate?: string | null;
   remark?: string | null;
   items: StockItemPayload[];
@@ -1073,6 +1074,8 @@ export interface StockDocumentView {
   code: string;
   warehouseId: string;
   warehouseName: string | null;
+  customerId: string | null;
+  customerName: string | null;
   bizDate: string | null;
   status: string;
   totalQuantity: number;

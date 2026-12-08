@@ -245,7 +245,7 @@ public class OrderService {
         }
 
         Long stockInId = stockInService.create(new StockDocumentRequest(
-                request.warehouseId(), LocalDate.now(), "采购订单 " + order.getCode(), stockItems));
+                request.warehouseId(), null, LocalDate.now(), "采购订单 " + order.getCode(), stockItems));
         StockDocumentView stockIn = stockInService.view(stockInId);
         stockInService.confirm(stockInId);
 

@@ -17,6 +17,8 @@ public class InvStockOut extends BaseEntity {
 
     private Long warehouseId;
 
+    private Long customerId;
+
     private LocalDate bizDate;
 
     private String status;

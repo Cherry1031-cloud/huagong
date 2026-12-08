@@ -215,6 +215,7 @@ public class StockInService {
         return new StockDocumentView(
                 doc.getId(), doc.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(),
+                null, null,
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
                 doc.getRemark(), doc.getCreatedAt(), items);
     }

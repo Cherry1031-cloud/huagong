@@ -12,6 +12,7 @@ import {
   deleteStockIn,
   deleteStockOut,
   fetchBatchPage,
+  fetchCustomerPage,
   fetchProductPage,
   fetchStockIn,
   fetchStockInPage,
@@ -23,7 +24,14 @@ import {
   updateStockIn,
   updateStockOut
 } from '@/service/api';
-import type { Product, StockDocumentPayload, StockDocumentView, StockItemView, Warehouse } from '@/service/api';
+import type {
+  CustomerView,
+  Product,
+  StockDocumentPayload,
+  StockDocumentView,
+  StockItemView,
+  Warehouse
+} from '@/service/api';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
@@ -116,6 +124,10 @@ const query = reactive({
 
 const warehouses = ref<Warehouse[]>([]);
 const products = ref<Product[]>([]);
+const customers = ref<CustomerView[]>([]);
+const customerOptions = computed<SelectOption[]>(() =>
+  customers.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
+);
 const warehouseOptions = computed<SelectOption[]>(() =>
   warehouses.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
 );
@@ -145,6 +157,16 @@ function dateString(value: number | null) {
 const columns: DataTableColumns<StockDocumentView> = [
   { title: '单据编号', key: 'code', width: 150 },
   { title: '仓库', key: 'warehouseName', minWidth: 150 },
+  ...(!isIn.value
+    ? [
+        {
+          title: '客户',
+          key: 'customerName',
+          minWidth: 150,
+          render: (row: StockDocumentView) => row.customerName || '-'
+        }
+      ]
+    : []),
   { title: '业务日期', key: 'bizDate', width: 120, render: row => row.bizDate || '-' },
   {
     title: '状态',
@@ -246,6 +268,7 @@ interface ItemForm {
 interface DocForm {
   id: string;
   warehouseId: string | null;
+  customerId: string | null;
   bizDate: number | null;
   remark: string;
   items: ItemForm[];
@@ -266,7 +289,14 @@ function emptyItem(): ItemForm {
 }
 
 function emptyForm(): DocForm {
-  return { id: '', warehouseId: null, bizDate: Date.now(), remark: '', items: [emptyItem()] };
+  return {
+    id: '',
+    warehouseId: null,
+    customerId: null,
+    bizDate: Date.now(),
+    remark: '',
+    items: [emptyItem()]
+  };
 }
 
 const showModal = ref(false);
@@ -304,12 +334,14 @@ async function load() {
 }
 
 async function loadOptions() {
-  const [warehouseRes, productRes] = await Promise.all([
+  const [warehouseRes, productRes, customerRes] = await Promise.all([
     fetchWarehousePage({ current: 1, size: 200 }),
-    fetchProductPage({ current: 1, size: 200, status: 1 })
+    fetchProductPage({ current: 1, size: 200, status: 1 }),
+    isIn.value ? Promise.resolve({ data: null, error: null }) : fetchCustomerPage({ current: 1, size: 200 })
   ]);
   if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
+  if (!customerRes.error && customerRes.data) customers.value = customerRes.data.records;
 }
 
 function search() {
@@ -400,6 +432,7 @@ async function openEdit(row: StockDocumentView) {
   Object.assign(form, {
     id: data.id,
     warehouseId: data.warehouseId,
+    customerId: data.customerId,
     bizDate: data.bizDate ? dayjs(data.bizDate).valueOf() : null,
     remark: data.remark || '',
     items: data.items.map(item => ({
@@ -432,6 +465,7 @@ async function submit() {
   }
   const payload: StockDocumentPayload = {
     warehouseId: form.warehouseId,
+    customerId: isIn.value ? null : form.customerId,
     bizDate: dateString(form.bizDate),
     remark: form.remark || null,
     items: items.map(item => ({
@@ -538,7 +572,7 @@ onMounted(async () => {
       style="width: 960px"
     >
       <NForm label-placement="left" label-width="90">
-        <NGrid :cols="3" :x-gap="16">
+        <NGrid :cols="isIn ? 3 : 4" :x-gap="16">
           <NGi>
             <NFormItem label="仓库" required>
               <NSelect
@@ -546,6 +580,17 @@ onMounted(async () => {
                 :options="warehouseOptions"
                 placeholder="选择仓库"
                 @update:value="reloadBatches"
+              />
+            </NFormItem>
+          </NGi>
+          <NGi v-if="!isIn">
+            <NFormItem label="客户">
+              <NSelect
+                v-model:value="form.customerId"
+                :options="customerOptions"
+                placeholder="可选，用于信用校验"
+                clearable
+                filterable
               />
             </NFormItem>
           </NGi>
@@ -635,6 +680,7 @@ onMounted(async () => {
           <template v-if="detail">
             <NDescriptions :column="2" label-placement="left" bordered>
               <NDescriptionsItem label="仓库">{{ detail.warehouseName || '-' }}</NDescriptionsItem>
+              <NDescriptionsItem v-if="!isIn" label="客户">{{ detail.customerName || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="业务日期">{{ detail.bizDate || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="状态">{{ statusLabels[detail.status] || detail.status }}</NDescriptionsItem>
               <NDescriptionsItem label="创建时间">{{ time(detail.createdAt) }}</NDescriptionsItem>

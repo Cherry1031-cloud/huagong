@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.crm.credit.service.CreditService;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
@@ -47,6 +50,8 @@ public class StockOutService {
     private final StockLedgerService ledgerService;
     private final StockBatchService batchService;
     private final PeriodService periodService;
+    private final CrmCustomerMapper customerMapper;
+    private final CreditService creditService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
         var wrapper = Wrappers.<InvStockOut>lambdaQuery();
@@ -75,10 +80,12 @@ public class StockOutService {
     public Long create(StockDocumentRequest request) {
         periodService.assertOpen(request.bizDate());
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
+        requireCustomer(request.customerId());
         Built built = buildItems(request);
         InvStockOut doc = new InvStockOut();
         doc.setCode(numberRuleService.next("STOCK_OUT"));
         doc.setWarehouseId(warehouse.getId());
+        doc.setCustomerId(request.customerId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
         doc.setTotalQuantity(built.totalQuantity());
@@ -97,8 +104,10 @@ public class StockOutService {
         }
         periodService.assertOpen(request.bizDate());
         requireWarehouse(request.warehouseId());
+        requireCustomer(request.customerId());
         Built built = buildItems(request);
         doc.setWarehouseId(request.warehouseId());
+        doc.setCustomerId(request.customerId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setTotalQuantity(built.totalQuantity());
         doc.setTotalAmount(built.totalAmount());
@@ -126,6 +135,10 @@ public class StockOutService {
             throw BizException.conflict("单据已确认");
         }
         periodService.assertOpen(doc.getBizDate());
+        if (doc.getCustomerId() != null) {
+            creditService.assertAvailable(doc.getCustomerId(), doc.getTotalAmount(),
+                    doc.getCode());
+        }
         for (InvStockOutItem item : loadItems(id)) {
             String batchNo = StringUtils.hasText(item.getBatchNo()) ? item.getBatchNo() : null;
             LocalDate expiryDate = null;
@@ -211,14 +224,23 @@ public class StockOutService {
         return warehouse;
     }
 
+    private void requireCustomer(Long id) {
+        if (id != null && customerMapper.selectById(id) == null) {
+            throw BizException.badRequest("客户不存在");
+        }
+    }
+
     private StockDocumentView toView(InvStockOut doc, boolean includeItems) {
         InvWarehouse warehouse = warehouseMapper.selectById(doc.getWarehouseId());
+        CrmCustomer customer = doc.getCustomerId() == null
+                ? null : customerMapper.selectById(doc.getCustomerId());
         List<StockItemView> items = includeItems
                 ? loadItems(doc.getId()).stream().map(this::toItemView).toList()
                 : List.of();
         return new StockDocumentView(
                 doc.getId(), doc.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(),
+                doc.getCustomerId(), customer == null ? null : customer.getName(),
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
                 doc.getRemark(), doc.getCreatedAt(), items);
     }

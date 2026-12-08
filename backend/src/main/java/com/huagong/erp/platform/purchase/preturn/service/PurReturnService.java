@@ -31,6 +31,7 @@ import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -40,6 +41,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -62,6 +64,7 @@ public class PurReturnService {
     private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
     private final ApprovalService approvalService;
+    private final JdbcTemplate jdbc;
 
     public PageResult<ReturnView> page(ReturnQuery query) {
         var wrapper = Wrappers.<PurReturn>lambdaQuery();
@@ -145,6 +148,7 @@ public class PurReturnService {
         if (items.isEmpty()) {
             throw BizException.conflict("退货单没有明细");
         }
+        assertCumulativeReturn(doc, items);
         Long approvalId = approvalService.start("PURCHASE_RETURN", doc.getId(), doc.getCode(),
                 "采购退货审批：" + doc.getCode(), doc.getTotalAmount(), null);
         if (approvalId == null) {
@@ -177,6 +181,7 @@ public class PurReturnService {
 
     private void postConfirm(PurReturn doc, List<PurReturnItem> items) {
         periodService.assertOpen(doc.getReturnDate());
+        assertCumulativeReturn(doc, items);
         BigDecimal totalCost = ZERO;
         for (PurReturnItem item : items) {
             BigDecimal unitCost = ledgerService.decrease(item.getProductId(), doc.getWarehouseId(),
@@ -187,6 +192,59 @@ public class PurReturnService {
         doc.setStatus(CONFIRMED);
         returnMapper.updateById(doc);
         ledgerPostingService.postPurchaseReturn(doc, totalCost);
+    }
+
+    /**
+     * A return linked to a purchase order may not exceed what was actually
+     * received, counting other confirmed/pending returns for the same order.
+     */
+    private void assertCumulativeReturn(PurReturn doc, List<PurReturnItem> items) {
+        if (doc.getPurchaseOrderId() == null) {
+            return;
+        }
+        Map<Long, BigDecimal> received = new java.util.HashMap<>();
+        jdbc.query("""
+                SELECT product_id, COALESCE(SUM(received_quantity), 0) AS qty
+                FROM pur_order_item
+                WHERE tenant_id = ? AND order_id = ? AND deleted_at IS NULL
+                GROUP BY product_id
+                """, rs -> {
+            received.put(rs.getLong("product_id"), rs.getBigDecimal("qty"));
+        }, com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                doc.getPurchaseOrderId());
+
+        Map<Long, BigDecimal> previous = new java.util.HashMap<>();
+        jdbc.query("""
+                SELECT ri.product_id, COALESCE(SUM(ri.quantity), 0) AS qty
+                FROM pur_return_item ri
+                JOIN pur_return r ON r.id = ri.return_id AND r.tenant_id = ri.tenant_id
+                WHERE ri.tenant_id = ? AND r.purchase_order_id = ? AND r.id <> ?
+                  AND r.status IN ('CONFIRMED', 'PENDING_APPROVAL')
+                  AND r.deleted_at IS NULL AND ri.deleted_at IS NULL
+                GROUP BY ri.product_id
+                """, rs -> {
+            previous.put(rs.getLong("product_id"), rs.getBigDecimal("qty"));
+        }, com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                doc.getPurchaseOrderId(), doc.getId());
+
+        Map<Long, BigDecimal> current = new java.util.LinkedHashMap<>();
+        Map<Long, String> names = new java.util.HashMap<>();
+        for (PurReturnItem item : items) {
+            current.merge(item.getProductId(), item.getQuantity(), BigDecimal::add);
+            names.put(item.getProductId(), item.getProductName());
+        }
+        for (Map.Entry<Long, BigDecimal> entry : current.entrySet()) {
+            BigDecimal available = received.getOrDefault(entry.getKey(), ZERO);
+            BigDecimal used = previous.getOrDefault(entry.getKey(), ZERO);
+            if (used.add(entry.getValue()).compareTo(available) > 0) {
+                throw BizException.conflict(String.format(
+                        "退货数量超过采购入库数量：%s，已入库 %s，已退 %s，本次 %s",
+                        names.get(entry.getKey()),
+                        available.stripTrailingZeros().toPlainString(),
+                        used.stripTrailingZeros().toPlainString(),
+                        entry.getValue().stripTrailingZeros().toPlainString()));
+            }
+        }
     }
 
     private void adjustPayable(PurReturn doc) {
