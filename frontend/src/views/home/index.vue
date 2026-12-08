@@ -5,7 +5,8 @@ import {
   fetchDashboardInsights,
   fetchCompanySummary,
   fetchDashboardSummary,
-  fetchShippedUnreceived
+  fetchShippedUnreceived,
+  fetchWorkLogs
 } from '@/service/api';
 import type { CompanySummary, DashboardInsights, DashboardSummary, ShippedUnreceivedItem } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
@@ -23,6 +24,13 @@ const summary = ref<DashboardSummary | null>(null);
 const insights = ref<DashboardInsights | null>(null);
 const shipped = ref<ShippedUnreceivedItem[]>([]);
 const companies = ref<CompanySummary[]>([]);
+const teamLog = ref<{
+  followUpCount: number;
+  visitCount: number;
+  contractCount: number;
+  receiptCount: number;
+  receiptAmount: number;
+} | null>(null);
 
 function money(value: number | null | undefined) {
   return value === null || value === undefined ? '--' : Number(value).toFixed(2);
@@ -128,15 +136,17 @@ function go(path: string) {
 }
 
 onMounted(async () => {
-  const [summaryRes, insightsRes, shippedRes, companyRes] = await Promise.all([
+  const [summaryRes, insightsRes, shippedRes, companyRes, workLogRes] = await Promise.all([
     fetchDashboardSummary(),
     fetchDashboardInsights(),
     fetchShippedUnreceived(),
-    fetchCompanySummary()
+    fetchCompanySummary(),
+    fetchWorkLogs({ current: 1, size: 1, date: new Date().toISOString().slice(0, 10) })
   ]);
   if (!summaryRes.error && summaryRes.data) summary.value = summaryRes.data;
   if (!shippedRes.error && shippedRes.data) shipped.value = shippedRes.data;
   if (!companyRes.error && companyRes.data) companies.value = companyRes.data;
+  if (!workLogRes.error && workLogRes.data) teamLog.value = workLogRes.data.summary;
   if (!insightsRes.error && insightsRes.data) {
     insights.value = insightsRes.data;
     const sales = insightsRes.data.salesTrend;
@@ -198,6 +208,16 @@ onMounted(async () => {
         </NCard>
       </NGi>
     </NGrid>
+
+    <NCard title="今日团队动态" :bordered="false" class="card-wrapper mt-16px">
+      <div class="grid grid-cols-2 gap-8px text-13px md:grid-cols-5">
+        <span>跟进 {{ teamLog?.followUpCount ?? 0 }}</span>
+        <span>拜访 {{ teamLog?.visitCount ?? 0 }}</span>
+        <span>新签合同 {{ teamLog?.contractCount ?? 0 }}</span>
+        <span>收款 {{ teamLog?.receiptCount ?? 0 }} 笔</span>
+        <span>收款金额 ¥{{ money(teamLog?.receiptAmount ?? 0) }}</span>
+      </div>
+    </NCard>
 
     <NCard v-if="companies.length > 1" title="各公司概览" :bordered="false" class="card-wrapper mt-16px">
       <div class="flex flex-col gap-10px">
