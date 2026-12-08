@@ -209,6 +209,16 @@ VALUES
 (9854, 2, 'E2E-RPT-024', 0, 'E2E汇总合同24', 'PRODUCT', 'DRAFT', '2026-12-07', 'CNY', 0, 1000.0000, 0, 1000.0000, 1000.0000, 0, 1000.0000)
 ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 'DRAFT';
 
+-- Payment plans for E2E-CT-001 so the contract -> receivable join has rows.
+INSERT INTO `sal_payment_plan`
+(`id`, `tenant_id`, `contract_id`, `seq`, `plan_date`, `ratio`, `amount`,
+ `received_amount`, `status`)
+VALUES
+(9861, 2, 9801, 1, '2026-12-01', 0.5, 100.0000, 40.0000, 'PARTIAL'),
+(9862, 2, 9801, 2, '2027-01-01', 0.5, 60.0000, 60.0000, 'PAID')
+ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`),
+ `received_amount` = VALUES(`received_amount`), `status` = VALUES(`status`);
+
 -- Report center: tenant2 needs its own report definitions and menus.
 DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9670, 9671, 9672);
 DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` IN (9670, 9671, 9672);

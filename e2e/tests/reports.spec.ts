@@ -159,6 +159,60 @@ test('custom report is designed, run and deleted', async ({ page, request }) => 
   }
 });
 
+test('custom report joins payment plans', async ({ page, request }) => {
+  const stamp = Date.now();
+  const name = `E2E关联报表${String(stamp).slice(-5)}`;
+  const token = await loginApi(request, tenantUser);
+  const headers = { Authorization: `Bearer ${token}` };
+
+  try {
+    await loginViaUi(page, tenantUser);
+    await page.goto('/system/reports/custom');
+    await page.getByRole('button', { name: '新建自定义报表' }).click();
+    const drawer = page.locator('.n-drawer').last();
+
+    await drawer.getByPlaceholder('例如：本月草稿合同').fill(name);
+    await drawer.locator('.n-form-item', { hasText: '数据源' }).locator('.n-base-selection').first().click();
+    await page.getByText('销售合同', { exact: true }).last().click();
+
+    await drawer.locator('.n-form-item', { hasText: '关联数据源' }).locator('.n-base-selection').click();
+    await page.getByText('收款计划', { exact: true }).last().click();
+
+    await drawer.locator('.n-checkbox', { hasText: '合同编号' }).click();
+    await drawer.locator('.n-checkbox', { hasText: '计划金额' }).click();
+    await drawer.locator('.n-checkbox', { hasText: '未收金额' }).click();
+
+    await drawer.getByRole('button', { name: '添加筛选条件' }).click();
+    await drawer.locator('.filter-value').locator('input').fill('E2E-CT-001');
+
+    await drawer.getByRole('button', { name: '保存' }).click();
+    await expect(page.getByText('保存成功').first()).toBeVisible();
+
+    const row = page.locator('.n-data-table-tbody .n-data-table-tr', { hasText: name }).first();
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: '运行' }).click();
+    const runModal = page.locator('.n-modal').last();
+    const runRows = runModal.locator('.n-data-table-tbody .n-data-table-tr');
+    await expect(runRows).toHaveCount(2);
+    await expect(runModal).toContainText('未收金额');
+    const rowTexts = (await runRows.allInnerTexts()).join('|');
+    expect(rowTexts).toContain('60');
+    expect(rowTexts).toContain('0');
+    await runModal.getByRole('button', { name: 'close' }).click();
+
+    await row.getByRole('button', { name: '删除' }).click();
+    await page.getByRole('button', { name: '确认', exact: true }).last().click();
+    await expect(page.getByText('已删除').first()).toBeVisible();
+  } finally {
+    const listed = await (await request.get(`${apiUrl}/reports/custom`, { headers })).json();
+    for (const item of listed.data || []) {
+      if (item.name === name) {
+        await request.delete(`${apiUrl}/reports/custom/${item.id}`, { headers });
+      }
+    }
+  }
+});
+
 test('plain user cannot see or call reports', async ({ page, request }) => {
   await loginViaUi(page, plainUser);
   await expect(page.getByText('报表中心')).toHaveCount(0);
