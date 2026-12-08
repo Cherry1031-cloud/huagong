@@ -13,6 +13,7 @@ import {
   updateVoucher
 } from '@/service/api';
 import type { AccountView, VoucherEntryView, VoucherPayload, VoucherView } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 
 defineOptions({
   name: 'FinanceVoucher'
@@ -147,6 +148,7 @@ interface EntryForm {
 
 interface VoucherForm {
   id: string;
+  companyId: string | null;
   voucherDate: number | null;
   remark: string;
   entries: EntryForm[];
@@ -157,13 +159,14 @@ function emptyEntry(): EntryForm {
 }
 
 function emptyForm(): VoucherForm {
-  return { id: '', voucherDate: Date.now(), remark: '', entries: [emptyEntry(), emptyEntry()] };
+  return { id: '', companyId: null, voucherDate: Date.now(), remark: '', entries: [emptyEntry(), emptyEntry()] };
 }
 
 const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<VoucherForm>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const previewDebit = computed(() => form.entries.reduce((sum, item) => sum + Number(item.debit || 0), 0));
 const previewCredit = computed(() => form.entries.reduce((sum, item) => sum + Number(item.credit || 0), 0));
@@ -234,6 +237,7 @@ function removeEntry(index: number) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
 }
@@ -272,6 +276,7 @@ async function submit() {
     return;
   }
   const payload: VoucherPayload = {
+    companyId: form.companyId,
     voucherDate: dayjs(form.voucherDate).format('YYYY-MM-DD'),
     remark: form.remark || null,
     entries: entries.map(item => ({
@@ -368,7 +373,12 @@ onMounted(async () => {
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑凭证' : '新增凭证'" style="width: 960px">
       <NForm label-placement="left" label-width="90">
-        <NGrid :cols="2" :x-gap="16">
+        <NGrid :cols="3" :x-gap="16">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="凭证日期" required>
               <NDatePicker v-model:value="form.voucherDate" type="date" class="w-full" />

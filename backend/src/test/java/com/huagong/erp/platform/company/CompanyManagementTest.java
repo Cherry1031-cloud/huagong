@@ -178,6 +178,25 @@ class CompanyManagementTest {
                 .andReturn().getResponse().getContentAsString()
                 .transform(body -> objectMapper.readTree(body));
         assertThat(scoped.path("data").path("total").asLong()).isEqualTo(1);
+
+        String accountName = "集团账户_" + code;
+        mvc.perform(post("/api/v1/finance/bank-accounts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + groupToken)
+                        .header("X-Company-Id", companyId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "companyId", companyId, "name", accountName,
+                                "accountNo", "6222" + code, "glAccountCode", "1002",
+                                "currency", "CNY", "status", 1))))
+                .andExpect(status().isOk());
+
+        JsonNode accounts = mvc.perform(get("/api/v1/finance/bank-accounts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + groupToken)
+                        .header("X-Company-Id", companyId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()
+                .transform(body -> objectMapper.readTree(body));
+        assertThat(accounts.path("data").path("records").toString()).contains(accountName);
     }
 
     private String token(String username, String password) throws Exception {

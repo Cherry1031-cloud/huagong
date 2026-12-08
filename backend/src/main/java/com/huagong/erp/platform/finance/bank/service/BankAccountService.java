@@ -58,9 +58,19 @@ public class BankAccountService {
     }
 
     public List<BankAccountView> options() {
-        return accountMapper.selectList(Wrappers.<FinBankAccount>lambdaQuery()
-                .eq(FinBankAccount::getStatus, 1)
-                .orderByAsc(FinBankAccount::getId)).stream().map(this::toView).toList();
+        var wrapper = Wrappers.<FinBankAccount>lambdaQuery()
+                .eq(FinBankAccount::getStatus, 1);
+        if (CompanyContext.get() != null) {
+            wrapper.eq(FinBankAccount::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                return List.of();
+            }
+            wrapper.in(FinBankAccount::getCompanyId, allowed);
+        }
+        return accountMapper.selectList(wrapper.orderByAsc(FinBankAccount::getId))
+                .stream().map(this::toView).toList();
     }
 
     @Transactional

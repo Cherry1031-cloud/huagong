@@ -29,6 +29,7 @@ import type {
   OrderView,
   Supplier
 } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 
 defineOptions({
   name: 'FinanceInvoice'
@@ -170,6 +171,7 @@ const columns: DataTableColumns<InvoiceView> = [
 
 interface InvoiceForm {
   id: string;
+  companyId: string | null;
   direction: string;
   invoiceType: string;
   currency: string;
@@ -188,6 +190,7 @@ interface InvoiceForm {
 function emptyForm(): InvoiceForm {
   return {
     id: '',
+    companyId: null,
     direction: 'SALES',
     invoiceType: 'SPECIAL',
     currency: 'CNY',
@@ -208,6 +211,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<InvoiceForm>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const previewExcl = computed(() => Number(form.totalAmount || 0) / (1 + Number(form.taxRate || 0)));
 const previewTax = computed(() => Number(form.totalAmount || 0) - previewExcl.value);
@@ -290,6 +294,7 @@ function onFormDirectionChange() {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   form.direction = query.direction;
   editing.value = false;
   showModal.value = true;
@@ -322,6 +327,7 @@ async function submit() {
     return;
   }
   const payload: InvoicePayload = {
+    companyId: form.companyId,
     direction: form.direction,
     invoiceType: form.invoiceType,
     currency: form.currency,
@@ -410,7 +416,7 @@ async function clearMatch() {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadOptions()]);
+  await Promise.all([load(), loadOptions(), loadCompanies()]);
 });
 </script>
 
@@ -463,6 +469,11 @@ onMounted(async () => {
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑发票' : '登记发票'" style="width: 760px">
       <NForm label-placement="left" label-width="100">
         <NGrid :cols="2" :x-gap="16">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="发票方向" required>
               <NSelect

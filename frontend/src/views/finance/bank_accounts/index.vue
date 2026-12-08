@@ -4,6 +4,7 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { createBankAccount, deleteBankAccount, fetchBankAccountPage, updateBankAccount } from '@/service/api';
 import type { BankAccountPayload, BankAccountView } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 
 defineOptions({
   name: 'FinanceBankAccounts'
@@ -74,6 +75,7 @@ const columns: DataTableColumns<BankAccountView> = [
 
 interface Form {
   id: string;
+  companyId: string | null;
   name: string;
   accountNo: string;
   bankName: string;
@@ -87,6 +89,7 @@ interface Form {
 function emptyForm(): Form {
   return {
     id: '',
+    companyId: null,
     name: '',
     accountNo: '',
     bankName: '',
@@ -102,6 +105,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<Form>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 async function load() {
   loading.value = true;
@@ -136,6 +140,7 @@ function onPageSizeChange(size: number) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
 }
@@ -162,6 +167,7 @@ async function submit() {
     return;
   }
   const payload: BankAccountPayload = {
+    companyId: form.companyId,
     name: form.name,
     accountNo: form.accountNo,
     bankName: form.bankName || null,
@@ -187,7 +193,10 @@ async function remove(row: BankAccountView) {
   await load();
 }
 
-onMounted(load);
+onMounted(() => {
+  load();
+  loadCompanies();
+});
 </script>
 
 <template>
