@@ -64,7 +64,7 @@
 | Phase 10n-7e | 会签浏览器 E2E + 网关中文查询参数双重编码修复 | `7f5a77f` |
 | Phase 10n-7d | approval-service 浏览器 E2E：独立 compose 网关/前端、设计器→提交→审批 | `4d40312` |
 | Phase 10n-7e | approval-service 会签浏览器 E2E + 网关保留编码 query | `7f5a77f` |
-| Phase 10n-7f | 按 bizType + min_amount 发起、单体远程开关与决定回调 | `待补` |
+| Phase 10n-7f | 按 bizType + min_amount 发起、单体远程开关与决定回调 | `2fbe744` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
 
