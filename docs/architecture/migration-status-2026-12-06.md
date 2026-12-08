@@ -66,6 +66,7 @@
 | Phase 10n-7e | approval-service 会签浏览器 E2E + 网关保留编码 query | `7f5a77f` |
 | Phase 10n-7f | 按 bizType + min_amount 发起、单体远程开关与决定回调 | `2fbe744` |
 | Phase 10n-7g | 决策回调持久化与指数退避重试（SHARED/SCHEMA） | `5249ffd` |
+| Phase 10n-7h | 远程发起→审批→持久化回调→采购订单确认全链路 E2E | `待补` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
 
@@ -84,13 +85,14 @@ gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 e2e permission:  4 tests, 0 failures（创建/应用/审计、租户隔离、开关关闭）
 e2e roles:       5 tests, 0 failures（compose frontend-e2e + permissions 网关）
-e2e approval-svc:1 test, 0 failures（独立 gateway-approval + frontend-approval）
+e2e approval-svc:2 tests, 0 failures（设计器 + 会签，独立网关/前端）
+e2e approval-remote:1 test, 0 failures（远程发起 → 审批 → 回调确认采购单）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
 inventory:       5 个 Testcontainers 集成测试（含自动出入库、失败补偿与重放）
 finance:         8 个 Testcontainers 集成测试（含事件消费、暂估/发票冲回、发货收入/成本、退款凭证）
-approval:        7 个 Testcontainers 集成测试（含条件、会签、兼容路由与按业务发起）
+approval:        8 个 Testcontainers 集成测试（含条件、会签、兼容路由、按业务发起与回调重试）
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
                  合计 37 tests，0 failures
@@ -217,6 +219,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
   发起和通过时按条件重算适用步骤，无适用步骤拒绝发起。
   详见 `docs/architecture/approval-service-parity.md`
+- 10n-7h 远程全链路：compose 增加 `backend-remote`（远程发起）与 approval
+  回调地址；E2E 创建采购订单→确认→审批→轮询回调后 CONFIRMED；修复回调缺
+  `X-Tenant-Id` 与单体回调未设置 TenantContext 两个缺陷
 - 10n-7f 按业务发起：approval-service `POST /instances/by-biz` 按
   `bizType + min_amount` 选流程；单体 `APPROVAL_REMOTE_ENABLED` 开启后业务
   `start` 改调服务；最终决定回调 `/internal/approval/decisions` 并由单体发布
@@ -238,8 +243,7 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 权限模板/权限变更追踪
 - 报表中心图表最多汇总 5000 行；计算字段只支持四则运算；自定义报表仅支持一个受控关联
-- approval-service 已提供按业务发起与远程开关，但远程全链路尚未 E2E 验证，
-  决定回调失败也没有自动重试/补偿
+- 回调接收端没有独立接收幂等表，依赖业务监听器状态检查
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账

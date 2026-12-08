@@ -64,7 +64,7 @@ DRAFT 合同（9801），分别供 `approval-flow.spec.ts` 和
 docker compose -f deploy/docker-compose.auth-test.yml up -d --build \
   mysql redis backend identity approval gateway-approval frontend-approval
 
-# approval-service 的表在共享 E2E 库中需要手工执行一次（V1–V3）
+# approval-service 的表在共享 E2E 库中需要手工执行一次（V1–V4）
 for f in services/approval/src/main/resources/db/migration/V*.sql; do
   docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
     mysql --default-character-set=utf8mb4 -uroot -pauth_test_root huagong_auth_test < "$f"
@@ -83,8 +83,25 @@ R_SALES 两名成员（tenant_admin + plain_user，种子已为 tenant_admin 追
 R_SALES）生成两个任务，第一次通过后仍为“审批中”，第二次后“已通过”。
 用例中的中文关键字过滤同时回归网关查询参数编码。
 
-重复执行 V1–V3 会因表/列已存在而报错，重跑前请确认只执行一次，或忽略这些
+重复执行 V1–V4 会因表/列已存在而报错，重跑前请确认只执行一次，或忽略这些
 `already exists` 错误（E2E 数据可随时销毁）。
+
+远程发起 + 回调全链路使用 `backend-remote` 与 approval 回调：
+
+```bash
+docker compose -f deploy/docker-compose.auth-test.yml up -d --build \
+  mysql redis backend identity approval backend-remote gateway-approval frontend-approval
+
+cd e2e
+E2E_APPROVAL_REMOTE=1 \
+E2E_APPROVAL_BASE_URL=http://127.0.0.1:19528 \
+E2E_APPROVAL_API_URL=http://127.0.0.1:18083/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/approval-remote.spec.ts
+```
+
+`backend-remote` 开启 `APPROVAL_REMOTE_ENABLED=true`；approval 通过
+`APPROVAL_CALLBACK_URL` 回调它。用例会轮询采购订单状态，等待 15 秒调度周期。
 
 报表 E2E：
 

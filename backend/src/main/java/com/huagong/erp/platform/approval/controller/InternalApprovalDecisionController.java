@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.approval.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,14 +35,20 @@ public class InternalApprovalDecisionController {
     @PostMapping("/decisions")
     public ResponseEntity<Result<Void>> decide(
             @RequestHeader(value = "X-Internal-Token", required = false) String token,
+            @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId,
             @RequestBody DecisionRequest request) {
         if (!StringUtils.hasText(callbackToken) || !callbackToken.equals(token)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Result.fail("A0403", "内部令牌无效"));
         }
-        publisher.publishEvent(new ApprovalDecidedEvent(request.bizType(), request.bizId(),
-                request.approved(), request.comment(), request.payload()));
-        return ResponseEntity.ok(Result.success());
+        TenantContext.set(tenantId == null ? TenantContext.DEFAULT_TENANT_ID : tenantId);
+        try {
+            publisher.publishEvent(new ApprovalDecidedEvent(request.bizType(), request.bizId(),
+                    request.approved(), request.comment(), request.payload()));
+            return ResponseEntity.ok(Result.success());
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     public record DecisionRequest(String bizType, Long bizId, boolean approved,

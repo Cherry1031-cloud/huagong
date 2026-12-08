@@ -135,7 +135,10 @@ VALUES (2, 20, 9630);
 INSERT INTO `sys_number_rule`
 (`id`, `tenant_id`, `code`, `name`, `prefix`, `date_pattern`, `seq_length`,
  `reset_cycle`, `current_seq`, `current_period`, `status`)
-VALUES (9710, 2, 'CUSTOMER', '客户编号', 'KH', 'yyyyMMdd', 4, 'DAILY', 0, '', 1)
+VALUES (9710, 2, 'CUSTOMER', '客户编号', 'KH', 'yyyyMMdd', 4, 'DAILY', 0, '', 1),
+       (9711, 2, 'SUPPLIER', '供应商编号', 'GYS', '', 4, 'NEVER', 0, '', 1),
+       (9712, 2, 'PRODUCT', '产品编号', 'CP', '', 5, 'NEVER', 0, '', 1),
+       (9713, 2, 'PURCHASE_ORDER', '采购订单编号', 'CG', '', 6, 'NEVER', 0, '', 1)
 ON DUPLICATE KEY UPDATE `status` = 1;
 
 -- Approval flow designer menu for tenant2. 9640 is reserved for this seed.

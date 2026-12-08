@@ -4,5 +4,6 @@ package com.huagong.erp.approval;
 public interface ApprovalDecisionNotifier {
 
     /** @return true when the receiver acknowledged the callback. */
-    boolean decision(String bizType, Long bizId, boolean approved, String comment, String payload);
+    boolean decision(long tenantId, String bizType, Long bizId, boolean approved,
+                     String comment, String payload);
 }

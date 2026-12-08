@@ -92,6 +92,37 @@ services:
       start_period: 40s
       retries: 20
 
+  backend-remote:
+    build:
+      context: ../backend
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/huagong_auth_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: root
+      DB_PASSWORD: auth_test_root
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: auth-test-secret-at-least-32-bytes-long!!
+      MFA_SECRET_KEY: auth-test-mfa-key
+      FLYWAY_ENABLED: "true"
+      LEGACY_RBAC_WRITE_ENABLED: "false"
+      PAYMENT_CHANNEL: none
+      APPROVAL_REMOTE_ENABLED: "true"
+      APPROVAL_SERVICE_URL: http://approval:8080
+      APPROVAL_CALLBACK_TOKEN: auth-test-internal-token
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+    depends_on:
+      backend:
+        condition: service_healthy
+      approval:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+
   approval:
     build:
       context: ..
@@ -107,6 +138,7 @@ services:
       APPROVAL_MIGRATION_APPLY_ENABLED: "true"
       APPROVAL_OUTBOX_ENABLED: "false"
       APPROVAL_IDENTITY_URL: http://identity:8080
+      APPROVAL_CALLBACK_URL: http://backend-remote:8080
       SERVICE_INTERNAL_TOKEN: auth-test-internal-token
       SERVER_PORT: 8080
       TZ: Asia/Shanghai
@@ -210,7 +242,7 @@ services:
     ports:
       - "18083:8080"
     environment:
-      GATEWAY_UPSTREAM: http://backend:8080
+      GATEWAY_UPSTREAM: http://backend-remote:8080
       GATEWAY_AUTH_NATIVE_ENABLED: "true"
       IDENTITY_SERVICE_URI: http://identity:8080
       GATEWAY_APPROVAL_ENABLED: "true"
@@ -220,7 +252,7 @@ services:
       SERVER_PORT: 8080
       TZ: Asia/Shanghai
     depends_on:
-      backend:
+      backend-remote:
         condition: service_healthy
       identity:
         condition: service_healthy

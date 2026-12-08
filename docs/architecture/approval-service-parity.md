@@ -75,7 +75,7 @@ appr_instance.payload
 E2E 期间修复：R_SUPER 原先只能代处理预分配任务，不能处理未分配的 ROLE
 任务；已改为 R_SUPER 直接放行，与单体一致。
 
-approval-service 的 V1–V3 表在 E2E 共享库中需要先手动执行一次（见
+approval-service 的 V1–V4 表在 E2E 共享库中需要先手动执行一次（见
 `docs/ops/session-e2e.md`）；服务启动时的自动迁移只覆盖服务级 Schema。
 
 ## 已完成：按业务类型发起（Phase 10n-7f）
@@ -118,11 +118,32 @@ last_error
 测试 `ApprovalApiTest#decisionCallbacksRetryUntilDelivered`：首次回调失败后行
 保持 PENDING、attempts=1；恢复后再次投递变为 SENT、attempts=2。
 
+## 已完成：远程全链路 E2E（Phase 10n-7h）
+
+compose 增加 `backend-remote`（`APPROVAL_REMOTE_ENABLED=true`）并将
+`gateway-approval` 的上游指向它；approval 实例配置
+`APPROVAL_CALLBACK_URL=http://backend-remote:8080`。种子补充 tenant2 的
+供应商/产品/采购单编号规则。
+
+`e2e/tests/approval-remote.spec.ts`：
+
+1. 设计器/API 创建 `PURCHASE_ORDER` 流程
+2. 创建供应商、产品、采购订单并确认 → 单体远程发起，订单进入
+   `PENDING_APPROVAL`
+3. 审批中心通过
+4. 轮询采购订单，持久化回调投递后变为 `CONFIRMED`
+5. 删除测试流程
+
+E2E 期间修复两个真实缺陷：
+
+- 回调请求未带 `X-Tenant-Id`，单体按默认租户 1 处理，找不到 tenant2 单据；
+  `DecisionCallbackJob` 现把行内 `tenant_id` 传给 notifier
+- 单体内部回调未设置 `TenantContext`，MyBatis 租户过滤仍用默认值；回调
+  controller 现按 `X-Tenant-Id` 设置并在 finally 清理
+
 ## 仍未对齐
 
-- 远程开关与回调尚未做浏览器/E2E 全链路验证；当前只验证了服务入口和
-  单体回调端点
-- 回调失败没有自动重试/补偿；生产开启前需接入 Outbox 或重试任务
+- 回调接收端没有独立接收幂等表，依赖业务监听器的状态检查
 - 移动端审批仍走单体
 - E2E 只覆盖或签；会签由 approval-service 集成测试覆盖，尚未加入浏览器用例
 

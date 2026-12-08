@@ -80,7 +80,7 @@ public class DecisionCallbackJob {
     private int deliver(JdbcTemplate jdbc) {
         recoverStale(jdbc);
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, biz_type, biz_id, approved, comment, payload, attempts
+                SELECT id, tenant_id, biz_type, biz_id, approved, comment, payload, attempts
                 FROM appr_decision_callback
                 WHERE status = 'PENDING' AND next_attempt_at <= NOW(3)
                 ORDER BY next_attempt_at, id
@@ -101,7 +101,8 @@ public class DecisionCallbackJob {
             boolean approved = ((Number) row.get("approved")).intValue() == 1;
             boolean ok;
             try {
-                ok = notifier.decision((String) row.get("biz_type"),
+                ok = notifier.decision(((Number) row.get("tenant_id")).longValue(),
+                        (String) row.get("biz_type"),
                         bizId == null ? null : ((Number) bizId).longValue(), approved,
                         (String) row.get("comment"), (String) row.get("payload"));
             } catch (RuntimeException ex) {

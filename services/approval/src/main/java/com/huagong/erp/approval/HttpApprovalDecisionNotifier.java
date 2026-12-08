@@ -27,8 +27,8 @@ public class HttpApprovalDecisionNotifier implements ApprovalDecisionNotifier {
     }
 
     @Override
-    public boolean decision(String bizType, Long bizId, boolean approved, String comment,
-                            String payload) {
+    public boolean decision(long tenantId, String bizType, Long bizId, boolean approved,
+                            String comment, String payload) {
         if (!StringUtils.hasText(callbackUrl)) {
             return true;
         }
@@ -42,6 +42,7 @@ public class HttpApprovalDecisionNotifier implements ApprovalDecisionNotifier {
             rest.post()
                     .uri(callbackUrl + "/internal/approval/decisions")
                     .header("X-Internal-Token", internalToken)
+                    .header("X-Tenant-Id", String.valueOf(tenantId))
                     .body(body)
                     .retrieve()
                     .toBodilessEntity();
