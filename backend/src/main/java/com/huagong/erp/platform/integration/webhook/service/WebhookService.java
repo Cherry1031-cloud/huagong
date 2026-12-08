@@ -109,11 +109,26 @@ public class WebhookService {
             if (!subscribed(webhook.getEvents(), event)) {
                 continue;
             }
-            try {
-                send(webhook, event, title, content);
-            } catch (Exception e) {
-                log.warn("webhook send failed: id={}, channel={}, error={}",
-                        webhook.getId(), webhook.getChannel(), e.getMessage());
+            boolean delivered = false;
+            for (int attempt = 1; attempt <= 3 && !delivered; attempt++) {
+                try {
+                    send(webhook, event, title, content);
+                    delivered = true;
+                } catch (Exception e) {
+                    if (attempt == 3) {
+                        log.warn("webhook send failed after {} attempts: id={}, channel={}, error={}",
+                                attempt, webhook.getId(), webhook.getChannel(), e.getMessage());
+                    } else {
+                        log.info("webhook retry {}/3: id={}, error={}",
+                                attempt, webhook.getId(), e.getMessage());
+                        try {
+                            Thread.sleep(200L * attempt);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
             }
         }
     }
