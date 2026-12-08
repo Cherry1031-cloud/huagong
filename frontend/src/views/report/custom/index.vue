@@ -500,7 +500,7 @@ onMounted(() => {
               </div>
               <NButton size="small" dashed @click="addComputed">添加计算字段</NButton>
               <div class="mt-6px text-12px text-gray-500">
-                仅支持 + - * / 和括号；可引用已选数值字段：
+                仅支持 + - * / 和括号；可引用已选数值字段及上方已定义的计算字段：
                 {{ numericFieldKeys.length ? numericFieldKeys.join('、') : '请先选择数值字段' }}
               </div>
             </div>

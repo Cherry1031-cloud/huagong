@@ -279,6 +279,7 @@ public class CustomReportService {
             }
         }
         Set<String> usedKeys = new HashSet<>(fields);
+        Set<String> available = new HashSet<>(numericFields);
         List<ParsedComputed> result = new ArrayList<>();
         for (CustomReportDtos.ComputedFieldPayload field : computed) {
             if (field == null || !StringUtils.hasText(field.key())
@@ -293,8 +294,9 @@ public class CustomReportService {
             }
             try {
                 ComputedExpression.Node node = ComputedExpression.parse(
-                        field.expression(), numericFields);
+                        field.expression(), available);
                 result.add(new ParsedComputed(field, node));
+                available.add(field.key());
             } catch (IllegalArgumentException ex) {
                 throw BizException.badRequest("计算字段 " + field.label() + " 表达式不合法："
                         + ex.getMessage());
@@ -321,6 +323,9 @@ public class CustomReportService {
             for (ParsedComputed computed : plan.computed()) {
                 BigDecimal value = computed.node().eval(values);
                 extended.add(value == null ? "" : value);
+                if (value != null) {
+                    values.put(computed.payload().key(), value);
+                }
             }
             result.add(extended);
         }

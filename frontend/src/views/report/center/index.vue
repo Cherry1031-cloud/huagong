@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import {
   NButton,
   NCard,
@@ -47,6 +47,13 @@ const viewMode = ref<'table' | 'chart'>('table');
 const chartType = ref('line');
 const dimensionKey = ref<string | null>(null);
 const metricKey = ref<string | null>(null);
+const chartLoading = ref(false);
+const chartRows = ref<unknown[][]>([]);
+const chartTotal = ref(0);
+let chartRequestId = 0;
+
+const CHART_ROW_LIMIT = 5000;
+const CHART_PAGE_SIZE = 200;
 
 const chartTypeOptions = [
   { label: '折线图', value: 'line' },
@@ -54,9 +61,11 @@ const chartTypeOptions = [
   { label: '饼图', value: 'pie' }
 ];
 
+const chartSourceRows = computed(() => (viewMode.value === 'chart' ? chartRows.value : rows.value));
+
 const numericColumnKeys = computed(() =>
   columns.value
-    .filter((_column, index) => rows.value.some(row => typeof row[index] === 'number'))
+    .filter((_column, index) => chartSourceRows.value.some(row => typeof row[index] === 'number'))
     .map(column => column.key)
 );
 
@@ -67,6 +76,14 @@ const metricOptions = computed(() =>
     .filter(column => numericColumnKeys.value.includes(column.key))
     .map(column => ({ label: column.label, value: column.key }))
 );
+
+const chartTruncated = computed(() => chartTotal.value > chartRows.value.length);
+
+const chartSummary = computed(() => {
+  if (chartLoading.value) return '正在加载全部数据…';
+  if (chartTruncated.value) return `已汇总前 ${chartRows.value.length} / 共 ${chartTotal.value} 条`;
+  return `图表汇总全部 ${chartTotal.value} 条`;
+});
 
 const menuOptions = computed<MenuOption[]>(() =>
   groups.value.map(group => ({
@@ -164,6 +181,8 @@ function selectReport(code: string) {
   columns.value = [];
   rows.value = [];
   total.value = 0;
+  chartRows.value = [];
+  chartTotal.value = 0;
   page.value = 1;
   initParams(report);
   load();
@@ -183,6 +202,10 @@ async function loadCatalog() {
 }
 
 async function load() {
+  if (viewMode.value === 'chart') {
+    await loadChartRows();
+    return;
+  }
   const report = selected.value;
   if (!report) return;
   const code = report.code;
@@ -205,10 +228,55 @@ async function load() {
   prepareChartSelectors();
 }
 
+async function loadChartRows() {
+  const report = selected.value;
+  if (!report) return;
+  const code = report.code;
+  const queryParams = collectParams();
+  const requestId = ++chartRequestId;
+  chartLoading.value = true;
+  chartRows.value = [];
+  chartTotal.value = 0;
+
+  const collected: unknown[][] = [];
+  let responseColumns: ReportColumn[] = [];
+  let nextPage = 1;
+  try {
+    while (collected.length < CHART_ROW_LIMIT) {
+      const { data, error } = await queryReport(code, {
+        params: queryParams,
+        page: nextPage,
+        size: CHART_PAGE_SIZE
+      });
+      if (requestId !== chartRequestId || selected.value?.code !== code) return;
+      if (error) {
+        message.error('图表数据加载失败，请检查参数');
+        return;
+      }
+      responseColumns = data.columns || [];
+      chartTotal.value = data.total || 0;
+      const batch = data.rows || [];
+      collected.push(...batch);
+      if (!batch.length || collected.length >= chartTotal.value || batch.length < CHART_PAGE_SIZE) break;
+      nextPage += 1;
+    }
+    columns.value = responseColumns;
+    chartRows.value = collected.slice(0, CHART_ROW_LIMIT);
+    prepareChartSelectors();
+  } finally {
+    if (requestId === chartRequestId) chartLoading.value = false;
+  }
+}
+
 function search() {
   page.value = 1;
   load();
 }
+
+watch(viewMode, mode => {
+  if (mode === 'chart') loadChartRows();
+  else load();
+});
 
 async function exportExcel() {
   if (!selected.value) return;
@@ -313,7 +381,7 @@ onMounted(loadCatalog);
                     size="small"
                     placeholder="数值指标"
                   />
-                  <span class="text-12px text-gray-500">按维度汇总当前页数据</span>
+                  <span class="chart-summary text-12px text-gray-500">{{ chartSummary }}</span>
                 </template>
               </div>
 
@@ -329,17 +397,18 @@ onMounted(loadCatalog);
                   size="small"
                 />
               </template>
-              <ReportChart
-                v-else-if="metricKey"
-                :columns="columns"
-                :rows="rows"
-                :dimension-key="dimensionKey"
-                :metric-key="metricKey"
-                :chart-type="chartType"
-              />
+              <NSpin v-else-if="metricKey" :show="chartLoading" class="w-full">
+                <ReportChart
+                  :columns="columns"
+                  :rows="chartRows"
+                  :dimension-key="dimensionKey"
+                  :metric-key="metricKey"
+                  :chart-type="chartType"
+                />
+              </NSpin>
               <NEmpty v-else description="当前报表没有可绘制的数值列" class="py-48px" />
 
-              <div class="mt-12px flex items-center justify-between">
+              <div v-if="viewMode === 'table'" class="mt-12px flex items-center justify-between">
                 <span class="text-12px text-gray-500">共 {{ total }} 条</span>
                 <NPagination v-bind="pagination" />
               </div>

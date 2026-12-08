@@ -90,10 +90,15 @@ class CustomReportTest {
                                 "fields", List.of("code", "title", "customerName", "totalAmount"),
                                 "filters", List.of(Map.of(
                                         "field", "code", "operator", "CONTAINS", "value", code)),
-                                "computedFields", List.of(Map.of(
-                                        "key", "doubleAmount",
-                                        "label", "双倍金额",
-                                        "expression", "totalAmount * 2")),
+                                "computedFields", List.of(
+                                        Map.of(
+                                                "key", "doubleAmount",
+                                                "label", "双倍金额",
+                                                "expression", "totalAmount * 2"),
+                                        Map.of(
+                                                "key", "quadAmount",
+                                                "label", "四倍金额",
+                                                "expression", "doubleAmount * 2")),
                                 "shared", true))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
@@ -110,11 +115,13 @@ class CustomReportTest {
                 .andReturn();
         JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString())
                 .path("data");
-        assertThat(data.path("columns")).hasSize(5);
+        assertThat(data.path("columns")).hasSize(6);
         assertThat(data.path("columns").get(4).path("key").asText()).isEqualTo("doubleAmount");
+        assertThat(data.path("columns").get(5).path("key").asText()).isEqualTo("quadAmount");
         assertThat(data.path("rows").get(0).get(0).asText()).isEqualTo(code);
         assertThat(data.path("rows").get(0).get(3).decimalValue()).isEqualByComparingTo("123");
         assertThat(data.path("rows").get(0).get(4).decimalValue()).isEqualByComparingTo("246");
+        assertThat(data.path("rows").get(0).get(5).decimalValue()).isEqualByComparingTo("492");
 
         mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
                         .header(AUTH, "Bearer " + token)
@@ -205,6 +212,25 @@ class CustomReportTest {
                                         "key", "badField",
                                         "label", "非法字段",
                                         "expression", "missingField * 2"))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "前向引用计算字段报表",
+                                "sourceKey", "SALES_CONTRACT",
+                                "fields", List.of("totalAmount"),
+                                "computedFields", List.of(
+                                        Map.of(
+                                                "key", "firstField",
+                                                "label", "前向引用",
+                                                "expression", "laterField * 2"),
+                                        Map.of(
+                                                "key", "laterField",
+                                                "label", "后定义字段",
+                                                "expression", "totalAmount"))))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("A0400"));
     }
