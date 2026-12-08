@@ -475,6 +475,18 @@ export function fetchCustomerPage(params: {
   return request<PageResult<CustomerView>>({ url: '/crm/customers', method: 'get', params });
 }
 
+export function fetchCustomerDuplicates(name: string) {
+  return request<CustomerView[]>({ url: '/crm/customers/duplicates', params: { name } });
+}
+
+export function transferCustomer(id: string, ownerId: string) {
+  return request<void>({ url: `/crm/customers/${id}/transfer`, method: 'post', data: { ownerId } });
+}
+
+export function mergeCustomer(sourceId: string, targetId: string) {
+  return request<void>({ url: `/crm/customers/${sourceId}/merge/${targetId}`, method: 'post' });
+}
+
 export function fetchCustomer(id: string) {
   return request<CustomerView>({ url: `/crm/customers/${id}` });
 }

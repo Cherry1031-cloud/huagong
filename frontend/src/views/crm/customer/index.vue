@@ -18,8 +18,10 @@ import {
   fetchCustomerFollowUps,
   fetchCustomerPage,
   fetchPrintTemplates,
+  fetchUserPage,
   renderPrintTemplate,
   saveCustomFieldValues,
+  transferCustomer,
   updateContact,
   updateCustomer
 } from '@/service/api';
@@ -32,7 +34,8 @@ import type {
   CustomerView,
   FollowUpPayload,
   FollowUpView,
-  PrintTemplate
+  PrintTemplate,
+  UserView
 } from '@/service/api';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
@@ -189,6 +192,11 @@ const columns: DataTableColumns<CustomerView> = [
               NButton,
               { size: 'small', type: 'warning', ghost: true, onClick: () => openCredit(row) },
               { default: () => '信用' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'warning', ghost: true, onClick: () => openTransfer(row) },
+              { default: () => '转移' }
             ),
             h(
               NButton,
@@ -386,6 +394,38 @@ const contactForm = reactive({
 });
 
 const customerTitle = computed(() => currentCustomer.value?.name || '客户详情');
+
+const transferVisible = ref(false);
+const transferSaving = ref(false);
+const transferRow = ref<CustomerView | null>(null);
+const transferOwnerId = ref<string | null>(null);
+const userOptions = ref<SelectOption[]>([]);
+
+async function openTransfer(row: CustomerView) {
+  transferRow.value = row;
+  transferOwnerId.value = row.ownerId || null;
+  if (!userOptions.value.length) {
+    const { data } = await fetchUserPage({ current: 1, size: 200, status: 1 });
+    if (data) {
+      userOptions.value = data.records.map((user: UserView) => ({
+        label: user.realName || user.username,
+        value: user.id
+      }));
+    }
+  }
+  transferVisible.value = true;
+}
+
+async function submitTransfer() {
+  if (!transferRow.value || !transferOwnerId.value) return;
+  transferSaving.value = true;
+  const res = await transferCustomer(transferRow.value.id, transferOwnerId.value);
+  transferSaving.value = false;
+  if (res.error) return;
+  message.success('客户已转移');
+  transferVisible.value = false;
+  void load();
+}
 
 const creditVisible = ref(false);
 const creditLoading = ref(false);
@@ -959,6 +999,18 @@ onMounted(async () => {
         </div>
       </NDrawerContent>
     </NDrawer>
+
+    <NModal v-model:show="transferVisible" preset="card" title="转移客户" style="width: 460px">
+      <NFormItem label="接收人">
+        <NSelect v-model:value="transferOwnerId" :options="userOptions" filterable placeholder="选择接收人" />
+      </NFormItem>
+      <template #footer>
+        <div class="flex justify-end gap-10px">
+          <NButton @click="transferVisible = false">取消</NButton>
+          <NButton type="primary" :loading="transferSaving" @click="submitTransfer">确认转移</NButton>
+        </div>
+      </template>
+    </NModal>
 
     <NModal
       v-model:show="contactModal"
