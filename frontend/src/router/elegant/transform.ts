@@ -195,6 +195,7 @@ const routeMap: RouteMap = {
   "crm_customer": "/crm/customer",
   "crm_followup": "/crm/followup",
   "crm_lead": "/crm/lead",
+  "crm_worklog": "/crm/worklog",
   "finance": "/finance",
   "finance_accounts": "/finance/accounts",
   "finance_bank": "/finance/bank",

@@ -135,7 +135,7 @@ public class LeadService {
         if (lead.convertedCustomerId() != null) {
             throw BizException.conflict("线索已转换");
         }
-        CustomerRequest request = new CustomerRequest(lead.name(), null, "COMPANY", null, null,
+        CustomerRequest request = new CustomerRequest(lead.name(), null, "COMPANY", null, null, null,
                 lead.source(), null, null, lead.phone(), lead.email(), null, null,
                 null, 1, "由线索转换");
         long customerId = customers.create(request, lead.companyId());

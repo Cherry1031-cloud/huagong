@@ -11,6 +11,7 @@ public record CustomerRequest(
         @Size(max = 20) String type,
         @Size(max = 50) String category,
         @Size(max = 20) String level,
+        @Size(max = 20) String intentLevel,
         @Size(max = 50) String source,
         @Size(max = 50) String industry,
         @Size(max = 100) String region,

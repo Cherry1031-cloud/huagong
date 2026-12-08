@@ -22,6 +22,9 @@ public class CustomerExportRow {
     @ExcelProperty("等级")
     private String level;
 
+    @ExcelProperty("意向")
+    private String intentLevel;
+
     @ExcelProperty("来源")
     private String source;
 

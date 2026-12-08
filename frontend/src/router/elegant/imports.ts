@@ -30,6 +30,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   crm_customer: () => import("@/views/crm/customer/index.vue"),
   crm_followup: () => import("@/views/crm/followup/index.vue"),
   crm_lead: () => import("@/views/crm/lead/index.vue"),
+  crm_worklog: () => import("@/views/crm/worklog/index.vue"),
   finance_accounts: () => import("@/views/finance/accounts/index.vue"),
   finance_bank_accounts: () => import("@/views/finance/bank_accounts/index.vue"),
   finance_bank_channels: () => import("@/views/finance/bank_channels/index.vue"),

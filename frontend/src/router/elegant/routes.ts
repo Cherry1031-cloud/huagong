@@ -177,6 +177,15 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'crm_lead',
           i18nKey: 'route.crm_lead'
         }
+      },
+      {
+        name: 'crm_worklog',
+        path: '/crm/worklog',
+        component: 'view.crm_worklog',
+        meta: {
+          title: 'crm_worklog',
+          i18nKey: 'route.crm_worklog'
+        }
       }
     ]
   },

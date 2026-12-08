@@ -1,0 +1,192 @@
+<script setup lang="ts">
+import { computed, h, onMounted, reactive, ref } from 'vue';
+import { NButton, NCard, NDataTable, NDatePicker, NSelect, NStatistic, NTag } from 'naive-ui';
+import type { DataTableColumns, SelectOption } from 'naive-ui';
+import dayjs from 'dayjs';
+import { fetchUserPage, fetchWorkLogs } from '@/service/api';
+import type { UserView, WorkLogSummary, WorkLogView } from '@/service/api';
+
+defineOptions({
+  name: 'CrmWorkLog'
+});
+
+const loading = ref(false);
+const rows = ref<WorkLogView[]>([]);
+const total = ref(0);
+const summary = ref<WorkLogSummary | null>(null);
+
+const query = reactive({
+  current: 1,
+  size: 20,
+  date: dayjs().startOf('day').valueOf(),
+  ownerId: null as string | null,
+  type: null as string | null
+});
+
+const typeLabels: Record<string, string> = {
+  PHONE: '电话',
+  VISIT: '拜访',
+  WECHAT: '微信',
+  EMAIL: '邮件',
+  OTHER: '其他'
+};
+const typeOptions: SelectOption[] = Object.entries(typeLabels).map(([value, label]) => ({ label, value }));
+const levelLabels: Record<string, string> = { A: '重点', B: '普通', C: '潜在' };
+const intentLabels: Record<string, string> = {
+  HIGH: '高意向',
+  MEDIUM: '中意向',
+  LOW: '低意向',
+  DEAL: '已成交',
+  LOST: '已流失'
+};
+
+const userOptions = ref<SelectOption[]>([]);
+
+const columns: DataTableColumns<WorkLogView> = [
+  {
+    title: '时间',
+    key: 'createdAt',
+    width: 90,
+    render: row => (row.createdAt ? row.createdAt.slice(11, 16) : '-')
+  },
+  { title: '员工', key: 'ownerName', width: 100, render: row => row.ownerName || '-' },
+  { title: '客户', key: 'customerName', minWidth: 180, render: row => row.customerName || '-' },
+  {
+    title: '等级',
+    key: 'customerLevel',
+    width: 80,
+    render: row => levelLabels[row.customerLevel || ''] || '-'
+  },
+  {
+    title: '意向',
+    key: 'customerIntent',
+    width: 100,
+    render: row => {
+      const intent = row.customerIntent;
+      if (!intent) return '-';
+      return h(
+        NTag,
+        {
+          size: 'small',
+          type:
+            intent === 'HIGH' ? 'error' : intent === 'MEDIUM' ? 'warning' : intent === 'DEAL' ? 'success' : 'default'
+        },
+        { default: () => intentLabels[intent] || intent }
+      );
+    }
+  },
+  {
+    title: '方式',
+    key: 'type',
+    width: 80,
+    render: row => (row.type ? typeLabels[row.type] || row.type : '-')
+  },
+  { title: '跟进内容', key: 'content', minWidth: 320 },
+  {
+    title: '下次跟进',
+    key: 'nextTime',
+    width: 150,
+    render: row => (row.nextTime ? row.nextTime.replace('T', ' ').slice(0, 16) : '-')
+  }
+];
+
+const dateText = computed(() => (query.date ? dayjs(query.date).format('YYYY-MM-DD') : ''));
+
+async function load() {
+  loading.value = true;
+  const params: { current: number; size: number; date?: string; ownerId?: string; type?: string } = {
+    current: query.current,
+    size: query.size
+  };
+  if (query.date) params.date = dayjs(query.date).format('YYYY-MM-DD');
+  if (query.ownerId) params.ownerId = query.ownerId;
+  if (query.type) params.type = query.type;
+  const { data, error } = await fetchWorkLogs(params);
+  loading.value = false;
+  if (error || !data) return;
+  summary.value = data.summary;
+  rows.value = data.records.records;
+  total.value = data.records.total;
+}
+
+async function loadUsers() {
+  const { data, error } = await fetchUserPage({ current: 1, size: 200, status: 1 });
+  if (error || !data) return;
+  userOptions.value = (data.records || []).map((user: UserView) => ({
+    label: user.realName || user.username,
+    value: user.id
+  }));
+}
+
+function search() {
+  query.current = 1;
+  load();
+}
+
+function reset() {
+  query.date = dayjs().startOf('day').valueOf();
+  query.ownerId = null;
+  query.type = null;
+  query.current = 1;
+  load();
+}
+
+function onPageChange(page: number) {
+  query.current = page;
+  load();
+}
+
+onMounted(() => {
+  void load();
+  void loadUsers();
+});
+</script>
+
+<template>
+  <div class="flex-col-stretch gap-16px">
+    <NCard :bordered="false" size="small" class="card-wrapper">
+      <div class="flex flex-wrap items-center gap-12px">
+        <NDatePicker v-model:value="query.date" type="date" class="w-150px" :clearable="false" />
+        <NSelect
+          v-model:value="query.ownerId"
+          class="w-160px"
+          :options="userOptions"
+          placeholder="全部员工"
+          clearable
+        />
+        <NSelect v-model:value="query.type" class="w-130px" :options="typeOptions" placeholder="全部方式" clearable />
+        <NButton type="primary" @click="search">查询</NButton>
+        <NButton @click="reset">重置</NButton>
+        <span class="text-12px text-gray-500">{{ dateText }} 的工作日志</span>
+      </div>
+    </NCard>
+
+    <div class="grid grid-cols-2 gap-12px lg:grid-cols-5">
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="跟进次数" :value="summary?.followUpCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="拜访次数" :value="summary?.visitCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="覆盖客户" :value="summary?.customerCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="高意向客户" :value="summary?.highIntentCustomerCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="新增客户" :value="summary?.newCustomerCount ?? 0" />
+      </NCard>
+    </div>
+
+    <NDataTable
+      :columns="columns"
+      :data="rows"
+      :loading="loading"
+      :pagination="{ page: query.current, pageSize: query.size, itemCount: total, showSizePicker: false }"
+      :row-key="(row: WorkLogView) => row.id"
+      remote
+      @update:page="onPageChange"
+    />
+  </div>
+</template>

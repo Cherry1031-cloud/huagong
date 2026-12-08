@@ -425,6 +425,7 @@ export interface CustomerView {
   type: string;
   category: string | null;
   level: string | null;
+  intentLevel: string | null;
   source: string | null;
   industry: string | null;
   region: string | null;
@@ -448,6 +449,7 @@ export interface CustomerPayload {
   type?: string;
   category?: string | null;
   level?: string | null;
+  intentLevel?: string | null;
   source?: string | null;
   industry?: string | null;
   region?: string | null;
@@ -465,6 +467,7 @@ export function fetchCustomerPage(params: {
   size: number;
   keyword?: string;
   level?: string;
+  intentLevel?: string;
   status?: number;
 }) {
   return request<PageResult<CustomerView>>({ url: '/crm/customers', method: 'get', params });
@@ -593,6 +596,46 @@ export function updateFollowUp(id: string, data: FollowUpPayload) {
 
 export function deleteFollowUp(id: string) {
   return request<void>({ url: `/crm/follow-ups/${id}`, method: 'delete' });
+}
+
+export interface WorkLogView {
+  id: string;
+  customerId: string;
+  customerName: string | null;
+  customerLevel: string | null;
+  customerIntent: string | null;
+  type: string | null;
+  content: string;
+  nextTime: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  deptId: string | null;
+  deptName: string | null;
+  createdAt: string;
+}
+
+export interface WorkLogSummary {
+  date: string;
+  followUpCount: number;
+  visitCount: number;
+  customerCount: number;
+  highIntentCustomerCount: number;
+  newCustomerCount: number;
+}
+
+export interface WorkLogReport {
+  summary: WorkLogSummary;
+  records: PageResult<WorkLogView>;
+}
+
+export function fetchWorkLogs(params: {
+  current: number;
+  size: number;
+  date?: string;
+  ownerId?: string;
+  type?: string;
+}) {
+  return request<WorkLogReport>({ url: '/crm/work-logs', method: 'get', params });
 }
 
 export interface ContractItemView {
@@ -782,10 +825,11 @@ export function fetchDashboardSummary() {
   return request<DashboardSummary>({ url: '/dashboard/summary' });
 }
 
-export function customerExportUrl(params: { keyword?: string; level?: string; status?: number }) {
+export function customerExportUrl(params: { keyword?: string; level?: string; intentLevel?: string; status?: number }) {
   const query = new URLSearchParams();
   if (params.keyword) query.set('keyword', params.keyword);
   if (params.level) query.set('level', params.level);
+  if (params.intentLevel) query.set('intentLevel', params.intentLevel);
   if (params.status !== undefined && params.status !== null) query.set('status', String(params.status));
   return `${import.meta.env.VITE_SERVICE_BASE_URL}/crm/customers/export?${query.toString()}`;
 }

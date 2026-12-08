@@ -62,6 +62,7 @@ public class CustomerService {
             row.setName(view.name());
             row.setType(typeLabel(view.type()));
             row.setLevel(levelLabel(view.level()));
+            row.setIntentLevel(intentLabel(view.intentLevel()));
             row.setSource(sourceLabel(view.source()));
             row.setOwnerName(view.ownerName());
             row.setDeptName(view.deptName());
@@ -89,6 +90,9 @@ public class CustomerService {
         }
         if (StringUtils.hasText(query.getLevel())) {
             wrapper.eq(CrmCustomer::getLevel, query.getLevel());
+        }
+        if (StringUtils.hasText(query.getIntentLevel())) {
+            wrapper.eq(CrmCustomer::getIntentLevel, query.getIntentLevel());
         }
         if (query.getStatus() != null) {
             wrapper.eq(CrmCustomer::getStatus, query.getStatus());
@@ -124,6 +128,18 @@ public class CustomerService {
         if ("PERSON".equals(type)) return "个人";
         if ("COMPANY".equals(type)) return "单位";
         return type;
+    }
+
+    private static String intentLabel(String intent) {
+        if (intent == null) return "";
+        return switch (intent) {
+            case "HIGH" -> "高意向";
+            case "MEDIUM" -> "中意向";
+            case "LOW" -> "低意向";
+            case "DEAL" -> "已成交";
+            case "LOST" -> "已流失";
+            default -> intent;
+        };
     }
 
     private static String levelLabel(String level) {
@@ -251,6 +267,7 @@ public class CustomerService {
         customer.setType(StringUtils.hasText(request.type()) ? request.type() : "COMPANY");
         customer.setCategory(request.category());
         customer.setLevel(request.level());
+        customer.setIntentLevel(request.intentLevel());
         customer.setSource(request.source());
         customer.setIndustry(request.industry());
         customer.setRegion(request.region());
@@ -301,6 +318,7 @@ public class CustomerService {
                 customer.getType(),
                 customer.getCategory(),
                 customer.getLevel(),
+                customer.getIntentLevel(),
                 customer.getSource(),
                 customer.getIndustry(),
                 customer.getRegion(),

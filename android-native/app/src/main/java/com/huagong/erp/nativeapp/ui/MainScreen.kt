@@ -54,6 +54,7 @@ private fun titleFor(route: String): String = when (route) {
     "approvals" -> "审批中心"
     "attendance" -> "考勤打卡"
     "customers" -> "客户"
+    "followups" -> "客户跟进"
     "me" -> "我的"
     "contracts" -> "合同"
     "stock" -> "库存"
@@ -156,6 +157,7 @@ fun MainScreen() {
                 "approvals" -> ApprovalsScreen()
                 "attendance" -> AttendanceScreen()
                 "customers" -> CustomersScreen()
+                "followups" -> FollowUpsScreen()
                 "me" -> MeScreen(onOpenPayroll = { route = "payroll" })
                 "contracts" -> ContractsScreen()
                 "stock" -> StockScreen()

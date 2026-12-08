@@ -36,6 +36,11 @@ public class FollowUpController {
         return ApiResult.success(service.reminders(scope, query));
     }
 
+    @GetMapping("/work-logs")
+    public ApiResult<WorkLogReport> workLog(@Valid WorkLogQuery query) {
+        return ApiResult.success(service.workLog(query));
+    }
+
     @PostMapping("/follow-ups")
     public ApiResult<String> create(@Valid @RequestBody FollowUpRequest request) {
         return ApiResult.success(String.valueOf(service.create(request)));

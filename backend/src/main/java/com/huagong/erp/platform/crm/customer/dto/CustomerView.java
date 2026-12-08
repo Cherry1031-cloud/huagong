@@ -14,6 +14,7 @@ public record CustomerView(
         String type,
         String category,
         String level,
+        String intentLevel,
         String source,
         String industry,
         String region,

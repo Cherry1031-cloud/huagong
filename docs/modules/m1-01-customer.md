@@ -10,6 +10,7 @@
 | `name` / `short_name` | 客户名称 / 简称 |
 | `type` | `COMPANY` 单位 / `PERSON` 个人 |
 | `category` / `level` / `source` / `industry` / `region` | 分类、等级、来源、行业、区域 |
+| `intent_level` | 意向等级，字典 `customer_intent`：HIGH/MEDIUM/LOW/DEAL/LOST（V105） |
 | `owner_id` / `dept_id` | 负责人 / 所属部门，创建时取当前用户 |
 | `phone` / `email` / `tax_no` / `address` | 联系方式与开票信息 |
 | `credit_limit` | 信用额度 |
@@ -51,7 +52,7 @@
 - 页面：`src/views/crm/customer/index.vue`
 - 列表：关键词、等级、状态筛选，分页，新增/编辑/删除
 - 详情抽屉：客户资料 + 联系人表格 + 联系人新增/编辑/删除
-- 客户表单：名称、简称、类型、等级、来源、行业、区域、电话、邮箱、税号、地址、信用额度、状态、备注
+- 客户表单：名称、简称、类型、等级、意向、来源、行业、区域、电话、邮箱、税号、地址、信用额度、状态、备注
 - 菜单：客户管理 → 客户列表（`view.crm_customer`）
 
 ## 验证

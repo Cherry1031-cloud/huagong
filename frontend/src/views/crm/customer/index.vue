@@ -50,11 +50,19 @@ const query = reactive({
   size: 10,
   keyword: '',
   level: null as string | null,
+  intentLevel: null as string | null,
   status: null as number | null
 });
 
 const typeLabels: Record<string, string> = { COMPANY: '单位', PERSON: '个人' };
 const levelLabels: Record<string, string> = { A: '重点', B: '普通', C: '潜在' };
+const intentLabels: Record<string, string> = {
+  HIGH: '高意向',
+  MEDIUM: '中意向',
+  LOW: '低意向',
+  DEAL: '已成交',
+  LOST: '已流失'
+};
 const sourceLabels: Record<string, string> = {
   PHONE: '电话',
   VISIT: '拜访',
@@ -65,6 +73,7 @@ const sourceLabels: Record<string, string> = {
 
 const typeOptions: SelectOption[] = Object.entries(typeLabels).map(([value, label]) => ({ label, value }));
 const levelOptions: SelectOption[] = Object.entries(levelLabels).map(([value, label]) => ({ label, value }));
+const intentOptions: SelectOption[] = Object.entries(intentLabels).map(([value, label]) => ({ label, value }));
 const sourceOptions: SelectOption[] = Object.entries(sourceLabels).map(([value, label]) => ({ label, value }));
 const statusOptions: SelectOption[] = [
   { label: '正常', value: 1 },
@@ -98,6 +107,24 @@ const columns: DataTableColumns<CustomerView> = [
         NTag,
         { size: 'small', type: level === 'A' ? 'error' : level === 'B' ? 'warning' : 'default' },
         { default: () => levelLabels[level] || level }
+      );
+    }
+  },
+  {
+    title: '意向',
+    key: 'intentLevel',
+    width: 100,
+    render: row => {
+      const intent = row.intentLevel;
+      if (!intent) return '-';
+      return h(
+        NTag,
+        {
+          size: 'small',
+          type:
+            intent === 'HIGH' ? 'error' : intent === 'MEDIUM' ? 'warning' : intent === 'DEAL' ? 'success' : 'default'
+        },
+        { default: () => intentLabels[intent] || intent }
       );
     }
   },
@@ -178,6 +205,7 @@ interface CustomerForm {
   shortName: string;
   type: string;
   level: string;
+  intentLevel: string;
   source: string;
   industry: string;
   region: string;
@@ -197,6 +225,7 @@ function emptyForm(): CustomerForm {
     shortName: '',
     type: 'COMPANY',
     level: 'B',
+    intentLevel: '',
     source: 'PHONE',
     industry: '',
     region: '',
@@ -248,6 +277,7 @@ async function executePrint() {
     name: row.name,
     shortName: row.shortName || '',
     level: row.level || '',
+    intentLevel: row.intentLevel || '',
     source: row.source || '',
     phone: row.phone || '',
     email: row.email || '',
@@ -414,12 +444,20 @@ const contactColumns: DataTableColumns<Contact> = [
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; level?: string; status?: number } = {
+  const params: {
+    current: number;
+    size: number;
+    keyword?: string;
+    level?: string;
+    intentLevel?: string;
+    status?: number;
+  } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.level) params.level = query.level;
+  if (query.intentLevel) params.intentLevel = query.intentLevel;
   if (query.status !== null) params.status = query.status;
   const { data, error } = await fetchCustomerPage(params);
   if (!error && data) {
@@ -437,6 +475,7 @@ function search() {
 function resetQuery() {
   query.keyword = '';
   query.level = null;
+  query.intentLevel = null;
   query.status = null;
   query.current = 1;
   load();
@@ -468,6 +507,7 @@ async function openEdit(row: CustomerView) {
     shortName: row.shortName || '',
     type: row.type || 'COMPANY',
     level: row.level || 'B',
+    intentLevel: row.intentLevel || '',
     source: row.source || 'PHONE',
     industry: row.industry || '',
     region: row.region || '',
@@ -495,6 +535,7 @@ async function submit() {
     shortName: form.shortName || null,
     type: form.type,
     level: form.level || null,
+    intentLevel: form.intentLevel || null,
     source: form.source || null,
     industry: form.industry || null,
     region: form.region || null,
@@ -543,6 +584,7 @@ async function exportCustomers() {
     const url = customerExportUrl({
       keyword: query.keyword || undefined,
       level: query.level || undefined,
+      intentLevel: query.intentLevel || undefined,
       status: query.status ?? undefined
     });
     await downloadFile(url, '客户列表.xlsx');
@@ -697,6 +739,13 @@ onMounted(async () => {
           @keyup.enter="search"
         />
         <NSelect v-model:value="query.level" class="w-120px" :options="levelOptions" placeholder="等级" clearable />
+        <NSelect
+          v-model:value="query.intentLevel"
+          class="w-130px"
+          :options="intentOptions"
+          placeholder="意向"
+          clearable
+        />
         <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
@@ -742,6 +791,9 @@ onMounted(async () => {
           </NGi>
           <NGi>
             <NFormItem label="等级"><NSelect v-model:value="form.level" :options="levelOptions" /></NFormItem>
+            <NFormItem label="意向">
+              <NSelect v-model:value="form.intentLevel" :options="intentOptions" clearable />
+            </NFormItem>
           </NGi>
           <NGi>
             <NFormItem label="来源"><NSelect v-model:value="form.source" :options="sourceOptions" /></NFormItem>
@@ -841,6 +893,9 @@ onMounted(async () => {
         <NDescriptions v-if="currentCustomer" :column="2" label-placement="left" bordered>
           <NDescriptionsItem label="客户编号">{{ currentCustomer.code }}</NDescriptionsItem>
           <NDescriptionsItem label="等级">{{ levelLabels[currentCustomer.level || ''] || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="意向">
+            {{ intentLabels[currentCustomer.intentLevel || ''] || '-' }}
+          </NDescriptionsItem>
           <NDescriptionsItem label="类型">
             {{ typeLabels[currentCustomer.type] || currentCustomer.type }}
           </NDescriptionsItem>

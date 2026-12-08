@@ -6,6 +6,8 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogQuery;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogReport;
 import com.huagong.erp.platform.crm.followup.service.FollowUpService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,12 @@ public class FollowUpController {
     public Result<PageResult<FollowUpView>> reminders(@RequestParam(defaultValue = "TODAY") String scope,
                                                       @Valid PageParam query) {
         return Result.success(followUpService.reminders(scope, query));
+    }
+
+    @GetMapping("/work-logs")
+    @RequiresPermission("crm:worklog:query")
+    public Result<WorkLogReport> workLogs(@Valid WorkLogQuery query) {
+        return Result.success(followUpService.workLog(query));
     }
 
     @PostMapping("/follow-ups")

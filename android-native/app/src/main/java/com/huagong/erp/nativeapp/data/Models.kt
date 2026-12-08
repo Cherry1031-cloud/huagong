@@ -267,3 +267,23 @@ data class WifiSnapshot(
     val bssid: String? = null,
     val label: String = "未获取到 Wi-Fi 信息"
 )
+
+@Serializable
+data class FollowUp(
+    val id: String,
+    val customerId: String? = null,
+    val customerName: String? = null,
+    val type: String? = null,
+    val content: String = "",
+    val nextTime: String? = null,
+    val ownerName: String? = null,
+    val createdAt: String? = null
+)
+
+@Serializable
+data class FollowUpBody(
+    val customerId: String,
+    val type: String,
+    val content: String,
+    val nextTime: String? = null
+)

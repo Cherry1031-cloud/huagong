@@ -15,6 +15,10 @@ import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogQuery;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogReport;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogSummary;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogView;
 import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
 import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
@@ -73,6 +77,115 @@ public class FollowUpService {
         wrapper.orderByAsc(CrmFollowUp::getNextTime).orderByDesc(CrmFollowUp::getId);
         Page<CrmFollowUp> page = followUpMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * One day of customer activity for the work-log page: every follow-up of
+     * the day plus the customers touched, their intent level, and how many new
+     * customers were created. Data scope is always applied, so a salesperson
+     * sees only their own work and a manager sees their department.
+     */
+    public WorkLogReport workLog(WorkLogQuery query) {
+        LocalDate date = query.getDate() == null ? LocalDate.now() : query.getDate();
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = start.plusDays(1);
+
+        List<CrmFollowUp> all = followUpMapper.selectList(workLogWrapper(query, start, end));
+        Map<Long, CrmCustomer> customers = customersOf(all.stream()
+                .map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+
+        Page<CrmFollowUp> page = followUpMapper.selectPage(query.toPage(),
+                workLogWrapper(query, start, end)
+                        .orderByDesc(CrmFollowUp::getCreatedAt)
+                        .orderByDesc(CrmFollowUp::getId));
+
+        Set<Long> visitedCustomers = all.stream()
+                .map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        long highIntent = visitedCustomers.stream()
+                .map(customers::get).filter(Objects::nonNull)
+                .filter(customer -> "HIGH".equals(customer.getIntentLevel()))
+                .count();
+        long newCustomers = customerMapper.selectCount(newCustomerWrapper(query.getOwnerId(), start, end));
+
+        WorkLogSummary summary = new WorkLogSummary(date, all.size(),
+                all.stream().filter(f -> "VISIT".equals(f.getType())).count(),
+                visitedCustomers.size(), highIntent, newCustomers);
+        return new WorkLogReport(summary, new PageResult<>(toWorkLogViews(page.getRecords(), customers),
+                page.getTotal(), page.getCurrent(), page.getSize()));
+    }
+
+    private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CrmFollowUp> workLogWrapper(
+            WorkLogQuery query, LocalDateTime start, LocalDateTime end) {
+        var wrapper = Wrappers.<CrmFollowUp>lambdaQuery()
+                .ge(CrmFollowUp::getCreatedAt, start)
+                .lt(CrmFollowUp::getCreatedAt, end);
+        if (StringUtils.hasText(query.getType())) {
+            wrapper.eq(CrmFollowUp::getType, query.getType());
+        }
+        if (query.getOwnerId() != null) {
+            wrapper.eq(CrmFollowUp::getOwnerId, query.getOwnerId());
+        }
+        dataScopeService.apply(wrapper, CrmFollowUp::getDeptId, CrmFollowUp::getOwnerId);
+        return wrapper;
+    }
+
+    private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CrmCustomer> newCustomerWrapper(
+            Long ownerId, LocalDateTime start, LocalDateTime end) {
+        var wrapper = Wrappers.<CrmCustomer>lambdaQuery()
+                .ge(CrmCustomer::getCreatedAt, start)
+                .lt(CrmCustomer::getCreatedAt, end);
+        if (ownerId != null) {
+            wrapper.eq(CrmCustomer::getOwnerId, ownerId);
+        }
+        dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
+        return wrapper;
+    }
+
+    private Map<Long, CrmCustomer> customersOf(Set<Long> customerIds) {
+        return customerIds.isEmpty()
+                ? Map.of()
+                : customerMapper.selectBatchIds(customerIds).stream()
+                        .collect(Collectors.toMap(CrmCustomer::getId, customer -> customer));
+    }
+
+    private List<WorkLogView> toWorkLogViews(List<CrmFollowUp> followUps,
+                                             Map<Long, CrmCustomer> customers) {
+        if (followUps.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ownerIds = followUps.stream().map(CrmFollowUp::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> ownerNames = ownerIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(ownerIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName()) ? user.getRealName() : user.getUsername()));
+        Set<Long> deptIds = followUps.stream().map(CrmFollowUp::getDeptId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> deptNames = deptIds.isEmpty()
+                ? Map.of()
+                : deptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getId, SysDept::getName));
+
+        return followUps.stream().map(followUp -> {
+            CrmCustomer customer = customers.get(followUp.getCustomerId());
+            return new WorkLogView(
+                    followUp.getId(),
+                    followUp.getCustomerId(),
+                    customer == null ? null : customer.getName(),
+                    customer == null ? null : customer.getLevel(),
+                    customer == null ? null : customer.getIntentLevel(),
+                    followUp.getType(),
+                    followUp.getContent(),
+                    followUp.getNextTime(),
+                    followUp.getOwnerId(),
+                    followUp.getOwnerId() == null ? null : ownerNames.get(followUp.getOwnerId()),
+                    followUp.getDeptId(),
+                    followUp.getDeptId() == null ? null : deptNames.get(followUp.getDeptId()),
+                    followUp.getCreatedAt());
+        }).toList();
     }
 
     @Transactional

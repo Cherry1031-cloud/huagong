@@ -140,6 +140,9 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 if (session.can("crm:customer:query")) {
                     QuickAction("客户", Icons.Outlined.People, Modifier.weight(1f)) { onOpen("customers") }
                 }
+                if (session.can("crm:followup:query")) {
+                    QuickAction("跟进", Icons.Outlined.Person, Modifier.weight(1f)) { onOpen("followups") }
+                }
                 if (session.can("fin:receivable:query")) {
                     QuickAction("应收", Icons.Outlined.ReceiptLong, Modifier.weight(1f)) { onOpen("receivables") }
                 }

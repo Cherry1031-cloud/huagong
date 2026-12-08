@@ -117,7 +117,7 @@ public class LeadService {
                 CompanyContext.set(lead.getCompanyId());
             }
             Long customerId = customerService.create(new CustomerRequest(
-                    lead.getName(), null, "COMPANY", null, null, lead.getSource(),
+                    lead.getName(), null, "COMPANY", null, null, null, lead.getSource(),
                     null, null, lead.getPhone(), lead.getEmail(), null, null, null, 1, lead.getRemark()));
             lead.setStatus("CONVERTED");
             lead.setConvertedCustomerId(customerId);

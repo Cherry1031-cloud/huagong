@@ -87,12 +87,51 @@ class FollowUpControllerTest {
         assertThat(page.path("data").path("total").asInt()).isEqualTo(1);
     }
 
+    @Test
+    void reportsDailyWorkLogWithIntentCustomers() throws Exception {
+        String high = createCustomer("高意向客户_" + suffix(), "HIGH");
+        String normal = createCustomer("普通客户_" + suffix(), null);
+        String today = LocalDateTime.now().withNano(0).format(FORMAT);
+
+        createFollowUp(high, "上门拜访", today, "VISIT");
+        createFollowUp(high, "电话回访", today, "PHONE");
+        createFollowUp(normal, "微信沟通", today, "WECHAT");
+
+        String date = java.time.LocalDate.now().toString();
+        JsonNode report = getJson("/api/v1/crm/work-logs?date=" + date + "&size=50", adminToken);
+        JsonNode summary = report.path("data").path("summary");
+        assertThat(summary.path("followUpCount").asLong()).isGreaterThanOrEqualTo(3);
+        assertThat(summary.path("visitCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.path("customerCount").asLong()).isGreaterThanOrEqualTo(2);
+        assertThat(summary.path("highIntentCustomerCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.path("newCustomerCount").asLong()).isGreaterThanOrEqualTo(2);
+        assertThat(summary.path("date").asText()).isEqualTo(date);
+
+        String records = report.path("data").path("records").path("records").toString();
+        assertThat(records).contains("上门拜访").contains("HIGH").contains("高意向客户");
+
+        JsonNode visits = getJson("/api/v1/crm/work-logs?date=" + date + "&type=VISIT&size=50", adminToken);
+        String visitRecords = visits.path("data").path("records").path("records").toString();
+        assertThat(visitRecords).contains("上门拜访");
+        assertThat(visitRecords).doesNotContain("微信沟通");
+    }
+
     private String createCustomer(String name) throws Exception {
+        return createCustomer(name, null);
+    }
+
+    private String createCustomer(String name, String intentLevel) throws Exception {
+        java.util.Map<String, Object> body = new java.util.HashMap<>();
+        body.put("name", name);
+        body.put("type", "COMPANY");
+        body.put("status", 1);
+        if (intentLevel != null) {
+            body.put("intentLevel", intentLevel);
+        }
         String response = mvc.perform(post("/api/v1/crm/customers")
                         .header(AUTH, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "name", name, "type", "COMPANY", "status", 1))))
+                        .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andReturn()
@@ -102,12 +141,17 @@ class FollowUpControllerTest {
     }
 
     private String createFollowUp(String customerId, String content, String nextTime) throws Exception {
+        return createFollowUp(customerId, content, nextTime, "PHONE");
+    }
+
+    private String createFollowUp(String customerId, String content, String nextTime,
+                                  String type) throws Exception {
         String response = mvc.perform(post("/api/v1/crm/follow-ups")
                         .header(AUTH, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "customerId", customerId,
-                                "type", "PHONE",
+                                "type", type,
                                 "content", content,
                                 "nextTime", nextTime))))
                 .andExpect(status().isOk())

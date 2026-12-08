@@ -7,6 +7,7 @@ public class CustomerQuery {
     private String keyword;
     private String type;
     private String level;
+    private String intentLevel;
     private Integer status;
     private Long ownerId;
     private Long deptId;
@@ -53,6 +54,14 @@ public class CustomerQuery {
 
     public void setLevel(String level) {
         this.level = level;
+    }
+
+    public String getIntentLevel() {
+        return intentLevel;
+    }
+
+    public void setIntentLevel(String intentLevel) {
+        this.intentLevel = intentLevel;
     }
 
     public Integer getStatus() {

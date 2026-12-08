@@ -533,7 +533,8 @@ class CrmApiTest {
                         .header("X-Tenant-Id", SCHEMA_TENANT)
                         .header("X-Tenant-Isolation", "SCHEMA"))
                 .andReturn().getResponse().getContentAsString());
-        assertThat(status.path("data").path("currentVersion").asText()).isEqualTo("1");
+        assertThat(status.path("data").path("currentVersion").asText())
+                .isEqualTo(status.path("data").path("latestVersion").asText());
 
         String first = data(post("/api/v1/crm/customers")
                 .header("X-Tenant-Id", SCHEMA_TENANT)
@@ -573,6 +574,45 @@ class CrmApiTest {
         assertThat(page.path("data").path("total").asLong()).isEqualTo(1);
         assertThat(page.path("data").path("records").get(0).path("id").asText())
                 .isEqualTo(first);
+    }
+
+    @Test
+    void workLogReportsIntentCustomers() throws Exception {
+        String customerId = data(post("/api/v1/crm/customers")
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "name", "意向客户",
+                        "level", "A",
+                        "intentLevel", "HIGH")))).asText();
+
+        data(post("/api/v1/crm/follow-ups")
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .header("X-User-Roles", "R_SUPER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "customerId", customerId,
+                        "type", "VISIT",
+                        "content", "上门拜访"))));
+
+        JsonNode report = data(get("/api/v1/crm/work-logs")
+                .header("X-Tenant-Id", SHARED_TENANT)
+                .header("X-Tenant-Isolation", "SHARED")
+                .header("X-User-Id", USER)
+                .header("X-User-Roles", "R_SUPER")
+                .param("date", java.time.LocalDate.now().toString()));
+
+        assertThat(report.path("summary").path("followUpCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(report.path("summary").path("visitCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(report.path("summary").path("customerCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(report.path("summary").path("highIntentCustomerCount").asLong())
+                .isGreaterThanOrEqualTo(1);
+        assertThat(report.path("records").path("records").toString())
+                .contains("上门拜访").contains("HIGH");
     }
 
     @Test

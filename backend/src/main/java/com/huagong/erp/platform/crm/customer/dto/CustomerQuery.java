@@ -12,6 +12,8 @@ public class CustomerQuery extends PageParam {
 
     private String level;
 
+    private String intentLevel;
+
     private Integer status;
 
     private Long ownerId;

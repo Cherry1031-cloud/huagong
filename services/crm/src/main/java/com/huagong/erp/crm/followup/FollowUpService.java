@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class FollowUpService {
@@ -82,6 +83,107 @@ public class FollowUpService {
             params.addValue("ownerId", TenantContext.userId());
         }
         return page(query, where, params);
+    }
+
+    public WorkLogReport workLog(WorkLogQuery query) {
+        LocalDate date = query.getDate() == null ? LocalDate.now() : query.getDate();
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = start.plusDays(1);
+        Long ownerId = resolveOwner(query.getOwnerId());
+
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tenantId", TenantContext.tenantId())
+                .addValue("start", start)
+                .addValue("end", end)
+                .addValue("limit", query.getSize())
+                .addValue("offset", query.offset());
+        StringBuilder where = new StringBuilder(" WHERE f.tenant_id = :tenantId AND f.deleted_at IS NULL")
+                .append(" AND f.created_at >= :start AND f.created_at < :end");
+        if (ownerId != null) {
+            where.append(" AND f.owner_id = :ownerId");
+            params.addValue("ownerId", ownerId);
+        }
+        if (query.getType() != null && !query.getType().isBlank()) {
+            where.append(" AND f.type = :type");
+            params.addValue("type", query.getType());
+        }
+
+        Map<String, Object> counts = named.queryForMap("""
+                SELECT COUNT(*) AS follow_up_count,
+                       COALESCE(SUM(CASE WHEN f.type = 'VISIT' THEN 1 ELSE 0 END), 0) AS visit_count,
+                       COUNT(DISTINCT f.customer_id) AS customer_count,
+                       COUNT(DISTINCT CASE WHEN c.intent_level = 'HIGH' THEN f.customer_id END)
+                           AS high_intent_count
+                FROM crm_follow_up f
+                LEFT JOIN crm_customer c ON c.id = f.customer_id AND c.tenant_id = f.tenant_id
+                """ + where, params);
+
+        StringBuilder newCustomerWhere = new StringBuilder(
+                " WHERE tenant_id = :tenantId AND deleted_at IS NULL")
+                .append(" AND created_at >= :start AND created_at < :end");
+        if (ownerId != null) {
+            newCustomerWhere.append(" AND owner_id = :ownerId");
+        }
+        Long newCustomers = named.queryForObject(
+                "SELECT COUNT(*) FROM crm_customer" + newCustomerWhere, params, Long.class);
+
+        List<WorkLogView> records = named.query("""
+                SELECT f.id, f.customer_id, f.type, f.content, f.next_time, f.owner_id,
+                       f.dept_id, f.created_at, c.name AS customer_name, c.level AS customer_level,
+                       c.intent_level AS customer_intent
+                FROM crm_follow_up f
+                LEFT JOIN crm_customer c ON c.id = f.customer_id AND c.tenant_id = f.tenant_id
+                """ + where + " ORDER BY f.created_at DESC, f.id DESC"
+                        + " LIMIT :limit OFFSET :offset",
+                params, (rs, rowNum) -> new WorkLogView(
+                        String.valueOf(rs.getLong("id")),
+                        String.valueOf(rs.getLong("customer_id")),
+                        rs.getString("customer_name"),
+                        rs.getString("customer_level"),
+                        rs.getString("customer_intent"),
+                        rs.getString("type"),
+                        rs.getString("content"),
+                        rs.getObject("next_time", LocalDateTime.class),
+                        rs.getObject("owner_id") == null ? null
+                                : String.valueOf(rs.getLong("owner_id")),
+                        null,
+                        rs.getObject("dept_id") == null ? null
+                                : String.valueOf(rs.getLong("dept_id")),
+                        null,
+                        rs.getObject("created_at", LocalDateTime.class)));
+
+        WorkLogSummary summary = new WorkLogSummary(date,
+                number(counts.get("follow_up_count")),
+                number(counts.get("visit_count")),
+                number(counts.get("customer_count")),
+                number(counts.get("high_intent_count")),
+                newCustomers == null ? 0 : newCustomers);
+        return new WorkLogReport(summary,
+                new PageResult<>(records, number(counts.get("follow_up_count")),
+                        query.getPage(), query.getSize()));
+    }
+
+    /**
+     * Team-wide work logs are limited to admin/manager roles; everyone else
+     * sees only their own. The micro-service token carries roles but not the
+     * department tree, so manager visibility is tenant-wide here; the monolith
+     * applies the full department data scope.
+     */
+    private Long resolveOwner(Long requestedOwner) {
+        if (TenantContext.userId() <= 0) {
+            return requestedOwner;
+        }
+        Set<String> roles = Set.copyOf(TenantContext.require().roles());
+        boolean team = roles.stream().anyMatch(role ->
+                "R_SUPER".equals(role) || "R_ADMIN".equals(role) || "R_SALES_MANAGER".equals(role));
+        if (team) {
+            return requestedOwner;
+        }
+        return TenantContext.userId();
+    }
+
+    private static long number(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
     }
 
     @Transactional

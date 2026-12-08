@@ -103,6 +103,28 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("GET", "crm/customers", params = params))
     }
 
+    suspend fun followUpReminders(scope: String = "TODAY"): PageData<FollowUp> {
+        val params = buildList {
+            add("scope" to scope)
+            add("current" to "1")
+            add("size" to "50")
+        }
+        return decode(execute("GET", "crm/follow-ups/reminders", params = params))
+    }
+
+    suspend fun createFollowUp(
+        customerId: String,
+        type: String,
+        content: String,
+        nextTime: String? = null
+    ): String {
+        val body = json.encodeToString(
+            FollowUpBody.serializer(),
+            FollowUpBody(customerId = customerId, type = type, content = content, nextTime = nextTime)
+        )
+        return decode(execute("POST", "crm/follow-ups", body))
+    }
+
     suspend fun contracts(keyword: String? = null): PageData<Contract> {
         val params = buildList {
             add("current" to "1")

@@ -24,6 +24,8 @@ public class CrmCustomer extends BaseEntity {
 
     private String level;
 
+    private String intentLevel;
+
     private String source;
 
     private String industry;

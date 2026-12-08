@@ -92,7 +92,7 @@ public class DataImportService {
             String remark = optional(row.getRemark(), "备注", 500, rowNo, errors);
             String type = customerType(row.getType(), rowNo, errors);
             if (errors.size() == before) {
-                requests.add(new CustomerRequest(name, shortName, type, null, null, null, null, null,
+                requests.add(new CustomerRequest(name, shortName, type, null, null, null, null, null, null,
                         phone, email, null, address, null, 1, remark));
             }
         }

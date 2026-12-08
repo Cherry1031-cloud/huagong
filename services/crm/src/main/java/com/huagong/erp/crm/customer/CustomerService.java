@@ -30,6 +30,7 @@ public class CustomerService {
             rs.getString("type"),
             rs.getString("category"),
             rs.getString("level"),
+            rs.getString("intent_level"),
             rs.getString("source"),
             rs.getString("industry"),
             rs.getString("region"),
@@ -93,6 +94,10 @@ public class CustomerService {
             where.append(" AND level = :level");
             params.addValue("level", query.getLevel());
         }
+        if (StringUtils.hasText(query.getIntentLevel())) {
+            where.append(" AND intent_level = :intentLevel");
+            params.addValue("intentLevel", query.getIntentLevel());
+        }
         if (query.getStatus() != null) {
             where.append(" AND status = :status");
             params.addValue("status", query.getStatus());
@@ -129,12 +134,13 @@ public class CustomerService {
         jdbc.update("""
                 INSERT INTO crm_customer
                     (id, tenant_id, company_id, code, name, short_name, type, category, level,
-                     source, industry, region, owner_id, phone, email, tax_no, address,
+                     intent_level, source, industry, region, owner_id, phone, email, tax_no, address,
                      credit_limit, status, remark)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, tenantId, companyId, "C" + id, request.name(), request.shortName(),
                 defaultText(request.type(), "COMPANY"), request.category(), request.level(),
-                request.source(), request.industry(), request.region(), userId > 0 ? userId : null,
+                request.intentLevel(), request.source(), request.industry(), request.region(),
+                userId > 0 ? userId : null,
                 request.phone(), request.email(), request.taxNo(), request.address(),
                 request.creditLimit() == null ? BigDecimal.ZERO : request.creditLimit(),
                 request.status() == null ? 1 : request.status(), request.remark());
@@ -148,12 +154,13 @@ public class CustomerService {
         require(id);
         jdbc.update("""
                 UPDATE crm_customer SET
-                    name = ?, short_name = ?, type = ?, category = ?, level = ?, source = ?,
-                    industry = ?, region = ?, phone = ?, email = ?, tax_no = ?, address = ?,
+                    name = ?, short_name = ?, type = ?, category = ?, level = ?, intent_level = ?,
+                    source = ?, industry = ?, region = ?, phone = ?, email = ?, tax_no = ?, address = ?,
                     credit_limit = ?, status = ?, remark = ?, updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
                 """, request.name(), request.shortName(), defaultText(request.type(), "COMPANY"),
-                request.category(), request.level(), request.source(), request.industry(),
+                request.category(), request.level(), request.intentLevel(), request.source(),
+                request.industry(),
                 request.region(), request.phone(), request.email(), request.taxNo(),
                 request.address(), request.creditLimit() == null ? BigDecimal.ZERO
                         : request.creditLimit(), request.status() == null ? 1 : request.status(),
@@ -252,7 +259,7 @@ public class CustomerService {
     CustomerView toView(CustomerRecord record) {
         return new CustomerView(String.valueOf(record.id()), record.code(), record.name(),
                 record.shortName(), record.type(), record.category(), record.level(),
-                record.source(), record.industry(), record.region(),
+                record.intentLevel(), record.source(), record.industry(), record.region(),
                 record.ownerId() == null ? null : String.valueOf(record.ownerId()),
                 record.deptId() == null ? null : String.valueOf(record.deptId()),
                 record.companyId() == null ? null : String.valueOf(record.companyId()),
@@ -267,7 +274,8 @@ public class CustomerService {
                 """, (rs, rowNum) -> new CustomerRecord(
                 rs.getLong("id"), rs.getString("code"), rs.getString("name"),
                 rs.getString("short_name"), rs.getString("type"), rs.getString("category"),
-                rs.getString("level"), rs.getString("source"), rs.getString("industry"),
+                rs.getString("level"), rs.getString("intent_level"), rs.getString("source"),
+                rs.getString("industry"),
                 rs.getString("region"),
                 rs.getObject("owner_id", Long.class), rs.getObject("dept_id", Long.class),
                 rs.getObject("company_id", Long.class), rs.getString("phone"),
@@ -303,7 +311,7 @@ public class CustomerService {
 
     public record CustomerRecord(
             long id, String code, String name, String shortName, String type, String category,
-            String level, String source, String industry, String region, Long ownerId,
+            String level, String intentLevel, String source, String industry, String region, Long ownerId,
             Long deptId, Long companyId, String phone, String email, String taxNo,
             String address, BigDecimal creditLimit, int status, String remark,
             LocalDateTime createdAt
