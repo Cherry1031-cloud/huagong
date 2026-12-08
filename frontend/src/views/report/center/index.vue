@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import {
+  NAlert,
   NButton,
   NCard,
   NDataTable,
@@ -397,16 +398,21 @@ onMounted(loadCatalog);
                   size="small"
                 />
               </template>
-              <NSpin v-else-if="metricKey" :show="chartLoading" class="w-full">
-                <ReportChart
-                  :columns="columns"
-                  :rows="chartRows"
-                  :dimension-key="dimensionKey"
-                  :metric-key="metricKey"
-                  :chart-type="chartType"
-                />
-              </NSpin>
-              <NEmpty v-else description="当前报表没有可绘制的数值列" class="py-48px" />
+              <template v-else>
+                <NAlert v-if="chartTruncated" class="chart-truncated mb-12px" type="warning" :show-icon="true">
+                  数据超过 5000 行，图表仅汇总前 5000 行；请缩小筛选范围或导出 Excel 查看完整数据。
+                </NAlert>
+                <NSpin v-if="metricKey" :show="chartLoading" class="w-full">
+                  <ReportChart
+                    :columns="columns"
+                    :rows="chartRows"
+                    :dimension-key="dimensionKey"
+                    :metric-key="metricKey"
+                    :chart-type="chartType"
+                  />
+                </NSpin>
+                <NEmpty v-else description="当前报表没有可绘制的数值列" class="py-48px" />
+              </template>
 
               <div v-if="viewMode === 'table'" class="mt-12px flex items-center justify-between">
                 <span class="text-12px text-gray-500">共 {{ total }} 条</span>

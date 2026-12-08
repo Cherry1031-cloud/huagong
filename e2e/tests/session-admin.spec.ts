@@ -139,7 +139,7 @@ test('platform kicks a tenant session with reason; refresh and access fail', asy
   await page.waitForTimeout(500);
 
   const target = await loginApi(request, tenantUser);
-  await page.reload();
+  await gotoSessions(page);
   await selectTenant(page, tenantUser.tenantCode);
   const row = page.locator('.n-data-table-tbody .n-data-table-tr').first();
   await expect(row).toBeVisible();
@@ -161,7 +161,7 @@ test('platform kicks a tenant session with reason; refresh and access fail', asy
 
   const auditTarget = await loginApi(request, tenantUser);
   expect(auditTarget.refreshToken).not.toBe(tenant.refreshToken);
-  await page.reload();
+  await gotoSessions(page);
   await selectTenant(page, tenantUser.tenantCode);
   await kickUserViaUi(page, tenantUser.userName, 'E2E cleanup');
 });

@@ -171,6 +171,25 @@ approval-service 新增管理接口（要求 R_SUPER）：
 - `summary` 可作为监控探针；生产告警仍需在 Prometheus/日志侧配置
   `failed > 0` 或 `pending` 长时间不下降
 
+### Prometheus 指标与告警（Phase 10n-8）
+
+`DecisionCallbackMetrics` 在每次回调调度后刷新以下 Gauge：
+
+```text
+approval_callback_failed    FAILED 数量
+approval_callback_pending   PENDING 数量
+approval_callback_sending   SENDING 数量
+```
+
+指标覆盖 SHARED 库与所有 `tenant_<id>_approval` Schema，可由
+`/actuator/prometheus` 抓取。告警规则示例：
+`deploy/prometheus/approval-callback-alerts.yml`
+
+- `approval_callback_failed > 0` 持续 5 分钟
+- `approval_callback_pending > 0` 且 30 分钟窗口内未下降，持续 5 分钟
+
+本轮不接真实通知渠道；Alertmanager 路由由部署环境配置。
+
 ## 仍未对齐
 
 - FAILED 告警尚未接入 Prometheus/通知渠道，仅提供 summary 与日志

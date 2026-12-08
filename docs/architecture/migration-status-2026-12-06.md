@@ -69,6 +69,7 @@
 | Phase 10n-7h | 远程发起→审批→持久化回调→采购订单确认全链路 E2E | `0e18f2f` |
 | Phase 10n-7i | 回调接收幂等表（instanceId 去重），远程 E2E 保持通过 | `80b0668` |
 | Phase 10n-7j | FAILED 回调管理端列表/摘要/重放 + 前端页面与菜单 | `368487c` |
+| Phase 10n-8 | 回调 Prometheus 指标、Android 审批远程开关、库存/工资条模板打印、图表超限提示、剩余项清单 | `待补` |
 | Phase 10n-7k | 回调运维页浏览器 E2E（FAILED 过滤与重放） | `bc97010` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
@@ -83,19 +84,22 @@
 ```text
 backend:         198 tests, 0 failures（含金额/表达式条件、会签、报表与审批回调）
 frontend:        vue-tsc / vite build 通过（含报表图表视图与受控关联）
+android:         未执行（Gradle 8.11.1 分发包下载超时；无模拟器/真机）
+kubectl:         kubectl kustomize deploy/k8s/base 通过
 identity:        60 tests, 0 failures, 0 skipped（含 Redis 过期扫描、并发领取、角色成员与用户目录）
 gateway:         27 tests, 0 failures（含 sessions/permissions/roles 路由）
 e2e session:     8 tests, 0 failures（Chrome，gateway-session/off）
 e2e permission:  4 tests, 0 failures（创建/应用/审计、租户隔离、开关关闭）
 e2e roles:       5 tests, 0 failures（compose frontend-e2e + permissions 网关）
-e2e approval-svc:2 tests, 0 failures（设计器 + 会签，独立网关/前端）
+e2e standard:    29 tests, 0 failures（原 27 + 图表超限 + 模板打印）
+e2e approval-svc:3 tests, 0 failures（设计器 + 会签 + 回调运维页）
 e2e approval-remote:1 test, 0 failures（远程发起 → 审批 → 回调确认采购单）
 crm:             6 个 Testcontainers 集成测试（含自定义字段、打印模板、回收站）
 sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
 inventory:       5 个 Testcontainers 集成测试（含自动出入库、失败补偿与重放）
 finance:         8 个 Testcontainers 集成测试（含事件消费、暂估/发票冲回、发货收入/成本、退款凭证）
-approval:        9 个 Testcontainers 集成测试（含条件、会签、兼容路由、按业务发起、回调重试与重放）
+approval:        10 tests, 0 failures, 0 skipped（9 个集成测试 + 指标单元测试）
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
                  合计 37 tests，0 failures
@@ -222,6 +226,14 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
   发起和通过时按条件重算适用步骤，无适用步骤拒绝发起。
   详见 `docs/architecture/approval-service-parity.md`
+- 10n-8 收尾包：
+  - 回调 Prometheus 指标 `approval_callback_failed/pending/sending`，告警示例
+    `deploy/prometheus/approval-callback-alerts.yml`；
+  - Android 新增构建参数 `APPROVAL_REMOTE_ENABLED`/`APPROVAL_REMOTE_BASE_URL`，
+    审批列表/详情/通过/驳回可切到 approval 网关；App 端未执行；
+  - 入库/出库/调拨/盘点/工资条接入模板打印，种子模板 9720–9724；
+  - 图表 >5000 行提示改为显著 NAlert，新增 E2E；
+  - 重写 `docs/roadmap-remaining.md`，README 与设计器文档同步
 - 10n-7j 回调运维：approval-service 增加回调分页/摘要/FAILED 重放接口（R_SUPER）；
   V103 菜单 1152 与前端 `/system/approval-callbacks` 页面；重放重置 attempts 并
   在 15 秒调度内重新投递；告警仍需 Prometheus/通知侧配置

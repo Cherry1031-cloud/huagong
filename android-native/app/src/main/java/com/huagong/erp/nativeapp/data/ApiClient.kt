@@ -1,5 +1,6 @@
 package com.huagong.erp.nativeapp.data
 
+import com.huagong.erp.nativeapp.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
@@ -73,13 +74,24 @@ class ApiClient(private val session: SessionStore) {
             if (status.isNotBlank()) add("status" to status)
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
-        return decode(execute("GET", "approvals", params = params))
+        return decode(execute("GET", "approvals", params = params, baseUrl = approvalBase()))
     }
 
     suspend fun decideApproval(id: String, approve: Boolean, comment: String) {
         val action = if (approve) "approve" else "reject"
         val body = json.encodeToString(ApprovalAction.serializer(), ApprovalAction(comment.ifBlank { null }))
-        ensureOk(execute("POST", "approvals/$id/$action", body))
+        ensureOk(execute("POST", "approvals/$id/$action", body, baseUrl = approvalBase()))
+    }
+
+    /**
+     * When APPROVAL_REMOTE_ENABLED is set at build time, approvals use the
+     * approval-service gateway; otherwise they stay on the existing backend.
+     */
+    private fun approvalBase(): String? {
+        if (!BuildConfig.APPROVAL_REMOTE_ENABLED) return null
+        val base = BuildConfig.APPROVAL_REMOTE_BASE_URL.trim().trimEnd('/')
+        if (base.isBlank()) return null
+        return if (base.endsWith("/api/v1")) base else "$base/api/v1"
     }
 
     suspend fun customers(keyword: String? = null): PageData<Customer> {
@@ -196,9 +208,10 @@ class ApiClient(private val session: SessionStore) {
         body: String? = null,
         auth: Boolean = true,
         allowRefresh: Boolean = true,
-        params: List<Pair<String, String>> = emptyList()
+        params: List<Pair<String, String>> = emptyList(),
+        baseUrl: String? = null
     ): String = withContext(Dispatchers.IO) {
-        val url = session.apiBase().toHttpUrl().newBuilder().apply {
+        val url = (baseUrl ?: session.apiBase()).toHttpUrl().newBuilder().apply {
             path.trim('/').split('/').filter { it.isNotBlank() }.forEach { addPathSegment(it) }
             params.forEach { (key, value) -> addQueryParameter(key, value) }
         }.build()

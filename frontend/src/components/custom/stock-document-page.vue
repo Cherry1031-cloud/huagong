@@ -26,6 +26,7 @@ import {
 import type { Product, StockDocumentPayload, StockDocumentView, StockItemView, Warehouse } from '@/service/api';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'StockDocumentPage'
@@ -64,10 +65,27 @@ const api = computed(() =>
 const printVisible = ref(false);
 const printId = ref('');
 const printType = computed<'stock-in' | 'stock-out'>(() => (isIn.value ? 'stock-in' : 'stock-out'));
+const templatePrintVisible = ref(false);
+const templatePrintData = ref<Record<string, string>>({});
+const templateBizType = computed(() => (isIn.value ? 'STOCK_IN' : 'STOCK_OUT'));
 
 function openPrint(row: StockDocumentView) {
   printId.value = row.id;
   printVisible.value = true;
+}
+
+function openTemplatePrint(row: StockDocumentView) {
+  templatePrintData.value = {
+    code: row.code,
+    kind: title.value,
+    warehouseName: row.warehouseName || '',
+    bizDate: row.bizDate || '',
+    status: statusLabels[row.status] || row.status,
+    totalQuantity: quantity(row.totalQuantity),
+    totalAmount: money(row.totalAmount),
+    remark: row.remark || ''
+  };
+  templatePrintVisible.value = true;
 }
 
 const statusLabels: Record<string, string> = {
@@ -162,6 +180,11 @@ const columns: DataTableColumns<StockDocumentView> = [
               NButton,
               { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
               { default: () => '打印' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+              { default: () => '模板打印' }
             ),
             row.status === 'DRAFT'
               ? h(
@@ -637,5 +660,11 @@ onMounted(async () => {
     </NDrawer>
 
     <DocumentPrint v-model:show="printVisible" :type="printType" :id="printId" />
+    <PrintTemplateModal
+      v-model:show="templatePrintVisible"
+      :biz-type="templateBizType"
+      :title="`模板打印${title}`"
+      :data="templatePrintData"
+    />
   </div>
 </template>

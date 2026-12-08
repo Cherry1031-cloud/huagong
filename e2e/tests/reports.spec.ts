@@ -71,6 +71,51 @@ test('built-in report queries filtered rows and exports Excel', async ({ page })
   expect(download.suggestedFilename()).toContain('销售合同明细');
 });
 
+test('chart warns when the result exceeds the aggregation cap', async ({ page }) => {
+  await loginViaUi(page, tenantUser);
+  await page.route('**/api/v1/reports/SALES_CONTRACT_LIST/query', async route => {
+    const rows = Array.from({ length: 200 }, (_item, index) => [
+      `CAP-${index}`,
+      `超量合同${index}`,
+      'E2E客户',
+      'DRAFT',
+      '2026-12-01',
+      100,
+      '2026-12-01 10:00:00'
+    ]);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: '0000',
+        msg: '成功',
+        data: {
+          columns: [
+            { key: 'code', label: '合同编号' },
+            { key: 'title', label: '合同标题' },
+            { key: 'customerName', label: '客户' },
+            { key: 'status', label: '状态' },
+            { key: 'signDate', label: '签约日期' },
+            { key: 'totalAmount', label: '合同金额' },
+            { key: 'createdAt', label: '创建时间' }
+          ],
+          rows,
+          total: 6000,
+          page: 1,
+          size: 200
+        }
+      })
+    });
+  });
+
+  await page.goto('/system/reports');
+  await page.getByText('销售合同明细', { exact: true }).first().click();
+  await page.getByText('图表', { exact: true }).click();
+  const warning = page.locator('.chart-truncated');
+  await expect(warning).toBeVisible({ timeout: 20_000 });
+  await expect(warning).toContainText('仅汇总前 5000 行');
+});
+
 test('custom report is designed, run and deleted', async ({ page, request }) => {
   const stamp = Date.now();
   const name = `E2E自定义报表${String(stamp).slice(-5)}`;

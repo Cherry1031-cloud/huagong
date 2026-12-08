@@ -142,6 +142,9 @@ class ApprovalApiTest {
     @Autowired
     private DecisionCallbackJob callbackJob;
 
+    @Autowired
+    private io.micrometer.core.instrument.MeterRegistry meterRegistry;
+
     @Test
     void twoStepApprovalAndRejectAndCancel() throws Exception {
         String definitionId = data(auth(post("/api/v1/approval/definitions"), APPLICANT,
@@ -585,6 +588,10 @@ class ApprovalApiTest {
                 TENANT, APPLICANT, "SHARED", "R_SUPER"));
         assertThat(summary.path("failed").asLong()).isEqualTo(1);
         assertThat(summary.path("healthy").asBoolean()).isFalse();
+
+        callbackJob.deliverDue();
+        assertThat(meterRegistry.get("approval_callback_failed").gauge().value())
+                .isEqualTo(summary.path("failed").asDouble());
 
         data(auth(post("/api/v1/approval/decision-callbacks/880011/retry"),
                 TENANT, APPLICANT, "SHARED", "R_SUPER"));

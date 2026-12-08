@@ -18,6 +18,7 @@ import {
 } from '@/service/api';
 import type { Product, TransferItemView, TransferPayload, TransferView, Warehouse } from '@/service/api';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'StockTransferPage'
@@ -27,10 +28,26 @@ const message = useMessage();
 
 const printVisible = ref(false);
 const printId = ref('');
+const templatePrintVisible = ref(false);
+const templatePrintData = ref<Record<string, string>>({});
 
 function openPrint(row: TransferView) {
   printId.value = row.id;
   printVisible.value = true;
+}
+
+function openTemplatePrint(row: TransferView) {
+  templatePrintData.value = {
+    code: row.code,
+    fromWarehouseName: row.fromWarehouseName || '',
+    toWarehouseName: row.toWarehouseName || '',
+    bizDate: row.bizDate || '',
+    status: statusLabels[row.status] || row.status,
+    totalQuantity: quantity(row.totalQuantity),
+    totalAmount: money(row.totalAmount),
+    remark: row.remark || ''
+  };
+  templatePrintVisible.value = true;
 }
 
 const statusLabels: Record<string, string> = {
@@ -130,6 +147,11 @@ const columns: DataTableColumns<TransferView> = [
               NButton,
               { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
               { default: () => '打印' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+              { default: () => '模板打印' }
             ),
             row.status === 'DRAFT'
               ? h(
@@ -590,5 +612,11 @@ onMounted(async () => {
     </NDrawer>
 
     <DocumentPrint v-model:show="printVisible" type="transfer" :id="printId" />
+    <PrintTemplateModal
+      v-model:show="templatePrintVisible"
+      biz-type="TRANSFER"
+      title="模板打印调拨单"
+      :data="templatePrintData"
+    />
   </div>
 </template>

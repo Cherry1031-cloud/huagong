@@ -27,17 +27,20 @@ public class DecisionCallbackJob {
     private final TenantDataSourceFactory factory;
     private final ServiceSchemaAdmin admin;
     private final ApprovalDecisionNotifier notifier;
+    private final DecisionCallbackMetrics metrics;
     private final int maxAttempts;
     private final int batchSize;
     private final String serviceName;
 
     public DecisionCallbackJob(TenantDataSourceFactory factory, ServiceSchemaAdmin admin,
                                ApprovalDecisionNotifier notifier,
+                               DecisionCallbackMetrics metrics,
                                @Value("${approval.callback.max-attempts:20}") int maxAttempts,
                                @Value("${approval.callback.batch-size:50}") int batchSize) {
         this.factory = factory;
         this.admin = admin;
         this.notifier = notifier;
+        this.metrics = metrics;
         this.maxAttempts = Math.max(maxAttempts, 1);
         this.batchSize = Math.min(Math.max(batchSize, 1), 200);
         this.serviceName = factory.properties().requireServiceName();
@@ -74,7 +77,42 @@ public class DecisionCallbackJob {
                 log.warn("cannot deliver decision callbacks in {}: {}", schema, ex.getMessage());
             }
         }
+        refreshMetrics(pattern);
         return delivered;
+    }
+
+    private void refreshMetrics(Pattern schemaPattern) {
+        long failed = 0;
+        long pending = 0;
+        long sending = 0;
+        failed += countStatus(new JdbcTemplate(factory.sharedDataSource()), "FAILED");
+        pending += countStatus(new JdbcTemplate(factory.sharedDataSource()), "PENDING");
+        sending += countStatus(new JdbcTemplate(factory.sharedDataSource()), "SENDING");
+        for (String schema : admin.schemas()) {
+            if (!schemaPattern.matcher(schema).matches()) {
+                continue;
+            }
+            try {
+                JdbcTemplate jdbc = new JdbcTemplate(factory.schemaDataSource(schema));
+                failed += countStatus(jdbc, "FAILED");
+                pending += countStatus(jdbc, "PENDING");
+                sending += countStatus(jdbc, "SENDING");
+            } catch (RuntimeException ex) {
+                log.debug("cannot count callbacks in {}: {}", schema, ex.getMessage());
+            }
+        }
+        metrics.update(failed, pending, sending);
+    }
+
+    private long countStatus(JdbcTemplate jdbc, String status) {
+        try {
+            Long count = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM appr_decision_callback WHERE status = ?
+                    """, Long.class, status);
+            return count == null ? 0 : count;
+        } catch (RuntimeException ex) {
+            return 0;
+        }
     }
 
     private int deliver(JdbcTemplate jdbc) {

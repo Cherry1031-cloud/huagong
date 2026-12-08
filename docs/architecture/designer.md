@@ -113,6 +113,17 @@ POST   /api/v1/system/print-templates/{id}/render   { data: { key: value } }
                            remark createdAt
 采购订单  PURCHASE_ORDER   code supplierName orderDate expectedDate status
                            totalQuantity totalAmount remark createdAt
+入库单    STOCK_IN         code kind warehouseName bizDate status
+                           totalQuantity totalAmount remark
+出库单    STOCK_OUT        code kind warehouseName bizDate status
+                           totalQuantity totalAmount remark
+调拨单    TRANSFER         code fromWarehouseName toWarehouseName bizDate status
+                           totalQuantity totalAmount remark
+盘点单    STOCKTAKE        code warehouseName bizDate status totalQuantity
+                           diffQuantity remark
+工资条    PAYROLL          period employee baseSalary attendanceDeduction
+                           commissionAmount socialInsurance housingFund incomeTax
+                           grossAmount bonusAmount deductionAmount netAmount status
 ```
 
 共用组件 `components/custom/print-template-modal.vue`：选择模板 → 服务端
@@ -162,5 +173,5 @@ E2E session-admin.spec.ts 8/8
 - 打印模板是 HTML 编辑 + 样例预览，不是可视化拖拽排版
 - 审批流设计器已支持金额条件与或签/会签，但仍是顺序步骤，未做并行分支/
   “一人驳回后转交”等高级流转
-- 合同/采购已接入动态字段与模板打印；其他单据（入库/出库/工资条等）仍用
-  内置套打，待逐步接入模板
+- 合同/采购/入库/出库/调拨/盘点/工资条已接入模板打印；售后单、质检单等
+  仍用内置套打

@@ -173,6 +173,21 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9641);
 
+-- Callback operations page for the approval-service E2E.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9690;
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9690;
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9690, 2, 0, 'system_approval_callbacks', '审批回调', 'C',
+ '/system/approval-callbacks', 'view.approval_callbacks', NULL,
+ 'approval:callback:manage', 'carbon:notification', 35, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9690);
+
 -- Approval callback operations page + one FAILED callback for replay E2E.
 DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9680;
 DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9680;
@@ -216,6 +231,58 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9650), (2, 20, 9660);
+
+-- Inventory/payroll pages and sample rows for template-print E2E.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9680, 9681);
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` IN (9680, 9681);
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9680, 2, 0, 'inventory_stockin', '入库单', 'C', '/inventory/stockin',
+ 'view.inventory_stockin', NULL, 'stock:in:query', 'carbon:archive', 40, 1, 1, 0, 1, 0),
+(9681, 2, 0, 'performance_payroll', '工资单', 'C', '/performance/payroll',
+ 'view.performance_payroll', NULL, 'fin:payroll:query', 'carbon:badge', 41, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9680), (2, 20, 9681);
+
+INSERT INTO `inv_warehouse` (`id`, `tenant_id`, `code`, `name`, `status`)
+VALUES (9730, 2, 'E2E-WH', 'E2E 仓库', 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
+
+INSERT INTO `inv_stock_in`
+(`id`, `tenant_id`, `code`, `warehouse_id`, `biz_date`, `status`,
+ `total_quantity`, `total_amount`, `remark`)
+VALUES (9732, 2, 'E2E-SIN-001', 9730, '2026-12-08', 'DRAFT', 2, 20, 'E2E 入库单')
+ON DUPLICATE KEY UPDATE `remark` = VALUES(`remark`), `status` = 'DRAFT';
+
+INSERT INTO `hr_payroll`
+(`id`, `tenant_id`, `period`, `user_id`, `base_salary`, `commission_amount`,
+ `bonus_amount`, `deduction_amount`, `net_amount`, `status`, `remark`)
+VALUES (9733, 2, '2026-12', 3002, 10000, 0, 0, 0, 10000, 'DRAFT', 'E2E 工资条')
+ON DUPLICATE KEY UPDATE `net_amount` = VALUES(`net_amount`), `remark` = VALUES(`remark`);
+
+-- Template printing for inventory documents and payslips (tenant2).
+DELETE FROM `sys_print_template`
+ WHERE `tenant_id` = 2 AND `biz_type` IN
+       ('STOCK_IN', 'STOCK_OUT', 'TRANSFER', 'STOCKTAKE', 'PAYROLL');
+
+INSERT INTO `sys_print_template`
+(`id`, `tenant_id`, `biz_type`, `code`, `name`, `content`, `status`)
+VALUES
+(9720, 2, 'STOCK_IN', 'E2E_STOCK_IN', '入库单模板',
+ '<h2>入库单</h2><p>单号：{{code}}</p><p>仓库：{{warehouseName}}</p><p>日期：{{bizDate}}</p><p>数量：{{totalQuantity}}</p><p>金额：{{totalAmount}}</p><p>备注：{{remark}}</p>', 1),
+(9721, 2, 'STOCK_OUT', 'E2E_STOCK_OUT', '出库单模板',
+ '<h2>出库单</h2><p>单号：{{code}}</p><p>仓库：{{warehouseName}}</p><p>日期：{{bizDate}}</p><p>数量：{{totalQuantity}}</p><p>金额：{{totalAmount}}</p>', 1),
+(9722, 2, 'TRANSFER', 'E2E_TRANSFER', '调拨单模板',
+ '<h2>调拨单</h2><p>单号：{{code}}</p><p>{{fromWarehouseName}} → {{toWarehouseName}}</p><p>数量：{{totalQuantity}}</p>', 1),
+(9723, 2, 'STOCKTAKE', 'E2E_STOCKTAKE', '盘点单模板',
+ '<h2>盘点单</h2><p>单号：{{code}}</p><p>仓库：{{warehouseName}}</p><p>实盘：{{totalQuantity}}</p><p>差异：{{diffQuantity}}</p>', 1),
+(9724, 2, 'PAYROLL', 'E2E_PAYROLL', '工资条模板',
+ '<h2>工资条</h2><p>月份：{{period}}</p><p>员工：{{employee}}</p><p>应发：{{grossAmount}}</p><p>实发：{{netAmount}}</p>', 1)
+ON DUPLICATE KEY UPDATE `content` = VALUES(`content`), `status` = 1;
 
 INSERT INTO `sal_contract`
 (`id`, `tenant_id`, `code`, `customer_id`, `title`, `type`, `status`, `sign_date`,

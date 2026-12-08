@@ -7,6 +7,7 @@ import { downloadFile } from '@/utils/download';
 import { fetchPayrollPage, generatePayroll, payPayroll, payrollExportUrl, updatePayroll } from '@/service/api';
 import type { PayrollView } from '@/service/api';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'PerformancePayroll'
@@ -75,7 +76,7 @@ const columns: DataTableColumns<PayrollView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 240,
+    width: 300,
     render: row =>
       h(
         NSpace,
@@ -86,6 +87,11 @@ const columns: DataTableColumns<PayrollView> = [
               NButton,
               { size: 'small', type: 'info', ghost: true, onClick: () => openPrint(row) },
               { default: () => '打印' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+              { default: () => '模板打印' }
             ),
             row.status === 'DRAFT'
               ? h(
@@ -172,6 +178,28 @@ const previewNet = computed(() => {
 function openPrint(row: PayrollView) {
   printId.value = row.id;
   printVisible.value = true;
+}
+
+const templatePrintVisible = ref(false);
+const templatePrintData = ref<Record<string, string>>({});
+
+function openTemplatePrint(row: PayrollView) {
+  templatePrintData.value = {
+    period: row.period,
+    employee: `${row.realName || ''}${row.realName ? ' / ' : ''}${row.username || ''}`,
+    baseSalary: money(row.baseSalary),
+    attendanceDeduction: money(row.attendanceDeduction),
+    commissionAmount: money(row.commissionAmount),
+    socialInsurance: money(row.socialInsurance),
+    housingFund: money(row.housingFund),
+    incomeTax: money(row.incomeTax),
+    grossAmount: money(row.grossAmount),
+    bonusAmount: money(row.bonusAmount),
+    deductionAmount: money(row.deductionAmount),
+    netAmount: money(row.netAmount),
+    status: statusLabels[row.status] || row.status
+  };
+  templatePrintVisible.value = true;
 }
 
 async function exportData() {
@@ -344,5 +372,11 @@ onMounted(load);
     </NModal>
 
     <DocumentPrint v-model:show="printVisible" type="payslip" :id="printId" />
+    <PrintTemplateModal
+      v-model:show="templatePrintVisible"
+      biz-type="PAYROLL"
+      title="模板打印工资条"
+      :data="templatePrintData"
+    />
   </div>
 </template>

@@ -1,0 +1,26 @@
+groups:
+  - name: approval-decision-callbacks
+    rules:
+      - alert: ApprovalDecisionCallbackFailed
+        expr: approval_callback_failed > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Approval decision callbacks are failing"
+          description: >-
+            {{ $value }} approval decision callbacks are FAILED. Inspect
+            /system/approval-callbacks and replay after fixing the receiver.
+
+      - alert: ApprovalDecisionCallbackPendingStuck
+        expr: >-
+          approval_callback_pending > 0
+          and delta(approval_callback_pending[30m]) >= 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Approval decision callbacks are not draining"
+          description: >-
+            {{ $value }} callbacks have been pending for more than 30 minutes.
+            Check the approval service, callback URL and network connectivity.

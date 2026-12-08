@@ -107,6 +107,17 @@ pnpm exec playwright test tests/approval-remote.spec.ts
 `backend-remote` 开启 `APPROVAL_REMOTE_ENABLED=true`；approval 通过
 `APPROVAL_CALLBACK_URL` 回调它。用例会轮询采购订单状态，等待 15 秒调度周期。
 
+模板打印 E2E（入库单与工资条，复用标准栈与种子模板 9720–9724）：
+
+```bash
+cd e2e
+E2E_PRINT_TEMPLATES=1 \
+E2E_BASE_URL=http://127.0.0.1:19527 \
+E2E_API_URL=http://127.0.0.1:18081/api/v1 \
+PW_CHANNEL=chrome \
+pnpm exec playwright test tests/print-templates.spec.ts
+```
+
 报表 E2E：
 
 ```bash

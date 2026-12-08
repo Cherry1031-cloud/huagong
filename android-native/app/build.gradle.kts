@@ -19,6 +19,16 @@ android {
         targetSdk = 35
         versionCode = versionCode
         versionName = versionName
+        buildConfigField(
+            "boolean",
+            "APPROVAL_REMOTE_ENABLED",
+            System.getenv("APPROVAL_REMOTE_ENABLED") ?: "false"
+        )
+        buildConfigField(
+            "String",
+            "APPROVAL_REMOTE_BASE_URL",
+            "\"${System.getenv("APPROVAL_REMOTE_BASE_URL") ?: ""}\""
+        )
     }
 
     signingConfigs {

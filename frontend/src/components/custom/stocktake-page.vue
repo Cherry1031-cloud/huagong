@@ -17,6 +17,7 @@ import {
 } from '@/service/api';
 import type { StocktakeItemView, StocktakePayload, StocktakeView, Warehouse } from '@/service/api';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'StocktakePage'
@@ -26,10 +27,25 @@ const message = useMessage();
 
 const printVisible = ref(false);
 const printId = ref('');
+const templatePrintVisible = ref(false);
+const templatePrintData = ref<Record<string, string>>({});
 
 function openPrint(row: StocktakeView) {
   printId.value = row.id;
   printVisible.value = true;
+}
+
+function openTemplatePrint(row: StocktakeView) {
+  templatePrintData.value = {
+    code: row.code,
+    warehouseName: row.warehouseName || '',
+    bizDate: row.bizDate || '',
+    status: statusLabels[row.status] || row.status,
+    totalQuantity: quantity(row.totalQuantity),
+    diffQuantity: diffText(row.diffQuantity),
+    remark: row.remark || ''
+  };
+  templatePrintVisible.value = true;
 }
 
 const statusLabels: Record<string, string> = {
@@ -133,6 +149,11 @@ const columns: DataTableColumns<StocktakeView> = [
               NButton,
               { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
               { default: () => '打印' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+              { default: () => '模板打印' }
             ),
             row.status === 'DRAFT'
               ? h(
@@ -548,5 +569,11 @@ onMounted(async () => {
     </NDrawer>
 
     <DocumentPrint v-model:show="printVisible" type="stocktake" :id="printId" />
+    <PrintTemplateModal
+      v-model:show="templatePrintVisible"
+      biz-type="STOCKTAKE"
+      title="模板打印盘点单"
+      :data="templatePrintData"
+    />
   </div>
 </template>
