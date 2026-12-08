@@ -245,6 +245,7 @@ const local: App.I18n.Schema = {
     'manage_custom-field': 'Custom Fields',
     'manage_print-template': 'Print Templates',
     report: 'Report Center',
+    approval_callbacks: 'Approval Callbacks',
     report_center: 'Report Center',
     report_custom: 'Custom Reports',
     billing: 'Billing',

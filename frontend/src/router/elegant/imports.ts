@@ -23,6 +23,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   about: () => import("@/views/about/index.vue"),
   alova_request: () => import("@/views/alova/request/index.vue"),
   alova_scenes: () => import("@/views/alova/scenes/index.vue"),
+  approval_callbacks: () => import("@/views/approval/callbacks/index.vue"),
   approval_center: () => import("@/views/approval/center/index.vue"),
   approval_flow: () => import("@/views/approval/flow/index.vue"),
   billing_my: () => import("@/views/billing/my/index.vue"),

@@ -155,9 +155,25 @@ E2E 期间修复两个真实缺陷：
 测试 `ApprovalTest#internalDecisionCallbackRequiresToken`：同一 `instanceId`
 连续投递两次均返回 0000，回执表只有一行。
 
+## 已完成：FAILED 回调运维入口（Phase 10n-7j）
+
+approval-service 新增管理接口（要求 R_SUPER）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/approval/decision-callbacks` | 分页查看，可按 status 过滤 |
+| GET | `/api/v1/approval/decision-callbacks/summary` | PENDING/SENDING/SENT/FAILED 计数与 healthy |
+| POST | `/api/v1/approval/decision-callbacks/{id}/retry` | FAILED 重置为 PENDING、attempts=0 |
+
+- 后端 V103 增加菜单 1152 `/system/approval-callbacks` 与按钮权限 1262
+- 前端页面展示各状态数量、失败原因，失败行支持一键重放；重放后 15 秒调度
+  周期内重新投递
+- `summary` 可作为监控探针；生产告警仍需在 Prometheus/日志侧配置
+  `failed > 0` 或 `pending` 长时间不下降
+
 ## 仍未对齐
 
-- 回调接收端没有独立接收幂等表，依赖业务监听器的状态检查
+- FAILED 告警尚未接入 Prometheus/通知渠道，仅提供 summary 与日志
 - 移动端审批仍走单体
 - E2E 只覆盖或签；会签由 approval-service 集成测试覆盖，尚未加入浏览器用例
 
@@ -209,3 +225,7 @@ E2E 期间修复两个真实缺陷：
 
 `ApprovalTest#internalDecisionCallbackRequiresToken`：无内部 token 返回 401，
 正确 token 返回 0000。
+
+`ApprovalApiTest#failedCallbacksCanBeInspectedAndReplayed`：FAILED 行可按状态
+查询、summary 计数为 1；重放后变为 PENDING、attempts=0、last_error 清空；
+非 R_SUPER 访问返回 A0403。

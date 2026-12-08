@@ -40,6 +40,7 @@ declare module "@elegant-router/types" {
     "alova_request": "/alova/request";
     "alova_scenes": "/alova/scenes";
     "approval": "/approval";
+    "approval_callbacks": "/approval/callbacks";
     "approval_center": "/approval/center";
     "approval_flow": "/approval/flow";
     "billing": "/billing";
@@ -279,6 +280,7 @@ declare module "@elegant-router/types" {
     | "about"
     | "alova_request"
     | "alova_scenes"
+    | "approval_callbacks"
     | "approval_center"
     | "approval_flow"
     | "billing_my"

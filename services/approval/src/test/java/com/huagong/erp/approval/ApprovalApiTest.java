@@ -563,6 +563,46 @@ class ApprovalApiTest {
     }
 
     @Test
+    void failedCallbacksCanBeInspectedAndReplayed() throws Exception {
+        long instanceId = 880001L;
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        shared.update("""
+                INSERT INTO appr_decision_callback
+                    (id, tenant_id, instance_id, biz_type, biz_id, biz_no, approved,
+                     comment, payload, status, attempts, next_attempt_at, last_error)
+                VALUES (?, ?, ?, 'PURCHASE_ORDER', 1, 'CG-ADMIN', 1, 'ok', '{}',
+                        'FAILED', 20, NOW(3), 'receiver down')
+                """, 880011L, TENANT, instanceId);
+
+        JsonNode page = data(auth(get("/api/v1/approval/decision-callbacks")
+                .param("status", "FAILED"), TENANT, APPLICANT, "SHARED", "R_SUPER"));
+        assertThat(page.path("total").asLong()).isEqualTo(1);
+        assertThat(page.path("records").get(0).path("lastError").asText())
+                .isEqualTo("receiver down");
+
+        JsonNode summary = data(auth(get("/api/v1/approval/decision-callbacks/summary"),
+                TENANT, APPLICANT, "SHARED", "R_SUPER"));
+        assertThat(summary.path("failed").asLong()).isEqualTo(1);
+        assertThat(summary.path("healthy").asBoolean()).isFalse();
+
+        data(auth(post("/api/v1/approval/decision-callbacks/880011/retry"),
+                TENANT, APPLICANT, "SHARED", "R_SUPER"));
+        Map<String, Object> row = shared.queryForMap("""
+                SELECT status, attempts, last_error FROM appr_decision_callback WHERE id = ?
+                """, 880011L);
+        assertThat(row.get("status")).isEqualTo("PENDING");
+        assertThat(((Number) row.get("attempts")).intValue()).isZero();
+        assertThat(row.get("last_error")).isNull();
+
+        mvc.perform(auth(get("/api/v1/approval/decision-callbacks"),
+                        TENANT, APPLICANT, "SHARED", "R_USER"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.code").value("A0403"));
+    }
+
+    @Test
     void schemaTenantMigrationAndDefinition() throws Exception {
         JsonNode applied = data(post("/internal/service-migration/upgrade")
                 .header("X-Internal-Token", TOKEN)

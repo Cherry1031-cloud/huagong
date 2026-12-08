@@ -241,6 +241,7 @@ const local: App.I18n.Schema = {
     'manage_custom-field': '自定义字段',
     'manage_print-template': '打印模板',
     report: '报表中心',
+    approval_callbacks: '审批回调',
     report_center: '报表中心',
     report_custom: '自定义报表',
     billing: '账单中心',

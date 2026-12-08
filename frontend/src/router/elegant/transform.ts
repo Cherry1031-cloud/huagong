@@ -186,6 +186,7 @@ const routeMap: RouteMap = {
   "alova_request": "/alova/request",
   "alova_scenes": "/alova/scenes",
   "approval": "/approval",
+  "approval_callbacks": "/approval/callbacks",
   "approval_center": "/approval/center",
   "approval_flow": "/approval/flow",
   "billing": "/billing",

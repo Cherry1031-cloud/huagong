@@ -94,6 +94,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'approval_callbacks',
+        path: '/approval/callbacks',
+        component: 'view.approval_callbacks',
+        meta: {
+          title: 'approval_callbacks',
+          i18nKey: 'route.approval_callbacks'
+        }
+      },
+      {
         name: 'approval_center',
         path: '/approval/center',
         component: 'view.approval_center',
