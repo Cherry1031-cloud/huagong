@@ -132,7 +132,7 @@ public class ContractService {
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalContract::getCompanyId, CompanyContext.get());
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");

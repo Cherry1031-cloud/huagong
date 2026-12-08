@@ -48,6 +48,13 @@ public class WarehouseService {
         }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvWarehouse::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(InvWarehouse::getCompanyId, allowed);
+            }
         }
         wrapper.orderByAsc(InvWarehouse::getCode);
 

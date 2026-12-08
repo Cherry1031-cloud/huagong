@@ -17,6 +17,7 @@ import {
   updateTransfer
 } from '@/service/api';
 import type { Product, TransferItemView, TransferPayload, TransferView, Warehouse } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
@@ -209,6 +210,7 @@ interface ItemForm {
 
 interface TransferForm {
   id: string;
+  companyId: string | null;
   fromWarehouseId: string | null;
   toWarehouseId: string | null;
   bizDate: number | null;
@@ -223,6 +225,7 @@ function emptyItem(): ItemForm {
 function emptyForm(): TransferForm {
   return {
     id: '',
+    companyId: null,
     fromWarehouseId: null,
     toWarehouseId: null,
     bizDate: Date.now(),
@@ -235,6 +238,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<TransferForm>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const previewQuantity = computed(() => form.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0));
 const previewAmount = computed(() =>
@@ -349,6 +353,7 @@ async function exportData() {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
 }
@@ -393,6 +398,7 @@ async function submit() {
     return;
   }
   const payload: TransferPayload = {
+    companyId: form.companyId,
     fromWarehouseId: form.fromWarehouseId,
     toWarehouseId: form.toWarehouseId,
     bizDate: dateString(form.bizDate),
@@ -439,7 +445,7 @@ async function openDetail(row: TransferView) {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadOptions()]);
+  await Promise.all([load(), loadOptions(), loadCompanies()]);
 });
 </script>
 
@@ -493,7 +499,12 @@ onMounted(async () => {
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑调拨单' : '新增调拨单'" style="width: 960px">
       <NForm label-placement="left" label-width="90">
-        <NGrid :cols="3" :x-gap="16">
+        <NGrid :cols="4" :x-gap="16">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="调出仓库" required>
               <NSelect

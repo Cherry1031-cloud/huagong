@@ -20,6 +20,7 @@ public record CustomerRequest(
         @Email(message = "邮箱格式不正确") @Size(max = 128) String email,
         @Size(max = 64) String taxNo,
         @Size(max = 255) String address,
+        Long companyId,
         BigDecimal creditLimit,
         Integer status,
         @Size(max = 500) String remark

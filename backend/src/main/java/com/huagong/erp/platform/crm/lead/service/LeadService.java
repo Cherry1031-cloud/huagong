@@ -63,7 +63,7 @@ public class LeadService {
         if (companyId != null) {
             companyService.assertAccess(companyId);
             wrapper.eq(CrmLead::getCompanyId, companyId);
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");
@@ -118,7 +118,7 @@ public class LeadService {
             }
             Long customerId = customerService.create(new CustomerRequest(
                     lead.getName(), null, "COMPANY", null, null, null, lead.getSource(),
-                    null, null, lead.getPhone(), lead.getEmail(), null, null, null, 1, lead.getRemark()));
+                    null, null, lead.getPhone(), lead.getEmail(), null, null, null, null, 1, lead.getRemark()));
             lead.setStatus("CONVERTED");
             lead.setConvertedCustomerId(customerId);
             leadMapper.updateById(lead);

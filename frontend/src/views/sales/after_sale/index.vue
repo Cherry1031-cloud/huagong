@@ -11,6 +11,7 @@ import {
   updateAfterSale
 } from '@/service/api';
 import type { AfterSale, AfterSalePayload, ContractView, CustomerView } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 
 defineOptions({ name: 'SalesAfterSale' });
 
@@ -99,6 +100,7 @@ const columns: DataTableColumns<AfterSale> = [
 
 interface Form {
   id: string;
+  companyId: string | null;
   ticketNo: string;
   customerId: string | null;
   contractId: string | null;
@@ -110,6 +112,7 @@ interface Form {
 function emptyForm(): Form {
   return {
     id: '',
+    companyId: null,
     ticketNo: '',
     customerId: null,
     contractId: null,
@@ -123,6 +126,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<Form>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 async function load() {
   loading.value = true;
@@ -142,6 +146,7 @@ async function load() {
 }
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
 }
@@ -255,6 +260,11 @@ onMounted(async () => {
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑售后' : '新增售后'" style="width: 680px">
       <NForm label-placement="left" label-width="80">
         <NGrid :cols="2" :x-gap="12">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="售后单号" required><NInput v-model:value="form.ticketNo" /></NFormItem>
           </NGi>

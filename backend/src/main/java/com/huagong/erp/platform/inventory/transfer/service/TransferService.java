@@ -66,6 +66,13 @@ public class TransferService {
         }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvTransfer::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(InvTransfer::getCompanyId, allowed);
+            }
         }
         wrapper.orderByDesc(InvTransfer::getCreatedAt).orderByDesc(InvTransfer::getId);
 
@@ -81,7 +88,7 @@ public class TransferService {
     @Transactional
     public Long create(TransferRequest request) {
         periodService.assertOpen(request.bizDate());
-        Long companyId = companyService.resolveForCreate();
+        Long companyId = companyService.resolveForCreate(request.companyId());
         validateWarehouses(request.fromWarehouseId(), request.toWarehouseId(), companyId);
         Built built = buildItems(request);
         InvTransfer doc = new InvTransfer();

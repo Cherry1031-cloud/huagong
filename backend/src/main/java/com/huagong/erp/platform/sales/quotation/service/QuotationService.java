@@ -87,7 +87,7 @@ public class QuotationService {
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");
@@ -116,7 +116,7 @@ public class QuotationService {
         quotation.setStatus(DRAFT);
         quotation.setOwnerId(owner.id());
         quotation.setDeptId(owner.deptId());
-        quotation.setCompanyId(companyService.resolveForCreate());
+        quotation.setCompanyId(companyService.resolveForCreate(request.companyId()));
         apply(quotation, request, calculated);
         quotationMapper.insert(quotation);
         saveItems(quotation.getId(), calculated.items());
@@ -217,7 +217,7 @@ public class QuotationService {
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");

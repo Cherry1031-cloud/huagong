@@ -64,6 +64,13 @@ public class StockInService {
         }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvStockIn::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(InvStockIn::getCompanyId, allowed);
+            }
         }
         wrapper.orderByDesc(InvStockIn::getCreatedAt).orderByDesc(InvStockIn::getId);
 
@@ -80,7 +87,7 @@ public class StockInService {
     public Long create(StockDocumentRequest request) {
         periodService.assertOpen(request.bizDate());
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
-        Long companyId = companyService.resolveForCreate();
+        Long companyId = companyService.resolveForCreate(request.companyId());
         requireCompanyWarehouse(warehouse, companyId);
         Built built = buildItems(request);
         InvStockIn doc = new InvStockIn();

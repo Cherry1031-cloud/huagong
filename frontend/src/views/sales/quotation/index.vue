@@ -18,6 +18,7 @@ import {
   updateQuotation
 } from '@/service/api';
 import type { CustomerView, Product, QuotationItemView, QuotationPayload, QuotationView } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 
 defineOptions({
   name: 'SalesQuotation'
@@ -204,6 +205,7 @@ interface ItemForm {
 
 interface QuotationForm {
   id: string;
+  companyId: string | null;
   customerId: string | null;
   title: string;
   validUntil: number | null;
@@ -233,6 +235,7 @@ function emptyItem(): ItemForm {
 function emptyForm(): QuotationForm {
   return {
     id: '',
+    companyId: null,
     customerId: null,
     title: '',
     validUntil: dayjs().add(30, 'day').valueOf(),
@@ -250,6 +253,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<QuotationForm>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const previewAmount = computed(() => {
   const items = form.items.reduce(
@@ -351,6 +355,7 @@ async function applyPrice(item: ItemForm) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
 }
@@ -397,6 +402,7 @@ async function submit() {
     return;
   }
   const payload: QuotationPayload = {
+    companyId: form.companyId,
     customerId: form.customerId,
     title: form.title,
     validUntil: dateString(form.validUntil),
@@ -457,7 +463,7 @@ async function openDetail(row: QuotationView) {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadOptions()]);
+  await Promise.all([load(), loadOptions(), loadCompanies()]);
 });
 </script>
 
@@ -511,6 +517,11 @@ onMounted(async () => {
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑报价单' : '新增报价单'" style="width: 1000px">
       <NForm label-placement="left" label-width="90">
         <NGrid :cols="3" :x-gap="16">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="客户" required>
               <NSelect v-model:value="form.customerId" :options="customerOptions" placeholder="选择客户" filterable />

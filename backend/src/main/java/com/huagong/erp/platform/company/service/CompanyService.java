@@ -32,7 +32,7 @@ public class CompanyService {
         List<SysCompany> all = companyMapper.selectList(Wrappers.<SysCompany>lambdaQuery()
                 .orderByAsc(SysCompany::getSort)
                 .orderByAsc(SysCompany::getId));
-        if (isSuperUser()) {
+        if (seesAllCompanies()) {
             return all.stream().map(this::toView).toList();
         }
         java.util.Set<Long> allowed = accessibleCompanyIds();
@@ -53,7 +53,7 @@ public class CompanyService {
 
     public java.util.Set<Long> accessibleCompanyIds() {
         LoginUser user = CurrentUser.require();
-        if (user.roles() != null && user.roles().contains("R_SUPER")) {
+        if (seesAllCompanies()) {
             return allCompanyIds();
         }
         List<Long> ids = jdbc.queryForList(
@@ -103,7 +103,7 @@ public class CompanyService {
     }
 
     public void assertAccess(Long companyId) {
-        if (companyId == null || isSuperUser()) {
+        if (companyId == null || seesAllCompanies()) {
             return;
         }
         if (!accessibleCompanyIds().contains(companyId)) {
@@ -115,6 +115,13 @@ public class CompanyService {
     public boolean isSuperUser() {
         LoginUser user = CurrentUser.get();
         return user != null && user.roles() != null && user.roles().contains("R_SUPER");
+    }
+
+    /** R_SUPER and the group role can view every company in the tenant. */
+    public boolean seesAllCompanies() {
+        LoginUser user = CurrentUser.get();
+        return user != null && user.roles() != null
+                && (user.roles().contains("R_SUPER") || user.roles().contains("R_GROUP"));
     }
 
     /** Platform management list for one tenant. */
@@ -243,6 +250,18 @@ public class CompanyService {
     }
 
     /** Company used when creating a document. */
+    public Long resolveForCreate(Long requested) {
+        if (requested == null) {
+            return resolveForCreate();
+        }
+        assertAccess(requested);
+        if (companyMapper.selectById(requested) == null) {
+            throw BizException.badRequest("公司不存在");
+        }
+        return requested;
+    }
+
+    /** Company used when creating a document. */
     public Long resolveForCreate() {
         Long selected = CompanyContext.get();
         if (selected != null && companyMapper.selectById(selected) != null) {
@@ -257,7 +276,7 @@ public class CompanyService {
     }
 
     public Long defaultId() {
-        java.util.Set<Long> allowed = isSuperUser() ? null : accessibleCompanyIds();
+        java.util.Set<Long> allowed = seesAllCompanies() ? null : accessibleCompanyIds();
         SysCompany company = companyMapper.selectOne(Wrappers.<SysCompany>lambdaQuery()
                 .eq(SysCompany::getIsDefault, 1)
                 .last("limit 1"));

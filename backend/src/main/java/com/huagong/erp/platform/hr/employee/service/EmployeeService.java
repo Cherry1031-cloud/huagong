@@ -66,7 +66,7 @@ public class EmployeeService {
         if (companyId != null) {
             companyService.assertAccess(companyId);
             wrapper.eq(HrEmployee::getCompanyId, companyId);
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");

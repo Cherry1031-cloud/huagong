@@ -63,7 +63,7 @@ public class AfterSaleService {
         if (companyId != null) {
             companyService.assertAccess(companyId);
             wrapper.eq(SalAfterSale::getCompanyId, companyId);
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");

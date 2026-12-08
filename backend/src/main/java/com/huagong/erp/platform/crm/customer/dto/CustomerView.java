@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public record CustomerView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
         String code,
+        @JsonSerialize(using = ToStringSerializer.class) Long companyId,
         String name,
         String shortName,
         String type,

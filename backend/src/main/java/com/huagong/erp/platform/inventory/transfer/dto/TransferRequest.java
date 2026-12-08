@@ -11,6 +11,7 @@ import java.util.List;
 public record TransferRequest(
         @NotNull(message = "调出仓库不能为空") Long fromWarehouseId,
         @NotNull(message = "调入仓库不能为空") Long toWarehouseId,
+        Long companyId,
         LocalDate bizDate,
         @Size(max = 500) String remark,
         @Valid @NotEmpty(message = "单据明细不能为空") List<TransferItemRequest> items

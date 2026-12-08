@@ -420,6 +420,7 @@ export function changePassword(oldPassword: string, newPassword: string) {
 export interface CustomerView {
   id: string;
   code: string;
+  companyId: string | null;
   name: string;
   shortName: string | null;
   type: string;
@@ -446,6 +447,7 @@ export interface CustomerView {
 }
 
 export interface CustomerPayload {
+  companyId?: string | null;
   name: string;
   shortName?: string | null;
   type?: string;
@@ -1060,6 +1062,7 @@ export interface StockItemPayload {
 }
 
 export interface StockDocumentPayload {
+  companyId?: string | null;
   warehouseId: string;
   customerId?: string | null;
   bizDate?: string | null;
@@ -1213,6 +1216,7 @@ export interface TransferItemPayload {
 }
 
 export interface TransferPayload {
+  companyId?: string | null;
   fromWarehouseId: string;
   toWarehouseId: string;
   bizDate?: string | null;
@@ -1287,6 +1291,7 @@ export interface StocktakeItemPayload {
 }
 
 export interface StocktakePayload {
+  companyId?: string | null;
   warehouseId: string;
   bizDate?: string | null;
   remark?: string | null;
@@ -1426,6 +1431,7 @@ export interface OrderItemPayload {
 }
 
 export interface OrderPayload {
+  companyId?: string | null;
   supplierId: string;
   orderDate?: string | null;
   expectedDate?: string | null;
@@ -2324,6 +2330,7 @@ export interface QuotationItemPayload {
 }
 
 export interface QuotationPayload {
+  companyId?: string | null;
   customerId: string;
   title: string;
   validUntil?: string | null;

@@ -119,7 +119,7 @@ public class CustomerService {
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");
@@ -184,7 +184,7 @@ public class CustomerService {
         apply(customer, request);
         customer.setOwnerId(owner.id());
         customer.setDeptId(owner.deptId());
-        customer.setCompanyId(companyService.resolveForCreate());
+        customer.setCompanyId(companyService.resolveForCreate(request.companyId()));
         customerMapper.insert(customer);
         return customer.getId();
     }
@@ -389,6 +389,7 @@ public class CustomerService {
             return new CustomerView(
                 customer.getId(),
                 customer.getCode(),
+                customer.getCompanyId(),
                 customer.getName(),
                 customer.getShortName(),
                 customer.getType(),

@@ -37,6 +37,7 @@ import type {
   PrintTemplate,
   UserView
 } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
@@ -219,6 +220,7 @@ const columns: DataTableColumns<CustomerView> = [
 
 interface CustomerForm {
   id: string;
+  companyId: string | null;
   name: string;
   shortName: string;
   type: string;
@@ -239,6 +241,7 @@ interface CustomerForm {
 function emptyForm(): CustomerForm {
   return {
     id: '',
+    companyId: null,
     name: '',
     shortName: '',
     type: 'COMPANY',
@@ -261,6 +264,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<CustomerForm>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const customDefinitions = ref<CustomFieldDefinition[]>([]);
 const customValues = reactive<Record<string, string>>({});
@@ -545,6 +549,7 @@ function onPageSizeChange(size: number) {
 function openCreate() {
   Object.assign(form, emptyForm());
   clearMap(customValues);
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
   void loadCustomDefinitions();
@@ -553,6 +558,7 @@ function openCreate() {
 async function openEdit(row: CustomerView) {
   Object.assign(form, {
     id: row.id,
+    companyId: row.companyId || null,
     name: row.name,
     shortName: row.shortName || '',
     type: row.type || 'COMPANY',
@@ -581,6 +587,7 @@ async function submit() {
   }
   saving.value = true;
   const payload: CustomerPayload = {
+    companyId: form.companyId,
     name: form.name,
     shortName: form.shortName || null,
     type: form.type,
@@ -830,6 +837,11 @@ onMounted(async () => {
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑客户' : '新增客户'" style="width: 720px">
       <NForm label-placement="left" label-width="90">
         <NGrid :cols="2" :x-gap="16">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="客户名称" required><NInput v-model:value="form.name" /></NFormItem>
           </NGi>

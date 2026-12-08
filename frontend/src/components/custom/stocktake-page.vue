@@ -16,6 +16,7 @@ import {
   updateStocktake
 } from '@/service/api';
 import type { StocktakeItemView, StocktakePayload, StocktakeView, Warehouse } from '@/service/api';
+import { useCompanyOptions } from '@/composables/use-company-options';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
@@ -214,6 +215,7 @@ interface ItemForm {
 
 interface StocktakeForm {
   id: string;
+  companyId: string | null;
   warehouseId: string | null;
   bizDate: number | null;
   remark: string;
@@ -221,7 +223,7 @@ interface StocktakeForm {
 }
 
 function emptyForm(): StocktakeForm {
-  return { id: '', warehouseId: null, bizDate: Date.now(), remark: '', items: [] };
+  return { id: '', companyId: null, warehouseId: null, bizDate: Date.now(), remark: '', items: [] };
 }
 
 const showModal = ref(false);
@@ -229,6 +231,7 @@ const editing = ref(false);
 const saving = ref(false);
 const inventoryLoading = ref(false);
 const form = reactive<StocktakeForm>(emptyForm());
+const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const previewDiff = computed(() =>
   form.items.reduce((sum, item) => sum + Number(item.actualQty || 0) - Number(item.bookQty || 0), 0)
@@ -329,6 +332,7 @@ async function exportData() {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  form.companyId = defaultCompanyId.value;
   editing.value = false;
   showModal.value = true;
 }
@@ -368,6 +372,7 @@ async function submit() {
     return;
   }
   const payload: StocktakePayload = {
+    companyId: form.companyId,
     warehouseId: form.warehouseId,
     bizDate: dateString(form.bizDate),
     remark: form.remark || null,
@@ -465,7 +470,12 @@ onMounted(async () => {
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑盘点单' : '新增盘点单'" style="width: 900px">
       <NForm label-placement="left" label-width="90">
-        <NGrid :cols="3" :x-gap="16">
+        <NGrid :cols="4" :x-gap="16">
+          <NGi v-if="showCompany">
+            <NFormItem label="所属公司">
+              <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
+            </NFormItem>
+          </NGi>
           <NGi>
             <NFormItem label="仓库" required>
               <NSelect

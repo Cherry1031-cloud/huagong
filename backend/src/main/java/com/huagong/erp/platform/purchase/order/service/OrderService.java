@@ -79,7 +79,7 @@ public class OrderService {
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(PurOrder::getCompanyId, CompanyContext.get());
-        } else if (!companyService.isSuperUser()) {
+        } else if (!companyService.seesAllCompanies()) {
             java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
             if (allowed.isEmpty()) {
                 wrapper.apply("1 = 0");
@@ -105,7 +105,7 @@ public class OrderService {
         PurOrder order = new PurOrder();
         order.setCode(numberRuleService.next("PURCHASE_ORDER"));
         order.setSupplierId(request.supplierId());
-        order.setCompanyId(companyService.resolveForCreate());
+        order.setCompanyId(companyService.resolveForCreate(request.companyId()));
         order.setOrderDate(request.orderDate() == null ? LocalDate.now() : request.orderDate());
         order.setExpectedDate(request.expectedDate());
         order.setStatus(DRAFT);
@@ -245,7 +245,8 @@ public class OrderService {
         }
 
         Long stockInId = stockInService.create(new StockDocumentRequest(
-                request.warehouseId(), null, LocalDate.now(), "采购订单 " + order.getCode(), stockItems));
+                request.warehouseId(), null, order.getCompanyId(), LocalDate.now(),
+                "采购订单 " + order.getCode(), stockItems));
         StockDocumentView stockIn = stockInService.view(stockInId);
         stockInService.confirm(stockInId);
 

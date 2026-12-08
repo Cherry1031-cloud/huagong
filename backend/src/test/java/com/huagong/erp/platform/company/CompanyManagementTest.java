@@ -9,6 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,12 @@ class CompanyManagementTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private String adminToken;
 
@@ -115,6 +123,61 @@ class CompanyManagementTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response);
+    }
+
+    @Test
+    void groupRoleSeesEveryCompanyInTenant() throws Exception {
+        String code = "g" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String companyResponse = mvc.perform(post("/api/v1/system/companies")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", code, "name", "集团测试公司", "status", 1))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String companyId = objectMapper.readTree(companyResponse).path("data").asText();
+
+        long userId = 3111L;
+        jdbc.update("""
+                INSERT INTO sys_user (id, tenant_id, username, password_hash,
+                    real_name, status)
+                VALUES (?, 1, 'group_admin_test', ?, '集团管理员', 1)
+                """, userId, passwordEncoder.encode("Admin@123"));
+        Long roleId = jdbc.queryForObject(
+                "SELECT id FROM sys_role WHERE tenant_id = 1 AND code = 'R_GROUP'",
+                Long.class);
+        jdbc.update("INSERT INTO sys_user_role (tenant_id, user_id, role_id) VALUES (1, ?, ?)",
+                userId, roleId);
+
+        String groupToken = token("group_admin_test", "Admin@123");
+        JsonNode companies = mvc.perform(get("/api/v1/system/companies/my")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + groupToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()
+                .transform(body -> objectMapper.readTree(body));
+        assertThat(companies.path("code").asText()).isEqualTo("0000");
+        assertThat(companies.path("data").toString()).contains(code);
+
+        String customerName = "集团客户_" + code;
+        String customerResponse = mvc.perform(post("/api/v1/crm/customers")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + groupToken)
+                        .header("X-Company-Id", companyId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "companyId", companyId, "name", customerName, "status", 1))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(objectMapper.readTree(customerResponse).path("code").asText())
+                .isEqualTo("0000");
+
+        JsonNode scoped = mvc.perform(get("/api/v1/crm/customers")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + groupToken)
+                        .header("X-Company-Id", companyId)
+                        .param("keyword", customerName))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()
+                .transform(body -> objectMapper.readTree(body));
+        assertThat(scoped.path("data").path("total").asLong()).isEqualTo(1);
     }
 
     private String token(String username, String password) throws Exception {

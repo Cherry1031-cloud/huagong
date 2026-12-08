@@ -13,6 +13,7 @@ public record OrderRequest(
         LocalDate orderDate,
         LocalDate expectedDate,
         @Size(max = 500) String remark,
+        Long companyId,
         @Valid @NotEmpty(message = "采购明细不能为空") List<OrderItemRequest> items
 ) {
 }

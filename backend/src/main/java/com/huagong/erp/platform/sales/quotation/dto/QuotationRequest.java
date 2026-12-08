@@ -27,6 +27,7 @@ public record QuotationRequest(
         @Size(max = 255) String paymentTerms,
         @Size(max = 255) String deliveryAddress,
         @Size(max = 1000) String remark,
+        Long companyId,
         @Valid @NotEmpty(message = "报价明细不能为空") List<QuotationItemRequest> items
 ) {
 }

@@ -9,8 +9,12 @@ ON DUPLICATE KEY UPDATE `code` = VALUES(`code`), `name` = VALUES(`name`), `statu
 INSERT INTO `sys_role` (`id`, `tenant_id`, `code`, `name`, `data_scope`, `sort`, `status`)
 VALUES
 (20, 2, 'R_SUPER', '租户管理员', 'ALL', 1, 1),
-(21, 2, 'R_SALES', '销售代表', 'SELF', 2, 1)
+(21, 2, 'R_SALES', '销售代表', 'SELF', 2, 1),
+(22, 2, 'R_GROUP', '集团管理员', 'ALL', 90, 1)
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+SELECT 2, 22, `menu_id` FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `role_id` = 20;
 
 INSERT INTO `sys_user` (`id`, `tenant_id`, `username`, `password_hash`, `real_name`, `status`)
 VALUES

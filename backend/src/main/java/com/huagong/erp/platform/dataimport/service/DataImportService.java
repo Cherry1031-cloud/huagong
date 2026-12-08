@@ -93,7 +93,7 @@ public class DataImportService {
             String type = customerType(row.getType(), rowNo, errors);
             if (errors.size() == before) {
                 requests.add(new CustomerRequest(name, shortName, type, null, null, null, null, null, null,
-                        phone, email, null, address, null, 1, remark));
+                        phone, email, null, address, null, null, 1, remark));
             }
         }
         if (!errors.isEmpty()) {
@@ -228,7 +228,8 @@ public class DataImportService {
         }
         for (Map.Entry<Long, List<StockItemRequest>> entry : grouped.entrySet()) {
             Long stockInId = stockInService.create(new StockDocumentRequest(
-                    entry.getKey(), null, LocalDate.now(), "期初库存导入", entry.getValue()));
+                    entry.getKey(), null, null, LocalDate.now(), "期初库存导入",
+                    entry.getValue()));
             stockInService.confirm(stockInId);
         }
         return new ImportResult(total, total, List.of());
