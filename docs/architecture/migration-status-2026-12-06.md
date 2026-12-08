@@ -73,6 +73,7 @@
 | Phase 10n-7k | 回调运维页浏览器 E2E（FAILED 过滤与重放） | `bc97010` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
+| 品牌更名 | 显示品牌改为“山东宇硕化工有限公司”：V104 迁移配置/租户名，前后端、identity、Android、部署文案同步 | `35685ab` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
