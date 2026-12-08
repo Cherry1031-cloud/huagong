@@ -18,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,15 +42,18 @@ public class ApprovalService {
     private final OutboxWriter outbox;
     private final ObjectMapper json;
     private final RoleMemberClient roleMembers;
+    private final UserDirectoryClient userDirectory;
 
     public ApprovalService(JdbcTemplate jdbc, IdGenerator ids, OutboxWriter outbox,
-                           ObjectMapper json, RoleMemberClient roleMembers) {
+                           ObjectMapper json, RoleMemberClient roleMembers,
+                           UserDirectoryClient userDirectory) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.ids = ids;
         this.outbox = outbox;
         this.json = json;
         this.roleMembers = roleMembers;
+        this.userDirectory = userDirectory;
     }
 
     public PageResult<ApprovalDtos.DefinitionView> definitions(ApprovalQuery query) {
@@ -70,7 +74,8 @@ public class ApprovalService {
                         + " ORDER BY id DESC LIMIT :limit OFFSET :offset",
                 params, (rs, rowNum) -> definitionView(rs.getLong("id"),
                         rs.getString("code"), rs.getString("name"), rs.getString("biz_type"),
-                        rs.getInt("status"), rs.getString("remark")));
+                        rs.getBigDecimal("min_amount"), rs.getInt("status"),
+                        rs.getString("remark")));
         return new PageResult<>(records, total == null ? 0 : total, query.getPage(), query.getSize());
     }
 
@@ -79,7 +84,8 @@ public class ApprovalService {
                 SELECT * FROM appr_definition
                 WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
                 """, (rs, rowNum) -> definitionView(rs.getLong("id"), rs.getString("code"),
-                rs.getString("name"), rs.getString("biz_type"), rs.getInt("status"),
+                rs.getString("name"), rs.getString("biz_type"),
+                rs.getBigDecimal("min_amount"), rs.getInt("status"),
                 rs.getString("remark")), id, TenantContext.tenantId());
         if (rows.isEmpty()) {
             throw BizException.notFound("审批流不存在");
@@ -93,11 +99,12 @@ public class ApprovalService {
         long id = ids.next();
         jdbc.update("""
                 INSERT INTO appr_definition
-                    (id, tenant_id, code, name, biz_type, status, remark)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (id, tenant_id, code, name, biz_type, min_amount, status, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, TenantContext.tenantId(), request.code(), request.name(),
-                request.bizType(), request.status() == null ? 1 : request.status(),
-                request.remark());
+                request.bizType(), request.minAmount() == null
+                        ? java.math.BigDecimal.ZERO : request.minAmount(),
+                request.status() == null ? 1 : request.status(), request.remark());
         writeSteps(id, request.steps());
         event("APPROVAL_DEFINITION", id, "approval_definition.created",
                 Map.of("id", String.valueOf(id), "code", request.code()));
@@ -108,10 +115,11 @@ public class ApprovalService {
     public void updateDefinition(long id, ApprovalDtos.DefinitionRequest request) {
         validateSteps(request.steps());
         int updated = jdbc.update("""
-                UPDATE appr_definition SET code = ?, name = ?, biz_type = ?, status = ?,
-                    remark = ?, updated_at = NOW(3)
+                UPDATE appr_definition SET code = ?, name = ?, biz_type = ?, min_amount = ?,
+                    status = ?, remark = ?, updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
                 """, request.code(), request.name(), request.bizType(),
+                request.minAmount() == null ? java.math.BigDecimal.ZERO : request.minAmount(),
                 request.status() == null ? 1 : request.status(), request.remark(), id,
                 TenantContext.tenantId());
         if (updated == 0) {
@@ -206,8 +214,8 @@ public class ApprovalService {
     }
 
     private ApprovalDtos.DefinitionView definitionView(long id, String code, String name,
-                                                       String bizType, int status,
-                                                       String remark) {
+                                                       String bizType, java.math.BigDecimal minAmount,
+                                                       int status, String remark) {
         List<ApprovalDtos.StepView> steps = jdbc.query("""
                 SELECT * FROM appr_definition_step
                 WHERE tenant_id = ? AND definition_id = ? AND deleted_at IS NULL ORDER BY seq
@@ -218,7 +226,7 @@ public class ApprovalService {
                 rs.getString("condition_operator"), rs.getBigDecimal("condition_amount"),
                 rs.getString("condition_expression")), TenantContext.tenantId(), id);
         return new ApprovalDtos.DefinitionView(String.valueOf(id), code, name, bizType,
-                status, remark, steps);
+                minAmount, status, remark, steps);
     }
 
     // ---------------------------------------------------------------- instances
@@ -315,6 +323,10 @@ public class ApprovalService {
         if (StringUtils.hasText(query.getKeyword())) {
             where.append(" AND (title LIKE :keyword OR biz_no LIKE :keyword)");
             params.addValue("keyword", "%" + query.getKeyword().trim() + "%");
+        }
+        if (StringUtils.hasText(query.getBizType())) {
+            where.append(" AND biz_type = :bizType");
+            params.addValue("bizType", query.getBizType().trim());
         }
         if (query.isMine()) {
             where.append(" AND applicant_id = :applicantId");
@@ -736,6 +748,191 @@ public class ApprovalService {
     private void event(String aggregateType, long id, String eventType, Map<?, ?> payload) {
         outbox.append(aggregateType, String.valueOf(id), eventType,
                 json.writeValueAsString(payload));
+    }
+
+    // ------------------------------------------------ legacy monolith-compatible API
+
+    public PageResult<ApprovalDtos.LegacyFlowView> legacyFlows(ApprovalQuery query) {
+        PageResult<ApprovalDtos.DefinitionView> page = definitions(query);
+        List<ApprovalDtos.LegacyFlowView> records = page.records().stream()
+                .map(this::legacyFlowView).toList();
+        return new PageResult<>(records, page.total(), page.current(), page.size());
+    }
+
+    public ApprovalDtos.LegacyFlowView legacyFlow(long id) {
+        return legacyFlowView(definition(id));
+    }
+
+    @Transactional
+    public long createLegacyFlow(ApprovalDtos.LegacyFlowRequest request) {
+        return createDefinition(toDefinition(request, "FLOW_" + ids.next()));
+    }
+
+    @Transactional
+    public void updateLegacyFlow(long id, ApprovalDtos.LegacyFlowRequest request) {
+        ApprovalDtos.DefinitionView current = definition(id);
+        updateDefinition(id, toDefinition(request, current.code()));
+    }
+
+    @Transactional
+    public void deleteLegacyFlow(long id) {
+        deleteDefinition(id);
+    }
+
+    private ApprovalDtos.DefinitionRequest toDefinition(ApprovalDtos.LegacyFlowRequest request,
+                                                        String code) {
+        List<ApprovalDtos.StepRequest> steps = request.steps().stream()
+                .map(step -> new ApprovalDtos.StepRequest(null, step.roleCode(), "ROLE",
+                        step.roleCode(), null, step.approvalMode(), step.conditionOperator(),
+                        step.conditionAmount(), step.conditionExpression()))
+                .toList();
+        return new ApprovalDtos.DefinitionRequest(code, request.name(), request.bizType(),
+                request.minAmount(), request.enabled() == null ? 1 : request.enabled(),
+                request.remark(), steps);
+    }
+
+    private ApprovalDtos.LegacyFlowView legacyFlowView(ApprovalDtos.DefinitionView view) {
+        List<ApprovalDtos.LegacyFlowStepView> steps = view.steps().stream()
+                .map(step -> new ApprovalDtos.LegacyFlowStepView(step.id(), step.seq(),
+                        step.approverRef(), null, step.approvalMode(),
+                        step.conditionOperator(), step.conditionAmount(),
+                        step.conditionExpression()))
+                .toList();
+        return new ApprovalDtos.LegacyFlowView(view.id(), view.bizType(), view.name(),
+                view.minAmount(), view.status(), view.remark(), null, steps);
+    }
+
+    public PageResult<ApprovalDtos.LegacyInstanceView> legacyInstances(ApprovalQuery query) {
+        PageResult<ApprovalDtos.InstanceView> page = instances(query);
+        List<ApprovalDtos.LegacyInstanceView> records = page.records().stream()
+                .map(this::legacyInstanceView).toList();
+        return new PageResult<>(records, page.total(), page.current(), page.size());
+    }
+
+    public ApprovalDtos.LegacyInstanceView legacyInstance(long id) {
+        return legacyInstanceView(instance(id));
+    }
+
+    @Transactional
+    public void legacyApprove(long instanceId, String comment) {
+        decideInstance(instanceId, true, comment);
+    }
+
+    @Transactional
+    public void legacyReject(long instanceId, String comment) {
+        decideInstance(instanceId, false, comment);
+    }
+
+    @Transactional
+    public int legacyBatchDecide(List<Long> instanceIds, boolean approve, String comment) {
+        List<Long> ids = instanceIds == null ? List.of() : instanceIds.stream()
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        for (Long instanceId : ids) {
+            decideInstance(instanceId, approve, comment);
+        }
+        return ids.size();
+    }
+
+    private void decideInstance(long instanceId, boolean approve, String comment) {
+        long taskId = currentTaskForActor(instanceId);
+        if (approve) {
+            approve(taskId, comment);
+        } else {
+            reject(taskId, comment);
+        }
+    }
+
+    private long currentTaskForActor(long instanceId) {
+        List<Map<String, Object>> pending = jdbc.queryForList("""
+                SELECT id, approver_type, approver_ref, approver_id
+                FROM appr_task
+                WHERE tenant_id = ? AND instance_id = ? AND status = 'PENDING'
+                  AND deleted_at IS NULL
+                ORDER BY step_seq, id
+                """, TenantContext.tenantId(), instanceId);
+        for (Map<String, Object> row : pending) {
+            if (canAct(row)) {
+                return ((Number) row.get("id")).longValue();
+            }
+        }
+        throw BizException.forbidden("当前用户无权审批该实例");
+    }
+
+    private ApprovalDtos.LegacyInstanceView legacyInstanceView(
+            ApprovalDtos.InstanceView view) {
+        List<Long> userIds = new ArrayList<>();
+        addUserId(userIds, view.applicantId());
+        view.tasks().forEach(task -> addUserId(userIds, task.approverId()));
+        Map<String, String> names = userDirectory.names(userIds);
+        List<ApprovalDtos.LegacyTaskView> tasks = view.tasks().stream()
+                .map(task -> new ApprovalDtos.LegacyTaskView(task.id(), task.stepSeq(),
+                        task.approverRef(), task.approvalMode(), task.status(),
+                        task.approverId(),
+                        task.approverId() == null ? null : names.get(task.approverId()),
+                        task.comment(), task.actionAt()))
+                .toList();
+        long instanceId = Long.parseLong(view.id());
+        return new ApprovalDtos.LegacyInstanceView(view.id(), view.bizType(), view.bizId(),
+                view.bizNo(), view.title(), view.amount(), view.applicantId(),
+                view.applicantId() == null ? null : names.get(view.applicantId()),
+                view.status(), view.currentStep(), applicableCount(instanceId),
+                view.createdAt(), view.finishedAt(), canApproveInstance(instanceId), tasks);
+    }
+
+    private void addUserId(List<Long> ids, String value) {
+        if (!StringUtils.hasText(value)) {
+            return;
+        }
+        try {
+            ids.add(Long.parseLong(value));
+        } catch (NumberFormatException ignored) {
+            // Ignore malformed ids; names are presentational only.
+        }
+    }
+
+    private int applicableCount(long instanceId) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT definition_id, biz_type, biz_no, amount, payload
+                FROM appr_instance WHERE id = ? AND tenant_id = ?
+                """, instanceId, TenantContext.tenantId());
+        if (rows.isEmpty()) {
+            return 0;
+        }
+        Map<String, Object> row = rows.get(0);
+        long definitionId = ((Number) row.get("definition_id")).longValue();
+        BigDecimal amount = row.get("amount") instanceof BigDecimal value
+                ? value : BigDecimal.ZERO;
+        Map<String, String> payload = payloadFields((String) row.get("payload"));
+        return (int) steps(definitionId).stream()
+                .filter(step -> matches(step, (String) row.get("biz_type"),
+                        (String) row.get("biz_no"), amount, payload))
+                .count();
+    }
+
+    private boolean canApproveInstance(long instanceId) {
+        List<Map<String, Object>> pending = jdbc.queryForList("""
+                SELECT approver_type, approver_ref, approver_id
+                FROM appr_task
+                WHERE tenant_id = ? AND instance_id = ? AND status = 'PENDING'
+                  AND deleted_at IS NULL
+                """, TenantContext.tenantId(), instanceId);
+        return pending.stream().anyMatch(this::canAct);
+    }
+
+    private boolean canAct(Map<String, Object> task) {
+        String userId = String.valueOf(TenantContext.userId());
+        List<String> roles = TenantContext.require().roles();
+        boolean superUser = roles.contains("R_SUPER");
+        Object approverId = task.get("approver_id");
+        if (approverId != null) {
+            return userId.equals(String.valueOf(((Number) approverId).longValue())) || superUser;
+        }
+        String type = String.valueOf(task.get("approver_type"));
+        String ref = task.get("approver_ref") == null ? "" : String.valueOf(task.get("approver_ref"));
+        if ("USER".equals(type)) {
+            return userId.equals(ref) || superUser;
+        }
+        return ("ROLE".equals(type) && roles.contains(ref)) || superUser;
     }
 
     private record DefinitionRecord(long id, String code, String bizType) {

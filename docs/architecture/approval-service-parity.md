@@ -41,13 +41,27 @@ appr_instance.payload
 - `mine=true` 同时覆盖预分配任务和未分配的角色/用户任务；R_SUPER 可代处理
 - 任务视图增加 `approvalMode` 与 `approverId`
 
+## 已完成：单体兼容路由（Phase 10n-7c）
+
+- approval-service 暴露 `/api/v1/approval-flows` 与 `/api/v1/approvals`，
+  请求/响应形状与单体一致：流程列表/详情/新增/修改/删除，实例列表/详情/
+  通过/驳回/批量审批
+- 流程定义补齐 `min_amount`；`enabled` 映射为定义状态；roleCode 映射为
+  `approverType=ROLE` 的 `approverRef`
+- 实例视图补齐 `applicantName`、`canApprove`、`totalSteps`、任务
+  `approverName`；姓名通过新的 identity 内部接口
+  `GET /internal/identity/users?ids=` 解析，失败时降级为空
+- 批量审批按实例逐个找到当前用户可处理的待办任务再调用既有 task 审批
+- 网关 `approval` 路由增加 `/api/v1/approval-flows`、`/api/v1/approvals`
+  前缀；打开 `GATEWAY_APPROVAL_ENABLED` 即可让现有设计器/审批页直连
+  approval-service
+
 ## 仍未对齐
 
-- 单体兼容路由：`/api/v1/approval-flows`、`/api/v1/approvals` 尚未在
-  approval-service 暴露，网关仍只按 `/api/v1/approval/` 路由
-- 审批流设计器仍直连单体；`bizType + min_amount` 流程选择未迁入
-- 申请人/审批人姓名、`canApprove`、批量审批等单体视图字段尚未对齐
-- 条件/会签尚未补浏览器 E2E
+- 业务侧发起仍由单体内部调用 `start(bizType, ...)`；`bizType + min_amount`
+  的流程选择尚未迁入 approval-service 的 HTTP 发起入口
+- 条件/会签尚未补浏览器 E2E（approval-service 路由）
+- 移动端审批仍走单体
 
 ## 测试
 
@@ -65,3 +79,13 @@ appr_instance.payload
 
 `AuthFlowTest#roleDirectoryReturnsOnlyEnabledMembers`：内部接口返回角色和
 两名启用成员，停用用户被排除，错误 token 返回 401。
+
+`ApprovalApiTest#legacyRoutesExposeFlowsAndInstances`：
+
+- 通过 `/api/v1/approval-flows` 新建流程，列表返回 `minAmount`/`enabled`/
+  `roleCode`
+- 提交实例后 `/api/v1/approvals` 返回申请人姓名、`canApprove`、`totalSteps`
+- 兼容路由通过实例审批；批量驳回返回处理条数且实例状态变为 REJECTED
+
+`AuthFlowTest#userDirectoryReturnsNamesAndRejectsBadToken`：内部用户目录返回
+显示名，错误 token 返回 401。

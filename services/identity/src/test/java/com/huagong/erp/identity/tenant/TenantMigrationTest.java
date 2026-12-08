@@ -42,6 +42,42 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TenantMigrationTest {
 
+    /** Latest monolith migration copied into db/tenant-migration. */
+    private static final String LATEST_VERSION = latestVersion();
+    private static final int APPLIED_SINCE_84 = migrationsAfter(84);
+
+    private static String latestVersion() {
+        return String.valueOf(migrationVersions().stream().mapToInt(Integer::intValue).max()
+                .orElseThrow());
+    }
+
+    private static int migrationsAfter(int version) {
+        return (int) migrationVersions().stream().filter(value -> value > version).count();
+    }
+
+    private static java.util.List<Integer> migrationVersions() {
+        try {
+            org.springframework.core.io.Resource[] resources =
+                    new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
+                            .getResources("classpath*:db/tenant-migration/V*__*.sql");
+            java.util.List<Integer> versions = new java.util.ArrayList<>();
+            for (org.springframework.core.io.Resource resource : resources) {
+                String name = resource.getFilename();
+                java.util.regex.Matcher matcher = java.util.regex.Pattern
+                        .compile("^V(\\d+)__").matcher(name == null ? "" : name);
+                if (matcher.find()) {
+                    versions.add(Integer.parseInt(matcher.group(1)));
+                }
+            }
+            if (versions.isEmpty()) {
+                throw new IllegalStateException("no tenant migrations found");
+            }
+            return versions;
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException("cannot scan tenant migrations", ex);
+        }
+    }
+
     private static final String PASSWORD = "Admin@123";
     private static final String PASSWORD_HASH =
             "$2b$10$Rf.IAyniqjFzEYs224FXB.874.MLJeZcADgCIa5YaY.1hDUrSHrcS";
@@ -107,7 +143,7 @@ class TenantMigrationTest {
             seedLegacyTenant(connection, API_TENANT, "legacy4");
             createSchemaTenant(connection, UPG_TENANT, "upco", "84", false);
             createSchemaTenant(connection, FAIL_TENANT, "failco", "84", true);
-            createSchemaTenant(connection, CURRENT_TENANT, "currentco", "89", false);
+            createSchemaTenant(connection, CURRENT_TENANT, "currentco", LATEST_VERSION, false);
             createSchemaTenant(connection, ALL_TENANT, "allco", "84", false);
         }
     }
@@ -240,13 +276,13 @@ class TenantMigrationTest {
 
         assertThat(first.status()).isEqualTo(TenantUpgradeResult.UPGRADED);
         assertThat(first.fromVersion()).isEqualTo("84");
-        assertThat(first.toVersion()).isEqualTo("89");
-        assertThat(first.applied()).isEqualTo(5);
+        assertThat(first.toVersion()).isEqualTo(LATEST_VERSION);
+        assertThat(first.applied()).isEqualTo(APPLIED_SINCE_84);
 
         TenantMigrationRecord record = ledger.find(UPG_TENANT).orElseThrow();
         assertThat(record.status()).isEqualTo(TenantMigrationRecord.SUCCESS);
-        assertThat(record.currentVersion()).isEqualTo("89");
-        assertThat(record.targetVersion()).isEqualTo("89");
+        assertThat(record.currentVersion()).isEqualTo(LATEST_VERSION);
+        assertThat(record.targetVersion()).isEqualTo(LATEST_VERSION);
         assertThat(record.attempts()).isEqualTo(1);
         assertThat(record.pausedByMigration()).isFalse();
         assertThat(tenants.findByCode("upco").orElseThrow().status()).isEqualTo(1);
@@ -256,7 +292,7 @@ class TenantMigrationTest {
         assertThat(ledger.find(UPG_TENANT).orElseThrow().attempts()).isEqualTo(2);
 
         TenantMigrationStatusView status = upgradeService.status("upco");
-        assertThat(status.liveVersion()).isEqualTo("89");
+        assertThat(status.liveVersion()).isEqualTo(LATEST_VERSION);
         assertThat(status.livePending()).isZero();
         assertThat(status.ledgerStatus()).isEqualTo(TenantMigrationRecord.SUCCESS);
     }
@@ -297,7 +333,7 @@ class TenantMigrationTest {
         TenantMigrationRecord success = ledger.find(FAIL_TENANT).orElseThrow();
         assertThat(success.status()).isEqualTo(TenantMigrationRecord.SUCCESS);
         assertThat(success.pausedByMigration()).isFalse();
-        assertThat(success.currentVersion()).isEqualTo("89");
+        assertThat(success.currentVersion()).isEqualTo(LATEST_VERSION);
     }
 
     private TenantDescriptor dropBrokenColumnsAndReturn(String code, long tenantId) {
@@ -317,8 +353,8 @@ class TenantMigrationTest {
         assertThat(run.upgraded()).isEqualTo(1);
         assertThat(run.skipped()).isEqualTo(1);
         assertThat(run.failed()).isZero();
-        assertThat(ledger.find(ALL_TENANT).orElseThrow().currentVersion()).isEqualTo("89");
-        assertThat(ledger.find(CURRENT_TENANT).orElseThrow().currentVersion()).isEqualTo("89");
+        assertThat(ledger.find(ALL_TENANT).orElseThrow().currentVersion()).isEqualTo(LATEST_VERSION);
+        assertThat(ledger.find(CURRENT_TENANT).orElseThrow().currentVersion()).isEqualTo(LATEST_VERSION);
 
         // A bad code does not abort the rest of the batch (resumable job).
         TenantUpgradeResult.Run withMissing = upgradeService.upgradeAll(
@@ -338,8 +374,8 @@ class TenantMigrationTest {
         assertThat(report.dryRun()).isTrue();
         assertThat(report.success()).isTrue();
         assertThat(report.message()).contains("未执行");
-        assertThat(report.sourceVersion()).isEqualTo("89");
-        assertThat(report.targetVersion()).isEqualTo("89");
+        assertThat(report.sourceVersion()).isEqualTo(LATEST_VERSION);
+        assertThat(report.targetVersion()).isEqualTo(LATEST_VERSION);
         assertThat(report.targetSchema()).isEqualTo("tenant_" + DRY_RUN_TENANT);
         assertThat(report.tables()).isGreaterThan(50);
         assertThat(report.sourceRows()).isGreaterThanOrEqualTo(9);

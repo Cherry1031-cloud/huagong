@@ -6,6 +6,7 @@ public class ApprovalQuery {
     private int size = 10;
     private String status;
     private String keyword;
+    private String bizType;
     private boolean mine;
 
     public int getPage() {
@@ -42,6 +43,14 @@ public class ApprovalQuery {
 
     public void setKeyword(String keyword) {
         this.keyword = keyword;
+    }
+
+    public String getBizType() {
+        return bizType;
+    }
+
+    public void setBizType(String bizType) {
+        this.bizType = bizType;
     }
 
     public boolean isMine() {

@@ -41,6 +41,14 @@ class ApprovalApiTest {
     static class FakeRoleMembers {
         @Bean
         @Primary
+        UserDirectoryClient userDirectoryClient() {
+            return ids -> ids.stream().distinct().collect(
+                    java.util.stream.Collectors.toMap(String::valueOf,
+                            id -> "User-" + id));
+        }
+
+        @Bean
+        @Primary
         RoleMemberClient roleMemberClient() {
             return role -> switch (role) {
                 case "R_COUNTER" -> List.of(6001L, 6002L);
@@ -193,6 +201,72 @@ class ApprovalApiTest {
         JsonNode other = data(auth(get("/api/v1/approval/instances"), OTHER_TENANT, 4902L,
                 "SHARED", "R_USER"));
         assertThat(other.path("total").asLong()).isZero();
+    }
+
+    @Test
+    void legacyRoutesExposeFlowsAndInstances() throws Exception {
+        String suffix = String.valueOf(System.nanoTime()).substring(8);
+        String flowName = "旧版流程" + suffix;
+        String flowId = data(auth(post("/api/v1/approval-flows"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "bizType", "LEAVE",
+                        "name", flowName,
+                        "minAmount", 0,
+                        "enabled", 1,
+                        "steps", List.of(Map.of(
+                                "roleCode", "R_SUPER",
+                                "approvalMode", "ANY",
+                                "conditionOperator", "ALWAYS"))))))
+                .asText();
+        assertThat(flowId).isNotBlank();
+
+        JsonNode flows = data(auth(get("/api/v1/approval-flows")
+                .param("current", "1").param("size", "50").param("keyword", flowName),
+                APPLICANT, "R_USER"));
+        JsonNode flow = flows.path("records").get(0);
+        assertThat(flow.path("id").asText()).isEqualTo(flowId);
+        assertThat(flow.path("enabled").asInt()).isEqualTo(1);
+        assertThat(flow.path("steps").get(0).path("roleCode").asText())
+                .isEqualTo("R_SUPER");
+
+        JsonNode definitions = data(auth(get("/api/v1/approval/definitions")
+                .param("keyword", flowName), APPLICANT, "R_USER"));
+        String code = definitions.path("records").get(0).path("code").asText();
+        String bizNo = "OLD-" + suffix;
+        String instanceId = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", code, "bizId", 8100,
+                        "bizNo", bizNo, "title", "旧版单据" + suffix)))).asText();
+
+        JsonNode page = data(auth(get("/api/v1/approvals")
+                .param("keyword", bizNo), ROLE_APPROVER, "R_SUPER"));
+        JsonNode instance = page.path("records").get(0);
+        assertThat(instance.path("applicantName").asText())
+                .isEqualTo("User-" + APPLICANT);
+        assertThat(instance.path("canApprove").asBoolean()).isTrue();
+        assertThat(instance.path("totalSteps").asInt()).isEqualTo(1);
+        assertThat(instance.path("tasks").get(0).path("roleCode").asText())
+                .isEqualTo("R_SUPER");
+
+        data(auth(post("/api/v1/approvals/" + instanceId + "/approve"), ROLE_APPROVER,
+                "R_SUPER").contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("comment", "旧版通过"))));
+        assertThat(data(auth(get("/api/v1/approvals/" + instanceId), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("APPROVED");
+
+        String rejectedBizNo = "OLD-REJ-" + suffix;
+        String rejectedId = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", code, "bizId", 8101,
+                        "bizNo", rejectedBizNo, "title", "旧版驳回" + suffix)))).asText();
+        JsonNode batch = data(auth(post("/api/v1/approvals/batch-decide"), ROLE_APPROVER,
+                "R_SUPER").contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("ids", List.of(Long.valueOf(rejectedId)),
+                        "approve", false, "comment", "旧版批量驳回"))));
+        assertThat(batch.asInt()).isEqualTo(1);
+        assertThat(data(auth(get("/api/v1/approvals/" + rejectedId), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("REJECTED");
     }
 
     @Test

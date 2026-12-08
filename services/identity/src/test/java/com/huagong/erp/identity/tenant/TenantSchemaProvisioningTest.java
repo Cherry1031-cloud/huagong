@@ -39,6 +39,31 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TenantSchemaProvisioningTest {
 
+    private static final String LATEST_VERSION = latestVersion();
+
+    private static String latestVersion() {
+        try {
+            org.springframework.core.io.Resource[] resources =
+                    new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
+                            .getResources("classpath*:db/tenant-migration/V*__*.sql");
+            int max = 0;
+            for (org.springframework.core.io.Resource resource : resources) {
+                String name = resource.getFilename();
+                java.util.regex.Matcher matcher = java.util.regex.Pattern
+                        .compile("^V(\\d+)__").matcher(name == null ? "" : name);
+                if (matcher.find()) {
+                    max = Math.max(max, Integer.parseInt(matcher.group(1)));
+                }
+            }
+            if (max == 0) {
+                throw new IllegalStateException("no tenant migrations found");
+            }
+            return String.valueOf(max);
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException("cannot scan tenant migrations", ex);
+        }
+    }
+
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0")
             .withDatabaseName("control")
@@ -146,7 +171,7 @@ class TenantSchemaProvisioningTest {
 
         assertThat(view.isolationMode()).isEqualTo("SCHEMA");
         assertThat(view.dbName()).matches("tenant_\\d+");
-        assertThat(view.migrationVersion()).isEqualTo("89");
+        assertThat(view.migrationVersion()).isEqualTo(LATEST_VERSION);
         assertThat(view.tables()).isGreaterThan(50);
 
         TenantDescriptor tenant = tenants.findByCode("acme").orElseThrow();
@@ -179,7 +204,7 @@ class TenantSchemaProvisioningTest {
         assertThat(schema.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 "
                         + "ORDER BY installed_rank DESC LIMIT 1", String.class))
-                .isEqualTo("89");
+                .isEqualTo(LATEST_VERSION);
 
         // Login proves TenantDataSourceRegistry routes to the new schema.
         JsonNode login = post("/api/v1/auth/login",
@@ -233,7 +258,7 @@ class TenantSchemaProvisioningTest {
         assertThat(restored.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 "
                         + "ORDER BY installed_rank DESC LIMIT 1", String.class))
-                .isEqualTo("89");
+                .isEqualTo(LATEST_VERSION);
         String loginLogDdl = restored.queryForObject(
                 "SHOW CREATE TABLE sys_login_log", (rs, rowNum) -> rs.getString(2));
         assertThat(loginLogDdl).contains("PARTITION BY");

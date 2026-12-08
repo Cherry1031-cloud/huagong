@@ -834,6 +834,35 @@ class AuthFlowTest {
     }
 
     @Test
+    void userDirectoryReturnsNamesAndRejectsBadToken() {
+        createUser(1L, 7201L, "dave", 1L);
+        jdbc.update("UPDATE sys_user SET real_name = 'Dave Zhang' WHERE id = 7201");
+
+        client.get()
+                .uri("/internal/identity/users?ids=7201,7202")
+                .header("X-Internal-Token", "test-internal-token")
+                .header("X-Tenant-Id", "1")
+                .header("X-Tenant-Isolation", "SHARED")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(JsonNode.class)
+                .value(body -> {
+                    assertThat(body.path("users")).hasSize(1);
+                    assertThat(body.path("users").get(0).path("id").asText())
+                            .isEqualTo("7201");
+                    assertThat(body.path("users").get(0).path("name").asText())
+                            .isEqualTo("Dave Zhang");
+                });
+
+        client.get()
+                .uri("/internal/identity/users?ids=7201")
+                .header("X-Internal-Token", "wrong")
+                .header("X-Tenant-Id", "1")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void roleDirectoryReturnsOnlyEnabledMembers() {
         jdbc.update("""
                 INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status)

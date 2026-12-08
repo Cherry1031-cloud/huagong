@@ -29,6 +29,7 @@ public final class ApprovalDtos {
             @NotBlank String code,
             @NotBlank String name,
             @NotBlank String bizType,
+            java.math.BigDecimal minAmount,
             Integer status,
             String remark,
             @NotEmpty List<StepRequest> steps
@@ -43,7 +44,8 @@ public final class ApprovalDtos {
     }
 
     public record DefinitionView(
-            String id, String code, String name, String bizType, Integer status,
+            String id, String code, String name, String bizType,
+            java.math.BigDecimal minAmount, Integer status,
             String remark, List<StepView> steps
     ) {
     }
@@ -80,6 +82,61 @@ public final class ApprovalDtos {
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime finishedAt,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
             List<TaskView> tasks
+    ) {
+    }
+
+    public record LegacyFlowStepRequest(
+            @NotBlank String roleCode,
+            String approvalMode,
+            String conditionOperator,
+            java.math.BigDecimal conditionAmount,
+            String conditionExpression
+    ) {
+    }
+
+    public record LegacyFlowRequest(
+            @NotBlank String bizType,
+            @NotBlank String name,
+            java.math.BigDecimal minAmount,
+            Integer enabled,
+            String remark,
+            @NotEmpty List<LegacyFlowStepRequest> steps
+    ) {
+    }
+
+    public record LegacyFlowStepView(
+            String id, Integer stepNo, String roleCode, String roleName,
+            String approvalMode, String conditionOperator,
+            java.math.BigDecimal conditionAmount, String conditionExpression
+    ) {
+    }
+
+    public record LegacyFlowView(
+            String id, String bizType, String name, java.math.BigDecimal minAmount,
+            Integer enabled, String remark,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
+            List<LegacyFlowStepView> steps
+    ) {
+    }
+
+    public record BatchRequest(@NotEmpty List<Long> ids, Boolean approve, String comment) {
+    }
+
+    public record LegacyTaskView(
+            String id, Integer stepNo, String roleCode, String approvalMode,
+            String status, String approverId, String approverName,
+            String comment,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime actedAt
+    ) {
+    }
+
+    public record LegacyInstanceView(
+            String id, String bizType, String bizId, String bizNo, String title,
+            java.math.BigDecimal amount, String applicantId, String applicantName,
+            String status, Integer currentStep, Integer totalSteps,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
+            @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime completedAt,
+            boolean canApprove, List<LegacyTaskView> tasks
     ) {
     }
 }
