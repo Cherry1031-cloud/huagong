@@ -1,6 +1,8 @@
 package com.huagong.erp.platform.inventory.stocktake.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
@@ -24,6 +26,7 @@ import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
 import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -41,6 +44,7 @@ public class StocktakeService {
 
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
 
     private final InvStocktakeMapper stocktakeMapper;
     private final InvStocktakeItemMapper itemMapper;
@@ -51,6 +55,7 @@ public class StocktakeService {
     private final StockLedgerService ledgerService;
     private final StockBatchService batchService;
     private final PeriodService periodService;
+    private final ApprovalService approvalService;
 
     public PageResult<StocktakeView> page(StocktakeQuery query) {
         var wrapper = Wrappers.<InvStocktake>lambdaQuery();
@@ -127,10 +132,48 @@ public class StocktakeService {
     public void confirm(Long id) {
         InvStocktake doc = require(id);
         if (!DRAFT.equals(doc.getStatus())) {
-            throw BizException.conflict("单据已确认");
+            throw BizException.conflict("单据已确认或审批中");
         }
         periodService.assertOpen(doc.getBizDate());
-        for (InvStocktakeItem item : loadItems(id)) {
+        List<InvStocktakeItem> items = loadItems(id);
+        boolean hasDiff = items.stream()
+                .anyMatch(item -> item.getDiffQty() != null && item.getDiffQty().signum() != 0);
+        if (hasDiff) {
+            Long approvalId = approvalService.start("STOCKTAKE", doc.getId(), doc.getCode(),
+                    "盘点差异审批：" + doc.getCode(), null, null);
+            if (approvalId != null) {
+                doc.setStatus(PENDING_APPROVAL);
+                stocktakeMapper.updateById(doc);
+                return;
+            }
+        }
+        postConfirm(doc, items);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"STOCKTAKE".equals(event.bizType())) {
+            return;
+        }
+        InvStocktake doc = stocktakeMapper.selectById(event.bizId());
+        if (doc == null || !PENDING_APPROVAL.equals(doc.getStatus())) {
+            return;
+        }
+        if (!event.approved()) {
+            doc.setStatus(DRAFT);
+            if (event.comment() != null) {
+                doc.setRemark(event.comment());
+            }
+            stocktakeMapper.updateById(doc);
+            return;
+        }
+        postConfirm(doc, loadItems(doc.getId()));
+    }
+
+    @Transactional
+    private void postConfirm(InvStocktake doc, List<InvStocktakeItem> items) {
+        periodService.assertOpen(doc.getBizDate());
+        for (InvStocktakeItem item : items) {
             if (item.getDiffQty().signum() == 0) {
                 BigDecimal current = currentQuantity(item.getProductId(), doc.getWarehouseId());
                 if (current.compareTo(item.getBookQty()) != 0) {
