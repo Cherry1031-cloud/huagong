@@ -99,6 +99,53 @@ class InventoryStockTest {
     }
 
     @Test
+    void inventoryDocumentsAreScopedByCompany() throws Exception {
+        String companyB = postForId("/api/v1/system/companies", Map.of(
+                "code", "B_" + suffix(), "name", "库存乙公司", "status", 1,
+                "isDefault", false));
+        String warehouseB = mvc.perform(post("/api/v1/inventory/warehouses")
+                        .header(AUTH, "Bearer " + token)
+                        .header("X-Company-Id", companyB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "WHB_" + suffix(), "name", "乙公司仓", "status", 1))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+
+        String stockIn = mvc.perform(post("/api/v1/inventory/stock-ins")
+                        .header(AUTH, "Bearer " + token)
+                        .header("X-Company-Id", companyB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "warehouseId", objectMapper.readTree(warehouseB).path("data").asText(),
+                                "items", List.of(Map.of(
+                                        "productId", productId,
+                                        "quantity", BigDecimal.ONE))))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String stockInId = objectMapper.readTree(stockIn).path("data").asText();
+        assertThat(stockInId).isNotBlank();
+        String stockInCode = getJson("/api/v1/inventory/stock-ins/" + stockInId)
+                .path("data").path("code").asText();
+
+        JsonNode companyBPage = getJsonWithCompany("/api/v1/inventory/stock-ins",
+                companyB, "keyword", stockInCode);
+        assertThat(companyBPage.path("data").path("total").asLong()).isEqualTo(1);
+
+        JsonNode companies = getJson("/api/v1/system/companies", "tenantId", "1");
+        String defaultCompany = null;
+        for (JsonNode row : companies.path("data")) {
+            if (row.path("default").asBoolean() || row.path("isDefault").asBoolean()) {
+                defaultCompany = row.path("id").asText();
+            }
+        }
+        assertThat(defaultCompany).isNotBlank();
+        JsonNode defaultPage = getJsonWithCompany("/api/v1/inventory/stock-ins",
+                defaultCompany, "keyword", stockInCode);
+        assertThat(defaultPage.path("data").path("total").asLong()).isZero();
+    }
+
+    @Test
     void manualStockOutEnforcesCustomerCreditLimit() throws Exception {
         String customerId = postForId("/api/v1/crm/customers", Map.of(
                 "name", "信用客户_" + suffix(), "status", 1,
@@ -285,6 +332,22 @@ class InventoryStockTest {
                 .getResponse()
                 .getContentAsString();
         return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private JsonNode getJsonWithCompany(String url, String companyId, String... params)
+            throws Exception {
+        var request = get(url).header(AUTH, "Bearer " + token)
+                .header("X-Company-Id", companyId);
+        for (int i = 0; i + 1 < params.length; i += 2) {
+            request = request.param(params[i], params[i + 1]);
+        }
+        String response = mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return objectMapper.readTree(response);
     }
 
     private JsonNode getJson(String url, String... params) throws Exception {

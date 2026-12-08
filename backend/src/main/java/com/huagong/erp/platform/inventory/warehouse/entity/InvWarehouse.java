@@ -10,6 +10,8 @@ import lombok.Setter;
 @TableName("inv_warehouse")
 public class InvWarehouse extends BaseEntity {
 
+    private Long companyId;
+
     private String code;
 
     private String name;

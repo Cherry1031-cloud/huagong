@@ -72,6 +72,7 @@
 | Phase 10n-8 | 回调 Prometheus 指标、Android 审批远程开关、库存/工资条模板打印、图表超限提示、剩余项清单 | `292c228` |
 | Phase 10n-9 | 打印模板服务端 PDF（A4、中文字体探测、前端下载） | `e654a9b` |
 | Phase 10n-10 | 业务校验：销售出库客户信用额度 + 采购退货累计数量 | `00a63a4` |
+| Phase 10n-11a | 多公司：库存仓库/出入库/调拨/盘点按公司隔离 | `待补` |
 | Phase 10n-7k | 回调运维页浏览器 E2E（FAILED 过滤与重放） | `bc97010` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
@@ -95,7 +96,7 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-backend:         209 tests, 0 failures（含金额/表达式条件、会签、报表、审批回调、服务端 PDF、信用与累计退货）
+backend:         212 tests, 0 failures（含金额/表达式条件、会签、报表、审批回调、服务端 PDF、信用/累计退货与库存公司隔离）
 frontend:        vue-tsc / vite build 通过（含报表图表视图与受控关联）
 android:         未执行（Gradle 8.11.1 分发包下载超时；无模拟器/真机）
 kubectl:         kubectl kustomize deploy/k8s/base 通过
@@ -239,6 +240,10 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
   发起和通过时按条件重算适用步骤，无适用步骤拒绝发起。
   详见 `docs/architecture/approval-service-parity.md`
+- 10n-11a 库存公司隔离：V114 给仓库与出入库/调拨/盘点单增加 `company_id`，
+  旧数据回填默认公司；新建单据取当前公司并校验仓库归属，列表按
+  `X-Company-Id` 过滤；库存余额按仓库天然分仓。财务与工资的公司隔离
+  仍在 11b/11c
 - 10n-10 业务校验：V113 给 `inv_stock_out` 增加可选 `customer_id`，出库页可选
   客户，确认时按信用额度校验（未选客户保持原行为）；采购退货按采购订单
   实际入库数量校验“已退 + 本次”，CONFIRMED/PENDING_APPROVAL 均计入

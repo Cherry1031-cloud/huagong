@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
@@ -46,6 +48,7 @@ public class StockInService {
     private final StockLedgerService ledgerService;
     private final StockBatchService batchService;
     private final PeriodService periodService;
+    private final CompanyService companyService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
         var wrapper = Wrappers.<InvStockIn>lambdaQuery();
@@ -58,6 +61,9 @@ public class StockInService {
         }
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvStockIn::getStatus, query.getStatus());
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(InvStockIn::getCompanyId, CompanyContext.get());
         }
         wrapper.orderByDesc(InvStockIn::getCreatedAt).orderByDesc(InvStockIn::getId);
 
@@ -74,9 +80,12 @@ public class StockInService {
     public Long create(StockDocumentRequest request) {
         periodService.assertOpen(request.bizDate());
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
+        Long companyId = companyService.resolveForCreate();
+        requireCompanyWarehouse(warehouse, companyId);
         Built built = buildItems(request);
         InvStockIn doc = new InvStockIn();
         doc.setCode(numberRuleService.next("STOCK_IN"));
+        doc.setCompanyId(companyId);
         doc.setWarehouseId(warehouse.getId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
@@ -95,7 +104,8 @@ public class StockInService {
             throw BizException.conflict("只有草稿入库单可以修改");
         }
         periodService.assertOpen(request.bizDate());
-        requireWarehouse(request.warehouseId());
+        InvWarehouse warehouse = requireWarehouse(request.warehouseId());
+        requireCompanyWarehouse(warehouse, doc.getCompanyId());
         Built built = buildItems(request);
         doc.setWarehouseId(request.warehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
@@ -197,6 +207,13 @@ public class StockInService {
             throw BizException.notFound("入库单不存在");
         }
         return doc;
+    }
+
+    private void requireCompanyWarehouse(InvWarehouse warehouse, Long companyId) {
+        if (companyId != null && warehouse.getCompanyId() != null
+                && !companyId.equals(warehouse.getCompanyId())) {
+            throw BizException.badRequest("仓库不属于当前公司");
+        }
     }
 
     private InvWarehouse requireWarehouse(Long id) {

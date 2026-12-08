@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.inventory.stock.entity.InvInventory;
 import com.huagong.erp.platform.inventory.stock.entity.InvStockIn;
 import com.huagong.erp.platform.inventory.stock.entity.InvStockOut;
@@ -33,6 +35,7 @@ public class WarehouseService {
     private final InvStockOutMapper stockOutMapper;
     private final InvTransferMapper transferMapper;
     private final InvStocktakeMapper stocktakeMapper;
+    private final CompanyService companyService;
 
     public PageResult<InvWarehouse> page(WarehouseQuery query) {
         var wrapper = Wrappers.<InvWarehouse>lambdaQuery();
@@ -42,6 +45,9 @@ public class WarehouseService {
         }
         if (query.getStatus() != null) {
             wrapper.eq(InvWarehouse::getStatus, query.getStatus());
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(InvWarehouse::getCompanyId, CompanyContext.get());
         }
         wrapper.orderByAsc(InvWarehouse::getCode);
 
@@ -53,6 +59,7 @@ public class WarehouseService {
     public Long create(WarehouseRequest request) {
         ensureCodeUnique(request.code(), null);
         InvWarehouse warehouse = new InvWarehouse();
+        warehouse.setCompanyId(companyService.resolveForCreate());
         apply(warehouse, request);
         warehouseMapper.insert(warehouse);
         return warehouse.getId();

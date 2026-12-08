@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
@@ -48,6 +50,7 @@ public class TransferService {
     private final StockLedgerService ledgerService;
     private final StockBatchService batchService;
     private final PeriodService periodService;
+    private final CompanyService companyService;
 
     public PageResult<TransferView> page(TransferQuery query) {
         var wrapper = Wrappers.<InvTransfer>lambdaQuery();
@@ -60,6 +63,9 @@ public class TransferService {
         }
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvTransfer::getStatus, query.getStatus());
+        }
+        if (CompanyContext.get() != null) {
+            wrapper.eq(InvTransfer::getCompanyId, CompanyContext.get());
         }
         wrapper.orderByDesc(InvTransfer::getCreatedAt).orderByDesc(InvTransfer::getId);
 
@@ -75,10 +81,12 @@ public class TransferService {
     @Transactional
     public Long create(TransferRequest request) {
         periodService.assertOpen(request.bizDate());
-        validateWarehouses(request.fromWarehouseId(), request.toWarehouseId());
+        Long companyId = companyService.resolveForCreate();
+        validateWarehouses(request.fromWarehouseId(), request.toWarehouseId(), companyId);
         Built built = buildItems(request);
         InvTransfer doc = new InvTransfer();
         doc.setCode(numberRuleService.next("TRANSFER"));
+        doc.setCompanyId(companyId);
         doc.setFromWarehouseId(request.fromWarehouseId());
         doc.setToWarehouseId(request.toWarehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
@@ -98,7 +106,8 @@ public class TransferService {
             throw BizException.conflict("只有草稿调拨单可以修改");
         }
         periodService.assertOpen(request.bizDate());
-        validateWarehouses(request.fromWarehouseId(), request.toWarehouseId());
+        validateWarehouses(request.fromWarehouseId(), request.toWarehouseId(),
+                doc.getCompanyId());
         Built built = buildItems(request);
         doc.setFromWarehouseId(request.fromWarehouseId());
         doc.setToWarehouseId(request.toWarehouseId());
@@ -160,15 +169,22 @@ public class TransferService {
         transferMapper.updateById(doc);
     }
 
-    private void validateWarehouses(Long fromId, Long toId) {
+    private void validateWarehouses(Long fromId, Long toId, Long companyId) {
         if (fromId.equals(toId)) {
             throw BizException.badRequest("调出仓库与调入仓库不能相同");
         }
-        if (warehouseMapper.selectById(fromId) == null) {
+        InvWarehouse from = warehouseMapper.selectById(fromId);
+        InvWarehouse to = warehouseMapper.selectById(toId);
+        if (from == null) {
             throw BizException.badRequest("调出仓库不存在");
         }
-        if (warehouseMapper.selectById(toId) == null) {
+        if (to == null) {
             throw BizException.badRequest("调入仓库不存在");
+        }
+        if (companyId != null && ((from.getCompanyId() != null
+                && !companyId.equals(from.getCompanyId()))
+                || (to.getCompanyId() != null && !companyId.equals(to.getCompanyId())))) {
+            throw BizException.badRequest("调拨仓库不属于当前公司");
         }
     }
 

@@ -13,6 +13,8 @@ import java.time.LocalDate;
 @TableName("inv_transfer")
 public class InvTransfer extends BaseEntity {
 
+    private Long companyId;
+
     private String code;
 
     private Long fromWarehouseId;
