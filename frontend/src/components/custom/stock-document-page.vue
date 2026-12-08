@@ -13,6 +13,7 @@ import {
   deleteStockOut,
   fetchBatchPage,
   fetchCustomerPage,
+  fetchLocationPage,
   fetchProductPage,
   fetchStockIn,
   fetchStockInPage,
@@ -26,6 +27,7 @@ import {
 } from '@/service/api';
 import type {
   CustomerView,
+  InventoryLocation,
   Product,
   StockDocumentPayload,
   StockDocumentView,
@@ -126,6 +128,10 @@ const query = reactive({
 const warehouses = ref<Warehouse[]>([]);
 const products = ref<Product[]>([]);
 const customers = ref<CustomerView[]>([]);
+const locations = ref<InventoryLocation[]>([]);
+const locationOptions = computed<SelectOption[]>(() =>
+  locations.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
+);
 const customerOptions = computed<SelectOption[]>(() =>
   customers.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
 );
@@ -270,6 +276,7 @@ interface DocForm {
   id: string;
   companyId: string | null;
   warehouseId: string | null;
+  locationId: string | null;
   customerId: string | null;
   bizDate: number | null;
   remark: string;
@@ -295,6 +302,7 @@ function emptyForm(): DocForm {
     id: '',
     companyId: null,
     warehouseId: null,
+    locationId: null,
     customerId: null,
     bizDate: Date.now(),
     remark: '',
@@ -423,6 +431,15 @@ async function exportData() {
   }
 }
 
+async function loadLocations(warehouseId: string | null) {
+  if (!warehouseId) {
+    locations.value = [];
+    return;
+  }
+  const { data } = await fetchLocationPage({ current: 1, size: 200, warehouseId });
+  locations.value = data?.records || [];
+}
+
 function openCreate() {
   Object.assign(form, emptyForm());
   form.companyId = defaultCompanyId.value;
@@ -437,6 +454,7 @@ async function openEdit(row: StockDocumentView) {
   Object.assign(form, {
     id: data.id,
     warehouseId: data.warehouseId,
+    locationId: data.locationId,
     customerId: data.customerId,
     bizDate: data.bizDate ? dayjs(data.bizDate).valueOf() : null,
     remark: data.remark || '',
@@ -471,6 +489,7 @@ async function submit() {
   const payload: StockDocumentPayload = {
     companyId: form.companyId,
     warehouseId: form.warehouseId,
+    locationId: form.locationId,
     customerId: isIn.value ? null : form.customerId,
     bizDate: dateString(form.bizDate),
     remark: form.remark || null,
@@ -578,7 +597,7 @@ onMounted(async () => {
       style="width: 960px"
     >
       <NForm label-placement="left" label-width="90">
-        <NGrid :cols="isIn ? 4 : 5" :x-gap="16">
+        <NGrid :cols="isIn ? 5 : 6" :x-gap="16">
           <NGi v-if="showCompany">
             <NFormItem label="所属公司">
               <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
@@ -590,8 +609,18 @@ onMounted(async () => {
                 v-model:value="form.warehouseId"
                 :options="warehouseOptions"
                 placeholder="选择仓库"
-                @update:value="reloadBatches"
+                @update:value="
+                  value => {
+                    reloadBatches();
+                    loadLocations(value);
+                  }
+                "
               />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="库位">
+              <NSelect v-model:value="form.locationId" :options="locationOptions" clearable placeholder="可选库位" />
             </NFormItem>
           </NGi>
           <NGi v-if="!isIn">

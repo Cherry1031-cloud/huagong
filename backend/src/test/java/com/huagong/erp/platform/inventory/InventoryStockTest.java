@@ -99,6 +99,33 @@ class InventoryStockTest {
     }
 
     @Test
+    void stockInAndOutMaintainLocationBalance() throws Exception {
+        String locationId = postForId("/api/v1/inventory/locations", Map.of(
+                "warehouseId", warehouseId, "code", "LOC_" + suffix(),
+                "name", "库位测试", "status", 1));
+        String stockIn = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId, "locationId", locationId,
+                "items", List.of(Map.of(
+                        "productId", productId, "quantity", new BigDecimal("5")))));
+        confirm("/api/v1/inventory/stock-ins", stockIn);
+
+        JsonNode locationStock = getJson("/api/v1/inventory/location-stock",
+                "warehouseId", warehouseId, "locationId", locationId).path("data");
+        assertThat(locationStock.get(0).path("quantity").decimalValue())
+                .isEqualByComparingTo("5");
+
+        String stockOut = postForId("/api/v1/inventory/stock-outs", Map.of(
+                "warehouseId", warehouseId, "locationId", locationId,
+                "items", List.of(Map.of(
+                        "productId", productId, "quantity", new BigDecimal("2")))));
+        confirm("/api/v1/inventory/stock-outs", stockOut);
+        JsonNode after = getJson("/api/v1/inventory/location-stock",
+                "warehouseId", warehouseId, "locationId", locationId).path("data");
+        assertThat(after.get(0).path("quantity").decimalValue())
+                .isEqualByComparingTo("3");
+    }
+
+    @Test
     void inventoryDocumentsAreScopedByCompany() throws Exception {
         String companyB = postForId("/api/v1/system/companies", Map.of(
                 "code", "B_" + suffix(), "name", "库存乙公司", "status", 1,

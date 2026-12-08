@@ -11,6 +11,7 @@ import java.util.List;
 public record StockDocumentRequest(
         @NotNull(message = "仓库不能为空") Long warehouseId,
         Long customerId,
+        Long locationId,
         Long companyId,
         LocalDate bizDate,
         @Size(max = 500) String remark,

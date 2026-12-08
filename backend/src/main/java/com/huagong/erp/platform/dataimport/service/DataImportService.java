@@ -228,7 +228,7 @@ public class DataImportService {
         }
         for (Map.Entry<Long, List<StockItemRequest>> entry : grouped.entrySet()) {
             Long stockInId = stockInService.create(new StockDocumentRequest(
-                    entry.getKey(), null, null, LocalDate.now(), "期初库存导入",
+                    entry.getKey(), null, null, null, LocalDate.now(), "期初库存导入",
                     entry.getValue()));
             stockInService.confirm(stockInId);
         }

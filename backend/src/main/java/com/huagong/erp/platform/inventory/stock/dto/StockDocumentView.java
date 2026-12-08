@@ -15,6 +15,8 @@ public record StockDocumentView(
         String warehouseName,
         @JsonSerialize(using = ToStringSerializer.class) Long customerId,
         String customerName,
+        @JsonSerialize(using = ToStringSerializer.class) Long locationId,
+        String locationName,
         LocalDate bizDate,
         String status,
         BigDecimal totalQuantity,

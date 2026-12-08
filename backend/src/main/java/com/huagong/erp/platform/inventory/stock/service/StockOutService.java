@@ -19,6 +19,9 @@ import com.huagong.erp.platform.inventory.stock.dto.StockDocumentView;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemView;
 import com.huagong.erp.platform.inventory.stock.dto.StockQuery;
+import com.huagong.erp.platform.inventory.location.entity.InvLocation;
+import com.huagong.erp.platform.inventory.location.mapper.InvLocationMapper;
+import com.huagong.erp.platform.inventory.location.service.LocationStockService;
 import com.huagong.erp.platform.inventory.stock.entity.InvStockOut;
 import com.huagong.erp.platform.inventory.stock.entity.InvStockOutItem;
 import com.huagong.erp.platform.inventory.stock.mapper.InvStockOutItemMapper;
@@ -53,6 +56,8 @@ public class StockOutService {
     private final StockBatchService batchService;
     private final PeriodService periodService;
     private final CompanyService companyService;
+    private final InvLocationMapper locationMapper;
+    private final LocationStockService locationStockService;
     private final CrmCustomerMapper customerMapper;
     private final CreditService creditService;
 
@@ -100,6 +105,8 @@ public class StockOutService {
         InvStockOut doc = new InvStockOut();
         doc.setCode(numberRuleService.next("STOCK_OUT"));
         doc.setCompanyId(companyId);
+        requireLocation(request.locationId(), warehouse.getId());
+        doc.setLocationId(request.locationId());
         doc.setWarehouseId(warehouse.getId());
         doc.setCustomerId(request.customerId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
@@ -123,6 +130,8 @@ public class StockOutService {
         requireCompanyWarehouse(warehouse, doc.getCompanyId());
         requireCustomer(request.customerId());
         Built built = buildItems(request);
+        requireLocation(request.locationId(), request.warehouseId());
+        doc.setLocationId(request.locationId());
         doc.setWarehouseId(request.warehouseId());
         doc.setCustomerId(request.customerId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
@@ -172,8 +181,11 @@ public class StockOutService {
             } else if (batchService.hasStock(item.getProductId(), doc.getWarehouseId())) {
                 throw BizException.conflict("该产品存在批次库存，请选择批次后再出库");
             }
+            locationStockService.decrease(item.getProductId(), doc.getWarehouseId(),
+                    doc.getLocationId(), item.getQuantity());
             ledgerService.decrease(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
-                    item.getUnitPrice(), "STOCK_OUT", doc.getId(), doc.getCode(), batchNo, expiryDate);
+                    item.getUnitPrice(), "STOCK_OUT", doc.getId(), doc.getCode(), batchNo, expiryDate,
+                    doc.getLocationId());
         }
         doc.setStatus(CONFIRMED);
         stockOutMapper.updateById(doc);
@@ -241,6 +253,16 @@ public class StockOutService {
         return warehouse;
     }
 
+    private void requireLocation(Long locationId, Long warehouseId) {
+        if (locationId == null) {
+            return;
+        }
+        InvLocation location = locationMapper.selectById(locationId);
+        if (location == null || !warehouseId.equals(location.getWarehouseId())) {
+            throw BizException.badRequest("库位不存在或不属于该仓库");
+        }
+    }
+
     private void requireCompanyWarehouse(InvWarehouse warehouse, Long companyId) {
         if (companyId != null && warehouse.getCompanyId() != null
                 && !companyId.equals(warehouse.getCompanyId())) {
@@ -261,10 +283,13 @@ public class StockOutService {
         List<StockItemView> items = includeItems
                 ? loadItems(doc.getId()).stream().map(this::toItemView).toList()
                 : List.of();
+        InvLocation location = doc.getLocationId() == null
+                ? null : locationMapper.selectById(doc.getLocationId());
         return new StockDocumentView(
                 doc.getId(), doc.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(),
                 doc.getCustomerId(), customer == null ? null : customer.getName(),
+                doc.getLocationId(), location == null ? null : location.getName(),
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
                 doc.getRemark(), doc.getCreatedAt(), items);
     }

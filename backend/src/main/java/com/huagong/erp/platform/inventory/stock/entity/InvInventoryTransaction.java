@@ -24,6 +24,8 @@ public class InvInventoryTransaction {
 
     private Long warehouseId;
 
+    private Long locationId;
+
     private String bizType;
 
     private Long bizId;

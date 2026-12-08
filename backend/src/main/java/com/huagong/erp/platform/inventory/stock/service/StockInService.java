@@ -15,6 +15,9 @@ import com.huagong.erp.platform.inventory.stock.dto.StockDocumentView;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemView;
 import com.huagong.erp.platform.inventory.stock.dto.StockQuery;
+import com.huagong.erp.platform.inventory.location.entity.InvLocation;
+import com.huagong.erp.platform.inventory.location.mapper.InvLocationMapper;
+import com.huagong.erp.platform.inventory.location.service.LocationStockService;
 import com.huagong.erp.platform.inventory.stock.entity.InvStockIn;
 import com.huagong.erp.platform.inventory.stock.entity.InvStockInItem;
 import com.huagong.erp.platform.inventory.stock.mapper.InvStockInItemMapper;
@@ -49,6 +52,8 @@ public class StockInService {
     private final StockBatchService batchService;
     private final PeriodService periodService;
     private final CompanyService companyService;
+    private final InvLocationMapper locationMapper;
+    private final LocationStockService locationStockService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
         var wrapper = Wrappers.<InvStockIn>lambdaQuery();
@@ -93,6 +98,8 @@ public class StockInService {
         InvStockIn doc = new InvStockIn();
         doc.setCode(numberRuleService.next("STOCK_IN"));
         doc.setCompanyId(companyId);
+        requireLocation(request.locationId(), warehouse.getId());
+        doc.setLocationId(request.locationId());
         doc.setWarehouseId(warehouse.getId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
@@ -114,6 +121,8 @@ public class StockInService {
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
         requireCompanyWarehouse(warehouse, doc.getCompanyId());
         Built built = buildItems(request);
+        requireLocation(request.locationId(), request.warehouseId());
+        doc.setLocationId(request.locationId());
         doc.setWarehouseId(request.warehouseId());
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setTotalQuantity(built.totalQuantity());
@@ -149,7 +158,9 @@ public class StockInService {
             }
             ledgerService.increase(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
                     item.getUnitPrice(), "STOCK_IN", doc.getId(), doc.getCode(),
-                    item.getBatchNo(), item.getExpiryDate());
+                    item.getBatchNo(), item.getExpiryDate(), doc.getLocationId());
+            locationStockService.increase(item.getProductId(), doc.getWarehouseId(),
+                    doc.getLocationId(), item.getQuantity());
         }
         doc.setStatus(CONFIRMED);
         stockInMapper.updateById(doc);
@@ -216,6 +227,16 @@ public class StockInService {
         return doc;
     }
 
+    private void requireLocation(Long locationId, Long warehouseId) {
+        if (locationId == null) {
+            return;
+        }
+        InvLocation location = locationMapper.selectById(locationId);
+        if (location == null || !warehouseId.equals(location.getWarehouseId())) {
+            throw BizException.badRequest("库位不存在或不属于该仓库");
+        }
+    }
+
     private void requireCompanyWarehouse(InvWarehouse warehouse, Long companyId) {
         if (companyId != null && warehouse.getCompanyId() != null
                 && !companyId.equals(warehouse.getCompanyId())) {
@@ -236,10 +257,13 @@ public class StockInService {
         List<StockItemView> items = includeItems
                 ? loadItems(doc.getId()).stream().map(this::toItemView).toList()
                 : List.of();
+        InvLocation location = doc.getLocationId() == null
+                ? null : locationMapper.selectById(doc.getLocationId());
         return new StockDocumentView(
                 doc.getId(), doc.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(),
                 null, null,
+                doc.getLocationId(), location == null ? null : location.getName(),
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
                 doc.getRemark(), doc.getCreatedAt(), items);
     }

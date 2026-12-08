@@ -38,15 +38,29 @@ public class StockLedgerService {
      * @param cost      入库单位成本
      */
     public void increase(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
+                         String bizType, Long bizId, String bizNo,
+                         String batchNo, LocalDate expiryDate, Long locationId) {
+        increase(productId, warehouseId, quantity, unitPrice, unitPrice, bizType, bizId, bizNo,
+                batchNo, expiryDate, locationId);
+    }
+
+    public void increase(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
                          BigDecimal cost, String bizType, Long bizId, String bizNo,
                          String batchNo, LocalDate expiryDate) {
+        increase(productId, warehouseId, quantity, unitPrice, cost, bizType, bizId, bizNo,
+                batchNo, expiryDate, null);
+    }
+
+    public void increase(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
+                         BigDecimal cost, String bizType, Long bizId, String bizNo,
+                         String batchNo, LocalDate expiryDate, Long locationId) {
         BigDecimal unitCost = cost == null ? BigDecimal.ZERO : cost;
         inventoryMapper.increase(IdWorker.getId(), productId, warehouseId, quantity, unitCost);
         InvInventory inventory = inventoryMapper.selectByProductWarehouse(productId, warehouseId);
         BigDecimal after = inventory == null ? quantity : inventory.getQuantity();
         BigDecimal before = after.subtract(quantity);
         record(productId, warehouseId, bizType, bizId, bizNo, "IN", quantity, before, after,
-                unitPrice, unitCost, unitCost.multiply(quantity), batchNo, expiryDate);
+                unitPrice, unitCost, unitCost.multiply(quantity), batchNo, expiryDate, locationId);
     }
 
     public BigDecimal decrease(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
@@ -60,6 +74,13 @@ public class StockLedgerService {
     public BigDecimal decrease(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
                                String bizType, Long bizId, String bizNo,
                                String batchNo, LocalDate expiryDate) {
+        return decrease(productId, warehouseId, quantity, unitPrice, bizType, bizId, bizNo,
+                batchNo, expiryDate, null);
+    }
+
+    public BigDecimal decrease(Long productId, Long warehouseId, BigDecimal quantity, BigDecimal unitPrice,
+                               String bizType, Long bizId, String bizNo,
+                               String batchNo, LocalDate expiryDate, Long locationId) {
         InvInventory inventory = inventoryMapper.selectForUpdate(productId, warehouseId);
         if (inventory == null || inventory.getQuantity() == null
                 || inventory.getQuantity().compareTo(quantity) < 0) {
@@ -73,7 +94,7 @@ public class StockLedgerService {
         }
         BigDecimal after = before.subtract(quantity);
         record(productId, warehouseId, bizType, bizId, bizNo, "OUT", quantity, before, after,
-                unitPrice, unitCost, unitCost.multiply(quantity), batchNo, expiryDate);
+                unitPrice, unitCost, unitCost.multiply(quantity), batchNo, expiryDate, locationId);
         return unitCost;
     }
 
@@ -101,17 +122,18 @@ public class StockLedgerService {
         BigDecimal after = bookQty.add(delta);
         record(productId, warehouseId, bizType, bizId, bizNo,
                 delta.signum() > 0 ? "IN" : "OUT", delta.abs(), bookQty, after,
-                unitPrice, unitCost, unitCost.multiply(delta.abs()), null, null);
+                unitPrice, unitCost, unitCost.multiply(delta.abs()), null, null, null);
     }
 
     private void record(Long productId, Long warehouseId, String bizType, Long bizId, String bizNo,
                         String direction, BigDecimal quantity, BigDecimal before, BigDecimal after,
                         BigDecimal unitPrice, BigDecimal unitCost, BigDecimal costAmount,
-                        String batchNo, LocalDate expiryDate) {
+                        String batchNo, LocalDate expiryDate, Long locationId) {
         InvInventoryTransaction transaction = new InvInventoryTransaction();
         transaction.setTenantId(1L);
         transaction.setProductId(productId);
         transaction.setWarehouseId(warehouseId);
+        transaction.setLocationId(locationId);
         transaction.setBizType(bizType);
         transaction.setBizId(bizId);
         transaction.setBizNo(bizNo);

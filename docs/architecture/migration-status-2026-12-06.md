@@ -78,6 +78,7 @@
 | Phase 10n-11b | 多公司：财务单据/凭证/银行账户与总账报表按公司隔离 | `8daddc3` / `83985a9` |
 | Phase 10n-12 | 批次追溯：批号库存分布、出入库流水与往来单位 | `b3bf179` |
 | Phase 10n-13 | 财务深度：现金流量表（按现金/银行科目与业务来源汇总） | `4311e67` |
+| Phase 10n-14 | 库位库存：入库/出库绑定库位、库位余额与流水 | `待补` |
 | Phase 10n-7k | 回调运维页浏览器 E2E（FAILED 过滤与重放） | `bc97010` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
@@ -101,7 +102,7 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-backend:         213 tests, 0 failures（含金额/表达式条件、会签、报表、审批回调、服务端 PDF、信用/累计退货、库存公司隔离与集团身份）
+backend:         214 tests, 0 failures（含金额/表达式条件、会签、报表、审批回调、服务端 PDF、信用/累计退货、库存公司隔离与集团身份）
 frontend:        vue-tsc / vite build 通过（含报表图表视图与受控关联）
 android:         未执行（Gradle 8.11.1 分发包下载超时；无模拟器/真机）
 kubectl:         kubectl kustomize deploy/k8s/base 通过
@@ -245,6 +246,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
   发起和通过时按条件重算适用步骤，无适用步骤拒绝发起。
   详见 `docs/architecture/approval-service-parity.md`
+- 10n-14 库位库存：V119 给入库/出库单与库存流水增加 `location_id`，新增
+  `inv_location_stock`；入库增加、出库扣减库位余额，库存不足拒绝；前端
+  入库/出库表单可选库位，新增库位库存查询接口。调拨/盘点尚未绑定库位
 - 10n-13 现金流量表：`GET /finance/ledger/cash-flow` 按已过账凭证中的
   现金/银行科目净变动与业务来源汇总，前端财务报表新增“现金流量表”页签；
   当前投资/筹资活动未细分，经营现金流按来源归类
