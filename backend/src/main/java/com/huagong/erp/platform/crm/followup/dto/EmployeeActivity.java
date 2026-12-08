@@ -14,6 +14,7 @@ public record EmployeeActivity(
         long customerCount,
         long newCustomerCount,
         long contractCount,
-        BigDecimal contractAmount
+        BigDecimal contractAmount,
+        long approvalCount
 ) {
 }

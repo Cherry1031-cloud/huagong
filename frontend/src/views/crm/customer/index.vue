@@ -34,6 +34,7 @@ import type {
   FollowUpView,
   PrintTemplate
 } from '@/service/api';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
@@ -952,6 +953,10 @@ onMounted(async () => {
           :row-key="row => row.id"
           :pagination="false"
         />
+
+        <div class="mt-20px">
+          <AttachmentPanel v-if="currentCustomer" biz-type="CUSTOMER" :biz-id="currentCustomer.id" />
+        </div>
       </NDrawerContent>
     </NDrawer>
 

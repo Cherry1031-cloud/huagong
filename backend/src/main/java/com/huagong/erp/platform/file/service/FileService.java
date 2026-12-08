@@ -7,6 +7,9 @@ import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.file.config.FileProperties;
 import com.huagong.erp.platform.file.dto.FileView;
 import com.huagong.erp.platform.file.entity.SysFile;
+import com.huagong.erp.platform.file.dto.AttachmentView;
+import com.huagong.erp.platform.file.entity.SysAttachment;
+import com.huagong.erp.platform.file.mapper.SysAttachmentMapper;
 import com.huagong.erp.platform.file.mapper.SysFileMapper;
 import com.huagong.erp.platform.file.storage.FileStorage;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +27,9 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -34,8 +39,13 @@ import java.util.regex.Pattern;
 public class FileService {
 
     private static final Pattern EXTENSION = Pattern.compile("[A-Za-z0-9]{1,10}");
+    private static final Set<String> BIZ_TYPES = Set.of(
+            "CUSTOMER", "SUPPLIER", "PRODUCT", "CONTRACT", "QUOTATION",
+            "PURCHASE_ORDER", "SALES_RETURN", "PURCHASE_RETURN", "INVOICE",
+            "EXPENSE", "QUALITY", "PAYMENT", "OTHER");
 
     private final SysFileMapper fileMapper;
+    private final SysAttachmentMapper attachmentMapper;
     private final FileStorage fileStorage;
     private final FileProperties properties;
     private final FileScanService fileScanService;
@@ -81,6 +91,75 @@ public class FileService {
 
         return new FileView(entity.getId(), entity.getOriginalName(), entity.getSize(),
                 entity.getContentType(), entity.getSha256(), "/api/v1/files/" + entity.getId());
+    }
+
+    @Transactional
+    public AttachmentView uploadAttachment(MultipartFile file, String bizType, Long bizId) {
+        String type = normalizeBizType(bizType);
+        if (bizId == null) {
+            throw BizException.badRequest("业务单据不能为空");
+        }
+        FileView uploaded = upload(file);
+        SysAttachment attachment = new SysAttachment();
+        attachment.setBizType(type);
+        attachment.setBizId(bizId);
+        attachment.setFileId(Long.valueOf(uploaded.id()));
+        LoginUser current = CurrentUser.get();
+        attachment.setCreatedBy(current == null ? null : current.id());
+        attachmentMapper.insert(attachment);
+        return toAttachmentView(attachment, fileMapper.selectById(Long.valueOf(uploaded.id())));
+    }
+
+    public List<AttachmentView> attachments(String bizType, Long bizId) {
+        String type = normalizeBizType(bizType);
+        if (bizId == null) {
+            throw BizException.badRequest("业务单据不能为空");
+        }
+        List<SysAttachment> links = attachmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
+                        .eq(SysAttachment::getBizType, type)
+                        .eq(SysAttachment::getBizId, bizId)
+                        .orderByDesc(SysAttachment::getId));
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> fileIds = links.stream().map(SysAttachment::getFileId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        var files = fileIds.isEmpty() ? List.<SysFile>of() : fileMapper.selectBatchIds(fileIds);
+        var byId = files.stream().collect(java.util.stream.Collectors.toMap(SysFile::getId, f -> f));
+        return links.stream().map(link -> toAttachmentView(link, byId.get(link.getFileId())))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
+    @Transactional
+    public void deleteAttachment(Long id) {
+        SysAttachment attachment = attachmentMapper.selectById(id);
+        if (attachment == null) {
+            throw BizException.notFound("附件不存在");
+        }
+        LoginUser current = CurrentUser.require();
+        if (!current.id().equals(attachment.getCreatedBy()) && !current.roles().contains("R_SUPER")) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权删除该附件");
+        }
+        attachmentMapper.deleteById(id);
+    }
+
+    private static String normalizeBizType(String bizType) {
+        String type = bizType == null ? "" : bizType.trim().toUpperCase(Locale.ROOT);
+        if (!BIZ_TYPES.contains(type)) {
+            throw BizException.badRequest("不支持的附件业务类型：" + bizType);
+        }
+        return type;
+    }
+
+    private AttachmentView toAttachmentView(SysAttachment attachment, SysFile file) {
+        if (file == null) {
+            return null;
+        }
+        return new AttachmentView(String.valueOf(attachment.getId()), String.valueOf(file.getId()),
+                file.getOriginalName(), file.getSize() == null ? 0 : file.getSize(),
+                file.getContentType(), null, attachment.getCreatedAt(),
+                "/api/v1/files/" + file.getId());
     }
 
     public FileDownload download(Long id) {

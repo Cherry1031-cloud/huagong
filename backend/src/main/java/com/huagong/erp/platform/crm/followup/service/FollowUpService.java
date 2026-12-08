@@ -12,10 +12,13 @@ import com.huagong.erp.platform.crm.customer.entity.CrmContact;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmContactMapper;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.approval.entity.SysApprovalInstance;
+import com.huagong.erp.platform.approval.mapper.SysApprovalInstanceMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.crm.followup.dto.EmployeeActivity;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogExportRow;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogQuery;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogReport;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogSummary;
@@ -51,6 +54,7 @@ public class FollowUpService {
 
     private final CrmFollowUpMapper followUpMapper;
     private final SalContractMapper contractMapper;
+    private final SysApprovalInstanceMapper approvalInstanceMapper;
     private final CustomerService customerService;
     private final CrmCustomerMapper customerMapper;
     private final CrmContactMapper contactMapper;
@@ -119,6 +123,7 @@ public class FollowUpService {
                 newCustomerWrapper(query.getOwnerId(), start, end));
 
         List<SalContract> contracts = contractsSignedOn(date, query.getOwnerId());
+        List<SysApprovalInstance> approvals = approvalsSubmittedOn(date, query.getOwnerId());
         BigDecimal contractAmount = contracts.stream()
                 .map(SalContract::getTotalAmount).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -129,7 +134,7 @@ public class FollowUpService {
                 contracts.size(), contractAmount);
         return new WorkLogReport(summary, new PageResult<>(toWorkLogViews(page.getRecords(), customers),
                 page.getTotal(), page.getCurrent(), page.getSize()),
-                activities(all, newCustomers, contracts));
+                activities(all, newCustomers, contracts, approvals));
     }
 
     private List<SalContract> contractsSignedOn(LocalDate date, Long ownerId) {
@@ -141,13 +146,25 @@ public class FollowUpService {
         return contractMapper.selectList(wrapper);
     }
 
+    private List<SysApprovalInstance> approvalsSubmittedOn(LocalDate date, Long ownerId) {
+        var wrapper = Wrappers.<SysApprovalInstance>lambdaQuery()
+                .ge(SysApprovalInstance::getCreatedAt, date.atStartOfDay())
+                .lt(SysApprovalInstance::getCreatedAt, date.plusDays(1).atStartOfDay());
+        if (ownerId != null) {
+            wrapper.eq(SysApprovalInstance::getApplicantId, ownerId);
+        }
+        return approvalInstanceMapper.selectList(wrapper);
+    }
+
     private List<EmployeeActivity> activities(List<CrmFollowUp> followUps,
                                               List<CrmCustomer> newCustomers,
-                                              List<SalContract> contracts) {
+                                              List<SalContract> contracts,
+                                              List<SysApprovalInstance> approvals) {
         Set<Long> owners = new LinkedHashSet<>();
         followUps.forEach(f -> owners.add(f.getOwnerId()));
         newCustomers.forEach(c -> owners.add(c.getOwnerId()));
         contracts.forEach(c -> owners.add(c.getOwnerId()));
+        approvals.forEach(a -> owners.add(a.getApplicantId()));
         if (owners.isEmpty()) {
             return List.of();
         }
@@ -169,13 +186,15 @@ public class FollowUpService {
                     .filter(c -> Objects.equals(c.getOwnerId(), ownerId)).toList();
             BigDecimal amount = myContracts.stream().map(SalContract::getTotalAmount)
                     .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            long approvalCount = approvals.stream()
+                    .filter(a -> Objects.equals(a.getApplicantId(), ownerId)).count();
             result.add(new EmployeeActivity(ownerId,
                     ownerId == null ? "未分配" : names.get(ownerId),
                     mine.size(),
                     mine.stream().filter(f -> "VISIT".equals(f.getType())).count(),
                     mine.stream().map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
                             .distinct().count(),
-                    newCount, myContracts.size(), amount));
+                    newCount, myContracts.size(), amount, approvalCount));
         }
         result.sort((a, b) -> {
             int byFollow = Long.compare(b.followUpCount(), a.followUpCount());
@@ -185,6 +204,52 @@ public class FollowUpService {
             return String.valueOf(a.ownerName()).compareTo(String.valueOf(b.ownerName()));
         });
         return result;
+    }
+
+    public List<WorkLogExportRow> workLogExport(WorkLogQuery query) {
+        LocalDate date = query.getDate() == null ? LocalDate.now() : query.getDate();
+        LocalDateTime start = date.atStartOfDay();
+        LocalDateTime end = start.plusDays(1);
+        List<CrmFollowUp> all = followUpMapper.selectList(workLogWrapper(query, start, end)
+                .orderByDesc(CrmFollowUp::getCreatedAt)
+                .orderByDesc(CrmFollowUp::getId));
+        Map<Long, CrmCustomer> customers = customersOf(all.stream()
+                .map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return toWorkLogViews(all, customers).stream().map(view -> {
+            WorkLogExportRow row = new WorkLogExportRow();
+            row.setDate(date.toString());
+            row.setTime(view.createdAt() == null ? ""
+                    : view.createdAt().toString().replace('T', ' '));
+            row.setOwnerName(view.ownerName());
+            row.setCustomerName(view.customerName());
+            row.setCustomerLevel(switch (view.customerLevel() == null ? "" : view.customerLevel()) {
+                case "A" -> "重点";
+                case "B" -> "普通";
+                case "C" -> "潜在";
+                default -> view.customerLevel();
+            });
+            row.setCustomerIntent(switch (view.customerIntent() == null ? "" : view.customerIntent()) {
+                case "HIGH" -> "高意向";
+                case "MEDIUM" -> "中意向";
+                case "LOW" -> "低意向";
+                case "DEAL" -> "已成交";
+                case "LOST" -> "已流失";
+                default -> view.customerIntent();
+            });
+            row.setType(switch (view.type() == null ? "" : view.type()) {
+                case "PHONE" -> "电话";
+                case "VISIT" -> "拜访";
+                case "WECHAT" -> "微信";
+                case "EMAIL" -> "邮件";
+                case "OTHER" -> "其他";
+                default -> view.type();
+            });
+            row.setContent(view.content());
+            row.setNextTime(view.nextTime() == null ? ""
+                    : view.nextTime().toString().replace('T', ' '));
+            return row;
+        }).toList();
     }
 
     private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CrmFollowUp> workLogWrapper(

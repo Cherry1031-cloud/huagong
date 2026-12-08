@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.file.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.file.dto.AttachmentView;
 import com.huagong.erp.platform.file.dto.FileView;
 import com.huagong.erp.platform.file.service.FileService;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -30,6 +32,25 @@ public class FileController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Result<FileView> upload(@RequestPart("file") MultipartFile file) {
         return Result.success(fileService.upload(file));
+    }
+
+    @PostMapping(value = "/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Result<AttachmentView> uploadAttachment(@RequestPart("file") MultipartFile file,
+                                                   @RequestParam String bizType,
+                                                   @RequestParam Long bizId) {
+        return Result.success(fileService.uploadAttachment(file, bizType, bizId));
+    }
+
+    @GetMapping("/attachments")
+    public Result<java.util.List<AttachmentView>> attachments(@RequestParam String bizType,
+                                                              @RequestParam Long bizId) {
+        return Result.success(fileService.attachments(bizType, bizId));
+    }
+
+    @DeleteMapping("/attachments/{id}")
+    public Result<Void> deleteAttachment(@PathVariable Long id) {
+        fileService.deleteAttachment(id);
+        return Result.success();
     }
 
     @GetMapping("/{id}")

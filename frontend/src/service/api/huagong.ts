@@ -627,6 +627,50 @@ export interface WorkLogSummary {
   contractAmount: number;
 }
 
+export interface AttachmentView {
+  id: string;
+  fileId: string;
+  name: string;
+  size: number;
+  contentType: string | null;
+  uploaderName: string | null;
+  createdAt: string | null;
+  url: string;
+}
+
+export function fetchAttachments(bizType: string, bizId: string) {
+  return request<AttachmentView[]>({
+    url: '/files/attachments',
+    method: 'get',
+    params: { bizType, bizId }
+  });
+}
+
+export async function uploadAttachment(bizType: string, bizId: string, file: File) {
+  const data = new FormData();
+  data.append('file', file);
+  data.append('bizType', bizType);
+  data.append('bizId', bizId);
+  const token = localStg.get('token');
+  const response = await fetch(
+    `${import.meta.env.VITE_SERVICE_BASE_URL}/files/attachments?bizType=${encodeURIComponent(bizType)}&bizId=${encodeURIComponent(bizId)}`,
+    {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: data
+    }
+  );
+  const json = await response.json();
+  if (json.code !== '0000') {
+    return { data: null as AttachmentView | null, error: json };
+  }
+  return { data: json.data as AttachmentView, error: null };
+}
+
+export function deleteAttachment(id: string) {
+  return request<void>({ url: `/files/attachments/${id}`, method: 'delete' });
+}
+
 export interface EmployeeActivity {
   ownerId: string | null;
   ownerName: string | null;
@@ -636,6 +680,7 @@ export interface EmployeeActivity {
   newCustomerCount: number;
   contractCount: number;
   contractAmount: number;
+  approvalCount: number;
 }
 
 export interface WorkLogReport {
@@ -652,6 +697,14 @@ export function fetchWorkLogs(params: {
   type?: string;
 }) {
   return request<WorkLogReport>({ url: '/crm/work-logs', method: 'get', params });
+}
+
+export function workLogExportUrl(params: { date?: string; ownerId?: string; type?: string }) {
+  const query = new URLSearchParams();
+  if (params.date) query.set('date', params.date);
+  if (params.ownerId) query.set('ownerId', params.ownerId);
+  if (params.type) query.set('type', params.type);
+  return `${import.meta.env.VITE_SERVICE_BASE_URL}/crm/work-logs/export?${query.toString()}`;
 }
 
 export interface ContractItemView {

@@ -30,6 +30,7 @@ import type {
   PaymentPlanView
 } from '@/service/api';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
@@ -854,6 +855,10 @@ onMounted(async () => {
               :row-key="row => row.id"
               :pagination="false"
             />
+
+            <div class="mt-20px">
+              <AttachmentPanel biz-type="CONTRACT" :biz-id="detail.id" />
+            </div>
 
             <div class="mt-20px flex justify-end gap-12px">
               <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>

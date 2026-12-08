@@ -3,7 +3,8 @@ import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NCard, NDataTable, NDatePicker, NSelect, NStatistic, NTag } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchUserPage, fetchWorkLogs } from '@/service/api';
+import { downloadFile } from '@/utils/download';
+import { fetchUserPage, fetchWorkLogs, workLogExportUrl } from '@/service/api';
 import type { EmployeeActivity, UserView, WorkLogSummary, WorkLogView } from '@/service/api';
 
 defineOptions({
@@ -103,7 +104,8 @@ const activityColumns: DataTableColumns<EmployeeActivity> = [
     key: 'contractAmount',
     width: 140,
     render: row => `¥${Number(row.contractAmount || 0).toFixed(2)}`
-  }
+  },
+  { title: '提交审批', key: 'approvalCount', width: 90 }
 ];
 
 const dateText = computed(() => (query.date ? dayjs(query.date).format('YYYY-MM-DD') : ''));
@@ -148,6 +150,18 @@ function reset() {
   load();
 }
 
+async function exportRows() {
+  const params: { date?: string; ownerId?: string; type?: string } = {};
+  if (query.date) params.date = dayjs(query.date).format('YYYY-MM-DD');
+  if (query.ownerId) params.ownerId = query.ownerId;
+  if (query.type) params.type = query.type;
+  try {
+    await downloadFile(workLogExportUrl(params), `工作日志-${params.date || ''}.xlsx`);
+  } catch {
+    // downloadFile throws on non-2xx; the detail is already visible in the console.
+  }
+}
+
 function onPageChange(page: number) {
   query.current = page;
   load();
@@ -174,6 +188,7 @@ onMounted(() => {
         <NSelect v-model:value="query.type" class="w-130px" :options="typeOptions" placeholder="全部方式" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="reset">重置</NButton>
+        <NButton @click="exportRows">导出 Excel</NButton>
         <span class="text-12px text-gray-500">{{ dateText }} 的工作日志</span>
       </div>
     </NCard>

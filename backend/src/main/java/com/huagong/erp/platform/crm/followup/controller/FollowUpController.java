@@ -1,14 +1,17 @@
 package com.huagong.erp.platform.crm.followup.controller;
 
+import com.alibaba.excel.EasyExcel;
 import com.huagong.erp.common.api.PageParam;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpRequest;
 import com.huagong.erp.platform.crm.followup.dto.FollowUpView;
+import com.huagong.erp.platform.crm.followup.dto.WorkLogExportRow;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogQuery;
 import com.huagong.erp.platform.crm.followup.dto.WorkLogReport;
 import com.huagong.erp.platform.crm.followup.service.FollowUpService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,6 +23,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/v1/crm")
@@ -40,6 +47,19 @@ public class FollowUpController {
     public Result<PageResult<FollowUpView>> reminders(@RequestParam(defaultValue = "TODAY") String scope,
                                                       @Valid PageParam query) {
         return Result.success(followUpService.reminders(scope, query));
+    }
+
+    @GetMapping("/work-logs/export")
+    @RequiresPermission("crm:worklog:query")
+    public void exportWorkLog(@Valid WorkLogQuery query, HttpServletResponse response)
+            throws IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String fileName = URLEncoder.encode("工作日志.xlsx", StandardCharsets.UTF_8).replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), WorkLogExportRow.class)
+                .sheet("工作日志")
+                .doWrite(followUpService.workLogExport(query));
     }
 
     @GetMapping("/work-logs")

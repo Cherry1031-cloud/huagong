@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { fetchEinvoice, fetchEinvoicePage, fetchInvoicePage, issueEinvoice, voidEinvoice } from '@/service/api';
 import type { EinvoicePayload, EinvoiceView, InvoiceView } from '@/service/api';
 import { useBrandingStore } from '@/store/modules/branding';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({
   name: 'FinanceEinvoices'
@@ -290,6 +291,9 @@ onMounted(async () => {
             </NDescriptions>
           </template>
         </NSpin>
+        <div class="mt-20px">
+          <AttachmentPanel v-if="detail" biz-type="INVOICE" :biz-id="detail.id" />
+        </div>
       </NDrawerContent>
     </NDrawer>
   </div>
