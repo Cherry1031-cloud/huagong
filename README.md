@@ -8,14 +8,15 @@
 - 多租户已实现 SHARED（共享库 + `tenant_id`）与 SCHEMA（每租户独立 Schema）
   两种隔离，共享租户随单体 Flyway 迁移，独立 Schema 租户由 identity 开通、
   备份与升级；DATABASE 模式预留，尚未实现路由；
-- 当前阶段：Phase 10n-8（代码收尾：回调告警指标、Android 审批远程开关、
-  剩余单据模板打印、图表上限提示与剩余项清单）。生产尚未部署任何中间版本。
+- 当前阶段：2026-12-08 完成品牌更名、每日工作日志/客户意向、租户公司管理、
+  菜单组件修复与原生安卓跟进页（1.2.0）。生产尚未部署最新版本，服务器仍为旧版。
 
 ## 文档
 
 - 阶段与提交记录：[docs/architecture/migration-status-2026-12-06.md](docs/architecture/migration-status-2026-12-06.md)
 - 成熟度路线图：[docs/roadmap-maturity.md](docs/roadmap-maturity.md)
 - 剩余项清单：[docs/roadmap-remaining.md](docs/roadmap-remaining.md)
+- 不足与待办整合（含用户反馈）：[docs/backlog-2026-12-08.md](docs/backlog-2026-12-08.md)
 - 目标架构：[docs/architecture/target-platform.md](docs/architecture/target-platform.md)
 - 微服务与租户隔离：
   [identity-service](docs/architecture/identity-service.md)、
@@ -37,7 +38,8 @@
 
 ## 功能概览
 
-- **CRM**：客户档案/联系人/跟进记录/线索、客户信用额度、销售退货
+- **CRM**：客户档案/联系人/跟进记录/线索、客户意向与等级、每日工作日志
+  （按员工汇总跟进/拜访/新增客户/新签合同并可下钻）、客户信用额度、销售退货
 - **销售**：报价与价格策略、渠道订单导入、合同明细/税额/毛利、收款计划与
   收款登记、销售出库、售后服务、发货物流
 - **库存**：产品/仓库/库位、出入库、调拨、盘点、批次与效期、序列号、
@@ -58,7 +60,8 @@
   支持白名单数据源、单个受控关联（合同→收款计划/明细、采购→退货、
   客户→合同）、字段选择、固定筛选、可链式引用的四则运算计算字段、私有/共享
 - **工作台/移动端**：经营指标、趋势、账龄、库存预警；H5 工作台/审批/跟进/
-  应收/查询、Wi-Fi 考勤与请假；原生安卓 App 见 `android-native/`
+  应收/查询、Wi-Fi 考勤与请假；原生安卓 1.2.0（首页/审批/考勤/客户/合同/
+  库存/应收/工资条/通知/经营分析/客户跟进）见 `android-native/`
 - **平台**：RBAC 与数据权限、权限模板、租户在线会话与踢下线、审计/登录日志、
   通知中心、企业微信/钉钉 Webhook、开放平台 API、多租户开通/计费/白标、
   TOTP 与 WebAuthn、上传文件扫描、Excel 导入、单据打印
@@ -208,6 +211,8 @@ permission-templates 5、roles-users 5、session-admin 8
 - [x] 自定义字段、打印模板、审批流设计器
 - [x] 入库/出库/调拨/盘点/工资条模板打印
 - [x] 报表目录、主题报表、自定义报表、图表切换
+- [x] 每日工作日志与员工动态、客户意向、租户公司管理页面（V105–V107）
+- [x] 原生安卓 1.2.0：客户跟进列表与记录、版本号修复
 - [x] approval-service 单体兼容路由、条件/会签、远程发起、持久化回调、
   幂等接收、FAILED 查看/重放与 Prometheus 指标
 - [x] 原生 Android 审批远程开关（构建参数，真机/模拟器尚未执行）
