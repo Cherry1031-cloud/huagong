@@ -39,12 +39,26 @@ class ApprovalApiTest {
 
     @TestConfiguration
     static class FakeRoleMembers {
+        static final java.util.concurrent.atomic.AtomicBoolean CALLBACK_OK =
+                new java.util.concurrent.atomic.AtomicBoolean(true);
+
         @Bean
         @Primary
         UserDirectoryClient userDirectoryClient() {
             return ids -> ids.stream().distinct().collect(
                     java.util.stream.Collectors.toMap(String::valueOf,
                             id -> "User-" + id));
+        }
+
+        @Bean
+        @Primary
+        ApprovalDecisionNotifier approvalDecisionNotifier() {
+            return (bizType, bizId, approved, comment, payload) -> {
+                if (CALLBACK_OK.get()) {
+                    return true;
+                }
+                throw new IllegalStateException("simulated callback failure");
+            };
         }
 
         @Bean
@@ -116,6 +130,7 @@ class ApprovalApiTest {
         registry.add("SERVICE_NODE_ID", () -> "1");
         registry.add("spring.flyway.enabled", () -> "false");
         registry.add("spring.sql.init.mode", () -> "never");
+        registry.add("approval.callback.retry-ms", () -> "3600000");
     }
 
     @Autowired
@@ -123,6 +138,9 @@ class ApprovalApiTest {
 
     @Autowired
     private ObjectMapper json;
+
+    @Autowired
+    private DecisionCallbackJob callbackJob;
 
     @Test
     void twoStepApprovalAndRejectAndCancel() throws Exception {
@@ -201,6 +219,60 @@ class ApprovalApiTest {
         JsonNode other = data(auth(get("/api/v1/approval/instances"), OTHER_TENANT, 4902L,
                 "SHARED", "R_USER"));
         assertThat(other.path("total").asLong()).isZero();
+    }
+
+    @Test
+    void decisionCallbacksRetryUntilDelivered() throws Exception {
+        data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "code", "CALLBACK_FLOW",
+                        "name", "回调重试流程",
+                        "bizType", "EXPENSE",
+                        "steps", List.of(Map.of("seq", 1, "name", "财务审批",
+                                "approverType", "USER",
+                                "approverRef", String.valueOf(USER_APPROVER)))))));
+        String instanceId = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "CALLBACK_FLOW", "bizId", 8200,
+                        "bizNo", "CB-8200", "title", "回调重试单据")))).asText();
+
+        JdbcTemplate callbackJdbc = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        FakeRoleMembers.CALLBACK_OK.set(false);
+        JsonNode tasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), USER_APPROVER, "R_USER"));
+        data(auth(post("/api/v1/approval/tasks/"
+                + tasks.path("records").get(0).path("id").asText() + "/approve"),
+                USER_APPROVER, "R_USER").contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("comment", "同意"))));
+
+        Long callbackId = callbackJdbc.queryForObject(
+                "SELECT id FROM appr_decision_callback WHERE tenant_id = ? AND instance_id = ?",
+                Long.class, TENANT, Long.valueOf(instanceId));
+        assertThat(callbackJdbc.queryForObject(
+                "SELECT status FROM appr_decision_callback WHERE id = ?", String.class,
+                callbackId)).isEqualTo("PENDING");
+
+        assertThat(callbackJob.deliverDue()).isZero();
+        assertThat(callbackJdbc.queryForObject(
+                "SELECT attempts FROM appr_decision_callback WHERE id = ?", Integer.class,
+                callbackId)).isEqualTo(1);
+        assertThat(callbackJdbc.queryForObject(
+                "SELECT status FROM appr_decision_callback WHERE id = ?", String.class,
+                callbackId)).isEqualTo("PENDING");
+
+        FakeRoleMembers.CALLBACK_OK.set(true);
+        callbackJdbc.update(
+                "UPDATE appr_decision_callback SET next_attempt_at = NOW(3) WHERE id = ?",
+                callbackId);
+        assertThat(callbackJob.deliverDue()).isEqualTo(1);
+        assertThat(callbackJdbc.queryForObject(
+                "SELECT status FROM appr_decision_callback WHERE id = ?", String.class,
+                callbackId)).isEqualTo("SENT");
+        assertThat(callbackJdbc.queryForObject(
+                "SELECT attempts FROM appr_decision_callback WHERE id = ?", Integer.class,
+                callbackId)).isEqualTo(2);
     }
 
     @Test

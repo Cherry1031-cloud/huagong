@@ -27,10 +27,10 @@ public class HttpApprovalDecisionNotifier implements ApprovalDecisionNotifier {
     }
 
     @Override
-    public void decision(String bizType, Long bizId, boolean approved, String comment,
-                         String payload) {
+    public boolean decision(String bizType, Long bizId, boolean approved, String comment,
+                            String payload) {
         if (!StringUtils.hasText(callbackUrl)) {
-            return;
+            return true;
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("bizType", bizType);
@@ -45,11 +45,11 @@ public class HttpApprovalDecisionNotifier implements ApprovalDecisionNotifier {
                     .body(body)
                     .retrieve()
                     .toBodilessEntity();
+            return true;
         } catch (RuntimeException ex) {
-            // The decision is already committed. Log for operations; business
-            // reconciliation is handled by the caller's status checks.
             log.error("approval decision callback failed: bizType={} bizId={} approved={}: {}",
                     bizType, bizId, approved, ex.getMessage());
+            return false;
         }
     }
 }

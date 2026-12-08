@@ -2,7 +2,9 @@ package com.huagong.erp.approval;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
+@EnableScheduling
 @SpringBootApplication(scanBasePackages = "com.huagong.erp")
 public class ApprovalApplication {
 

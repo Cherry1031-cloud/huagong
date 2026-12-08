@@ -43,12 +43,10 @@ public class ApprovalService {
     private final ObjectMapper json;
     private final RoleMemberClient roleMembers;
     private final UserDirectoryClient userDirectory;
-    private final ApprovalDecisionNotifier decisionNotifier;
 
     public ApprovalService(JdbcTemplate jdbc, IdGenerator ids, OutboxWriter outbox,
                            ObjectMapper json, RoleMemberClient roleMembers,
-                           UserDirectoryClient userDirectory,
-                           ApprovalDecisionNotifier decisionNotifier) {
+                           UserDirectoryClient userDirectory) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.ids = ids;
@@ -56,7 +54,6 @@ public class ApprovalService {
         this.json = json;
         this.roleMembers = roleMembers;
         this.userDirectory = userDirectory;
-        this.decisionNotifier = decisionNotifier;
     }
 
     public PageResult<ApprovalDtos.DefinitionView> definitions(ApprovalQuery query) {
@@ -549,8 +546,7 @@ public class ApprovalService {
                     Map.of("id", String.valueOf(task.instanceId()),
                             "bizType", task.bizType(),
                             "bizId", task.bizId() == null ? "" : String.valueOf(task.bizId())));
-            decisionNotifier.decision(task.bizType(), task.bizId(), true, comment,
-                    task.payload());
+            enqueueDecision(task, true, comment);
         }
     }
 
@@ -580,8 +576,23 @@ public class ApprovalService {
                         "bizType", task.bizType(),
                         "bizId", task.bizId() == null ? "" : String.valueOf(task.bizId()),
                         "comment", comment == null ? "" : comment));
-        decisionNotifier.decision(task.bizType(), task.bizId(), false, comment,
-                task.payload());
+        enqueueDecision(task, false, comment);
+    }
+
+    /**
+     * Durable callback outbox: the decision is committed even when the
+     * monolith is down; the retry job delivers it later.
+     */
+    private void enqueueDecision(TaskRecord task, boolean approved, String comment) {
+        jdbc.update("""
+                INSERT INTO appr_decision_callback
+                    (id, tenant_id, instance_id, biz_type, biz_id, biz_no, approved,
+                     comment, payload, status, attempts, next_attempt_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, NOW(3))
+                ON DUPLICATE KEY UPDATE id = id
+                """, ids.next(), TenantContext.tenantId(), task.instanceId(),
+                task.bizType(), task.bizId(), task.bizNo(), approved ? 1 : 0,
+                comment, task.payload());
     }
 
     private void authorize(TaskRecord task) {

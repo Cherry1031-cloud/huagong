@@ -93,6 +93,31 @@ approval-service 的 V1–V3 表在 E2E 共享库中需要先手动执行一次�
   状态流转。回调失败只记录 ERROR，不推翻已提交的审批决定
 - 单体安全配置放行 `/internal/**`，由各内部接口自行校验内部 token
 
+## 已完成：回调持久化与重试（Phase 10n-7g）
+
+`appr_decision_callback`（V4）保存最终决策回调：
+
+```text
+tenant_id, instance_id(UNIQUE), biz_type, biz_id, biz_no, approved, comment,
+payload, status(PENDING/SENDING/SENT/FAILED), attempts, next_attempt_at,
+last_error
+```
+
+- 审批通过/驳回在**同一事务**写入回调行，不再直接同步调用单体；单体不可用
+  也不会回滚已提交的审批决定
+- `DecisionCallbackJob` 每 15 秒扫描到期回调：`UPDATE ... WHERE status='PENDING'`
+  抢占为 `SENDING`，成功后 `SENT`，失败按指数退避（1、2、4…最长 24 小时）
+  重试，达到 `approval.callback.max-attempts`（默认 20）后置 `FAILED`
+- 与 OutboxRelay 一致：SHARED 行在共享库，SCHEMA 行在
+  `tenant_<id>_approval`，通过 information_schema 发现逐个库处理
+- 进程崩溃遗留的 `SENDING` 行超过 10 分钟会回收为 `PENDING`
+- 语义为 at-least-once；单体 `/internal/approval/decisions` 需按业务幂等处理
+- 配置：`approval.callback.max-attempts`、`approval.callback.batch-size`、
+  `approval.callback.retry-ms`
+
+测试 `ApprovalApiTest#decisionCallbacksRetryUntilDelivered`：首次回调失败后行
+保持 PENDING、attempts=1；恢复后再次投递变为 SENT、attempts=2。
+
 ## 仍未对齐
 
 - 远程开关与回调尚未做浏览器/E2E 全链路验证；当前只验证了服务入口和
