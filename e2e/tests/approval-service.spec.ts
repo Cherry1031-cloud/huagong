@@ -20,9 +20,9 @@ const tenantUser = {
 };
 
 async function loginViaUi(page: Page) {
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByPlaceholder('请输入用户名').fill(tenantUser.userName);
   await page.getByPlaceholder('请输入密码').fill(tenantUser.password);
   await page.getByPlaceholder('租户编码（默认 default）').fill(tenantUser.tenantCode);
@@ -42,7 +42,7 @@ test('designer, submit and approve through approval-service', async ({ page }) =
   const name = `E2E服务审批${String(stamp).slice(-6)}`;
 
   await loginViaUi(page);
-  await page.goto('/approval/flow');
+  await page.goto('/approval/flow', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText('按业务类型与金额阈值匹配', { exact: false }).first()).toBeVisible();
 
   await page.getByRole('button', { name: '新增流程' }).click();
@@ -85,7 +85,7 @@ test('designer, submit and approve through approval-service', async ({ page }) =
   const submittedBody = await submitted.json();
   expect(submittedBody.code).toBe('0000');
 
-  await page.goto('/approval/center');
+  await page.goto('/approval/center', { waitUntil: 'domcontentloaded' });
   const instanceRow = page
     .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
     .first();
@@ -94,7 +94,7 @@ test('designer, submit and approve through approval-service', async ({ page }) =
   await page.getByRole('button', { name: '确认通过' }).click();
   await expect(page.getByText('已通过').first()).toBeVisible();
 
-  await page.goto('/approval/flow');
+  await page.goto('/approval/flow', { waitUntil: 'domcontentloaded' });
   const cleanupRow = page
     .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
     .first();
@@ -108,7 +108,7 @@ test('countersign requires both role members through the service', async ({ page
   const name = `E2E会签${String(stamp).slice(-6)}`;
 
   await loginViaUi(page);
-  await page.goto('/approval/flow');
+  await page.goto('/approval/flow', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: '新增流程' }).click();
   const modal = page.locator('.n-modal').last();
   await modal.locator('.n-form-item', { hasText: '流程名称' }).locator('input').fill(name);
@@ -145,7 +145,7 @@ test('countersign requires both role members through the service', async ({ page
   });
   expect((await submitted.json()).code).toBe('0000');
 
-  await page.goto('/approval/center');
+  await page.goto('/approval/center', { waitUntil: 'domcontentloaded' });
   const firstRow = page
     .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
     .first();
@@ -154,7 +154,7 @@ test('countersign requires both role members through the service', async ({ page
   await page.getByRole('button', { name: '确认通过' }).click();
   await expect(page.getByText('已通过').first()).toBeVisible();
 
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   const pendingRow = page
     .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
     .first();
@@ -163,17 +163,37 @@ test('countersign requires both role members through the service', async ({ page
   await page.getByRole('button', { name: '确认通过' }).click();
   await expect(page.getByText('已通过').first()).toBeVisible();
 
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   const approvedRow = page
     .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
     .first();
   await expect(approvedRow).toContainText('已通过');
 
-  await page.goto('/approval/flow');
+  await page.goto('/approval/flow', { waitUntil: 'domcontentloaded' });
   const cleanupRow = page
     .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
     .first();
   await cleanupRow.getByRole('button', { name: '删除' }).click();
   await page.getByRole('button', { name: '确认', exact: true }).last().click();
   await expect(page.getByText('已删除').first()).toBeVisible();
+});
+
+test('callback operations page lists a failed delivery and replays it', async ({ page }) => {
+  await loginViaUi(page);
+  await page.goto('/system/approval-callbacks', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('审批回调', { exact: true }).first()).toBeVisible();
+
+  await page.locator('.callback-status').click();
+  await page.getByText('失败', { exact: true }).last().click();
+
+  const row = page
+    .locator('.n-data-table-tbody .n-data-table-tr', { hasText: 'E2E-CB-FAILED' })
+    .first();
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('simulated callback failure');
+
+  await row.getByRole('button', { name: '重放' }).click();
+  await page.getByRole('button', { name: '确认', exact: true }).last().click();
+  await expect(page.getByText('已重新入队').first()).toBeVisible();
+  await expect(row).toHaveCount(0);
 });

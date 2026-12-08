@@ -173,6 +173,31 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9641);
 
+-- Approval callback operations page + one FAILED callback for replay E2E.
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9680;
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9680;
+
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9680, 2, 9601, 'system_approval_callbacks', '审批回调', 'C',
+ '/system/approval-callbacks', 'view.approval_callbacks', NULL,
+ 'approval:callback:manage', 'carbon:notification', 14, 1, 0, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9680);
+
+INSERT INTO `appr_decision_callback`
+(`id`, `tenant_id`, `instance_id`, `biz_type`, `biz_id`, `biz_no`, `approved`,
+ `comment`, `payload`, `status`, `attempts`, `next_attempt_at`, `last_error`)
+VALUES (990001, 2, 990001, 'E2E_CALLBACK', 990001, 'E2E-CB-FAILED', 1,
+ 'seed', '{}', 'FAILED', 20, NOW(3), 'simulated callback failure')
+ON DUPLICATE KEY UPDATE `status` = 'FAILED', `attempts` = 20,
+ `next_attempt_at` = NOW(3), `last_error` = 'simulated callback failure';
+
 -- Contract / purchase pages for custom-field and template printing E2E.
 -- 9650/9660 are menus, 9801 is a minimal DRAFT contract row.
 DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` IN (9650, 9660);

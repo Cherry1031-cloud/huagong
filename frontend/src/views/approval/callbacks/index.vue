@@ -182,7 +182,7 @@ onMounted(() => {
           :options="statusOptions"
           clearable
           placeholder="全部状态"
-          class="w-150px"
+          class="callback-status w-150px"
           @update:value="search"
         />
         <NButton @click="search">刷新</NButton>

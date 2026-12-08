@@ -214,6 +214,8 @@ approval-service 新增管理接口（要求 R_SUPER）：
   `/api/v1/approval-flows`、`/api/v1/approvals` 过滤能正确命中
 - E2E 发现 R_SUPER 无法代处理未分配角色任务的权限缺陷，已修复并由
   approval-service 集成测试覆盖
+- 回调运维页用例：种子预置一条 FAILED 回调，页面按“失败”过滤后显示
+  last_error，点击重放并确认后行从 FAILED 列表消失（种子重放前需重新应用）
 
 `approval-service.spec.ts`：设计器创建流程 → 原生入口提交实例 → 审批中心
 通过 → 删除流程；会签用例覆盖两次通过，2/2 通过（真实 MySQL、identity、
