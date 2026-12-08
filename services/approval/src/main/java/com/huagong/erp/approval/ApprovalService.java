@@ -11,14 +11,25 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 public class ApprovalService {
+
+    private static final Set<String> CONDITION_OPERATORS = Set.of(
+            "ALWAYS", "GT", "GTE", "LT", "LTE", "EQ", "NE");
+    private static final Set<String> APPROVAL_MODES = Set.of("ANY", "ALL");
+    private static final Pattern EXPRESSION = Pattern.compile(
+            "\\s*([A-Za-z][A-Za-z0-9_.-]{0,80})\\s*(>=|<=|!=|==|=|>|<|contains)\\s*(.+?)\\s*",
+            Pattern.CASE_INSENSITIVE);
 
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
@@ -72,6 +83,7 @@ public class ApprovalService {
 
     @Transactional
     public long createDefinition(ApprovalDtos.DefinitionRequest request) {
+        validateSteps(request.steps());
         long id = ids.next();
         jdbc.update("""
                 INSERT INTO appr_definition
@@ -88,6 +100,7 @@ public class ApprovalService {
 
     @Transactional
     public void updateDefinition(long id, ApprovalDtos.DefinitionRequest request) {
+        validateSteps(request.steps());
         int updated = jdbc.update("""
                 UPDATE appr_definition SET code = ?, name = ?, biz_type = ?, status = ?,
                     remark = ?, updated_at = NOW(3)
@@ -111,19 +124,82 @@ public class ApprovalService {
                 """, id, TenantContext.tenantId());
     }
 
+    private void validateSteps(List<ApprovalDtos.StepRequest> steps) {
+        if (steps == null || steps.isEmpty()) {
+            throw BizException.badRequest("审批步骤不能为空");
+        }
+        for (ApprovalDtos.StepRequest step : steps) {
+            String mode = normalizeMode(step.approvalMode());
+            if (!APPROVAL_MODES.contains(mode)) {
+                throw BizException.badRequest("不支持的审批方式：" + step.approvalMode());
+            }
+            if ("ALL".equals(mode)) {
+                throw BizException.badRequest("approval-service 暂未启用会签（ALL）");
+            }
+            String operator = normalizeOperator(step.conditionOperator());
+            if (!CONDITION_OPERATORS.contains(operator)) {
+                throw BizException.badRequest("不支持的条件运算符：" + step.conditionOperator());
+            }
+            if (!"ALWAYS".equals(operator) && step.conditionAmount() == null
+                    && !StringUtils.hasText(step.conditionExpression())) {
+                throw BizException.badRequest("条件金额不能为空：" + step.name());
+            }
+            if (StringUtils.hasText(step.conditionExpression())) {
+                validateExpression(step.conditionExpression());
+            }
+        }
+    }
+
+    private void validateExpression(String expression) {
+        var matcher = EXPRESSION.matcher(expression);
+        if (!matcher.matches()) {
+            throw BizException.badRequest("条件表达式格式不正确");
+        }
+        String field = matcher.group(1);
+        if (!"amount".equals(field) && !"bizType".equals(field) && !"bizNo".equals(field)
+                && !field.matches("payload\\.[A-Za-z][A-Za-z0-9_]{0,49}")) {
+            throw BizException.badRequest("不支持的条件字段：" + field);
+        }
+        String value = matcher.group(3).trim();
+        if (value.isEmpty()) {
+            throw BizException.badRequest("条件值不能为空");
+        }
+        if ("amount".equals(field)) {
+            try {
+                new BigDecimal(value.replace("\"", "").replace("'", ""));
+            } catch (NumberFormatException ex) {
+                throw BizException.badRequest("金额条件值必须是数字");
+            }
+        }
+    }
+
     private void writeSteps(long definitionId, List<ApprovalDtos.StepRequest> steps) {
         int index = 1;
         for (var step : steps) {
             jdbc.update("""
                     INSERT INTO appr_definition_step
                         (id, tenant_id, definition_id, seq, name, approver_type, approver_ref,
-                         remark)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                         remark, approval_mode, condition_operator, condition_amount,
+                         condition_expression)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, ids.next(), TenantContext.tenantId(), definitionId,
                     step.seq() == null ? index : step.seq(), step.name(),
-                    step.approverType().toUpperCase(), step.approverRef(), step.remark());
+                    step.approverType().toUpperCase(), step.approverRef(), step.remark(),
+                    normalizeMode(step.approvalMode()),
+                    normalizeOperator(step.conditionOperator()),
+                    step.conditionAmount(),
+                    StringUtils.hasText(step.conditionExpression())
+                            ? step.conditionExpression().trim() : null);
             index++;
         }
+    }
+
+    private String normalizeOperator(String operator) {
+        return operator == null || operator.isBlank() ? "ALWAYS" : operator.trim().toUpperCase();
+    }
+
+    private String normalizeMode(String mode) {
+        return mode == null || mode.isBlank() ? "ANY" : mode.trim().toUpperCase();
     }
 
     private ApprovalDtos.DefinitionView definitionView(long id, String code, String name,
@@ -135,7 +211,9 @@ public class ApprovalService {
                 """, (rs, rowNum) -> new ApprovalDtos.StepView(
                 String.valueOf(rs.getLong("id")), rs.getInt("seq"), rs.getString("name"),
                 rs.getString("approver_type"), rs.getString("approver_ref"),
-                rs.getString("remark")), TenantContext.tenantId(), id);
+                rs.getString("remark"), rs.getString("approval_mode"),
+                rs.getString("condition_operator"), rs.getBigDecimal("condition_amount"),
+                rs.getString("condition_expression")), TenantContext.tenantId(), id);
         return new ApprovalDtos.DefinitionView(String.valueOf(id), code, name, bizType,
                 status, remark, steps);
     }
@@ -158,16 +236,20 @@ public class ApprovalService {
         if (steps.isEmpty()) {
             throw BizException.conflict("审批流没有配置步骤");
         }
+        BigDecimal amount = request.amount() == null ? BigDecimal.ZERO : request.amount();
+        Map<String, String> payload = payloadFields(request.payload());
+        StepRecord first = firstApplicable(steps, definition.bizType(), request.bizNo(),
+                amount, payload);
         long id = ids.next();
-        StepRecord first = steps.get(0);
         jdbc.update("""
                 INSERT INTO appr_instance
-                    (id, tenant_id, definition_id, biz_type, biz_id, biz_no, title,
-                     applicant_id, status, current_step, submitted_at, remark)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, NOW(3), ?)
+                    (id, tenant_id, definition_id, biz_type, biz_id, biz_no, title, amount,
+                     payload, applicant_id, status, current_step, submitted_at, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, NOW(3), ?)
                 """, id, TenantContext.tenantId(), definition.id(), definition.bizType(),
-                request.bizId(), request.bizNo(), request.title(), TenantContext.userId(),
-                first.seq(), request.remark());
+                request.bizId(), request.bizNo(), request.title(), amount,
+                StringUtils.hasText(request.payload()) ? request.payload() : null,
+                TenantContext.userId(), first.seq(), request.remark());
         createTask(id, first);
         event("APPROVAL_INSTANCE", id, "approval_instance.submitted", Map.of(
                 "id", String.valueOf(id), "bizType", definition.bizType(),
@@ -226,7 +308,7 @@ public class ApprovalService {
                 String.valueOf(rs.getLong("id")),
                 String.valueOf(rs.getLong("definition_id")), rs.getString("biz_type"),
                 rs.getObject("biz_id") == null ? null : String.valueOf(rs.getLong("biz_id")),
-                rs.getString("biz_no"), rs.getString("title"),
+                rs.getString("biz_no"), rs.getString("title"), rs.getBigDecimal("amount"),
                 String.valueOf(rs.getLong("applicant_id")), rs.getString("status"),
                 rs.getInt("current_step"),
                 rs.getObject("submitted_at", LocalDateTime.class),
@@ -238,9 +320,9 @@ public class ApprovalService {
         }
         ApprovalDtos.InstanceView base = rows.get(0);
         return new ApprovalDtos.InstanceView(base.id(), base.definitionId(), base.bizType(),
-                base.bizId(), base.bizNo(), base.title(), base.applicantId(), base.status(),
-                base.currentStep(), base.submittedAt(), base.finishedAt(), base.createdAt(),
-                taskViews(id));
+                base.bizId(), base.bizNo(), base.title(), base.amount(), base.applicantId(),
+                base.status(), base.currentStep(), base.submittedAt(), base.finishedAt(),
+                base.createdAt(), taskViews(id));
     }
 
     private List<ApprovalDtos.TaskView> taskViews(long instanceId) {
@@ -261,8 +343,8 @@ public class ApprovalService {
                 """, (rs, rowNum) -> new ApprovalDtos.InstanceView(
                 String.valueOf(rs.getLong("id")),
                 String.valueOf(rs.getLong("definition_id")), rs.getString("biz_type"), null,
-                null, null, String.valueOf(rs.getLong("applicant_id")), rs.getString("status"),
-                rs.getInt("current_step"), null, null, null, List.of()),
+                null, null, null, String.valueOf(rs.getLong("applicant_id")),
+                rs.getString("status"), rs.getInt("current_step"), null, null, null, List.of()),
                 id, TenantContext.tenantId());
         if (rows.isEmpty()) {
             throw BizException.notFound("审批实例不存在");
@@ -339,14 +421,31 @@ public class ApprovalService {
                     updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND status = 'PENDING'
                 """, comment, taskId, TenantContext.tenantId());
-        List<StepRecord> next = jdbc.query("""
-                SELECT * FROM appr_definition_step
-                WHERE tenant_id = ? AND definition_id = ? AND seq > ?
-                  AND deleted_at IS NULL ORDER BY seq LIMIT 1
-                """, (rs, rowNum) -> new StepRecord(rs.getInt("seq"), rs.getString("name"),
-                rs.getString("approver_type"), rs.getString("approver_ref")),
-                TenantContext.tenantId(), task.definitionId(), task.stepSeq());
-        if (next.isEmpty()) {
+        List<StepRecord> applicable = steps(task.definitionId()).stream()
+                .filter(step -> matches(step, task.bizType(), task.bizNo(), task.amount(),
+                        payloadFields(task.payload())))
+                .toList();
+        int position = -1;
+        for (int index = 0; index < applicable.size(); index++) {
+            if (applicable.get(index).seq() == task.stepSeq()) {
+                position = index;
+                break;
+            }
+        }
+        if (position < 0) {
+            throw BizException.conflict("当前步骤已不满足审批条件");
+        }
+        if (position + 1 < applicable.size()) {
+            StepRecord step = applicable.get(position + 1);
+            createTask(task.instanceId(), step);
+            jdbc.update("""
+                    UPDATE appr_instance SET current_step = ?, updated_at = NOW(3)
+                    WHERE id = ? AND tenant_id = ?
+                    """, step.seq(), task.instanceId(), TenantContext.tenantId());
+            event("APPROVAL_INSTANCE", task.instanceId(), "approval_task.approved",
+                    Map.of("id", String.valueOf(task.instanceId()),
+                            "step", step.seq()));
+        } else {
             jdbc.update("""
                     UPDATE appr_instance SET status = 'APPROVED', finished_at = NOW(3),
                         updated_at = NOW(3)
@@ -356,16 +455,6 @@ public class ApprovalService {
                     Map.of("id", String.valueOf(task.instanceId()),
                             "bizType", task.bizType(),
                             "bizId", task.bizId() == null ? "" : String.valueOf(task.bizId())));
-        } else {
-            StepRecord step = next.get(0);
-            createTask(task.instanceId(), step);
-            jdbc.update("""
-                    UPDATE appr_instance SET current_step = ?, updated_at = NOW(3)
-                    WHERE id = ? AND tenant_id = ?
-                    """, step.seq(), task.instanceId(), TenantContext.tenantId());
-            event("APPROVAL_INSTANCE", task.instanceId(), "approval_task.approved",
-                    Map.of("id", String.valueOf(task.instanceId()),
-                            "step", step.seq()));
         }
     }
 
@@ -416,7 +505,8 @@ public class ApprovalService {
 
     private TaskRecord requireTask(long id) {
         List<TaskRecord> rows = jdbc.query("""
-                SELECT t.*, i.definition_id, i.biz_type, i.biz_id
+                SELECT t.*, i.definition_id, i.biz_type, i.biz_id, i.biz_no,
+                       i.amount, i.payload
                 FROM appr_task t
                 JOIN appr_instance i ON i.id = t.instance_id AND i.tenant_id = t.tenant_id
                 WHERE t.id = ? AND t.tenant_id = ? AND t.deleted_at IS NULL
@@ -424,7 +514,9 @@ public class ApprovalService {
                 rs.getLong("instance_id"), rs.getLong("definition_id"),
                 rs.getInt("step_seq"), rs.getString("approver_type"),
                 rs.getString("approver_ref"), rs.getString("status"),
-                rs.getString("biz_type"), rs.getObject("biz_id", Long.class)),
+                rs.getString("biz_type"), rs.getObject("biz_id", Long.class),
+                rs.getString("biz_no"), rs.getBigDecimal("amount"),
+                rs.getString("payload")),
                 id, TenantContext.tenantId());
         if (rows.isEmpty()) {
             throw BizException.notFound("审批任务不存在");
@@ -437,8 +529,125 @@ public class ApprovalService {
                 SELECT * FROM appr_definition_step
                 WHERE tenant_id = ? AND definition_id = ? AND deleted_at IS NULL ORDER BY seq
                 """, (rs, rowNum) -> new StepRecord(rs.getInt("seq"), rs.getString("name"),
-                rs.getString("approver_type"), rs.getString("approver_ref")),
+                rs.getString("approver_type"), rs.getString("approver_ref"),
+                rs.getString("approval_mode"), rs.getString("condition_operator"),
+                rs.getBigDecimal("condition_amount"), rs.getString("condition_expression")),
                 TenantContext.tenantId(), definitionId);
+    }
+
+    private StepRecord firstApplicable(List<StepRecord> steps, String bizType, String bizNo,
+                                       BigDecimal amount, Map<String, String> payload) {
+        return steps.stream()
+                .filter(step -> matches(step, bizType, bizNo, amount, payload))
+                .findFirst()
+                .orElseThrow(() -> BizException.conflict("没有满足条件的审批步骤"));
+    }
+
+    private boolean matches(StepRecord step, String bizType, String bizNo, BigDecimal amount,
+                            Map<String, String> payload) {
+        if (StringUtils.hasText(step.conditionExpression())) {
+            return evaluate(step.conditionExpression(), bizType, bizNo, amount, payload);
+        }
+        String operator = step.conditionOperator();
+        if (operator == null || operator.isBlank() || "ALWAYS".equalsIgnoreCase(operator)) {
+            return true;
+        }
+        if (step.conditionAmount() == null) {
+            return false;
+        }
+        int cmp = (amount == null ? BigDecimal.ZERO : amount)
+                .compareTo(step.conditionAmount());
+        return switch (operator.toUpperCase()) {
+            case "GT" -> cmp > 0;
+            case "GTE" -> cmp >= 0;
+            case "LT" -> cmp < 0;
+            case "LTE" -> cmp <= 0;
+            case "EQ" -> cmp == 0;
+            case "NE" -> cmp != 0;
+            default -> false;
+        };
+    }
+
+    private boolean evaluate(String expression, String bizType, String bizNo, BigDecimal amount,
+                             Map<String, String> payload) {
+        var matcher = EXPRESSION.matcher(expression);
+        if (!matcher.matches()) {
+            return false;
+        }
+        String field = matcher.group(1).toLowerCase();
+        String operator = matcher.group(2).toLowerCase();
+        String rawValue = unquote(matcher.group(3).trim());
+        String actual;
+        if ("amount".equals(field)) {
+            actual = (amount == null ? BigDecimal.ZERO : amount)
+                    .stripTrailingZeros().toPlainString();
+        } else if ("biztype".equals(field)) {
+            actual = bizType;
+        } else if ("bizno".equals(field)) {
+            actual = bizNo;
+        } else {
+            actual = payload.get(field.substring("payload.".length()));
+        }
+        if (actual == null) {
+            return false;
+        }
+        if ("contains".equals(operator)) {
+            return actual.toLowerCase().contains(rawValue.toLowerCase());
+        }
+        BigDecimal left = numeric(actual);
+        BigDecimal right = numeric(rawValue);
+        int cmp = left != null && right != null
+                ? left.compareTo(right) : actual.compareToIgnoreCase(rawValue);
+        return switch (operator) {
+            case "gt" -> cmp > 0;
+            case "gte" -> cmp >= 0;
+            case "lt" -> cmp < 0;
+            case "lte" -> cmp <= 0;
+            case "eq", "==", "=" -> cmp == 0;
+            case "ne", "!=" -> cmp != 0;
+            default -> false;
+        };
+    }
+
+    private String unquote(String value) {
+        if (value.length() >= 2) {
+            char first = value.charAt(0);
+            char last = value.charAt(value.length() - 1);
+            if ((first == '\'' || first == '"') && first == last) {
+                return value.substring(1, value.length() - 1);
+            }
+        }
+        return value;
+    }
+
+    private BigDecimal numeric(String value) {
+        try {
+            return new BigDecimal(value);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private Map<String, String> payloadFields(String payload) {
+        if (!StringUtils.hasText(payload)) {
+            return Map.of();
+        }
+        try {
+            JsonNode node = json.readTree(payload);
+            if (node == null || !node.isObject()) {
+                return Map.of();
+            }
+            Map<String, String> result = new java.util.LinkedHashMap<>();
+            node.properties().forEach(entry -> {
+                JsonNode value = entry.getValue();
+                if (value != null && value.isValueNode()) {
+                    result.put(entry.getKey(), value.asText());
+                }
+            });
+            return result;
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
     }
 
     private static ApprovalDtos.TaskView taskView(java.sql.ResultSet rs) {
@@ -466,11 +675,14 @@ public class ApprovalService {
     private record DefinitionRecord(long id, String code, String bizType) {
     }
 
-    private record StepRecord(int seq, String name, String approverType, String approverRef) {
+    private record StepRecord(int seq, String name, String approverType, String approverRef,
+                              String approvalMode, String conditionOperator,
+                              BigDecimal conditionAmount, String conditionExpression) {
     }
 
     private record TaskRecord(long id, long instanceId, long definitionId, int stepSeq,
                               String approverType, String approverRef, String status,
-                              String bizType, Long bizId) {
+                              String bizType, Long bizId, String bizNo, BigDecimal amount,
+                              String payload) {
     }
 }

@@ -60,5 +60,6 @@ payload.method = BANK
 - 仅标量 payload 字段；数组/对象不参与条件
 - 未对 payload 业务字段做统一 schema 校验（调用方应只传白名单内字段）
 - 会签（ALL）已在 10n-5e 实现，见 `docs/architecture/approval-countersign.md`
-- 新 approval-service 仍是顺序步骤引擎，尚未接入条件分支和该设计器页面
+- 新 approval-service 已在 10n-7a 接入金额/表达式条件，但会签、兼容路由和
+  设计器仍未对齐，见 `docs/architecture/approval-service-parity.md`
 - 条件分支尚无浏览器 E2E

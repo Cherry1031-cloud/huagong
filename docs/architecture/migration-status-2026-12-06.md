@@ -58,6 +58,7 @@
 | Phase 10n-6e2 | 计算字段链式引用 + 报表图表跨页汇总 | `ecd8dfe` |
 | Phase 10n-6f | 自定义报表受控跨数据源关联 | `5435585` |
 | Phase 10n-6f2 | 受控跨数据源关联浏览器 E2E；种子预置两条收款计划 | `61ae50c` |
+| Phase 10n-7a | approval-service 条件分支与表达式引擎对齐 | `待补` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
 
@@ -81,7 +82,7 @@ sales/purchase/hr:
                  每个服务 3 个 Testcontainers 集成测试
 inventory:       5 个 Testcontainers 集成测试（含自动出入库、失败补偿与重放）
 finance:         8 个 Testcontainers 集成测试（含事件消费、暂估/发票冲回、发货收入/成本、退款凭证）
-approval:        3 个 Testcontainers 集成测试
+approval:        4 个 Testcontainers 集成测试（含金额/表达式条件）
 quality:         3 个 Testcontainers 集成测试（质检/COA/MSDS/危化品）
 manufacturing:   3 个 Testcontainers 集成测试（BOM/工单/领料/完工）
                  合计 37 tests，0 failures
@@ -205,6 +206,9 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-6f 跨数据源受控关联：V101 `join_key`；销售合同→收款计划/合同明细、
   采购订单→退货、客户→合同；关联 SQL 静态注册、LEFT JOIN 带租户与软删除，
   字段/筛选/计算字段统一白名单校验；一对多按关联行展开
+- 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
+  发起和通过时按条件重算适用步骤，无适用步骤拒绝发起；`ALL` 仍显式拒绝。
+  详见 `docs/architecture/approval-service-parity.md`
 
 仍未实现，不能宣称 Phase 10 完成：
 
@@ -216,6 +220,7 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 旧单体用户 CRUD 仍在 backend；仅角色分配可切到 identity
 - 权限模板/权限变更追踪
 - 报表中心图表最多汇总 5000 行；计算字段只支持四则运算；自定义报表仅支持一个受控关联
+- approval-service 尚未对接会签、identity 角色成员、单体兼容路由与设计器
 - 网关键权与会话 API 开关默认关闭，需按上线顺序显式开启
 - 自动生成红字/差异补偿单（当前是运维队列 + 重放/人工处理）
 - 发货凭证的税额拆分（收入含税/未税）与合同应收子台账/GL 应收对账

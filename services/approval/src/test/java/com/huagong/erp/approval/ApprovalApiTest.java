@@ -178,6 +178,82 @@ class ApprovalApiTest {
     }
 
     @Test
+    void amountAndExpressionConditionsSelectApplicableSteps() throws Exception {
+        data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "code", "AMOUNT_FLOW",
+                        "name", "金额条件审批",
+                        "bizType", "EXPENSE",
+                        "steps", List.of(
+                                Map.of("seq", 1, "name", "小额审批",
+                                        "approverType", "USER",
+                                        "approverRef", String.valueOf(USER_APPROVER),
+                                        "conditionOperator", "LTE",
+                                        "conditionAmount", 100),
+                                Map.of("seq", 2, "name", "大额审批",
+                                        "approverType", "USER",
+                                        "approverRef", String.valueOf(ROLE_APPROVER),
+                                        "conditionOperator", "GT",
+                                        "conditionAmount", 100))))));
+
+        String large = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "AMOUNT_FLOW",
+                        "bizId", 2001, "bizNo", "BX-2001", "title", "大额报销",
+                        "amount", 200)))).asText();
+        JsonNode largeTasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), ROLE_APPROVER, "R_USER"));
+        assertThat(largeTasks.path("total").asLong()).isEqualTo(1);
+        assertThat(largeTasks.path("records").get(0).path("stepSeq").asInt()).isEqualTo(2);
+        data(auth(post("/api/v1/approval/tasks/"
+                + largeTasks.path("records").get(0).path("id").asText() + "/approve"),
+                ROLE_APPROVER, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("comment", "同意"))));
+        assertThat(data(auth(get("/api/v1/approval/instances/" + large), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("APPROVED");
+
+        data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "AMOUNT_FLOW",
+                        "bizId", 2002, "bizNo", "BX-2002", "title", "小额报销",
+                        "amount", 50))));
+        JsonNode smallTasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), USER_APPROVER, "R_USER"));
+        assertThat(smallTasks.path("total").asLong()).isEqualTo(1);
+        assertThat(smallTasks.path("records").get(0).path("stepSeq").asInt()).isEqualTo(1);
+
+        data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "code", "EXPRESSION_FLOW",
+                        "name", "表达式审批",
+                        "bizType", "PAYMENT",
+                        "steps", List.of(Map.of(
+                                "name", "银行付款审批",
+                                "approverType", "USER",
+                                "approverRef", String.valueOf(USER_APPROVER),
+                                "conditionExpression", "payload.method = BANK"))))));
+
+        String matched = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "EXPRESSION_FLOW",
+                        "bizId", 2003, "bizNo", "PAY-2003", "title", "银行付款",
+                        "amount", 10, "payload", "{\"method\":\"BANK\"}")))).asText();
+        assertThat(data(auth(get("/api/v1/approval/instances/" + matched), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("PENDING");
+
+        mvc.perform(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("definitionCode", "EXPRESSION_FLOW",
+                                "bizId", 2004, "bizNo", "PAY-2004", "title", "现金付款",
+                                "amount", 10, "payload", "{\"method\":\"CASH\"}"))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.code").value("A0409"));
+    }
+
+    @Test
     void schemaTenantMigrationAndDefinition() throws Exception {
         JsonNode applied = data(post("/internal/service-migration/upgrade")
                 .header("X-Internal-Token", TOKEN)

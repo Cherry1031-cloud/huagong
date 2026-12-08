@@ -17,7 +17,11 @@ public final class ApprovalDtos {
             @NotBlank String name,
             @NotBlank String approverType,
             @NotBlank String approverRef,
-            String remark
+            String remark,
+            String approvalMode,
+            String conditionOperator,
+            java.math.BigDecimal conditionAmount,
+            String conditionExpression
     ) {
     }
 
@@ -33,7 +37,8 @@ public final class ApprovalDtos {
 
     public record StepView(
             String id, Integer seq, String name, String approverType, String approverRef,
-            String remark
+            String remark, String approvalMode, String conditionOperator,
+            java.math.BigDecimal conditionAmount, String conditionExpression
     ) {
     }
 
@@ -48,6 +53,8 @@ public final class ApprovalDtos {
             Long bizId,
             String bizNo,
             @NotBlank String title,
+            java.math.BigDecimal amount,
+            String payload,
             String remark
     ) {
     }
@@ -67,7 +74,8 @@ public final class ApprovalDtos {
 
     public record InstanceView(
             String id, String definitionId, String bizType, String bizId, String bizNo,
-            String title, String applicantId, String status, Integer currentStep,
+            String title, java.math.BigDecimal amount, String applicantId, String status,
+            Integer currentStep,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime submittedAt,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime finishedAt,
             @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
