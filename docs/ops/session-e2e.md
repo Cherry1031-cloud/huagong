@@ -70,6 +70,11 @@ for f in services/approval/src/main/resources/db/migration/V*.sql; do
     mysql --default-character-set=utf8mb4 -uroot -pauth_test_root huagong_auth_test < "$f"
 done
 
+# FAILED 回调种子依赖 appr_decision_callback，单独导入，避免标准栈失败
+docker compose -f deploy/docker-compose.auth-test.yml exec -T mysql \
+  mysql --default-character-set=utf8mb4 -uroot -pauth_test_root huagong_auth_test \
+  < deploy/session-e2e/approval-callback-seed.sql
+
 cd e2e
 E2E_APPROVAL_SERVICE=1 \
 E2E_APPROVAL_BASE_URL=http://127.0.0.1:19528 \

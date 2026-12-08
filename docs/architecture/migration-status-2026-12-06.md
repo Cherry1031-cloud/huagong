@@ -70,6 +70,7 @@
 | Phase 10n-7i | 回调接收幂等表（instanceId 去重），远程 E2E 保持通过 | `80b0668` |
 | Phase 10n-7j | FAILED 回调管理端列表/摘要/重放 + 前端页面与菜单 | `368487c` |
 | Phase 10n-8 | 回调 Prometheus 指标、Android 审批远程开关、库存/工资条模板打印、图表超限提示、剩余项清单 | `292c228` |
+| Phase 10n-9 | 打印模板服务端 PDF（A4、中文字体探测、前端下载） | `待补` |
 | Phase 10n-7k | 回调运维页浏览器 E2E（FAILED 过滤与重放） | `bc97010` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
@@ -93,7 +94,7 @@
 ## 测试结果（本轮实际执行）
 
 ```text
-backend:         198 tests, 0 failures（含金额/表达式条件、会签、报表与审批回调）
+backend:         207 tests, 0 failures（含金额/表达式条件、会签、报表、审批回调与服务端 PDF）
 frontend:        vue-tsc / vite build 通过（含报表图表视图与受控关联）
 android:         未执行（Gradle 8.11.1 分发包下载超时；无模拟器/真机）
 kubectl:         kubectl kustomize deploy/k8s/base 通过
@@ -237,6 +238,10 @@ frontend:        pnpm typecheck 通过（含在线用户/权限模板页面）
 - 10n-7a approval-service 条件对齐：V2 增加步骤条件/表达式、实例金额与 payload；
   发起和通过时按条件重算适用步骤，无适用步骤拒绝发起。
   详见 `docs/architecture/approval-service-parity.md`
+- 10n-9 服务端 PDF：`POST /api/v1/system/print-templates/{id}/pdf`，
+  OpenHTMLtoPDF + A4 样式；`PRINT_PDF_FONT_PATH`/系统字体探测中文，
+  无字体且内容含中文时返回 A0400；前端模板弹窗增加“下载 PDF”；
+  Docker 镜像安装 `fonts-droid-fallback`；模板打印 E2E 同时校验 `%PDF-`
 - 10n-8 收尾包：
   - 回调 Prometheus 指标 `approval_callback_failed/pending/sending`，告警示例
     `deploy/prometheus/approval-callback-alerts.yml`；

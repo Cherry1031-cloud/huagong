@@ -72,6 +72,9 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  print:
+    pdf:
+      font-path: ${PRINT_PDF_FONT_PATH:}
   approval:
     enabled: ${APPROVAL_ENABLED:true}
     remote-enabled: ${APPROVAL_REMOTE_ENABLED:false}

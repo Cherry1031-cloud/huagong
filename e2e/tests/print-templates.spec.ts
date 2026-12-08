@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 /**
  * Template printing for inventory documents and payslips.
@@ -35,6 +36,15 @@ async function printRow(page: Page, rowText: string, templateName: string,
   await row.getByRole('button', { name: '模板打印' }).click();
   const modal = page.locator('.n-modal').last();
   await expect(modal.getByText(templateName).first()).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await modal.getByRole('button', { name: '下载 PDF' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('.pdf');
+  const path = await download.path();
+  const bytes = await readFile(path!);
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+
   const popupPromise = page.waitForEvent('popup');
   await modal.getByRole('button', { name: '打印', exact: true }).click();
   const popup = await popupPromise;

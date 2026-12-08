@@ -11,6 +11,12 @@
 /api/v1/{service}/print-templates/{id}/render     POST 渲染
 ```
 
+单体额外提供：
+
+```text
+/api/v1/system/print-templates/{id}/pdf           POST 服务端 PDF
+```
+
 `{service}` 取 `service.tenant.service-name`，例如 `crm`、`finance`。
 
 ## 模板定义
@@ -50,8 +56,21 @@
 - 数据中缺失的占位符会替换为空字符串，并在 `missingKeys` 中返回
 - 模板内容本身按原样输出，调用方需确保模板由受信管理员维护
 
+## 服务端 PDF
+
+`POST /api/v1/system/print-templates/{id}/pdf`，请求体与渲染接口相同，
+响应为 `application/pdf` 附件。
+
+- A4、16mm 页边距；模板 HTML 外层包裹基础表格/标题样式
+- 中文字体按以下顺序查找，也可用 `PRINT_PDF_FONT_PATH` 覆盖：
+  `simhei.ttf`、`Deng.ttf`、DroidSansFallbackFull.ttf、wqy-microhei.ttf
+- 后端 Docker 镜像已安装 `fonts-droid-fallback`；未找到字体且内容含非 ASCII
+  字符时返回 A0400，避免生成乱码 PDF
+- 前端 `PrintTemplateModal` 增加“下载 PDF”，与浏览器“打印”并存
+
 ## 存储与运维
 
 - 表 `<service>_print_template` 在路由后的数据库中首次访问时创建，与自定义
   字段/outbox 表同一模式；备份/克隆会包含
-- 尚未实现：可视化模板设计器、PDF/Word 导出、条形码/二维码、分页与打印样式
+- 尚未实现：可视化模板设计器、Word 导出、条形码/二维码、分页与复杂打印样式
+- 服务端 PDF 目前只在单体提供，`services/common` 的服务级打印接口尚未接入

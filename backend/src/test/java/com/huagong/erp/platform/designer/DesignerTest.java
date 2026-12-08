@@ -53,6 +53,40 @@ class DesignerTest {
     }
 
     @Test
+    void printTemplateRendersServerSidePdf() throws Exception {
+        String code = "PDF-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String created = mvc.perform(post("/api/v1/system/print-templates")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "CONTRACT",
+                                "code", code,
+                                "name", "PDF模板",
+                                "content", "<h1>CONTRACT {{no}}</h1><p>{{amount}}</p>"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(created).path("data").asText();
+
+        byte[] pdf = mvc.perform(post("/api/v1/system/print-templates/" + id + "/pdf")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "data", Map.of("no", "HT-001", "amount", "128000.00")))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Content-Type",
+                                org.hamcrest.Matchers.containsString("application/pdf")))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        assertThat(pdf.length).isGreaterThan(500);
+
+        mvc.perform(delete("/api/v1/system/print-templates/" + id)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void customFieldDefinitionsAndValuesRoundTrip() throws Exception {
         String fieldKey = "designer_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         String created = mvc.perform(post("/api/v1/system/custom-fields")

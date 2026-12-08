@@ -3,12 +3,14 @@ package com.huagong.erp.platform.designer.printtemplate;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.tenant.TenantContext;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -35,6 +37,7 @@ public class PrintTemplateService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final JdbcTemplate jdbc;
+    private final PdfRenderService pdf;
 
     public List<PrintTemplateDtos.TemplateView> templates(String bizType) {
         StringBuilder sql = new StringBuilder("""
@@ -127,6 +130,13 @@ public class PrintTemplateService {
         matcher.appendTail(rendered);
         return new PrintTemplateDtos.RenderResult(rendered.toString(),
                 List.copyOf(missing));
+    }
+
+    public void renderPdf(long id, Map<String, String> data, HttpServletResponse response)
+            throws IOException {
+        PrintTemplateDtos.TemplateView template = requireTemplate(id);
+        PrintTemplateDtos.RenderResult rendered = render(id, data);
+        pdf.render(rendered.html(), template.name() + ".pdf", response);
     }
 
     private PrintTemplateDtos.TemplateView requireTemplate(long id) {

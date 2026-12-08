@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue';
 import { NButton, NForm, NFormItem, NModal, NSelect, NSpin, useMessage } from 'naive-ui';
 import type { SelectOption } from 'naive-ui';
+import { downloadPostFile } from '@/utils/download';
 import { fetchPrintTemplates, renderPrintTemplate } from '@/service/api';
 import type { PrintTemplate } from '@/service/api';
 
@@ -22,6 +23,7 @@ const emit = defineEmits<{
 
 const message = useMessage();
 const loading = ref(false);
+const pdfLoading = ref(false);
 const templates = ref<PrintTemplate[]>([]);
 const templateId = ref<string | null>(null);
 
@@ -51,6 +53,26 @@ watch(
     if (show) load();
   }
 );
+
+async function downloadPdf() {
+  if (!templateId.value) {
+    message.warning('请选择打印模板');
+    return;
+  }
+  const selected = templates.value.find(item => item.id === templateId.value);
+  pdfLoading.value = true;
+  try {
+    await downloadPostFile(
+      `${import.meta.env.VITE_SERVICE_BASE_URL}/system/print-templates/${templateId.value}/pdf`,
+      { data: props.data },
+      `${selected?.name || '打印模板'}.pdf`
+    );
+  } catch {
+    message.error('PDF 生成失败，请检查模板或中文字体配置');
+  } finally {
+    pdfLoading.value = false;
+  }
+}
 
 async function print() {
   if (!templateId.value) {
@@ -93,6 +115,7 @@ async function print() {
     <template #footer>
       <div class="flex justify-end gap-12px">
         <NButton @click="emit('update:show', false)">取消</NButton>
+        <NButton :loading="pdfLoading" :disabled="!templateId" @click="downloadPdf">下载 PDF</NButton>
         <NButton type="primary" :disabled="!templateId" @click="print">打印</NButton>
       </div>
     </template>

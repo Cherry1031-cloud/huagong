@@ -9,7 +9,7 @@ RUN ./mvnw -q -DskipTests package && cp target/*.jar /build/app.jar
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl fonts-droid-fallback \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -r -u 10001 appuser
 COPY --from=build /build/app.jar /app/app.jar

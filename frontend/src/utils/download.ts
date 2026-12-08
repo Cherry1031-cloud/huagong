@@ -11,7 +11,27 @@ export async function downloadFile(url: string, filename: string) {
   if (!response.ok) {
     throw new Error(`download failed: ${response.status}`);
   }
-  const blob = await response.blob();
+  await saveBlob(await response.blob(), filename);
+}
+
+/** POST a JSON body and save the binary response (server-side PDF). */
+export async function downloadPostFile(url: string, body: unknown, filename: string) {
+  const token = localStg.get('token');
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    throw new Error(`download failed: ${response.status}`);
+  }
+  await saveBlob(await response.blob(), filename);
+}
+
+async function saveBlob(blob: Blob, filename: string) {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;

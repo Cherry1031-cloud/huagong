@@ -3,6 +3,7 @@ package com.huagong.erp.platform.designer.printtemplate;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -67,5 +69,13 @@ public class PrintTemplateController {
             @PathVariable long id,
             @Valid @RequestBody PrintTemplateDtos.RenderRequest request) {
         return Result.success(service.render(id, request.data()));
+    }
+
+    /** Server-side PDF for archiving or clients without a print dialog. */
+    @PostMapping("/{id}/pdf")
+    public void pdf(@PathVariable long id,
+                    @Valid @RequestBody PrintTemplateDtos.RenderRequest request,
+                    HttpServletResponse response) throws IOException {
+        service.renderPdf(id, request.data(), response);
     }
 }

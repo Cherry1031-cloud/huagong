@@ -127,7 +127,9 @@ POST   /api/v1/system/print-templates/{id}/render   { data: { key: value } }
 ```
 
 共用组件 `components/custom/print-template-modal.vue`：选择模板 → 服务端
-渲染 → 新窗口打印；缺少的占位符会提示。
+渲染 → 新窗口打印；缺少的占位符会提示。弹窗同时提供“下载 PDF”，由
+`POST /system/print-templates/{id}/pdf` 生成 A4 PDF（中文字体自动探测，
+可用 `PRINT_PDF_FONT_PATH` 覆盖）。
 
 客户列表打印同样走模板：行操作“打印”→选择 `CUSTOMER` 模板→服务端渲染
 当前客户数据→新窗口打印。可用的客户占位符：
