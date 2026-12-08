@@ -53,7 +53,7 @@ class ApprovalApiTest {
         @Bean
         @Primary
         ApprovalDecisionNotifier approvalDecisionNotifier() {
-            return (tenantId, bizType, bizId, approved, comment, payload) -> {
+            return (tenantId, instanceId, bizType, bizId, approved, comment, payload) -> {
                 if (CALLBACK_OK.get()) {
                     return true;
                 }

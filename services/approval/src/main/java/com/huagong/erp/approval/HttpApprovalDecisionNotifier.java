@@ -27,14 +27,15 @@ public class HttpApprovalDecisionNotifier implements ApprovalDecisionNotifier {
     }
 
     @Override
-    public boolean decision(long tenantId, String bizType, Long bizId, boolean approved,
-                            String comment, String payload) {
+    public boolean decision(long tenantId, long instanceId, String bizType, Long bizId,
+                            boolean approved, String comment, String payload) {
         if (!StringUtils.hasText(callbackUrl)) {
             return true;
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("bizType", bizType);
         body.put("bizId", bizId);
+        body.put("instanceId", instanceId);
         body.put("approved", approved);
         body.put("comment", comment);
         body.put("payload", payload);

@@ -141,6 +141,20 @@ E2E 期间修复两个真实缺陷：
 - 单体内部回调未设置 `TenantContext`，MyBatis 租户过滤仍用默认值；回调
   controller 现按 `X-Tenant-Id` 设置并在 finally 清理
 
+## 已完成：回调接收幂等（Phase 10n-7i）
+
+回调请求携带 `instanceId`，单体新增 `sys_approval_callback_receipt`
+（V102，主键 `tenant_id + instance_id`）：
+
+- 收到回调先 `INSERT IGNORE` 回执；插入 0 行视为重复投递，直接返回成功，
+  **不重复发布** `ApprovalDecidedEvent`
+- 首次投递才发布事件并驱动业务单据状态
+- 兼容旧请求：没有 `instanceId` 时不写回执、照常发布（用于历史调用方）
+- at-least-once 的重复投递因此不会重复触发业务状态流转
+
+测试 `ApprovalTest#internalDecisionCallbackRequiresToken`：同一 `instanceId`
+连续投递两次均返回 0000，回执表只有一行。
+
 ## 仍未对齐
 
 - 回调接收端没有独立接收幂等表，依赖业务监听器的状态检查

@@ -474,17 +474,24 @@ class ApprovalTest {
                                 "approved", true))))
                 .andExpect(status().isUnauthorized());
 
-        mvc.perform(post("/internal/approval/decisions")
-                        .header("X-Internal-Token", "test-callback-token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "bizType", "UNKNOWN_CALLBACK",
-                                "bizId", 1,
-                                "approved", true,
-                                "comment", "ok",
-                                "payload", "{}"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("0000"));
+        long instanceId = System.nanoTime();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/internal/approval/decisions")
+                            .header("X-Internal-Token", "test-callback-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "bizType", "UNKNOWN_CALLBACK",
+                                    "bizId", 1,
+                                    "instanceId", instanceId,
+                                    "approved", true,
+                                    "comment", "ok",
+                                    "payload", "{}"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("0000"));
+        }
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_approval_callback_receipt WHERE instance_id = ?",
+                Integer.class, instanceId)).isEqualTo(1);
     }
 
     private void createFlow(String bizType, List<String> roleCodes) throws Exception {

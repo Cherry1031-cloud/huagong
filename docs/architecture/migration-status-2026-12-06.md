@@ -67,6 +67,7 @@
 | Phase 10n-7f | 按 bizType + min_amount 发起、单体远程开关与决定回调 | `2fbe744` |
 | Phase 10n-7g | 决策回调持久化与指数退避重试（SHARED/SCHEMA） | `5249ffd` |
 | Phase 10n-7h | 远程发起→审批→持久化回调→采购订单确认全链路 E2E | `0e18f2f` |
+| Phase 10n-7i | 回调接收幂等表（instanceId 去重），远程 E2E 保持通过 | `待记录` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |
 
