@@ -54,8 +54,9 @@ pnpm exec playwright test tests/permission-templates.spec.ts
 DRAFT 合同（9801），分别供 `approval-flow.spec.ts` 和
 `document-designer.spec.ts` 使用。
 
-种子还包含报表中心菜单（9670 报表中心、9671 自定义报表）和 7 条 tenant2
-报表定义（9901–9907）。
+种子还包含报表中心菜单（9670 报表中心、9671 自定义报表）、7 条 tenant2
+报表定义（9901–9907），以及 24 张 `E2E-RPT-*` 合同（9831–9854），用于验证
+图表跨页聚合。
 
 报表 E2E：
 

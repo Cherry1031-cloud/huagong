@@ -49,18 +49,20 @@ test('built-in report queries filtered rows and exports Excel', async ({ page })
 
   await page.getByText('销售合同明细', { exact: true }).first().click();
   await expect(page.getByText('合同编号').first()).toBeVisible();
-  await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
-
-  await page.getByPlaceholder('请输入关键字').fill('E2E-CT');
-  await page.getByRole('button', { name: '查询' }).click();
-  await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
 
   await page.getByText('图表', { exact: true }).click();
+  const chartSummary = page.locator('.chart-summary');
+  await expect(chartSummary).toHaveText(/图表汇总全部 \d+ 条/);
+  const charted = Number((await chartSummary.innerText()).match(/\d+/)?.[0]);
+  expect(charted).toBeGreaterThanOrEqual(25);
   await expect(page.locator('.report-center canvas').first()).toBeVisible();
   await page.locator('.chart-type').click();
   await page.getByText('饼图', { exact: true }).last().click();
   await expect(page.locator('.report-center canvas').first()).toBeVisible();
   await page.getByText('表格', { exact: true }).click();
+
+  await page.getByPlaceholder('请输入关键字').fill('E2E-CT');
+  await page.getByRole('button', { name: '查询' }).click();
   await expect(page.getByText('E2E-CT-001').first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
@@ -74,6 +76,24 @@ test('custom report is designed, run and deleted', async ({ page, request }) => 
   const name = `E2E自定义报表${String(stamp).slice(-5)}`;
   const token = await loginApi(request, tenantUser);
   const headers = { Authorization: `Bearer ${token}` };
+
+  const forwardReference = await (
+    await request.post(`${apiUrl}/reports/custom`, {
+      headers,
+      data: {
+        name: `E2E前向引用${String(stamp).slice(-5)}`,
+        sourceKey: 'SALES_CONTRACT',
+        fields: ['totalAmount'],
+        filters: [],
+        computedFields: [
+          { key: 'firstValue', label: '先定义', expression: 'laterValue * 2' },
+          { key: 'laterValue', label: '后定义', expression: 'totalAmount' }
+        ],
+        shared: false
+      }
+    })
+  ).json();
+  expect(forwardReference.code, JSON.stringify(forwardReference)).toBe('A0400');
 
   try {
     await loginViaUi(page, tenantUser);
@@ -98,6 +118,17 @@ test('custom report is designed, run and deleted', async ({ page, request }) => 
       .getByPlaceholder('表达式，如 totalAmount / 2')
       .fill('totalAmount / 2', { force: true });
 
+    const chained = [
+      ['doubleAmount', '双倍', 'totalAmount * 2'],
+      ['quadAmount', '四倍', 'doubleAmount * 2']
+    ];
+    for (const [key, label, expression] of chained) {
+      await drawer.getByRole('button', { name: '添加计算字段' }).click();
+      await drawer.locator('.computed-key').last().locator('input').fill(key);
+      await drawer.locator('.computed-label').last().locator('input').fill(label);
+      await drawer.locator('.computed-expression').last().locator('input').fill(expression, { force: true });
+    }
+
     await drawer.getByRole('button', { name: '保存' }).click();
     await expect(page.getByText('保存成功').first()).toBeVisible();
 
@@ -108,6 +139,10 @@ test('custom report is designed, run and deleted', async ({ page, request }) => 
     await expect(runModal).toContainText('E2E-CT-001');
     await expect(runModal).toContainText('半额');
     await expect(runModal).toContainText('64000');
+    await expect(runModal).toContainText('双倍');
+    await expect(runModal).toContainText('256000');
+    await expect(runModal).toContainText('四倍');
+    await expect(runModal).toContainText('512000');
     await runModal.getByRole('button', { name: 'close' }).click();
 
     await row.getByRole('button', { name: '删除' }).click();

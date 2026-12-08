@@ -91,6 +91,8 @@ test('contract form renders custom fields and prints with a template', async ({ 
     templateId = template.data as string;
 
     await page.reload();
+    await page.getByPlaceholder('合同编号 / 主题').fill('E2E-CT-001');
+    await page.getByRole('button', { name: '查询' }).click();
     const row = page.locator('.n-data-table-tbody .n-data-table-tr', { hasText: 'E2E-CT-001' }).first();
     await expect(row).toBeVisible();
     await row.getByRole('button', { name: '模板打印' }).click();
