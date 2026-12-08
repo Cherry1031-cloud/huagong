@@ -11,6 +11,7 @@ import com.huagong.erp.platform.crm.customer.dto.CustomerExportRow;
 import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
 import com.huagong.erp.platform.crm.customer.dto.CustomerView;
+import com.huagong.erp.platform.crm.customer.dto.TransferRequest;
 import com.huagong.erp.platform.crm.customer.entity.CrmContact;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -66,6 +68,20 @@ public class CustomerController {
     @RequiresPermission("crm:customer:update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody CustomerRequest request) {
         customerService.update(id, request);
+        return Result.success();
+    }
+
+    @GetMapping("/duplicates")
+    @RequiresPermission("crm:customer:query")
+    public Result<List<CustomerView>> duplicates(@RequestParam String name) {
+        return Result.success(customerService.duplicates(name));
+    }
+
+    @PostMapping("/{id}/transfer")
+    @RequiresPermission("crm:customer:update")
+    public Result<Void> transfer(@PathVariable Long id,
+                                 @Valid @RequestBody TransferRequest request) {
+        customerService.transfer(id, request.ownerId());
         return Result.success();
     }
 

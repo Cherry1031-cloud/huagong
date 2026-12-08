@@ -196,6 +196,30 @@ public class CustomerService {
     }
 
     @Transactional
+    public void transfer(Long id, Long ownerId) {
+        requireVisible(id);
+        SysUser owner = userMapper.selectById(ownerId);
+        if (owner == null || !Integer.valueOf(1).equals(owner.getStatus())) {
+            throw BizException.badRequest("接收人不存在或已停用");
+        }
+        CrmCustomer customer = requireVisible(id);
+        customer.setOwnerId(owner.getId());
+        customer.setDeptId(owner.getDeptId());
+        customerMapper.updateById(customer);
+    }
+
+    public List<CustomerView> duplicates(String name) {
+        if (!StringUtils.hasText(name)) {
+            return List.of();
+        }
+        var wrapper = Wrappers.<CrmCustomer>lambdaQuery()
+                .eq(CrmCustomer::getName, name.trim())
+                .last("limit 10");
+        dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
+        return toViews(customerMapper.selectList(wrapper));
+    }
+
+    @Transactional
     public void delete(Long id) {
         requireVisible(id);
         customerMapper.deleteById(id);

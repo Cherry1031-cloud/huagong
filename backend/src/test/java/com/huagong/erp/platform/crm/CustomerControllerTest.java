@@ -150,6 +150,24 @@ class CustomerControllerTest {
         return names;
     }
 
+    @Test
+    void detectsDuplicatesAndTransfersOwner() throws Exception {
+        String name = "查重客户_" + suffix();
+        String id = createCustomer(adminToken, name, "B", "PHONE");
+
+        JsonNode duplicates = getJson("/api/v1/crm/customers/duplicates?name=" + name, adminToken);
+        assertThat(duplicates.path("data").toString()).contains(name);
+
+        JsonNode profile = getJson("/api/v1/auth/profile", adminToken);
+        String adminId = profile.path("data").path("id").asText();
+        mvc.perform(post("/api/v1/crm/customers/" + id + "/transfer")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("ownerId", adminId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+    }
+
     private String createCustomer(String token, String name, String level, String source) throws Exception {
         String response = mvc.perform(post("/api/v1/crm/customers")
                         .header(AUTH, "Bearer " + token)
