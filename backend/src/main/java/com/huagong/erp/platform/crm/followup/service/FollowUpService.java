@@ -178,9 +178,7 @@ public class FollowUpService {
 
     private List<HrAttendanceClock> attendanceIssuesOn(LocalDate date, Long ownerId) {
         var wrapper = Wrappers.<HrAttendanceClock>lambdaQuery()
-                .eq(HrAttendanceClock::getWorkDate, date)
-                .in(HrAttendanceClock::getStatus,
-                        HrAttendanceClock.STATUS_LATE, HrAttendanceClock.STATUS_EARLY);
+                .eq(HrAttendanceClock::getWorkDate, date);
         if (ownerId != null) {
             wrapper.eq(HrAttendanceClock::getUserId, ownerId);
         }
@@ -227,8 +225,17 @@ public class FollowUpService {
                     .filter(r -> Objects.equals(r.getReceivedBy(), ownerId)).toList();
             BigDecimal receiptAmount = myReceipts.stream().map(SalReceiptRecord::getAmount)
                     .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
-            long attendanceIssueCount = attendanceIssues.stream()
-                    .filter(a -> Objects.equals(a.getUserId(), ownerId)).count();
+            List<HrAttendanceClock> myClocks = attendanceIssues.stream()
+                    .filter(a -> Objects.equals(a.getUserId(), ownerId)).toList();
+            long attendanceIssueCount = myClocks.stream()
+                    .filter(a -> HrAttendanceClock.STATUS_LATE.equals(a.getStatus())
+                            || HrAttendanceClock.STATUS_EARLY.equals(a.getStatus()))
+                    .count();
+            boolean hasIn = myClocks.stream().anyMatch(a -> "IN".equals(a.getClockType()));
+            boolean hasOut = myClocks.stream().anyMatch(a -> "OUT".equals(a.getClockType()));
+            if (!myClocks.isEmpty() && (!hasIn || !hasOut)) {
+                attendanceIssueCount++;
+            }
             result.add(new EmployeeActivity(ownerId,
                     ownerId == null ? "未分配" : names.get(ownerId),
                     mine.size(),
