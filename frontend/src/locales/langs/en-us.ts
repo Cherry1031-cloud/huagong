@@ -357,6 +357,7 @@ const local: App.I18n.Schema = {
     inventory_product: 'Products',
     inventory_stockin: 'Stock In',
     inventory_stockout: 'Stock Out',
+    inventory_trace: 'Batch Trace',
     inventory_stock: 'Stock Balance',
     inventory_transfer: 'Transfers',
     inventory_stocktake: 'Stocktakes',

@@ -4160,3 +4160,36 @@ export function updateLocation(
 export function deleteLocation(id: string) {
   return request<void>({ url: `/inventory/locations/${id}`, method: 'delete' });
 }
+
+export interface BatchTraceBatch {
+  productId: string;
+  productCode: string;
+  productName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  batchNo: string;
+  productionDate: string | null;
+  expiryDate: string | null;
+  quantity: number;
+}
+
+export interface BatchTraceEvent {
+  direction: string;
+  quantity: number;
+  bizType: string | null;
+  bizId: string | null;
+  bizNo: string | null;
+  occurredAt: string;
+  warehouseName: string;
+  party: string | null;
+}
+
+export interface BatchTraceView {
+  batches: BatchTraceBatch[];
+  events: BatchTraceEvent[];
+}
+
+export function fetchBatchTrace(params: { batchNo: string; productId?: string; warehouseId?: string }) {
+  return request<BatchTraceView>({ url: '/inventory/trace/batch', method: 'get', params });
+}

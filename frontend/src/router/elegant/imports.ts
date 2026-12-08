@@ -64,6 +64,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   inventory_stockin: () => import("@/views/inventory/stockin/index.vue"),
   inventory_stockout: () => import("@/views/inventory/stockout/index.vue"),
   inventory_stocktake: () => import("@/views/inventory/stocktake/index.vue"),
+  inventory_trace: () => import("@/views/inventory/trace/index.vue"),
   inventory_transfer: () => import("@/views/inventory/transfer/index.vue"),
   inventory_warehouse: () => import("@/views/inventory/warehouse/index.vue"),
   manage_audit: () => import("@/views/manage/audit/index.vue"),

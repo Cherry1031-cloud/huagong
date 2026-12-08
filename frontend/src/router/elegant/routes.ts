@@ -600,6 +600,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'inventory_trace',
+        path: '/inventory/trace',
+        component: 'view.inventory_trace',
+        meta: {
+          title: 'inventory_trace',
+          i18nKey: 'route.inventory_trace'
+        }
+      },
+      {
         name: 'inventory_transfer',
         path: '/inventory/transfer',
         component: 'view.inventory_transfer',

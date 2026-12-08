@@ -353,6 +353,7 @@ const local: App.I18n.Schema = {
     inventory_product: '产品列表',
     inventory_stockin: '入库单',
     inventory_stockout: '出库单',
+    inventory_trace: '批次追溯',
     inventory_stock: '库存查询',
     inventory_transfer: '调拨单',
     inventory_stocktake: '盘点单',

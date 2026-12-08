@@ -104,6 +104,18 @@ class InventoryBatchTest {
         JsonNode latest = tx.path("data").path("records").get(0);
         assertThat(latest.path("batchNo").asText()).isEqualTo("B1");
         assertThat(latest.path("expiryDate").asText()).isEqualTo(LocalDate.now().plusDays(10).toString());
+
+        JsonNode trace = getJson("/api/v1/inventory/trace/batch",
+                "batchNo", "B1", "productId", productId, "warehouseId", warehouseA);
+        assertThat(trace.path("code").asText()).isEqualTo("0000");
+        assertThat(trace.path("data").path("batches")).hasSize(1);
+        assertThat(trace.path("data").path("batches").get(0).path("quantity").decimalValue())
+                .isEqualByComparingTo("7");
+        assertThat(trace.path("data").path("events")).hasSize(2);
+        assertThat(trace.path("data").path("events").get(0).path("direction").asText())
+                .isEqualTo("IN");
+        assertThat(trace.path("data").path("events").get(1).path("direction").asText())
+                .isEqualTo("OUT");
     }
 
     @Test

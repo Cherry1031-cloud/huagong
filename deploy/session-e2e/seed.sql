@@ -244,6 +244,19 @@ ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
 INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
 VALUES (2, 20, 9680), (2, 20, 9681);
 
+DELETE FROM `sys_role_menu` WHERE `tenant_id` = 2 AND `menu_id` = 9691;
+DELETE FROM `sys_menu` WHERE `tenant_id` = 2 AND `id` = 9691;
+INSERT INTO `sys_menu`
+(`id`, `tenant_id`, `parent_id`, `route_name`, `title`, `type`, `path`, `component`,
+ `redirect`, `permission`, `icon`, `sort`, `visible`, `keep_alive`, `constant`,
+ `status`, `platform_only`)
+VALUES
+(9691, 2, 0, 'inventory_trace', '批次追溯', 'C', '/inventory/trace',
+ 'view.inventory_trace', NULL, 'inv:batch:query', 'carbon:flow', 42, 1, 1, 0, 1, 0)
+ON DUPLICATE KEY UPDATE `title` = VALUES(`title`), `status` = 1;
+INSERT IGNORE INTO `sys_role_menu` (`tenant_id`, `role_id`, `menu_id`)
+VALUES (2, 20, 9691);
+
 INSERT INTO `inv_warehouse` (`id`, `tenant_id`, `code`, `name`, `status`)
 VALUES (9730, 2, 'E2E-WH', 'E2E 仓库', 1)
 ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `status` = 1;
