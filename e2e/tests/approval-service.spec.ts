@@ -102,3 +102,78 @@ test('designer, submit and approve through approval-service', async ({ page }) =
   await page.getByRole('button', { name: '确认', exact: true }).last().click();
   await expect(page.getByText('已删除').first()).toBeVisible();
 });
+
+test('countersign requires both role members through the service', async ({ page }) => {
+  const stamp = Date.now();
+  const name = `E2E会签${String(stamp).slice(-6)}`;
+
+  await loginViaUi(page);
+  await page.goto('/approval/flow');
+  await page.getByRole('button', { name: '新增流程' }).click();
+  const modal = page.locator('.n-modal').last();
+  await modal.locator('.n-form-item', { hasText: '流程名称' }).locator('input').fill(name);
+  await modal.locator('.step-role').first().click();
+  await page.keyboard.type('R_SALES');
+  await page.keyboard.press('Enter');
+  await modal.locator('.step-approval-mode').first().click();
+  await page.getByText('会签（全部人）').last().click();
+  await modal.getByRole('button', { name: '保存' }).click();
+  await expect(page.getByText('保存成功').first()).toBeVisible();
+
+  const authorization = `Bearer ${await token(page)}`;
+  const definitions = await page.request.get(`${apiURL}/approval/definitions`, {
+    headers: { Authorization: authorization },
+    params: { page: 1, size: 100, keyword: name }
+  });
+  const definitionBody = await definitions.json();
+  expect(definitionBody.code).toBe('0000');
+  const definition = definitionBody.data.records.find(
+    (item: { name: string }) => item.name === name
+  );
+  expect(definition).toBeTruthy();
+
+  const submitted = await page.request.post(`${apiURL}/approval/instances`, {
+    headers: { Authorization: authorization },
+    data: {
+      definitionCode: definition.code,
+      bizId: stamp,
+      bizNo: `E2E-CS-${stamp}`,
+      title: name,
+      amount: 300,
+      payload: '{}'
+    }
+  });
+  expect((await submitted.json()).code).toBe('0000');
+
+  await page.goto('/approval/center');
+  const firstRow = page
+    .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
+    .first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.getByRole('button', { name: '通过', exact: true }).click();
+  await page.getByRole('button', { name: '确认通过' }).click();
+  await expect(page.getByText('已通过').first()).toBeVisible();
+
+  await page.reload();
+  const pendingRow = page
+    .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
+    .first();
+  await expect(pendingRow).toContainText('审批中');
+  await pendingRow.getByRole('button', { name: '通过', exact: true }).click();
+  await page.getByRole('button', { name: '确认通过' }).click();
+  await expect(page.getByText('已通过').first()).toBeVisible();
+
+  await page.reload();
+  const approvedRow = page
+    .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
+    .first();
+  await expect(approvedRow).toContainText('已通过');
+
+  await page.goto('/approval/flow');
+  const cleanupRow = page
+    .locator('.n-data-table-tbody .n-data-table-tr', { hasText: name })
+    .first();
+  await cleanupRow.getByRole('button', { name: '删除' }).click();
+  await page.getByRole('button', { name: '确认', exact: true }).last().click();
+  await expect(page.getByText('已删除').first()).toBeVisible();
+});

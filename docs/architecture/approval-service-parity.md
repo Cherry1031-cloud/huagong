@@ -112,5 +112,16 @@ approval-service 的 V1–V3 表在 E2E 共享库中需要先手动执行一次�
 `AuthFlowTest#userDirectoryReturnsNamesAndRejectsBadToken`：内部用户目录返回
 显示名，错误 token 返回 401。
 
+## 浏览器 E2E（10n-7d / 7e）
+
+- `approval-service.spec.ts`：设计器经独立网关创建流程，服务原生入口提交实例，
+  审批中心通过并回写状态，最后删除流程
+- 会签用例：R_SALES 两名成员（tenant_admin + plain_user）生成两个任务；
+  第一次通过后实例仍“审批中”，第二次通过后“已通过”
+- E2E 同时暴露并验证了网关查询参数双重编码修复：中文关键字经
+  `/api/v1/approval-flows`、`/api/v1/approvals` 过滤能正确命中
+- E2E 发现 R_SUPER 无法代处理未分配角色任务的权限缺陷，已修复并由
+  approval-service 集成测试覆盖
+
 `approval-service.spec.ts`：设计器创建流程 → 原生入口提交实例 → 审批中心
 通过 → 删除流程，1/1 通过（真实 MySQL、identity、独立网关与前端）。

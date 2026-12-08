@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
+
+import java.net.URI;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -28,8 +30,10 @@ public class ProxyController {
         String target = upstream.replaceAll("/+$", "")
                 + path + (query == null ? "" : "?" + query);
 
+        // The raw query is already percent-encoded; passing a URI avoids the
+        // template encoder double-encoding non-ASCII values (%E6 -> %25E6).
         return client.method(exchange.getRequest().getMethod())
-                .uri(target)
+                .uri(URI.create(target))
                 .headers(headers -> {
                     headers.putAll(exchange.getRequest().getHeaders());
                     headers.remove(HttpHeaders.HOST);

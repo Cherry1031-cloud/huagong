@@ -23,6 +23,10 @@ ON DUPLICATE KEY UPDATE `password_hash` = VALUES(`password_hash`), `status` = 1;
 INSERT IGNORE INTO `sys_user_role` (`tenant_id`, `user_id`, `role_id`)
 VALUES (2, 3002, 20), (2, 3003, 21);
 
+-- tenant_admin also belongs to R_SALES so countersign (ALL) has two members.
+INSERT IGNORE INTO `sys_user_role` (`tenant_id`, `user_id`, `role_id`)
+VALUES (2, 3002, 21);
+
 -- Menus are tenant-scoped by the MyBatis tenant interceptor, so tenant2 needs
 -- its own rows (new ids) rather than only role grants.
 -- 9600-9603 are reserved for this seed and do not collide with platform menus.

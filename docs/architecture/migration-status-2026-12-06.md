@@ -61,6 +61,7 @@
 | Phase 10n-7a | approval-service 条件分支与表达式引擎对齐 | `3c3e537` |
 | Phase 10n-7b | approval-service 会签 + identity 角色成员内部接口 | `0d7a6c5` |
 | Phase 10n-7c | approval-service 单体兼容路由（流程/实例/批量）、姓名与 canApprove、网关前缀 | `7d9c5f5` |
+| Phase 10n-7e | 会签浏览器 E2E + 网关中文查询参数双重编码修复 | `待记录` |
 | Phase 10n-7d | approval-service 浏览器 E2E：独立 compose 网关/前端、设计器→提交→审批 | `4d40312` |
 | Phase 10n-6e | 报表图表/计算字段浏览器 E2E（26 用例回归） | `2f3987b` |
 | Phase 10n-6e3 | 链式计算字段与图表跨页聚合浏览器 E2E；种子增至 25 张合同 | `d7956d5` |

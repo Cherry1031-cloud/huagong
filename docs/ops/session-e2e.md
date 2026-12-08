@@ -78,6 +78,11 @@ PW_CHANNEL=chrome \
 pnpm exec playwright test tests/approval-service.spec.ts
 ```
 
+覆盖：设计器创建流程 → 服务原生入口提交 → 审批中心通过；会签流程由
+R_SALES 两名成员（tenant_admin + plain_user，种子已为 tenant_admin 追加
+R_SALES）生成两个任务，第一次通过后仍为“审批中”，第二次后“已通过”。
+用例中的中文关键字过滤同时回归网关查询参数编码。
+
 重复执行 V1–V3 会因表/列已存在而报错，重跑前请确认只执行一次，或忽略这些
 `already exists` 错误（E2E 数据可随时销毁）。
 
