@@ -81,6 +81,9 @@
 | 通知按人投递 | V109 通知 user_id 唯一键；审批按角色成员、应收按负责人；跟进/合同到期提醒 | `5f1123f` |
 | 业务附件 | V108/V110 `sys_attachment`，客户/合同/电子发票附件面板；工作日志导出与审批数 | `87314b0` |
 | Android 1.2.1 | 蓝色主题，versionCode 102 | `1b6a38f` |
+| 价格台账与多公司 | V111 产品价格台账、各公司概览、已发货未收款、按单 companyId | `327bb55` |
+| 收款与考勤 | V112 收款人/时间；工作日志收款与考勤异常 | `327bb55` |
+| 自动化测试 | NewReportsTest 3/3；new-pages E2E 4/4；E2E 初始化脚本 | `08ea22c`、`9c6698b`、`94cce84` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
