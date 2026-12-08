@@ -151,6 +151,18 @@ class CustomerControllerTest {
     }
 
     @Test
+    void mergesSourceCustomerIntoTarget() throws Exception {
+        String source = createCustomer(adminToken, "待合并_" + suffix(), "B", "PHONE");
+        String target = createCustomer(adminToken, "目标_" + suffix(), "A", "PHONE");
+        mvc.perform(post("/api/v1/crm/customers/" + source + "/merge/" + target)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(getJson("/api/v1/crm/customers/" + target, adminToken)
+                .path("data").path("id").asText()).isEqualTo(target);
+    }
+
+    @Test
     void detectsDuplicatesAndTransfersOwner() throws Exception {
         String name = "查重客户_" + suffix();
         String id = createCustomer(adminToken, name, "B", "PHONE");

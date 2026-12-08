@@ -27,6 +27,7 @@ import com.huagong.erp.platform.number.service.NumberRuleService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -51,6 +52,7 @@ public class CustomerService {
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
     private final CompanyService companyService;
+    private final JdbcTemplate jdbc;
 
     public PageResult<CustomerView> page(CustomerQuery query) {
         Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), buildQuery(query));
@@ -206,6 +208,28 @@ public class CustomerService {
         customer.setOwnerId(owner.getId());
         customer.setDeptId(owner.getDeptId());
         customerMapper.updateById(customer);
+    }
+
+    @Transactional
+    public void merge(Long sourceId, Long targetId) {
+        if (sourceId.equals(targetId)) {
+            throw BizException.badRequest("不能合并到自身");
+        }
+        requireVisible(sourceId);
+        requireVisible(targetId);
+        Integer referenced = jdbc.queryForObject("""
+                SELECT
+                  (SELECT COUNT(*) FROM sal_contract WHERE customer_id = ? AND deleted_at IS NULL)
+                + (SELECT COUNT(*) FROM sal_quotation WHERE customer_id = ? AND deleted_at IS NULL)
+                """, Integer.class, sourceId, sourceId);
+        if (referenced != null && referenced > 0) {
+            throw BizException.conflict("源客户已有合同或报价，不能合并");
+        }
+        jdbc.update("UPDATE crm_contact SET customer_id = ? WHERE customer_id = ?",
+                targetId, sourceId);
+        jdbc.update("UPDATE crm_follow_up SET customer_id = ? WHERE customer_id = ?",
+                targetId, sourceId);
+        customerMapper.deleteById(sourceId);
     }
 
     public List<CustomerView> duplicates(String name) {

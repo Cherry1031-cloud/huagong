@@ -77,6 +77,13 @@ public class CustomerController {
         return Result.success(customerService.duplicates(name));
     }
 
+    @PostMapping("/{id}/merge/{targetId}")
+    @RequiresPermission("crm:customer:update")
+    public Result<Void> merge(@PathVariable Long id, @PathVariable Long targetId) {
+        customerService.merge(id, targetId);
+        return Result.success();
+    }
+
     @PostMapping("/{id}/transfer")
     @RequiresPermission("crm:customer:update")
     public Result<Void> transfer(@PathVariable Long id,
