@@ -1474,6 +1474,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'system_company',
+        path: '/system/company',
+        component: 'view.system_company',
+        meta: {
+          title: 'system_company',
+          i18nKey: 'route.system_company'
+        }
+      },
+      {
         name: 'system_open',
         path: '/system/open',
         meta: {

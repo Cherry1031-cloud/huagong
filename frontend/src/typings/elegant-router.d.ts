@@ -179,6 +179,7 @@ declare module "@elegant-router/types" {
     "sales_quotation": "/sales/quotation";
     "sales_return": "/sales/return";
     "system": "/system";
+    "system_company": "/system/company";
     "system_open": "/system/open";
     "system_open_api": "/system/open/api";
     "system_tenant": "/system/tenant";
@@ -388,6 +389,7 @@ declare module "@elegant-router/types" {
     | "sales_price-policy"
     | "sales_quotation"
     | "sales_return"
+    | "system_company"
     | "system_open_api"
     | "system_tenant"
     | "system_webhook"

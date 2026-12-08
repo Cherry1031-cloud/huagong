@@ -433,6 +433,8 @@ export interface CustomerView {
   ownerName: string | null;
   deptId: string | null;
   deptName: string | null;
+  lastFollowUpOwnerName: string | null;
+  lastFollowUpTime: string | null;
   phone: string | null;
   email: string | null;
   taxNo: string | null;
@@ -3731,10 +3733,15 @@ export interface CompanyPayload {
   name: string;
   sort?: number;
   status?: number;
+  isDefault?: boolean;
 }
 
 export function fetchMyCompanies() {
   return request<Company[]>({ url: '/system/companies/my' });
+}
+
+export function fetchCurrentCompanies() {
+  return request<Company[]>({ url: '/system/companies/current' });
 }
 
 export function fetchTenantCompanies(tenantId: string) {

@@ -135,6 +135,15 @@ const columns: DataTableColumns<CustomerView> = [
     render: row => (row.source ? sourceLabels[row.source] || row.source : '-')
   },
   { title: '负责人', key: 'ownerName', width: 110 },
+  {
+    title: '最后跟进',
+    key: 'lastFollowUpTime',
+    width: 190,
+    render: row => {
+      if (!row.lastFollowUpTime) return '未跟进';
+      return `${row.lastFollowUpOwnerName || '未分配'} · ${formatTime(row.lastFollowUpTime).slice(5, 16)}`;
+    }
+  },
   { title: '部门', key: 'deptName', width: 110 },
   { title: '电话', key: 'phone', width: 130 },
   {

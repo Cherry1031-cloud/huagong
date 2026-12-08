@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.company.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.company.dto.CompanyRequest;
 import com.huagong.erp.platform.company.dto.CompanyView;
@@ -32,18 +33,28 @@ public class CompanyController {
         return Result.success(companyService.mine());
     }
 
+    /** Current tenant's companies for the company-management page. */
+    @GetMapping("/current")
+    @RequiresPermission("system:company:query")
+    public Result<List<CompanyView>> current() {
+        return Result.success(companyService.currentTenant());
+    }
+
     @GetMapping
+    @RequiresPermission("system:tenant:query")
     public Result<List<CompanyView>> byTenant(@RequestParam Long tenantId) {
         return Result.success(companyService.byTenant(tenantId));
     }
 
     @PostMapping
+    @RequiresPermission("system:company:create")
     @AuditLog(module = "company", action = "create")
     public Result<String> create(@Valid @RequestBody CompanyRequest request) {
         return Result.success(String.valueOf(companyService.create(request)));
     }
 
     @PutMapping("/{id}")
+    @RequiresPermission("system:company:update")
     @AuditLog(module = "company", action = "update")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody CompanyRequest request) {
         companyService.update(id, request);
@@ -51,6 +62,7 @@ public class CompanyController {
     }
 
     @DeleteMapping("/{id}")
+    @RequiresPermission("system:company:delete")
     @AuditLog(module = "company", action = "delete")
     public Result<Void> delete(@PathVariable Long id) {
         companyService.delete(id);

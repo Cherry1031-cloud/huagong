@@ -284,6 +284,7 @@ const local: App.I18n.Schema = {
     'manage_permission-template': 'Permission Templates',
     system_webhook: 'Webhook Integrations',
     system_open_api: 'Open Platform',
+    system_company: 'Companies',
     system_tenant: 'Tenants',
     system_open: 'Open',
     system: 'System',

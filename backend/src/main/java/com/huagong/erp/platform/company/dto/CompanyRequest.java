@@ -8,6 +8,7 @@ public record CompanyRequest(
         @NotBlank(message = "公司编码不能为空") @Size(max = 50) String code,
         @NotBlank(message = "公司名称不能为空") @Size(max = 100) String name,
         Integer sort,
-        Integer status
+        Integer status,
+        Boolean isDefault
 ) {
 }

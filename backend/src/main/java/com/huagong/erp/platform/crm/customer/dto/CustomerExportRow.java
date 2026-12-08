@@ -34,6 +34,12 @@ public class CustomerExportRow {
     @ExcelProperty("部门")
     private String deptName;
 
+    @ExcelProperty("最后跟进人")
+    private String lastFollowUpOwnerName;
+
+    @ExcelProperty("最后跟进时间")
+    private String lastFollowUpTime;
+
     @ExcelProperty("电话")
     private String phone;
 

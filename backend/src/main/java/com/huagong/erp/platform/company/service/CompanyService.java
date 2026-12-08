@@ -40,6 +40,17 @@ public class CompanyService {
                 .map(this::toView).toList();
     }
 
+    /** Companies of the current tenant, for tenant-side company management. */
+    public List<CompanyView> currentTenant() {
+        return jdbc.queryForList("""
+                        SELECT id, tenant_id, code, name, sort, status, is_default
+                        FROM sys_company
+                        WHERE tenant_id = ? AND deleted_at IS NULL
+                        ORDER BY sort, id
+                        """, com.huagong.erp.common.tenant.TenantContext.getOrDefault())
+                .stream().map(this::fromMap).toList();
+    }
+
     public java.util.Set<Long> accessibleCompanyIds() {
         LoginUser user = CurrentUser.require();
         if (user.roles() != null && user.roles().contains("R_SUPER")) {
@@ -123,11 +134,7 @@ public class CompanyService {
 
     @Transactional
     public Long create(CompanyRequest request) {
-        TenantAccess.requirePlatform();
-        Long tenantId = request.tenantId();
-        if (tenantId == null) {
-            throw BizException.badRequest("租户不能为空");
-        }
+        long tenantId = resolveWriteTenant(request.tenantId());
         Integer tenantExists = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_tenant WHERE id = ? AND deleted_at IS NULL",
                 Integer.class, tenantId);
@@ -144,6 +151,12 @@ public class CompanyService {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM sys_company WHERE tenant_id = ? AND deleted_at IS NULL",
                 Integer.class, tenantId);
+        boolean makeDefault = Boolean.TRUE.equals(request.isDefault())
+                || count == null || count == 0;
+        if (makeDefault) {
+            jdbc.update("UPDATE sys_company SET is_default = 0 WHERE tenant_id = ? AND deleted_at IS NULL",
+                    tenantId);
+        }
         Long id = IdWorker.getId();
         jdbc.update("""
                         INSERT INTO sys_company
@@ -153,14 +166,15 @@ public class CompanyService {
                 id, tenantId, code, request.name().trim(),
                 request.sort() == null ? 0 : request.sort(),
                 request.status() == null ? 1 : request.status(),
-                count == null || count == 0 ? 1 : 0);
+                makeDefault ? 1 : 0);
         return id;
     }
 
     @Transactional
     public void update(Long id, CompanyRequest request) {
-        TenantAccess.requirePlatform();
         Map<String, Object> row = requireRow(id);
+        long tenantId = ((Number) row.get("tenant_id")).longValue();
+        assertWritableTenant(tenantId);
         String code = request.code().trim().toLowerCase();
         Integer exists = jdbc.queryForObject("""
                         SELECT COUNT(*) FROM sys_company
@@ -177,13 +191,19 @@ public class CompanyService {
                 code, request.name().trim(),
                 request.sort() == null ? 0 : request.sort(),
                 request.status() == null ? 1 : request.status(),
-                id, ((Number) row.get("tenant_id")).longValue());
+                id, tenantId);
+        if (Boolean.TRUE.equals(request.isDefault())) {
+            jdbc.update("UPDATE sys_company SET is_default = 0 WHERE tenant_id = ? AND deleted_at IS NULL",
+                    tenantId);
+            jdbc.update("UPDATE sys_company SET is_default = 1 WHERE id = ? AND tenant_id = ?",
+                    id, tenantId);
+        }
     }
 
     @Transactional
     public void delete(Long id) {
-        TenantAccess.requirePlatform();
         Map<String, Object> row = requireRow(id);
+        assertWritableTenant(((Number) row.get("tenant_id")).longValue());
         if (Integer.valueOf(1).equals(((Number) row.get("is_default")).intValue())) {
             throw BizException.conflict("默认公司不能删除");
         }
@@ -200,6 +220,28 @@ public class CompanyService {
         jdbc.update("UPDATE sys_company SET deleted_at = NOW(3) WHERE id = ?", id);
     }
 
+    /**
+     * Platform super administrators may write any tenant (request carries the
+     * tenant id). Everyone else may only write companies of their own tenant.
+     */
+    private long resolveWriteTenant(Long requestedTenantId) {
+        long current = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        if (requestedTenantId == null || requestedTenantId == current) {
+            assertWritableTenant(current);
+            return current;
+        }
+        assertWritableTenant(requestedTenantId);
+        return requestedTenantId;
+    }
+
+    private void assertWritableTenant(long tenantId) {
+        long current = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        if (tenantId == current) {
+            return;
+        }
+        TenantAccess.requirePlatform();
+    }
+
     /** Company used when creating a document. */
     public Long resolveForCreate() {
         Long selected = CompanyContext.get();
@@ -209,7 +251,7 @@ public class CompanyService {
         }
         Long defaultId = defaultId();
         if (defaultId == null) {
-            throw BizException.badRequest("当前租户还没有公司，请先在租户管理中新增公司");
+            throw BizException.badRequest("当前租户还没有公司，请先在 系统管理 → 公司管理 中新增公司");
         }
         return defaultId;
     }

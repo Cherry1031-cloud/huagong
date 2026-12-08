@@ -18,6 +18,8 @@ import com.huagong.erp.platform.crm.customer.entity.CrmContact;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmContactMapper;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
+import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.dept.service.DeptScopeService;
@@ -42,6 +44,7 @@ public class CustomerService {
 
     private final CrmCustomerMapper customerMapper;
     private final CrmContactMapper contactMapper;
+    private final CrmFollowUpMapper followUpMapper;
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final DeptScopeService deptScopeService;
@@ -66,6 +69,9 @@ public class CustomerService {
             row.setSource(sourceLabel(view.source()));
             row.setOwnerName(view.ownerName());
             row.setDeptName(view.deptName());
+            row.setLastFollowUpOwnerName(view.lastFollowUpOwnerName());
+            row.setLastFollowUpTime(view.lastFollowUpTime() == null ? ""
+                    : view.lastFollowUpTime().toString().replace('T', ' '));
             row.setPhone(view.phone());
             row.setEmail(view.email());
             row.setAddress(view.address());
@@ -310,7 +316,29 @@ public class CustomerService {
                 : deptMapper.selectBatchIds(deptIds).stream()
                         .collect(Collectors.toMap(SysDept::getId, SysDept::getName));
 
-        return customers.stream().map(customer -> new CustomerView(
+        Set<Long> customerIds = customers.stream().map(CrmCustomer::getId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, CrmFollowUp> lastFollowUps = customerIds.isEmpty()
+                ? Map.of()
+                : followUpMapper.selectList(Wrappers.<CrmFollowUp>lambdaQuery()
+                        .in(CrmFollowUp::getCustomerId, customerIds)
+                        .orderByDesc(CrmFollowUp::getCreatedAt)
+                        .orderByDesc(CrmFollowUp::getId)).stream()
+                .collect(Collectors.toMap(CrmFollowUp::getCustomerId, followUp -> followUp,
+                        (first, second) -> first));
+        Set<Long> followUpOwnerIds = lastFollowUps.values().stream()
+                .map(CrmFollowUp::getOwnerId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> followUpOwnerNames = followUpOwnerIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(followUpOwnerIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName())
+                                        ? user.getRealName() : user.getUsername()));
+
+        return customers.stream().map(customer -> {
+            CrmFollowUp last = lastFollowUps.get(customer.getId());
+            return new CustomerView(
                 customer.getId(),
                 customer.getCode(),
                 customer.getName(),
@@ -326,6 +354,9 @@ public class CustomerService {
                 customer.getOwnerId() == null ? null : ownerNames.get(customer.getOwnerId()),
                 customer.getDeptId(),
                 customer.getDeptId() == null ? null : deptNames.get(customer.getDeptId()),
+                last == null || last.getOwnerId() == null ? null
+                        : followUpOwnerNames.get(last.getOwnerId()),
+                last == null ? null : last.getCreatedAt(),
                 customer.getPhone(),
                 customer.getEmail(),
                 customer.getTaxNo(),
@@ -333,6 +364,7 @@ public class CustomerService {
                 customer.getCreditLimit(),
                 customer.getStatus(),
                 customer.getRemark(),
-                customer.getCreatedAt())).toList();
+                customer.getCreatedAt());
+        }).toList();
     }
 }

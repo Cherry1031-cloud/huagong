@@ -22,6 +22,8 @@ public record CustomerView(
         String ownerName,
         @JsonSerialize(using = ToStringSerializer.class) Long deptId,
         String deptName,
+        String lastFollowUpOwnerName,
+        LocalDateTime lastFollowUpTime,
         String phone,
         String email,
         String taxNo,
