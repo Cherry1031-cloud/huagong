@@ -68,7 +68,7 @@ function toDesktop() {
     <header class="sticky top-0 z-10 flex items-center justify-between bg-white px-16px py-14px shadow-sm">
       <div>
         <div class="text-17px font-600">{{ title }}</div>
-        <div class="text-11px text-gray-400">{{ branding.name || '厘果 CRM' }} · 移动端</div>
+        <div class="text-11px text-gray-400">{{ branding.name || '山东宇硕化工有限公司' }} · 移动端</div>
       </div>
       <div class="flex items-center gap-6px">
         <NSelect

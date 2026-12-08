@@ -46,7 +46,7 @@ public record IdentityProperties(
         public Mfa {
             secretKeys = secretKeys == null ? "" : secretKeys;
             secretKey = isBlank(secretKey) ? "huagong-erp-dev-mfa-key-change-me" : secretKey;
-            issuer = isBlank(issuer) ? "厘果CRM" : issuer;
+            issuer = isBlank(issuer) ? "山东宇硕化工有限公司" : issuer;
         }
     }
 

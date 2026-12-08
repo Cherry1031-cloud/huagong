@@ -40,7 +40,7 @@ const emit = defineEmits<{
 
 const message = useMessage();
 const branding = useBrandingStore();
-const brandName = computed(() => branding.name || '厘果 CRM');
+const brandName = computed(() => branding.name || '山东宇硕化工有限公司');
 const loading = ref(false);
 
 const contract = ref<ContractView | null>(null);

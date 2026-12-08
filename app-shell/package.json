@@ -2,7 +2,7 @@
   "name": "huagong-app-shell",
   "version": "0.0.1",
   "private": true,
-  "description": "厘果 CRM iOS/Android Capacitor shell",
+  "description": "山东宇硕化工有限公司 iOS/Android Capacitor shell",
   "scripts": {
     "sync:web": "node scripts/copy-web.mjs",
     "cap:sync": "npm run sync:web && cap sync",

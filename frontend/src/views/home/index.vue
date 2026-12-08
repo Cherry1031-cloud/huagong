@@ -12,7 +12,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 const brandingStore = useBrandingStore();
 
-const brandName = computed(() => brandingStore.name || '厘果 CRM');
+const brandName = computed(() => brandingStore.name || '山东宇硕化工有限公司');
 const userName = computed(() => authStore.userInfo.userName || '用户');
 const isPlatformWorkspace = computed(() => authStore.userInfo.tenantId === '1');
 const summary = ref<DashboardSummary | null>(null);

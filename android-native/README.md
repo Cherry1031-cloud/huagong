@@ -1,4 +1,4 @@
-# 厘果 CRM 原生安卓端
+# 山东宇硕化工有限公司 原生安卓端
 
 Kotlin + Jetpack Compose 原生客户端，直接调用现有 `/api/v1` 接口，不加载 WebView。
 

@@ -25,7 +25,7 @@ identity:
     issuer: huagong-erp
   mfa:
     secret-key: identity-test-mfa-key
-    issuer: 厘果CRM
+    issuer: 山东宇硕化工有限公司
   security:
     max-login-failures: 5
     lock-minutes: 15

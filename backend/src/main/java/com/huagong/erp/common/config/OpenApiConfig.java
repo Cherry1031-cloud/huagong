@@ -17,7 +17,7 @@ public class OpenApiConfig {
     public OpenAPI erpOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("厘果 CRM API")
+                        .title("山东宇硕化工有限公司 API")
                         .version("v1")
                         .description("M0 平台基座接口"))
                 .components(new Components().addSecuritySchemes(BEARER,

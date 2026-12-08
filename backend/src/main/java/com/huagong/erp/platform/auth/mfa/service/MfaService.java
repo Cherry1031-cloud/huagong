@@ -39,7 +39,7 @@ public class MfaService {
     private final QrCodeService qrCodeService;
     private final SecureRandom random = new SecureRandom();
 
-    @Value("${app.security.mfa-issuer:厘果CRM}")
+    @Value("${app.security.mfa-issuer:山东宇硕化工有限公司}")
     private String issuer;
 
     public boolean isEnabled(Long userId) {

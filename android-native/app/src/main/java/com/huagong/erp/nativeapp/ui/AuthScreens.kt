@@ -59,7 +59,7 @@ fun SetupScreen(initial: String, onSaved: () -> Unit) {
                 .padding(horizontal = 28.dp, vertical = 56.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("厘果 CRM", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("山东宇硕化工有限公司", fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text(
                 "首次使用请填写服务器地址",
@@ -132,7 +132,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                 .padding(horizontal = 28.dp, vertical = 48.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("厘果 CRM", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("山东宇硕化工有限公司", fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
                 if (mfaToken == null) "登录后使用客户、合同、审批、考勤" else "请输入手机验证器中的 6 位验证码",

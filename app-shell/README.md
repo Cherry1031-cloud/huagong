@@ -1,4 +1,4 @@
-# 厘果 CRM 跨平台 App 壳
+# 山东宇硕化工有限公司 跨平台 App 壳
 
 目标：复用现有 Vue H5，在 **iPhone / Android / HarmonyOS** 上提供可安装 App，并通过原生桥读取 Wi-Fi SSID/BSSID 供考勤校验。
 

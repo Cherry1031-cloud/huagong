@@ -41,7 +41,7 @@ class TotpServiceTest {
 
     @Test
     void buildsOtpAuthUri() {
-        String uri = totp.otpauthUri("厘果CRM", "alice", "SECRET");
+        String uri = totp.otpauthUri("山东宇硕化工有限公司", "alice", "SECRET");
 
         assertThat(uri).startsWith("otpauth://totp/");
         assertThat(uri).contains("secret=SECRET");

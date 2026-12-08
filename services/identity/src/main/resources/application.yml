@@ -42,7 +42,7 @@ identity:
     # Comma-separated AES keys; the first encrypts new secrets, all decrypt.
     secret-keys: ${MFA_SECRET_KEYS:}
     secret-key: ${MFA_SECRET_KEY:huagong-erp-dev-mfa-key-change-me}
-    issuer: ${MFA_ISSUER:厘果CRM}
+    issuer: ${MFA_ISSUER:山东宇硕化工有限公司}
   session-audit:
     retention-days: ${SESSION_AUDIT_RETENTION_DAYS:90}
     cleanup-cron: ${SESSION_AUDIT_CLEANUP_CRON:0 30 3 * * *}

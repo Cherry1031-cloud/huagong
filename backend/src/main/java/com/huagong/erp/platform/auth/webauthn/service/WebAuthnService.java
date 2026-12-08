@@ -76,7 +76,7 @@ public class WebAuthnService {
     @Value("${app.webauthn.rp-id:localhost}")
     private String rpId;
 
-    @Value("${app.webauthn.rp-name:厘果 CRM}")
+    @Value("${app.webauthn.rp-name:山东宇硕化工有限公司}")
     private String rpName;
 
     @Value("${app.webauthn.origin:http://localhost:9527}")

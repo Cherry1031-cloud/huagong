@@ -50,7 +50,7 @@ private val tabs = listOf(
 )
 
 private fun titleFor(route: String): String = when (route) {
-    "home" -> "厘果 CRM"
+    "home" -> "山东宇硕化工有限公司"
     "approvals" -> "审批中心"
     "attendance" -> "考勤打卡"
     "customers" -> "客户"
@@ -61,7 +61,7 @@ private fun titleFor(route: String): String = when (route) {
     "receivables" -> "应收"
     "notifications" -> "通知"
     "insights" -> "经营分析"
-    else -> "厘果 CRM"
+    else -> "山东宇硕化工有限公司"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

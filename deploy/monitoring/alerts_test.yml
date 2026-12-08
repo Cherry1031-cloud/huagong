@@ -16,7 +16,7 @@ tests:
               job: huagong-backend
               instance: backend:8080
             exp_annotations:
-              summary: "厘果 CRM 后端不可用"
+              summary: "山东宇硕化工有限公司 后端不可用"
               description: "后端实例 backend:8080 已连续 2 分钟不可达。"
 
   - interval: 1m

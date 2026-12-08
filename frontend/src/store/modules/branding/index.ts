@@ -5,7 +5,7 @@ import { SetupStoreId } from '@/enum';
 
 /**
  * Tenant white-label branding. Resolved by tenant code or request host before
- * login; empty values fall back to the built-in 厘果 CRM branding.
+ * login; empty values fall back to the built-in 山东宇硕化工有限公司 branding.
  */
 export const useBrandingStore = defineStore(SetupStoreId.Branding, () => {
   const tenantCode = ref('');
@@ -19,7 +19,7 @@ export const useBrandingStore = defineStore(SetupStoreId.Branding, () => {
       return;
     }
     tenantCode.value = data.code || '';
-    // The platform tenant keeps the built-in 厘果 CRM branding.
+    // The platform tenant keeps the built-in 山东宇硕化工有限公司 branding.
     name.value = data.code === 'default' ? '' : data.name || '';
     logoUrl.value = data.code === 'default' ? '' : data.logoUrl || '';
     themeColor.value = data.code === 'default' ? '' : data.themeColor || '';

@@ -10,7 +10,7 @@ const branding = useBrandingStore();
 
 <template>
   <DarkModeContainer class="h-full flex-center">
-    <span>{{ branding.name || '厘果 CRM' }} © 2026</span>
+    <span>{{ branding.name || '山东宇硕化工有限公司' }} © 2026</span>
   </DarkModeContainer>
 </template>
 
