@@ -33,6 +33,10 @@ class RecycleBinTest {
     private MockMvc mvc;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private RecycleBinService recycleBinService;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private String token;
 
@@ -76,6 +80,25 @@ class RecycleBinTest {
         assertThat(objectMapper.readTree(purge).path("data").asInt()).isEqualTo(1);
         assertThat(getJson("/api/v1/recycle-bin", "entity", "customers", "keyword", name)
                 .path("data").path("total").asLong()).isZero();
+    }
+
+    @Test
+    void retentionCleanupPurgesOnlyExpiredRows() throws Exception {
+        String oldName = "过期回收_" + UUID.randomUUID().toString().substring(0, 8);
+        String freshName = "新回收_" + UUID.randomUUID().toString().substring(0, 8);
+        String oldId = postForId("/api/v1/crm/customers", Map.of("name", oldName, "status", 1));
+        String freshId = postForId("/api/v1/crm/customers", Map.of("name", freshName, "status", 1));
+        mvc.perform(delete("/api/v1/crm/customers/" + oldId).header(AUTH, "Bearer " + token));
+        mvc.perform(delete("/api/v1/crm/customers/" + freshId).header(AUTH, "Bearer " + token));
+        jdbc.update("UPDATE crm_customer SET deleted_at = DATE_SUB(NOW(3), INTERVAL 60 DAY)"
+                + " WHERE id = ?", Long.parseLong(oldId));
+
+        int deleted = recycleBinService.cleanupExpired(30, 200);
+        assertThat(deleted).isGreaterThanOrEqualTo(1);
+        assertThat(getJson("/api/v1/recycle-bin", "entity", "customers", "keyword", oldName)
+                .path("data").path("total").asLong()).isZero();
+        assertThat(getJson("/api/v1/recycle-bin", "entity", "customers", "keyword", freshName)
+                .path("data").path("total").asLong()).isEqualTo(1);
     }
 
     private String postForId(String url, Map<String, Object> body) throws Exception {
