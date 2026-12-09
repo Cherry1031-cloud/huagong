@@ -146,50 +146,28 @@ public class AfterSaleService {
         if (items.isEmpty()) {
             throw BizException.badRequest("售后单没有明细，无法生成出入库");
         }
-        List<StockItemRequest> returns = new ArrayList<>();
-        List<StockItemRequest> replacements = new ArrayList<>();
-        Long warehouseId = null;
-        Long locationId = null;
         for (SalAfterSaleItem item : items) {
-            if (warehouseId == null) {
-                warehouseId = item.getWarehouseId();
-                locationId = item.getLocationId();
-            } else if (!warehouseId.equals(item.getWarehouseId())) {
-                throw BizException.badRequest("换货明细必须使用同一仓库");
-            }
-            returns.add(new StockItemRequest(item.getProductId(), item.getQuantity(),
-                    null, item.getBatchNo(), null, null, null, "售后退回:" + record.getTicketNo()));
+            Long inDoc = stockInService.create(new StockDocumentRequest(
+                    item.getWarehouseId(), null, item.getLocationId(), record.getCompanyId(),
+                    LocalDate.now(), "售后退回:" + record.getTicketNo(),
+                    List.of(new StockItemRequest(item.getProductId(), item.getQuantity(),
+                            null, item.getBatchNo(), null, null, null, null))));
+            stockInService.confirm(inDoc);
+            item.setStockInId(inDoc);
             if (item.getReplacementQuantity() != null
                     && item.getReplacementQuantity().signum() > 0) {
-                replacements.add(new StockItemRequest(
-                        item.getReplacementProductId() == null
-                                ? item.getProductId() : item.getReplacementProductId(),
-                        item.getReplacementQuantity(), null, null, null, null, null,
-                        "售后换出:" + record.getTicketNo()));
+                Long outDoc = stockOutService.create(new StockDocumentRequest(
+                        item.getWarehouseId(), null, item.getLocationId(), record.getCompanyId(),
+                        LocalDate.now(), "售后换出:" + record.getTicketNo(),
+                        List.of(new StockItemRequest(
+                                item.getReplacementProductId() == null
+                                        ? item.getProductId() : item.getReplacementProductId(),
+                                item.getReplacementQuantity(), null, null, null, null, null,
+                                null))));
+                stockOutService.confirm(outDoc);
+                item.setStockOutId(outDoc);
             }
-        }
-        if (!returns.isEmpty()) {
-            Long docId = stockInService.create(new StockDocumentRequest(warehouseId, null,
-                    locationId, record.getCompanyId(), LocalDate.now(), "售后退回", returns));
-            stockInService.confirm(docId);
-            for (SalAfterSaleItem item : items) {
-                item.setStockInId(docId);
-                itemMapper.updateById(item);
-            }
-            record.setInventoryStatus("DONE");
-        }
-        if (!replacements.isEmpty()) {
-            Long docId = stockOutService.create(new StockDocumentRequest(warehouseId, null,
-                    locationId, record.getCompanyId(), LocalDate.now(), "售后换出", replacements));
-            stockOutService.confirm(docId);
-            for (SalAfterSaleItem item : items) {
-                if (item.getReplacementQuantity() != null
-                        && item.getReplacementQuantity().signum() > 0) {
-                    item.setStockOutId(docId);
-                    itemMapper.updateById(item);
-                }
-            }
-            record.setInventoryStatus("DONE");
+            itemMapper.updateById(item);
         }
         record.setInventoryStatus("DONE");
         afterSaleMapper.updateById(record);
