@@ -60,7 +60,6 @@ public class FileController {
     }
 
     @GetMapping("/{id}")
-    @AuditLog(module = "file", action = "download")
     public ResponseEntity<Resource> download(@PathVariable Long id) {
         FileService.FileDownload download = fileService.download(id);
         ContentDisposition disposition = ContentDisposition.attachment()

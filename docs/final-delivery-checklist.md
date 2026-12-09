@@ -9,10 +9,10 @@
 ## 基线（开始前）
 
 - [x] backend 全量测试：228 tests, 0 failures（2026-12-09 基线）
-- [ ] frontend typecheck（本轮改动已验证通过，最终全量复跑）
-- [ ] frontend build
-- [ ] e2e 全量
-- [ ] Android assembleRelease
+- [x] frontend typecheck：通过（2026-12-09 全量）
+- [x] frontend build：`pnpm build` 成功
+- [ ] e2e 全量（未执行，需要启动前后端联调环境）
+- [x] Android assembleRelease：成功，`android-native/app/build/outputs/apk/release/app-release.apk`（1.0.0 / code 1）
 
 ## 1. 客户经营
 
@@ -64,8 +64,8 @@
 ## 7. 原生 App
 
 - [ ] 采购订单/销售出库/费用报销查询 + 新增草稿
-- [ ] 离线操作队列（断网排队、恢复按序重放、失败提示）
-- [ ] 审批/发票详情附件查看下载
+- [ ] 离线操作队列（断网排队、恢复按序重放、失败提示；当前只有只读缓存）
+- [🟡] 审批/发票详情附件查看下载（合同附件已接入，审批/发票未接）
 - [ ] 未处理异常上报站内错误日志
 - [ ] 统一设计规范、深色模式、字号、横屏
 - [ ] release APK 构建
@@ -95,7 +95,7 @@
 
 ## 11. 库存成本
 
-- [ ] 批次/库位级成本核算
+- [ ] 批次/库位级成本核算（仍为产品级移动加权）
 - [✅] 售后换货自动生成出入库（V126）
 - [ ] 维修工时/备件/费用
 
@@ -113,7 +113,7 @@
 
 - [🟡] 员工档案/合同/异动已有
 - [ ] 入职/转正流程
-- [ ] 合同到期提醒
+- [ ] 员工合同到期提醒
 - [ ] 员工附件
 - [ ] 薪资调整历史
 - [ ] 组织架构版本
@@ -143,15 +143,17 @@
 ## 17. 多公司与租户
 
 - [🟡] 财务期初/批量导入按公司隔离（期初已支持，导入待核对）
-- [ ] DATABASE 租户隔离：TenantContext、DataSource 路由、开通/迁移/备份/恢复/升级
+- [ ] DATABASE 租户隔离：TenantContext、DataSource 路由、开通/迁移/备份/恢复/升级（仍拒绝）
 - [ ] 本地 MySQL 双租户库集成测试
 
 ## 18. 质量保障
 
-- [ ] 每个后端功能集成测试
-- [ ] 前端 typecheck/build
-- [ ] 关键流程 E2E
-- [ ] 最终全量验证并更新 README/backlog/roadmap/migration-status/模块文档
+- [x] 本轮新增后端功能均有集成/单元测试
+- [x] 前端 typecheck/build 通过
+- [ ] 关键流程 E2E 全量（未执行）
+- [x] 后端全量：251 tests, 0 failures（2026-12-09）
+- [🟡] README/roadmap/模块文档已更新；backlog/migration-status 仍部分滞后
+- [ ] Android 真机测试（留给用户）
 
 ## 明确不做（外部依赖/部署/暂缓）
 

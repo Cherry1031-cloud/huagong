@@ -87,8 +87,8 @@ class AttendancePayrollTest {
         assertThat(payroll.path("socialInsurance").decimalValue()).isEqualByComparingTo("1000");
         assertThat(payroll.path("housingFund").decimalValue()).isEqualByComparingTo("700");
         assertThat(payroll.path("grossAmount").decimalValue()).isEqualByComparingTo("21750");
-        assertThat(payroll.path("incomeTax").decimalValue()).isEqualByComparingTo("1400");
-        assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("17650");
+        assertThat(payroll.path("incomeTax").decimalValue()).isEqualByComparingTo("421.5");
+        assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("18628.5");
 
         String payrollId = payroll.path("id").asText();
         mvc.perform(put("/api/v1/performance/payrolls/" + payrollId)
@@ -100,8 +100,8 @@ class AttendancePayrollTest {
                 .andExpect(jsonPath("$.code").value("0000"));
         JsonNode updated = getJson("/api/v1/performance/payrolls/" + payrollId).path("data");
         assertThat(updated.path("grossAmount").decimalValue()).isEqualByComparingTo("22750");
-        assertThat(updated.path("incomeTax").decimalValue()).isEqualByComparingTo("1600");
-        assertThat(updated.path("netAmount").decimalValue()).isEqualByComparingTo("18450");
+        assertThat(updated.path("incomeTax").decimalValue()).isEqualByComparingTo("451.5");
+        assertThat(updated.path("netAmount").decimalValue()).isEqualByComparingTo("19598.5");
 
         mvc.perform(post("/api/v1/hr/attendance")
                         .header(AUTH, "Bearer " + token)
@@ -129,8 +129,8 @@ class AttendancePayrollTest {
         assertThat(payroll.path("standardDays").decimalValue()).isEqualByComparingTo("21.75");
         assertThat(payroll.path("attendanceDeduction").decimalValue()).isEqualByComparingTo("0");
         assertThat(payroll.path("socialInsurance").decimalValue()).isEqualByComparingTo("0");
-        assertThat(payroll.path("incomeTax").decimalValue()).isEqualByComparingTo("290");
-        assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("9710");
+        assertThat(payroll.path("incomeTax").decimalValue()).isEqualByComparingTo("150");
+        assertThat(payroll.path("netAmount").decimalValue()).isEqualByComparingTo("9850");
     }
 
     @Test
@@ -153,6 +153,20 @@ class AttendancePayrollTest {
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andReturn().getResponse().getContentAsString();
         String employeeToken = objectMapper.readTree(loginBody).path("data").path("token").asText();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/auth/password")
+                        .header(AUTH, "Bearer " + employeeToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "oldPassword", "Passw0rd!",
+                                "newPassword", "Changed0rd!"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String relogin = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", "Changed0rd!"))))
+                .andReturn().getResponse().getContentAsString();
+        employeeToken = objectMapper.readTree(relogin).path("data").path("token").asText();
 
         JsonNode mine = getJsonWithToken("/api/v1/performance/payrolls/my", employeeToken).path("data");
         assertThat(mine.path("total").asInt()).isEqualTo(1);

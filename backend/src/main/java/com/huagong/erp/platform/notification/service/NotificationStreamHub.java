@@ -45,12 +45,12 @@ public class NotificationStreamHub {
 
     /** userId == null broadcasts to every connection of the tenant. */
     public void publish(Long tenantId, Long userId, Object payload) {
+        if (userId == null) {
+            subscribers.values().forEach(set -> publishTo(set, tenantId, null, payload));
+            return;
+        }
         Set<Subscriber> targets = subscribers.get(userId);
         if (targets == null || targets.isEmpty()) {
-            if (userId != null) {
-                return;
-            }
-            subscribers.values().forEach(set -> publishTo(set, tenantId, null, payload));
             return;
         }
         publishTo(targets, tenantId, userId, payload);
