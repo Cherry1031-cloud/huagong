@@ -32,6 +32,8 @@ public class HrPayroll extends BaseEntity {
 
     private BigDecimal housingFund;
 
+    private BigDecimal specialDeduction;
+
     private BigDecimal incomeTax;
 
     private BigDecimal grossAmount;

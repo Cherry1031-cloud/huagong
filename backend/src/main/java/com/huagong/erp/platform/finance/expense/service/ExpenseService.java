@@ -60,6 +60,7 @@ public class ExpenseService {
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final ApprovalService approvalService;
+    private final com.huagong.erp.platform.finance.payable.service.PayableService payableService;
     private final LedgerPostingService ledgerPostingService;
     private final SysUserMapper userMapper;
 
@@ -163,6 +164,7 @@ public class ExpenseService {
             expense.setStatus(APPROVED);
             expense.setApprovedAt(LocalDateTime.now());
             expenseMapper.updateById(expense);
+            payableService.addForExpense(expense);
         }
     }
 
@@ -183,6 +185,9 @@ public class ExpenseService {
             expense.setApprovedAt(null);
         }
         expenseMapper.updateById(expense);
+        if (event.approved()) {
+            payableService.addForExpense(expense);
+        }
     }
 
     @Transactional

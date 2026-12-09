@@ -60,6 +60,7 @@ const columns: DataTableColumns<PayrollView> = [
   { title: '应发合计', key: 'grossAmount', width: 110, render: row => money(row.grossAmount) },
   { title: '奖金', key: 'bonusAmount', width: 90, render: row => money(row.bonusAmount) },
   { title: '其他扣款', key: 'deductionAmount', width: 100, render: row => money(row.deductionAmount) },
+  { title: '专项扣除', key: 'specialDeduction', width: 100, render: row => money(row.specialDeduction) },
   { title: '实发工资', key: 'netAmount', width: 120, render: row => money(row.netAmount) },
   {
     title: '状态',
@@ -121,12 +122,19 @@ interface PayrollForm {
   id: string;
   bonusAmount: number;
   deductionAmount: number;
+  specialDeduction: number;
   remark: string;
 }
 
 const showModal = ref(false);
 const saving = ref(false);
-const form = reactive<PayrollForm>({ id: '', bonusAmount: 0, deductionAmount: 0, remark: '' });
+const form = reactive<PayrollForm>({
+  id: '',
+  bonusAmount: 0,
+  deductionAmount: 0,
+  specialDeduction: 0,
+  remark: ''
+});
 const editTarget = ref<PayrollView | null>(null);
 
 function calcTax(taxable: number) {
@@ -155,6 +163,7 @@ const previewTax = computed(() => {
     Number(editTarget.value.attendanceDeduction || 0) -
     Number(editTarget.value.socialInsurance || 0) -
     Number(editTarget.value.housingFund || 0) -
+    Number(form.specialDeduction || 0) -
     5000;
   return calcTax(taxable);
 });
@@ -263,6 +272,7 @@ function openEdit(row: PayrollView) {
   form.id = row.id;
   form.bonusAmount = Number(row.bonusAmount || 0);
   form.deductionAmount = Number(row.deductionAmount || 0);
+  form.specialDeduction = Number(row.specialDeduction || 0);
   form.remark = row.remark || '';
   showModal.value = true;
 }
@@ -272,6 +282,7 @@ async function submit() {
   const res = await updatePayroll(form.id, {
     bonusAmount: form.bonusAmount,
     deductionAmount: form.deductionAmount,
+    specialDeduction: form.specialDeduction,
     remark: form.remark || null
   });
   saving.value = false;
@@ -354,6 +365,9 @@ onMounted(load);
         </NFormItem>
         <NFormItem label="其他扣款">
           <NInputNumber v-model:value="form.deductionAmount" class="w-full" :min="0" :precision="2" />
+        </NFormItem>
+        <NFormItem label="专项附加扣除">
+          <NInputNumber v-model:value="form.specialDeduction" class="w-full" :min="0" :precision="2" />
         </NFormItem>
         <NFormItem label="个税（预估）">
           <span>-{{ money(previewTax) }}</span>

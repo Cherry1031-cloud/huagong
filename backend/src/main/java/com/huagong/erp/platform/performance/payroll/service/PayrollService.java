@@ -149,6 +149,9 @@ public class PayrollService {
         BigDecimal deduction = request.deductionAmount() == null ? ZERO : request.deductionAmount();
         payroll.setBonusAmount(bonus);
         payroll.setDeductionAmount(deduction);
+        if (request.specialDeduction() != null) {
+            payroll.setSpecialDeduction(request.specialDeduction());
+        }
         recalculate(payroll);
         if (request.remark() != null) {
             payroll.setRemark(request.remark());
@@ -219,8 +222,30 @@ public class PayrollService {
         BigDecimal otherDeduction = money(payroll.getDeductionAmount());
 
         BigDecimal gross = base.add(commission).add(bonus);
-        BigDecimal taxableGross = gross.subtract(attendanceDeduction);
-        BigDecimal tax = incomeTaxService.monthlyTax(taxableGross, social, fund);
+        BigDecimal special = money(payroll.getSpecialDeduction());
+        BigDecimal currentTaxable = gross.subtract(attendanceDeduction).subtract(social)
+                .subtract(fund).subtract(special).subtract(new BigDecimal("5000")).max(BigDecimal.ZERO);
+        BigDecimal ytdTaxable = ZERO;
+        BigDecimal ytdTaxPaid = ZERO;
+        if (StringUtils.hasText(payroll.getPeriod()) && payroll.getUserId() != null) {
+            String year = payroll.getPeriod().substring(0, 4);
+            List<HrPayroll> prior = payrollMapper.selectList(Wrappers.<HrPayroll>lambdaQuery()
+                    .eq(HrPayroll::getUserId, payroll.getUserId())
+                    .likeRight(HrPayroll::getPeriod, year)
+                    .lt(HrPayroll::getPeriod, payroll.getPeriod())
+                    .ne(payroll.getId() != null, HrPayroll::getId, payroll.getId()));
+            for (HrPayroll row : prior) {
+                BigDecimal rowTaxable = money(row.getGrossAmount())
+                        .subtract(money(row.getAttendanceDeduction()))
+                        .subtract(money(row.getSocialInsurance()))
+                        .subtract(money(row.getHousingFund()))
+                        .subtract(money(row.getSpecialDeduction()))
+                        .subtract(new BigDecimal("5000")).max(BigDecimal.ZERO);
+                ytdTaxable = ytdTaxable.add(rowTaxable);
+                ytdTaxPaid = ytdTaxPaid.add(money(row.getIncomeTax()));
+            }
+        }
+        BigDecimal tax = incomeTaxService.cumulativeTax(ytdTaxable, currentTaxable, ytdTaxPaid);
         BigDecimal net = gross.subtract(attendanceDeduction).subtract(social).subtract(fund)
                 .subtract(tax).subtract(otherDeduction);
 
@@ -255,7 +280,8 @@ public class PayrollService {
                 user == null ? null : user.getRealName(),
                 payroll.getBaseSalary(), payroll.getStandardDays(), payroll.getAttendanceDays(),
                 payroll.getAttendanceDeduction(), payroll.getCommissionAmount(),
-                payroll.getSocialInsurance(), payroll.getHousingFund(), payroll.getIncomeTax(),
+                payroll.getSocialInsurance(), payroll.getHousingFund(),
+                payroll.getSpecialDeduction(), payroll.getIncomeTax(),
                 payroll.getGrossAmount(), payroll.getBonusAmount(), payroll.getDeductionAmount(),
                 payroll.getNetAmount(), payroll.getStatus(), payroll.getRemark(), payroll.getCreatedAt());
     }

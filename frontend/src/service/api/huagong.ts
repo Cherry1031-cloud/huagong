@@ -1793,6 +1793,7 @@ export interface PayrollView {
   commissionAmount: number;
   socialInsurance: number;
   housingFund: number;
+  specialDeduction?: number;
   incomeTax: number;
   grossAmount: number;
   bonusAmount: number;
@@ -1823,7 +1824,7 @@ export function generatePayroll(period: string) {
 
 export function updatePayroll(
   id: string,
-  data: { bonusAmount: number; deductionAmount: number; remark?: string | null }
+  data: { bonusAmount: number; deductionAmount: number; specialDeduction?: number | null; remark?: string | null }
 ) {
   return request<void>({ url: `/performance/payrolls/${id}`, method: 'put', data });
 }
@@ -2683,6 +2684,10 @@ export function deleteInvoice(id: string) {
   return request<void>({ url: `/finance/invoices/${id}`, method: 'delete' });
 }
 
+export function redInvoice(id: string, reason?: string) {
+  return request<string>({ url: `/finance/invoices/${id}/red`, method: 'post', params: { reason } });
+}
+
 export function voidInvoice(id: string) {
   return request<void>({ url: `/finance/invoices/${id}/void`, method: 'post' });
 }
@@ -2704,6 +2709,26 @@ export interface InvoiceMatchView {
 
 export function fetchInvoiceMatching(id: string) {
   return request<InvoiceMatchView>({ url: `/finance/invoices/${id}/matching`, method: 'get' });
+}
+
+export interface ReceiptOption {
+  receiptId: string;
+  receiveDate: string | null;
+  amount: number;
+  allocatedAmount: number;
+  availableAmount: number;
+}
+
+export function fetchInvoiceReceiptOptions(id: string) {
+  return request<ReceiptOption[]>({ url: `/finance/invoices/${id}/matching/receipts` });
+}
+
+export function manualMatchInvoice(id: string, receiptId: string, amount: number) {
+  return request<InvoiceMatchView>({
+    url: `/finance/invoices/${id}/matching`,
+    method: 'post',
+    data: { receiptId, amount }
+  });
 }
 
 export function autoMatchInvoice(id: string) {

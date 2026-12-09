@@ -28,6 +28,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -133,6 +134,54 @@ public class InvoiceService {
             throw BizException.conflict("发票已生成记账凭证，请作废后保留记录");
         }
         invoiceMapper.deleteById(id);
+    }
+
+    /**
+     * Create a red (negative) invoice referencing the original. Amounts are
+     * negated; the original invoice stays untouched.
+     */
+    @Transactional
+    public Long redInvoice(Long id, String reason) {
+        FinInvoice original = require(id);
+        if (VOID.equals(original.getStatus())) {
+            throw BizException.conflict("已作废发票不能再红冲");
+        }
+        Long existing = invoiceMapper.selectCount(Wrappers.<FinInvoice>lambdaQuery()
+                .eq(FinInvoice::getRedOfId, id));
+        if (existing != null && existing > 0) {
+            throw BizException.conflict("该发票已红冲");
+        }
+        FinInvoice red = new FinInvoice();
+        red.setCompanyId(original.getCompanyId());
+        red.setDirection(original.getDirection());
+        red.setInvoiceType("RED");
+        red.setCurrency(original.getCurrency());
+        red.setExchangeRate(original.getExchangeRate());
+        red.setInvoiceCode(original.getInvoiceCode());
+        String no = original.getInvoiceNo() + "-R";
+        red.setInvoiceNo(no.length() > 50 ? no.substring(0, 50) : no);
+        red.setPartnerId(original.getPartnerId());
+        red.setPartnerName(original.getPartnerName());
+        red.setInvoiceDate(LocalDate.now());
+        red.setAmountExclTax(negate(original.getAmountExclTax()));
+        red.setTaxRate(original.getTaxRate());
+        red.setTaxAmount(negate(original.getTaxAmount()));
+        red.setTotalAmount(negate(original.getTotalAmount()));
+        red.setBaseAmountExclTax(negate(original.getBaseAmountExclTax()));
+        red.setBaseTaxAmount(negate(original.getBaseTaxAmount()));
+        red.setBaseTotalAmount(negate(original.getBaseTotalAmount()));
+        red.setContractId(original.getContractId());
+        red.setPurchaseOrderId(original.getPurchaseOrderId());
+        red.setRedOfId(original.getId());
+        red.setStatus(NORMAL);
+        red.setRemark(StringUtils.hasText(reason) ? "红冲：" + reason : "红冲");
+        invoiceMapper.insert(red);
+        voucherService.autoPostInvoice(red);
+        return red.getId();
+    }
+
+    private BigDecimal negate(BigDecimal value) {
+        return value == null ? null : value.negate();
     }
 
     @Transactional

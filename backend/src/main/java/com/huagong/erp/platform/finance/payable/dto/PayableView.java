@@ -11,6 +11,7 @@ public record PayableView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
         @JsonSerialize(using = ToStringSerializer.class) Long purchaseOrderId,
         String orderCode,
+        String sourceType,
         @JsonSerialize(using = ToStringSerializer.class) Long supplierId,
         String supplierName,
         BigDecimal totalAmount,

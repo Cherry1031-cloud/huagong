@@ -111,6 +111,31 @@ class InvoiceTest {
     }
 
     @Test
+    void createsRedInvoiceWithNegativeAmounts() throws Exception {
+        String invoiceId = postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "SALES",
+                "invoiceType", "SPECIAL",
+                "invoiceNo", "RED-" + suffix(),
+                "partnerId", customerId,
+                "invoiceDate", "2026-11-27",
+                "totalAmount", new BigDecimal("106"),
+                "taxRate", new BigDecimal("0.06")));
+
+        String redId = postForId("/api/v1/finance/invoices/" + invoiceId
+                + "/red?reason=客户退货", Map.of());
+        JsonNode red = getJson("/api/v1/finance/invoices/" + redId).path("data");
+        assertThat(red.path("invoiceType").asText()).isEqualTo("RED");
+        assertThat(red.path("totalAmount").decimalValue()).isEqualByComparingTo("-106");
+        assertThat(red.path("amountExclTax").decimalValue()).isEqualByComparingTo("-100");
+        assertThat(red.path("taxAmount").decimalValue()).isEqualByComparingTo("-6");
+        assertThat(red.path("remark").asText()).contains("客户退货");
+
+        mvc.perform(post("/api/v1/finance/invoices/" + invoiceId + "/red")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0409"));
+    }
+
+    @Test
     void purchaseInvoiceCannotExceedOrderAmount() throws Exception {
         PurOrder order = new PurOrder();
         order.setCode("PO-" + suffix());

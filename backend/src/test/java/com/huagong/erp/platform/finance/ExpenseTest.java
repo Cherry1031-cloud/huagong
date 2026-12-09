@@ -99,6 +99,41 @@ class ExpenseTest {
     }
 
     @Test
+    void approvedExpenseCreatesPayableAndPaymentClearsIt() throws Exception {
+        String expenseId = createExpense();
+        postExpect("/api/v1/finance/expenses/" + expenseId + "/submit", "0000");
+        String code = getJson("/api/v1/finance/expenses/" + expenseId)
+                .path("data").path("code").asText();
+        JsonNode instance = getJson("/api/v1/approvals", "keyword", code)
+                .path("data").path("records").get(0);
+        mvc.perform(post("/api/v1/approvals/" + instance.path("id").asText() + "/approve")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("comment", "同意"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode payables = getJson("/api/v1/finance/payables", "keyword", code).path("data");
+        assertThat(payables.path("total").asInt()).isEqualTo(1);
+        JsonNode payable = payables.path("records").get(0);
+        assertThat(payable.path("sourceType").asText()).isEqualTo("EXPENSE");
+        assertThat(payable.path("totalAmount").decimalValue()).isEqualByComparingTo("150");
+
+        mvc.perform(post("/api/v1/finance/payables/" + payable.path("id").asText() + "/payments")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "amount", new BigDecimal("150"),
+                                "method", "BANK",
+                                "remark", "报销付款"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        assertThat(getJson("/api/v1/finance/expenses/" + expenseId)
+                .path("data").path("status").asText()).isEqualTo("PAID");
+        JsonNode after = getJson("/api/v1/finance/payables", "keyword", code).path("data");
+        assertThat(after.path("records").get(0).path("status").asText()).isEqualTo("PAID");
+    }
+
+    @Test
     void rejectedExpenseCannotBePaidButCanResubmit() throws Exception {
         String expenseId = createExpense();
         postExpect("/api/v1/finance/expenses/" + expenseId + "/submit", "0000");

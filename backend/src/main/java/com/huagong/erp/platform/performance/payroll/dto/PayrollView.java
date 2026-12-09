@@ -19,6 +19,7 @@ public record PayrollView(
         BigDecimal commissionAmount,
         BigDecimal socialInsurance,
         BigDecimal housingFund,
+        BigDecimal specialDeduction,
         BigDecimal incomeTax,
         BigDecimal grossAmount,
         BigDecimal bonusAmount,

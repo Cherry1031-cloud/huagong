@@ -9,6 +9,8 @@ import {
   createInvoice,
   deleteInvoice,
   fetchInvoiceMatching,
+  fetchInvoiceReceiptOptions,
+  manualMatchInvoice,
   fetchContractPage,
   fetchCurrencyOptions,
   fetchCustomerPage,
@@ -16,7 +18,8 @@ import {
   fetchOrderPage,
   fetchSupplierPage,
   updateInvoice,
-  voidInvoice
+  voidInvoice,
+  redInvoice
 } from '@/service/api';
 import type {
   ContractView,
@@ -126,7 +129,7 @@ const columns: DataTableColumns<InvoiceView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 190,
+    width: 240,
     render: row =>
       h(
         NSpace,
@@ -143,6 +146,17 @@ const columns: DataTableColumns<InvoiceView> = [
                 : null,
               row.status === 'NORMAL' && row.direction === 'SALES'
                 ? h(NButton, { size: 'small', onClick: () => openMatching(row) }, { default: () => '核销' })
+                : null,
+              row.status === 'NORMAL'
+                ? h(
+                    NPopconfirm,
+                    { onPositiveClick: () => runRed(row) },
+                    {
+                      trigger: () =>
+                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '红冲' }),
+                      default: () => '将生成一张负数红字发票，是否继续？'
+                    }
+                  )
                 : null,
               row.status === 'NORMAL'
                 ? h(
@@ -351,6 +365,13 @@ async function submit() {
   await load();
 }
 
+async function runRed(row: InvoiceView) {
+  const res = await redInvoice(row.id, '手工红冲');
+  if (res.error) return;
+  message.success('红字发票已生成');
+  await load();
+}
+
 async function runVoid(row: InvoiceView) {
   const res = await voidInvoice(row.id);
   if (res.error) return;
@@ -370,6 +391,11 @@ const matchLoading = ref(false);
 const matchSaving = ref(false);
 const matchInvoice = ref<InvoiceView | null>(null);
 const matchData = ref<InvoiceMatchView | null>(null);
+const receiptOptions = ref<
+  { receiptId: string; receiveDate: string | null; amount: number; allocatedAmount: number; availableAmount: number }[]
+>([]);
+const manualReceiptId = ref<string | null>(null);
+const manualAmount = ref<number | null>(null);
 
 const matchColumns: DataTableColumns<InvoiceMatchAllocation> = [
   { title: '收款记录', key: 'receiptId', width: 180 },
@@ -380,7 +406,29 @@ const matchColumns: DataTableColumns<InvoiceMatchAllocation> = [
 async function openMatching(row: InvoiceView) {
   matchInvoice.value = row;
   matchVisible.value = true;
-  await loadMatching();
+  await Promise.all([loadMatching(), loadReceiptOptions()]);
+}
+
+async function loadReceiptOptions() {
+  if (!matchInvoice.value) return;
+  const { data } = await fetchInvoiceReceiptOptions(matchInvoice.value.id);
+  receiptOptions.value = data || [];
+}
+
+async function runManualMatch() {
+  if (!matchInvoice.value || !manualReceiptId.value || !manualAmount.value || manualAmount.value <= 0) {
+    message.warning('请选择收款记录并填写核销金额');
+    return;
+  }
+  matchSaving.value = true;
+  const res = await manualMatchInvoice(matchInvoice.value.id, manualReceiptId.value, manualAmount.value);
+  matchSaving.value = false;
+  if (res.error || !res.data) return;
+  matchData.value = res.data;
+  manualReceiptId.value = null;
+  manualAmount.value = null;
+  message.success('已手工核销');
+  await Promise.all([loadReceiptOptions(), load()]);
 }
 
 async function loadMatching() {
@@ -581,7 +629,25 @@ onMounted(async () => {
           :pagination="false"
           size="small"
         />
-        <p class="mt-12px text-12px text-#999">核销按合同内收款记录从早到晚自动分配，金额统一折算为本位币。</p>
+        <p class="mt-12px text-12px text-#999">
+          自动核销按合同内收款记录从早到晚分配；也可手工指定收款与金额（本位币）。
+        </p>
+        <div class="mt-12px flex items-end gap-8px">
+          <NSelect
+            v-model:value="manualReceiptId"
+            class="flex-1"
+            clearable
+            placeholder="选择收款记录"
+            :options="
+              receiptOptions.map(item => ({
+                label: `${item.receiveDate || '-'} · 可用 ${money(item.availableAmount)}`,
+                value: item.receiptId
+              }))
+            "
+          />
+          <NInputNumber v-model:value="manualAmount" class="w-150px" :min="0" :precision="4" placeholder="核销金额" />
+          <NButton :loading="matchSaving" @click="runManualMatch">手工核销</NButton>
+        </div>
       </NSpin>
       <template #footer>
         <div class="flex justify-end gap-12px">

@@ -79,11 +79,27 @@ public class InvoiceController {
         return Result.success(matchService.view(id));
     }
 
+    @GetMapping("/{id}/matching/receipts")
+    @RequiresPermission("fin:invoice:query")
+    public Result<java.util.List<com.huagong.erp.platform.finance.invoice.dto.ReceiptOption>> receiptOptions(
+            @PathVariable Long id) {
+        return Result.success(matchService.receiptOptions(id));
+    }
+
     @PostMapping("/{id}/matching/auto")
     @AuditLog(module = "invoice", action = "auto-match")
     @RequiresPermission("fin:invoice:update")
     public Result<InvoiceMatchView> autoMatch(@PathVariable Long id) {
         return Result.success(matchService.autoMatch(id));
+    }
+
+    @PostMapping("/{id}/matching")
+    @AuditLog(module = "invoice", action = "manual-match")
+    @RequiresPermission("fin:invoice:update")
+    public Result<InvoiceMatchView> manualMatch(@PathVariable Long id,
+                                                @Valid @RequestBody
+                                                com.huagong.erp.platform.finance.invoice.dto.ManualMatchRequest request) {
+        return Result.success(matchService.manualMatch(id, request.receiptId(), request.amount()));
     }
 
     @DeleteMapping("/{id}/matching")
@@ -92,6 +108,14 @@ public class InvoiceController {
     public Result<Void> clearMatching(@PathVariable Long id) {
         matchService.clear(id);
         return Result.success();
+    }
+
+    @PostMapping("/{id}/red")
+    @AuditLog(module = "invoice", action = "red")
+    @RequiresPermission("fin:invoice:update")
+    public Result<String> redInvoice(@PathVariable Long id,
+                                     @RequestParam(required = false) String reason) {
+        return Result.success(String.valueOf(invoiceService.redInvoice(id, reason)));
     }
 
     @GetMapping("/{id}")

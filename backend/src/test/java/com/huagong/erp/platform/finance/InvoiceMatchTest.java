@@ -104,6 +104,36 @@ class InvoiceMatchTest {
     }
 
     @Test
+    void manuallyAllocatesAReceiptToInvoice() throws Exception {
+        Long invoiceId = invoice(contractId);
+        JsonNode options = getForData("/api/v1/finance/invoices/" + invoiceId + "/matching/receipts");
+        assertThat(options.size()).isEqualTo(2);
+        String receiptId = options.get(0).path("receiptId").asText();
+        assertThat(options.get(0).path("availableAmount").decimalValue())
+                .isEqualByComparingTo("500");
+
+        String response = mvc.perform(post("/api/v1/finance/invoices/" + invoiceId + "/matching")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiptId", receiptId,
+                                "amount", new BigDecimal("300")))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode matched = objectMapper.readTree(response).path("data");
+        assertThat(matched.path("matchedAmount").decimalValue()).isEqualByComparingTo("300");
+        assertThat(matched.path("remainingAmount").decimalValue()).isEqualByComparingTo("760");
+
+        mvc.perform(post("/api/v1/finance/invoices/" + invoiceId + "/matching")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiptId", receiptId,
+                                "amount", new BigDecimal("300")))))
+                .andExpect(jsonPath("$.code").value("A0400"));
+    }
+
+    @Test
     void rejectsInvoiceWithoutContract() throws Exception {
         Long invoiceId = invoice(null);
         mvc.perform(post("/api/v1/finance/invoices/" + invoiceId + "/matching/auto")

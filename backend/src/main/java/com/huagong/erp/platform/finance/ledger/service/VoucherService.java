@@ -200,22 +200,29 @@ public class VoucherService {
         FinAccount inventory = accountService.requireByCode(INVENTORY);
         FinAccount taxAccount = accountService.requireByCode(TAX);
         FinAccount revenue = accountService.requireByCode(REVENUE);
+        boolean red = total.signum() < 0;
         if ("SALES".equals(invoice.getDirection())) {
-            lines.add(new Line(ar, "销售发票 " + invoice.getInvoiceNo(), total, ZERO));
-            if (excl.signum() > 0) {
-                lines.add(new Line(revenue, "销售发票 " + invoice.getInvoiceNo(), ZERO, excl));
+            lines.add(new Line(ar, "销售发票 " + invoice.getInvoiceNo(),
+                    red ? ZERO : total, red ? total.abs() : ZERO));
+            if (excl.signum() != 0) {
+                lines.add(new Line(revenue, "销售发票 " + invoice.getInvoiceNo(),
+                        red ? excl.abs() : ZERO, red ? ZERO : excl));
             }
-            if (tax.signum() > 0) {
-                lines.add(new Line(taxAccount, "销项税额 " + invoice.getInvoiceNo(), ZERO, tax));
+            if (tax.signum() != 0) {
+                lines.add(new Line(taxAccount, "销项税额 " + invoice.getInvoiceNo(),
+                        red ? tax.abs() : ZERO, red ? ZERO : tax));
             }
         } else {
-            if (excl.signum() > 0) {
-                lines.add(new Line(inventory, "采购发票 " + invoice.getInvoiceNo(), excl, ZERO));
+            if (excl.signum() != 0) {
+                lines.add(new Line(inventory, "采购发票 " + invoice.getInvoiceNo(),
+                        red ? ZERO : excl, red ? excl.abs() : ZERO));
             }
-            if (tax.signum() > 0) {
-                lines.add(new Line(taxAccount, "进项税额 " + invoice.getInvoiceNo(), tax, ZERO));
+            if (tax.signum() != 0) {
+                lines.add(new Line(taxAccount, "进项税额 " + invoice.getInvoiceNo(),
+                        red ? ZERO : tax, red ? tax.abs() : ZERO));
             }
-            lines.add(new Line(ap, "采购发票 " + invoice.getInvoiceNo(), ZERO, total));
+            lines.add(new Line(ap, "采购发票 " + invoice.getInvoiceNo(),
+                    red ? total.abs() : ZERO, red ? ZERO : total));
         }
         createPosted(lines, invoice.getInvoiceDate() == null ? LocalDate.now() : invoice.getInvoiceDate(),
                 SOURCE_INVOICE, invoice.getId(), invoice.getInvoiceNo(), "发票登记自动生成");

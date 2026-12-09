@@ -98,6 +98,80 @@ public class InvoiceMatchService {
         return buildView(invoice);
     }
 
+    /**
+     * Manually allocate one receipt to the invoice. Amount is in base currency.
+     */
+    @Transactional
+    public InvoiceMatchView manualMatch(Long invoiceId, Long receiptId, BigDecimal amount) {
+        FinInvoice invoice = requireSalesInvoice(invoiceId, true);
+        if (invoice.getContractId() == null) {
+            throw BizException.badRequest("发票未关联合同，无法核销收款");
+        }
+        SalReceiptRecord receipt = receiptMapper.selectById(receiptId);
+        if (receipt == null) {
+            throw BizException.notFound("收款记录不存在");
+        }
+        if (!invoice.getContractId().equals(receipt.getContractId())) {
+            throw BizException.badRequest("收款记录不属于该发票的合同");
+        }
+        SalContract contract = contractMapper.selectById(invoice.getContractId());
+        BigDecimal rate = contract == null || contract.getExchangeRate() == null
+                ? BigDecimal.ONE : contract.getExchangeRate();
+        BigDecimal receiptBase = nz(receipt.getAmount()).multiply(rate)
+                .setScale(4, RoundingMode.HALF_UP);
+        BigDecimal allocated = matchMapper.selectList(Wrappers.<FinInvoiceReceipt>lambdaQuery()
+                        .eq(FinInvoiceReceipt::getReceiptId, receiptId)).stream()
+                .map(FinInvoiceReceipt::getBaseAmount)
+                .reduce(ZERO, BigDecimal::add);
+        if (amount.compareTo(receiptBase.subtract(allocated)) > 0) {
+            throw BizException.badRequest("核销金额超过该收款可用金额");
+        }
+        BigDecimal matched = matchesForInvoice(invoiceId).stream()
+                .map(FinInvoiceReceipt::getBaseAmount)
+                .reduce(ZERO, BigDecimal::add);
+        if (amount.compareTo(baseAmount(invoice).subtract(matched)) > 0) {
+            throw BizException.badRequest("核销金额超过发票未核销金额");
+        }
+        FinInvoiceReceipt match = new FinInvoiceReceipt();
+        match.setInvoiceId(invoiceId);
+        match.setReceiptId(receiptId);
+        match.setBaseAmount(amount.setScale(4, RoundingMode.HALF_UP));
+        matchMapper.insert(match);
+        return buildView(invoice);
+    }
+
+    public List<com.huagong.erp.platform.finance.invoice.dto.ReceiptOption> receiptOptions(Long invoiceId) {
+        FinInvoice invoice = requireSalesInvoice(invoiceId, false);
+        if (invoice.getContractId() == null) {
+            return List.of();
+        }
+        SalContract contract = contractMapper.selectById(invoice.getContractId());
+        BigDecimal rate = contract == null || contract.getExchangeRate() == null
+                ? BigDecimal.ONE : contract.getExchangeRate();
+        List<SalReceiptRecord> receipts = receiptMapper.selectList(
+                Wrappers.<SalReceiptRecord>lambdaQuery()
+                        .eq(SalReceiptRecord::getContractId, invoice.getContractId())
+                        .orderByAsc(SalReceiptRecord::getReceiveDate)
+                        .orderByAsc(SalReceiptRecord::getId));
+        if (receipts.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, BigDecimal> allocatedByReceipt = new HashMap<>();
+        for (FinInvoiceReceipt match : matchMapper.selectList(Wrappers.<FinInvoiceReceipt>lambdaQuery()
+                .in(FinInvoiceReceipt::getReceiptId,
+                        receipts.stream().map(SalReceiptRecord::getId).toList()))) {
+            allocatedByReceipt.merge(match.getReceiptId(), match.getBaseAmount(), BigDecimal::add);
+        }
+        return receipts.stream().map(receipt -> {
+            BigDecimal base = nz(receipt.getAmount()).multiply(rate)
+                    .setScale(4, RoundingMode.HALF_UP);
+            BigDecimal allocated = allocatedByReceipt.getOrDefault(receipt.getId(), ZERO);
+            return new com.huagong.erp.platform.finance.invoice.dto.ReceiptOption(
+                    receipt.getId(), receipt.getReceiveDate(), receipt.getAmount(),
+                    allocated, base.subtract(allocated));
+        }).toList();
+    }
+
     @Transactional
     public void clear(Long invoiceId) {
         requireSalesInvoice(invoiceId, false);

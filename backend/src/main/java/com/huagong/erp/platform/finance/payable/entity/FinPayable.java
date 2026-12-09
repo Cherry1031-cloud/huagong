@@ -17,6 +17,8 @@ public class FinPayable extends BaseEntity {
 
     private Long purchaseOrderId;
 
+    private Long expenseId;
+
     private String sourceType;
 
     private String orderCode;

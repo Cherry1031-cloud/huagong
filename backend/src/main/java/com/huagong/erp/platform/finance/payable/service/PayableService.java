@@ -25,6 +25,7 @@ import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -56,6 +57,7 @@ public class PayableService {
     private final ApprovalService approvalService;
     private final LedgerPostingService ledgerPostingService;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbc;
 
     @Transactional
     public void addForReceipt(PurOrder order, BigDecimal receiptAmount) {
@@ -91,6 +93,35 @@ public class PayableService {
         payable.setStatus(paid.compareTo(total) >= 0 ? PAID
                 : paid.signum() > 0 ? PARTIAL : UNPAID);
         payableMapper.updateById(payable);
+    }
+
+    /**
+     * Expense reimbursement approved: create one unpaid AP row. Paying that row
+     * marks the expense paid (full payment only).
+     */
+    @Transactional
+    public void addForExpense(com.huagong.erp.platform.finance.expense.entity.FinExpense expense) {
+        if (expense == null || expense.getTotalAmount() == null
+                || expense.getTotalAmount().signum() <= 0) {
+            return;
+        }
+        FinPayable payable = payableMapper.selectOne(Wrappers.<FinPayable>lambdaQuery()
+                .eq(FinPayable::getExpenseId, expense.getId())
+                .last("limit 1"));
+        if (payable != null) {
+            return;
+        }
+        payable = new FinPayable();
+        payable.setCompanyId(expense.getCompanyId());
+        payable.setExpenseId(expense.getId());
+        payable.setSourceType("EXPENSE");
+        payable.setOrderCode(expense.getCode());
+        payable.setTotalAmount(expense.getTotalAmount());
+        payable.setPaidAmount(ZERO);
+        payable.setDueDate(LocalDate.now().plusDays(30));
+        payable.setStatus(UNPAID);
+        payable.setRemark("费用报销审批通过自动生成");
+        payableMapper.insert(payable);
     }
 
     public PageResult<PayableView> page(PayableQuery query) {
@@ -209,6 +240,13 @@ public class PayableService {
         payable.setStatus(newPaid.compareTo(total) >= 0 ? PAID : PARTIAL);
         payableMapper.updateById(payable);
         ledgerPostingService.postPurchasePayment(record, payable);
+        if (payable.getExpenseId() != null && PAID.equals(payable.getStatus())) {
+            jdbc.update("""
+                    UPDATE fin_expense SET status = 'PAID', paid_at = NOW(3)
+                     WHERE id = ? AND tenant_id = ? AND status = 'APPROVED'
+                    """, payable.getExpenseId(),
+                    com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+        }
     }
 
     private FinPayable require(Long id) {
@@ -231,7 +269,8 @@ public class PayableService {
                         .collect(Collectors.toMap(PurSupplier::getId, supplier -> supplier));
         LocalDate today = LocalDate.now();
         return records.stream().map(payable -> {
-            PurSupplier supplier = suppliers.get(payable.getSupplierId());
+            PurSupplier supplier = payable.getSupplierId() == null
+                    ? null : suppliers.get(payable.getSupplierId());
             BigDecimal total = payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount();
             BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
             String status;
@@ -243,6 +282,7 @@ public class PayableService {
                 status = payable.getStatus();
             }
             return new PayableView(payable.getId(), payable.getPurchaseOrderId(), payable.getOrderCode(),
+                    payable.getSourceType(),
                     payable.getSupplierId(), supplier == null ? null : supplier.getName(),
                     total, paid, total.subtract(paid), payable.getDueDate(), status,
                     payable.getRemark(), payable.getCreatedAt());

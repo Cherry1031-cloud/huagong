@@ -49,6 +49,8 @@ public class FinInvoice extends BaseEntity {
 
     private Long contractId;
 
+    private Long redOfId;
+
     private Long purchaseOrderId;
 
     private String status;
