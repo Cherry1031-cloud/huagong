@@ -4402,5 +4402,6 @@ export interface ApprovalConditionTestPayload {
 }
 
 export function testApprovalCondition(data: ApprovalConditionTestPayload) {
-  return request<boolean>({ url: '/approval-flows/condition-test', method: 'post', data });
+  const url = approvalApiUrl ? `${approvalApiUrl}/approval/condition-test` : '/approval-flows/condition-test';
+  return request<boolean>({ url, method: 'post', data });
 }
