@@ -171,3 +171,17 @@ E2E_API_URL=http://127.0.0.1:18081/api/v1 \
 PW_CHANNEL=chrome \
 pnpm exec playwright test tests/reports.spec.ts
 ```
+
+## 计算函数库与订阅（2026-12-09）
+
+- 计算字段表达式新增函数：
+  - `IF(条件, 真值, 假值)`，条件支持 `> < >= <= == !=`
+  - `ROUND(x, 小数位)`、`ABS(x)`、`MAX(...)`、`MIN(...)`
+  - `YEAR(yyyyMMdd)`、`MONTH(yyyyMMdd)`（日期列为数值时）
+- 仍只允许引用白名单字段与已定义计算字段；最大 500 字符
+- 报表订阅：`sys_report_subscription`（V143）
+  - `GET/POST /api/v1/reports/subscriptions`、`PUT/DELETE /{id}`、`POST /{id}/run`
+  - 每分钟检查 Cron（6 段），到点写入站内 `REPORT_READY` 通知给订阅人
+  - 前端报表中心“订阅”按钮：新增、立即运行、删除；不发送外部邮件
+- 主要主题报表（客户销售、月度趋势、供应商采购、仓库库存）已使用 SQL GROUP BY；
+  明细报表仍是分页明细查询

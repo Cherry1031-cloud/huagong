@@ -46,6 +46,34 @@ public final class ComputedExpression {
         }
 
         private Node parseExpression() {
+            Node left = parseAdditive();
+            skipWhitespace();
+            String operator = readComparison();
+            if (operator == null) {
+                return left;
+            }
+            return new Compare(operator, left, parseAdditive());
+        }
+
+        private String readComparison() {
+            if (pos + 1 < text.length()) {
+                String two = text.substring(pos, pos + 2);
+                if (two.equals(">=") || two.equals("<=") || two.equals("==") || two.equals("!=")) {
+                    pos += 2;
+                    return two;
+                }
+            }
+            if (pos < text.length()) {
+                char one = text.charAt(pos);
+                if (one == '>' || one == '<') {
+                    pos++;
+                    return String.valueOf(one);
+                }
+            }
+            return null;
+        }
+
+        private Node parseAdditive() {
             Node node = parseTerm();
             while (true) {
                 skipWhitespace();
@@ -97,7 +125,15 @@ public final class ComputedExpression {
                 return new Literal(readNumber());
             }
             if (Character.isLetter(current) || current == '_') {
-                return new Reference(readIdentifier());
+                String name = readIdentifier();
+                skipWhitespace();
+                if (consume('(')) {
+                    return parseFunction(name);
+                }
+                if (!allowedFields.contains(name)) {
+                    throw new IllegalArgumentException("计算表达式引用了不可用字段：" + name);
+                }
+                return new Reference(name);
             }
             throw new IllegalArgumentException("计算表达式包含非法字符：" + current);
         }
@@ -120,11 +156,26 @@ public final class ComputedExpression {
             while (pos < text.length() && isIdentifierPart(text.charAt(pos))) {
                 pos++;
             }
-            String name = text.substring(start, pos);
-            if (!allowedFields.contains(name)) {
-                throw new IllegalArgumentException("计算表达式引用了不可用字段：" + name);
+            return text.substring(start, pos);
+        }
+
+        private Node parseFunction(String name) {
+            java.util.List<Node> args = new java.util.ArrayList<>();
+            skipWhitespace();
+            if (!consume(')')) {
+                while (true) {
+                    args.add(parseExpression());
+                    skipWhitespace();
+                    if (consume(',')) {
+                        continue;
+                    }
+                    if (consume(')')) {
+                        break;
+                    }
+                    throw new IllegalArgumentException("函数 " + name + " 参数缺少逗号或右括号");
+                }
             }
-            return name;
+            return new Function(name, args);
         }
 
         private static boolean isIdentifierPart(char value) {
@@ -169,6 +220,103 @@ public final class ComputedExpression {
         public BigDecimal eval(Map<String, BigDecimal> values) {
             BigDecimal value = node.eval(values);
             return value == null ? null : value.negate();
+        }
+    }
+
+    private record Compare(String operator, Node left, Node right) implements Node {
+        @Override
+        public BigDecimal eval(Map<String, BigDecimal> values) {
+            BigDecimal a = left.eval(values);
+            BigDecimal b = right.eval(values);
+            if (a == null || b == null) {
+                return BigDecimal.ZERO;
+            }
+            int cmp = a.compareTo(b);
+            boolean result = switch (operator) {
+                case ">" -> cmp > 0;
+                case "<" -> cmp < 0;
+                case ">=" -> cmp >= 0;
+                case "<=" -> cmp <= 0;
+                case "==" -> cmp == 0;
+                case "!=" -> cmp != 0;
+                default -> false;
+            };
+            return result ? BigDecimal.ONE : BigDecimal.ZERO;
+        }
+    }
+
+    private record Function(String name, java.util.List<Node> args) implements Node {
+        @Override
+        public BigDecimal eval(Map<String, BigDecimal> values) {
+            String fn = name.toUpperCase(java.util.Locale.ROOT);
+            return switch (fn) {
+                case "IF" -> {
+                    requireArgs(args, 3, name);
+                    BigDecimal condition = args.get(0).eval(values);
+                    if (condition == null) {
+                        yield null;
+                    }
+                    yield (condition.signum() != 0 ? args.get(1) : args.get(2)).eval(values);
+                }
+                case "ROUND" -> {
+                    if (args.size() != 2) {
+                        throw new IllegalArgumentException("ROUND 需要 2 个参数");
+                    }
+                    BigDecimal value = args.get(0).eval(values);
+                    BigDecimal digits = args.get(1).eval(values);
+                    yield value == null || digits == null ? null
+                            : value.setScale(digits.intValue(), RoundingMode.HALF_UP);
+                }
+                case "ABS" -> {
+                    requireArgs(args, 1, name);
+                    BigDecimal value = args.get(0).eval(values);
+                    yield value == null ? null : value.abs();
+                }
+                case "MAX" -> aggregate(values, true);
+                case "MIN" -> aggregate(values, false);
+                case "YEAR" -> datePart(values, 10000);
+                case "MONTH" -> datePart(values, 100);
+                default -> throw new IllegalArgumentException("不支持的函数：" + name);
+            };
+        }
+
+        private BigDecimal aggregate(Map<String, BigDecimal> values, boolean max) {
+            if (args.isEmpty()) {
+                throw new IllegalArgumentException(name + " 至少需要 1 个参数");
+            }
+            BigDecimal result = null;
+            for (Node arg : args) {
+                BigDecimal value = arg.eval(values);
+                if (value == null) {
+                    continue;
+                }
+                if (result == null) {
+                    result = value;
+                } else {
+                    result = max ? result.max(value) : result.min(value);
+                }
+            }
+            return result;
+        }
+
+        /** Dates may be stored as yyyyMMdd numbers in report sources. */
+        private BigDecimal datePart(Map<String, BigDecimal> values, int divisor) {
+            requireArgs(args, 1, name);
+            BigDecimal value = args.get(0).eval(values);
+            if (value == null) {
+                return null;
+            }
+            long number = value.abs().longValue();
+            if (divisor == 10000) {
+                return BigDecimal.valueOf(number / 10000);
+            }
+            return BigDecimal.valueOf((number % 10000) / 100);
+        }
+
+        private static void requireArgs(java.util.List<Node> args, int count, String name) {
+            if (args.size() != count) {
+                throw new IllegalArgumentException(name + " 需要 " + count + " 个参数");
+            }
         }
     }
 

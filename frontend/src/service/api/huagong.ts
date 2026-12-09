@@ -4634,3 +4634,36 @@ export function reportFrontendError(data: { message: string; stack?: string; pag
 export function fetchFrontendErrors(limit = 50) {
   return request<Record<string, unknown>[]>({ url: '/system/frontend-errors', params: { limit } });
 }
+
+export interface ReportSubscription {
+  id: string;
+  reportCode: string;
+  title: string;
+  cronExpression: string;
+  params: Record<string, string>;
+  ownerName: string | null;
+  enabled: number;
+  lastRunAt: string | null;
+}
+
+export function fetchReportSubscriptions() {
+  return request<ReportSubscription[]>({ url: '/reports/subscriptions' });
+}
+
+export function createReportSubscription(data: {
+  reportCode: string;
+  title: string;
+  cronExpression: string;
+  params?: Record<string, string>;
+  enabled?: number;
+}) {
+  return request<string>({ url: '/reports/subscriptions', method: 'post', data });
+}
+
+export function runReportSubscription(id: string) {
+  return request<void>({ url: `/reports/subscriptions/${id}/run`, method: 'post' });
+}
+
+export function deleteReportSubscription(id: string) {
+  return request<void>({ url: `/reports/subscriptions/${id}`, method: 'delete' });
+}

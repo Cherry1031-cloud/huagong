@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import {
   NAlert,
   NButton,
@@ -10,10 +10,12 @@ import {
   NInput,
   NInputNumber,
   NMenu,
+  NModal,
   NPagination,
   NRadioButton,
   NRadioGroup,
   NSelect,
+  NSpace,
   NSpin,
   NTag,
   useMessage
@@ -21,8 +23,17 @@ import {
 import type { DataTableColumns, MenuOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
-import { aggregateReport, fetchReportCatalog, queryReport, reportExportUrl } from '@/service/api';
-import type { ReportCatalogGroup, ReportColumn, ReportDefinition } from '@/service/api';
+import {
+  aggregateReport,
+  createReportSubscription,
+  deleteReportSubscription,
+  fetchReportCatalog,
+  fetchReportSubscriptions,
+  queryReport,
+  reportExportUrl,
+  runReportSubscription
+} from '@/service/api';
+import type { ReportSubscription, ReportCatalogGroup, ReportColumn, ReportDefinition } from '@/service/api';
 import ReportChart from './components/report-chart.vue';
 
 defineOptions({
@@ -43,6 +54,74 @@ const total = ref(0);
 const page = ref(1);
 const size = ref(20);
 const exporting = ref(false);
+
+const subscriptionVisible = ref(false);
+const subscriptions = ref<ReportSubscription[]>([]);
+const subscriptionTitle = ref('');
+const subscriptionCron = ref('0 0 8 * * *');
+const subscriptionSaving = ref(false);
+
+async function openSubscriptions() {
+  subscriptionVisible.value = true;
+  subscriptionTitle.value = selected.value ? `${selected.value.name}订阅` : '报表订阅';
+  const { data } = await fetchReportSubscriptions();
+  subscriptions.value = data || [];
+}
+
+async function saveSubscription() {
+  if (!selected.value || !subscriptionTitle.value.trim()) {
+    message.warning('请填写订阅名称');
+    return;
+  }
+  subscriptionSaving.value = true;
+  const res = await createReportSubscription({
+    reportCode: selected.value.code,
+    title: subscriptionTitle.value.trim(),
+    cronExpression: subscriptionCron.value.trim(),
+    params: Object.fromEntries(Object.entries(collectParams()).map(([key, value]) => [key, String(value ?? '')]))
+  });
+  subscriptionSaving.value = false;
+  if (res.error) return;
+  message.success('订阅已创建，到期会在通知中心提示');
+  await openSubscriptions();
+}
+
+async function runSubscription(row: ReportSubscription) {
+  const res = await runReportSubscription(row.id);
+  if (!res.error) message.success('已生成一条订阅通知');
+}
+
+async function removeSubscription(row: ReportSubscription) {
+  const res = await deleteReportSubscription(row.id);
+  if (!res.error) await openSubscriptions();
+}
+
+const subscriptionColumns: DataTableColumns<ReportSubscription> = [
+  { title: '名称', key: 'title', minWidth: 160 },
+  { title: '报表', key: 'reportCode', width: 180 },
+  { title: 'Cron', key: 'cronExpression', width: 150 },
+  { title: '最近运行', key: 'lastRunAt', width: 170, render: row => row.lastRunAt || '-' },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 140,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () => [
+            h(NButton, { size: 'small', onClick: () => runSubscription(row) }, { default: () => '立即运行' }),
+            h(
+              NButton,
+              { size: 'small', type: 'error', ghost: true, onClick: () => removeSubscription(row) },
+              { default: () => '删除' }
+            )
+          ]
+        }
+      )
+  }
+];
 
 const viewMode = ref<'table' | 'chart'>('table');
 const chartType = ref('line');
@@ -424,5 +503,16 @@ onMounted(loadCatalog);
         </div>
       </NSpin>
     </NCard>
+    <NModal v-model:show="subscriptionVisible" preset="card" title="报表订阅" style="width: 860px">
+      <div class="mb-12px flex items-end gap-8px">
+        <NInput v-model:value="subscriptionTitle" class="w-240px" placeholder="订阅名称" />
+        <NInput v-model:value="subscriptionCron" class="w-220px" placeholder="Cron（秒 分 时 日 月 周）" />
+        <NButton type="primary" :loading="subscriptionSaving" @click="saveSubscription">新增订阅</NButton>
+      </div>
+      <NAlert type="info" :bordered="false" class="mb-12px">
+        定时运行后在站内通知中心生成提醒，不发送邮件；Cron 使用 6 段格式，例如每天 8 点为 0 0 8 * * *。
+      </NAlert>
+      <NDataTable :columns="subscriptionColumns" :data="subscriptions" :row-key="row => row.id" :pagination="false" />
+    </NModal>
   </div>
 </template>

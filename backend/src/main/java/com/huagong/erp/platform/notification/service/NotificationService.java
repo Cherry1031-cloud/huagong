@@ -521,6 +521,23 @@ public class NotificationService {
                 overdue ? "WARNING" : "INFO");
     }
 
+    /** One-off notification for an in-app report subscription run. */
+    @Transactional
+    public void pushReportReady(Long subscriptionId, String title, String content, Long userId) {
+        SysNotification notification = new SysNotification();
+        notification.setType("REPORT_READY");
+        notification.setTitle(title == null ? "报表已生成" : title);
+        notification.setContent(content);
+        notification.setBizType("REPORT");
+        notification.setBizId(null);
+        notification.setLevel("INFO");
+        notification.setUserId(userId);
+        notification.setReadFlag(0);
+        notificationMapper.insert(notification);
+        streamHub.publish(com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                userId, toView(notification, false));
+    }
+
     private void upsert(String type, Long bizId, String bizType, String title, String content, String level) {
         upsert(type, bizId, bizType, title, content, level, null);
     }

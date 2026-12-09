@@ -126,11 +126,11 @@
 
 ## 15. 报表
 
-- [🟡] 自定义报表单个受控关联（V101）
-- [ ] 多关联/多数据源组合
-- [ ] 计算字段函数库（IF/ROUND/日期）
-- [🟡] 主要报表 SQL GROUP BY（部分主题报表已改）
-- [ ] 报表订阅（站内定时生成）
+- [🟡] 自定义报表单个受控关联（V101）；多关联/多数据源仍未扩展
+- [x] 计算字段函数库（IF/ROUND/ABS/MAX/MIN/YEAR/MONTH）
+- [x] 主要主题报表 SQL GROUP BY（明细报表保持分页）
+- [x] 报表订阅站内定时生成（V143）
+- 测试 `ComputedExpressionTest` 2/2、`ReportSubscriptionTest` 1/1
 
 ## 16. 平台与安全
 
