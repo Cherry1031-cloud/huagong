@@ -24,6 +24,10 @@ public class InvProduct extends BaseEntity {
 
     private String barcode;
 
+    private String storageZone;
+
+    private Integer hazardFlag;
+
     private BigDecimal purchasePrice;
 
     private BigDecimal salePrice;

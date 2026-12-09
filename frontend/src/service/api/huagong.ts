@@ -1037,6 +1037,8 @@ export interface Product {
   category: string | null;
   unit: string | null;
   barcode: string | null;
+  storageZone?: string | null;
+  hazardFlag?: number;
   purchasePrice: number;
   salePrice: number;
   safetyStock: number;
@@ -1051,6 +1053,8 @@ export interface ProductPayload {
   category?: string | null;
   unit?: string | null;
   barcode?: string | null;
+  storageZone?: string | null;
+  hazardFlag?: number;
   purchasePrice?: number;
   salePrice?: number;
   safetyStock?: number;
@@ -4311,6 +4315,8 @@ export interface InventoryLocation {
   id: string;
   warehouseId: string;
   warehouseName: string | null;
+  temperatureZone?: string;
+  isolationType?: string;
   code: string;
   name: string;
   status: number;
@@ -4323,6 +4329,8 @@ export function fetchLocationPage(params: { current: number; size: number; keywo
 }
 export function createLocation(data: {
   warehouseId: string;
+  temperatureZone?: string;
+  isolationType?: string;
   code: string;
   name: string;
   status?: number;

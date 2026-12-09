@@ -88,6 +88,9 @@ public class ProductService {
         product.setCategory(request.category());
         product.setUnit(request.unit());
         product.setBarcode(request.barcode());
+        product.setStorageZone(org.springframework.util.StringUtils.hasText(request.storageZone())
+                ? request.storageZone().trim().toUpperCase() : null);
+        product.setHazardFlag(Integer.valueOf(1).equals(request.hazardFlag()) ? 1 : 0);
         product.setPurchasePrice(request.purchasePrice() == null ? BigDecimal.ZERO : request.purchasePrice());
         product.setSalePrice(request.salePrice() == null ? BigDecimal.ZERO : request.salePrice());
         product.setSafetyStock(request.safetyStock() == null ? BigDecimal.ZERO : request.safetyStock());

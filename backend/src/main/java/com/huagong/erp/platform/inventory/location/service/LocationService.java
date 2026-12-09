@@ -94,8 +94,26 @@ public class LocationService {
         }
     }
 
+    private String normalizeZone(String value) {
+        String zone = StringUtils.hasText(value) ? value.trim().toUpperCase() : "NORMAL";
+        if (!java.util.Set.of("NORMAL", "COLD", "FROZEN", "CONTROLLED").contains(zone)) {
+            throw BizException.badRequest("温区只能是 NORMAL/COLD/FROZEN/CONTROLLED");
+        }
+        return zone;
+    }
+
+    private String normalizeIsolation(String value) {
+        String type = StringUtils.hasText(value) ? value.trim().toUpperCase() : "NONE";
+        if (!java.util.Set.of("NONE", "HAZMAT", "QUARANTINE", "RECALL").contains(type)) {
+            throw BizException.badRequest("隔离区只能是 NONE/HAZMAT/QUARANTINE/RECALL");
+        }
+        return type;
+    }
+
     private void apply(InvLocation location, LocationRequest request) {
         location.setWarehouseId(request.warehouseId());
+        location.setTemperatureZone(normalizeZone(request.temperatureZone()));
+        location.setIsolationType(normalizeIsolation(request.isolationType()));
         location.setCode(request.code().trim());
         location.setName(request.name().trim());
         location.setStatus(request.status() == null ? 1 : request.status());
@@ -113,7 +131,8 @@ public class LocationService {
                 .collect(Collectors.toMap(InvWarehouse::getId, InvWarehouse::getName));
         return locations.stream().map(location -> new LocationView(
                 location.getId(), location.getWarehouseId(),
-                names.get(location.getWarehouseId()), location.getCode(), location.getName(),
+                names.get(location.getWarehouseId()), location.getTemperatureZone(),
+                location.getIsolationType(), location.getCode(), location.getName(),
                 location.getStatus(), location.getRemark(), location.getCreatedAt())).toList();
     }
 }

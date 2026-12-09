@@ -410,6 +410,64 @@ class InventoryStockTest {
         return id;
     }
 
+    @Test
+    void validatesProductStorageAgainstLocationAttributes() throws Exception {
+        String coldProduct = postForId("/api/v1/inventory/products", Map.of(
+                "name", "冷藏品_" + suffix(),
+                "unit", "箱",
+                "purchasePrice", new BigDecimal("10"),
+                "storageZone", "COLD",
+                "status", 1));
+        String normalLocation = postForId("/api/v1/inventory/locations", Map.of(
+                "warehouseId", warehouseId,
+                "code", "NORM_" + suffix(),
+                "name", "常温库位",
+                "temperatureZone", "NORMAL",
+                "status", 1));
+        String coldLocation = postForId("/api/v1/inventory/locations", Map.of(
+                "warehouseId", warehouseId,
+                "code", "COLD_" + suffix(),
+                "name", "冷藏库位",
+                "temperatureZone", "COLD",
+                "status", 1));
+
+        String wrong = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId,
+                "locationId", normalLocation,
+                "items", List.of(Map.of(
+                        "productId", coldProduct,
+                        "quantity", new BigDecimal("1")))));
+        mvc.perform(post("/api/v1/inventory/stock-ins/" + wrong + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        String right = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId,
+                "locationId", coldLocation,
+                "items", List.of(Map.of(
+                        "productId", coldProduct,
+                        "quantity", new BigDecimal("1")))));
+        confirm("/api/v1/inventory/stock-ins", right);
+
+        String hazardProduct = postForId("/api/v1/inventory/products", Map.of(
+                "name", "危化品_" + suffix(),
+                "unit", "桶",
+                "purchasePrice", new BigDecimal("20"),
+                "hazardFlag", 1,
+                "status", 1));
+        String hazardStockIn = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId,
+                "locationId", coldLocation,
+                "items", List.of(Map.of(
+                        "productId", hazardProduct,
+                        "quantity", new BigDecimal("1")))));
+        mvc.perform(post("/api/v1/inventory/stock-ins/" + hazardStockIn + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("A0400"));
+    }
+
     private void confirm(String base, String id) throws Exception {
         mvc.perform(post(base + "/" + id + "/confirm")
                         .header(AUTH, "Bearer " + token))

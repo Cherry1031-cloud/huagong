@@ -57,6 +57,7 @@ public class TransferService {
     private final InvLocationMapper locationMapper;
     private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
     private final LocationStockService locationStockService;
+    private final com.huagong.erp.platform.inventory.location.service.StorageCompatibilityService storageCompatibilityService;
 
     public PageResult<TransferView> page(TransferQuery query) {
         var wrapper = Wrappers.<InvTransfer>lambdaQuery();
@@ -166,6 +167,10 @@ public class TransferService {
         }
         periodService.assertOpen(doc.getBizDate());
         for (InvTransferItem item : loadItems(id)) {
+            storageCompatibilityService.assertCompatible(item.getProductId(),
+                    doc.getFromLocationId(), doc.getFromWarehouseId());
+            storageCompatibilityService.assertCompatible(item.getProductId(),
+                    doc.getToLocationId(), doc.getToWarehouseId());
             String batchNo = StringUtils.hasText(item.getBatchNo()) ? item.getBatchNo() : null;
             LocalDate productionDate = null;
             LocalDate expiryDate = null;

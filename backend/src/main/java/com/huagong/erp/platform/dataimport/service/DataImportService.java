@@ -242,7 +242,7 @@ public class DataImportService {
                 continue;
             }
             ProductRequest request = new ProductRequest(name, spec, category, unit, barcode,
-                    purchasePrice, salePrice, safetyStock, 1, remark);
+                    null, null, purchasePrice, salePrice, safetyStock, 1, remark);
             InvProduct existing = code == null ? null : productMapper.selectOne(
                     com.baomidou.mybatisplus.core.toolkit.Wrappers.<InvProduct>lambdaQuery()
                             .eq(InvProduct::getCode, code).last("limit 1"));

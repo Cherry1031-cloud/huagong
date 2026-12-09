@@ -55,6 +55,7 @@ public class StockInService {
     private final CompanyService companyService;
     private final InvLocationMapper locationMapper;
     private final LocationStockService locationStockService;
+    private final com.huagong.erp.platform.inventory.location.service.StorageCompatibilityService storageCompatibilityService;
     private final SerialNumberService serialNumberService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
@@ -154,6 +155,8 @@ public class StockInService {
         }
         periodService.assertOpen(doc.getBizDate());
         for (InvStockInItem item : loadItems(id)) {
+            storageCompatibilityService.assertCompatible(item.getProductId(),
+                    doc.getLocationId(), doc.getWarehouseId());
             if (StringUtils.hasText(item.getBatchNo())) {
                 batchService.increase(item.getProductId(), doc.getWarehouseId(), item.getBatchNo(),
                         item.getProductionDate(), item.getExpiryDate(), item.getQuantity());

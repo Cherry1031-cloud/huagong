@@ -63,6 +63,7 @@ public class StocktakeService {
     private final CompanyService companyService;
     private final InvLocationMapper locationMapper;
     private final LocationStockService locationStockService;
+    private final com.huagong.erp.platform.inventory.location.service.StorageCompatibilityService storageCompatibilityService;
     private final ApprovalService approvalService;
     private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
 
@@ -203,6 +204,8 @@ public class StocktakeService {
     private void postConfirm(InvStocktake doc, List<InvStocktakeItem> items) {
         periodService.assertOpen(doc.getBizDate());
         for (InvStocktakeItem item : items) {
+            storageCompatibilityService.assertCompatible(item.getProductId(),
+                    doc.getLocationId(), doc.getWarehouseId());
             if (item.getDiffQty().signum() == 0) {
                 BigDecimal current = currentQuantity(item.getProductId(), doc.getWarehouseId());
                 if (current.compareTo(item.getBookQty()) != 0) {

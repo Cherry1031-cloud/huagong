@@ -11,6 +11,8 @@ import lombok.Setter;
 public class InvLocation extends BaseEntity {
 
     private Long warehouseId;
+    private String temperatureZone;
+    private String isolationType;
     private String code;
     private String name;
     private Integer status;

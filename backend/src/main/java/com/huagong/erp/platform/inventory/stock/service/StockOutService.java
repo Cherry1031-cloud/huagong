@@ -59,6 +59,7 @@ public class StockOutService {
     private final CompanyService companyService;
     private final InvLocationMapper locationMapper;
     private final LocationStockService locationStockService;
+    private final com.huagong.erp.platform.inventory.location.service.StorageCompatibilityService storageCompatibilityService;
     private final CrmCustomerMapper customerMapper;
     private final CreditService creditService;
     private final SerialNumberService serialNumberService;
@@ -168,6 +169,8 @@ public class StockOutService {
                     doc.getCode());
         }
         for (InvStockOutItem item : loadItems(id)) {
+            storageCompatibilityService.assertCompatible(item.getProductId(),
+                    doc.getLocationId(), doc.getWarehouseId());
             String batchNo = StringUtils.hasText(item.getBatchNo()) ? item.getBatchNo() : null;
             LocalDate expiryDate = null;
             if (batchNo != null) {

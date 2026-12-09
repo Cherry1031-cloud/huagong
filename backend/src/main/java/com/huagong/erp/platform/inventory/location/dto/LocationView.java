@@ -9,6 +9,8 @@ public record LocationView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
         @JsonSerialize(using = ToStringSerializer.class) Long warehouseId,
         String warehouseName,
+        String temperatureZone,
+        String isolationType,
         String code,
         String name,
         Integer status,

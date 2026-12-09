@@ -15,10 +15,32 @@ const query = reactive({ current: 1, size: 10, keyword: '', warehouseId: null as
 const warehouses = ref<Warehouse[]>([]);
 const warehouseOptions = ref<SelectOption[]>([]);
 
+function zoneLabel(value?: string) {
+  return (
+    ({ NORMAL: '常温', COLD: '冷藏', FROZEN: '冷冻', CONTROLLED: '控温' } as Record<string, string>)[
+      value || 'NORMAL'
+    ] ||
+    value ||
+    '-'
+  );
+}
+
+function isolationLabel(value?: string) {
+  return (
+    ({ NONE: '无', HAZMAT: '危化隔离', QUARANTINE: '待检隔离', RECALL: '召回隔离' } as Record<string, string>)[
+      value || 'NONE'
+    ] ||
+    value ||
+    '-'
+  );
+}
+
 const columns: DataTableColumns<InventoryLocation> = [
   { title: '库位编码', key: 'code', width: 140 },
   { title: '库位名称', key: 'name', minWidth: 160 },
   { title: '仓库', key: 'warehouseName', width: 160, render: row => row.warehouseName || '-' },
+  { title: '温区', key: 'temperatureZone', width: 110, render: row => zoneLabel(row.temperatureZone) },
+  { title: '隔离区', key: 'isolationType', width: 120, render: row => isolationLabel(row.isolationType) },
   {
     title: '状态',
     key: 'status',
@@ -64,12 +86,23 @@ interface Form {
   id: string;
   warehouseId: string | null;
   code: string;
+  temperatureZone: string;
+  isolationType: string;
   name: string;
   status: number;
   remark: string;
 }
 function emptyForm(): Form {
-  return { id: '', warehouseId: null, code: '', name: '', status: 1, remark: '' };
+  return {
+    id: '',
+    warehouseId: null,
+    temperatureZone: 'NORMAL',
+    isolationType: 'NONE',
+    code: '',
+    name: '',
+    status: 1,
+    remark: ''
+  };
 }
 const showModal = ref(false);
 const editing = ref(false);
@@ -101,6 +134,8 @@ function openEdit(row: InventoryLocation) {
   Object.assign(form, {
     id: row.id,
     warehouseId: row.warehouseId,
+    temperatureZone: row.temperatureZone || 'NORMAL',
+    isolationType: row.isolationType || 'NONE',
     code: row.code,
     name: row.name,
     status: row.status,
@@ -117,6 +152,8 @@ async function submit() {
   saving.value = true;
   const payload = {
     warehouseId: form.warehouseId,
+    temperatureZone: form.temperatureZone,
+    isolationType: form.isolationType,
     code: form.code.trim(),
     name: form.name.trim(),
     status: form.status,
@@ -210,6 +247,28 @@ onMounted(async () => {
         </NFormItem>
         <NFormItem label="库位编码" required><NInput v-model:value="form.code" /></NFormItem>
         <NFormItem label="库位名称" required><NInput v-model:value="form.name" /></NFormItem>
+        <NFormItem label="温区">
+          <NSelect
+            v-model:value="form.temperatureZone"
+            :options="[
+              { label: '常温', value: 'NORMAL' },
+              { label: '冷藏', value: 'COLD' },
+              { label: '冷冻', value: 'FROZEN' },
+              { label: '控温', value: 'CONTROLLED' }
+            ]"
+          />
+        </NFormItem>
+        <NFormItem label="隔离区">
+          <NSelect
+            v-model:value="form.isolationType"
+            :options="[
+              { label: '无', value: 'NONE' },
+              { label: '危化隔离', value: 'HAZMAT' },
+              { label: '待检隔离', value: 'QUARANTINE' },
+              { label: '召回隔离', value: 'RECALL' }
+            ]"
+          />
+        </NFormItem>
         <NFormItem label="状态">
           <NSelect
             v-model:value="form.status"
