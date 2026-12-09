@@ -1056,6 +1056,7 @@ export interface StockItemPayload {
   quantity: number;
   unitPrice?: number | null;
   batchNo?: string | null;
+  serialNos?: string[] | null;
   productionDate?: string | null;
   expiryDate?: string | null;
   remark?: string | null;
@@ -1076,6 +1077,7 @@ export interface StockItemView {
   productId: string;
   productName: string;
   batchNo: string | null;
+  serialNos: string[] | null;
   productionDate: string | null;
   expiryDate: string | null;
   unit: string | null;
@@ -3000,6 +3002,7 @@ export interface VoucherPayload {
   companyId?: string | null;
   voucherDate: string;
   remark?: string | null;
+  sourceType?: string | null;
   entries: VoucherEntryPayload[];
 }
 
@@ -3537,6 +3540,7 @@ export function fetchBalanceSheet(params: { asOf?: string }) {
 export interface CashFlowRow {
   sourceType: string;
   label: string;
+  category: string;
   amount: number;
 }
 
@@ -3552,6 +3556,28 @@ export interface CashFlowView {
 
 export function fetchCashFlow(params: { from?: string; to?: string }) {
   return request<CashFlowView>({ url: '/finance/ledger/cash-flow', method: 'get', params });
+}
+
+export interface EquityStatementRow {
+  code: string;
+  name: string;
+  opening: number;
+  increase: number;
+  decrease: number;
+  ending: number;
+}
+
+export interface EquityStatementView {
+  asOf: string;
+  openingTotal: number;
+  increaseTotal: number;
+  decreaseTotal: number;
+  endingTotal: number;
+  rows: EquityStatementRow[];
+}
+
+export function fetchEquityStatement(params: { asOf?: string }) {
+  return request<EquityStatementView>({ url: '/finance/ledger/equity-statement', method: 'get', params });
 }
 
 export interface OpeningBalanceRow {
@@ -4211,13 +4237,59 @@ export interface BatchTraceEvent {
   party: string | null;
 }
 
+export interface BatchTraceLink {
+  sourceProductCode: string;
+  sourceProductName: string;
+  sourceBatchNo: string;
+  targetProductCode: string;
+  targetProductName: string;
+  targetBatchNo: string;
+  quantity: number;
+  remark: string | null;
+}
+
 export interface BatchTraceView {
   batches: BatchTraceBatch[];
   events: BatchTraceEvent[];
+  links: BatchTraceLink[];
+}
+
+export interface BatchLinkPayload {
+  sourceProductId: string;
+  sourceBatchNo: string;
+  targetProductId: string;
+  targetBatchNo: string;
+  quantity: number;
+  remark?: string | null;
+}
+
+export function createBatchLink(data: BatchLinkPayload) {
+  return request<void>({ url: '/inventory/trace/batch/link', method: 'post', data });
 }
 
 export function fetchBatchTrace(params: { batchNo: string; productId?: string; warehouseId?: string }) {
   return request<BatchTraceView>({ url: '/inventory/trace/batch', method: 'get', params });
+}
+
+export interface SerialTraceView {
+  serialNo: string;
+  status: string;
+  batchNo: string | null;
+  productCode: string;
+  productName: string;
+  warehouseCode: string;
+  warehouseName: string;
+  stockInCode: string | null;
+  stockInDate: string | null;
+  stockOutCode: string | null;
+  stockOutDate: string | null;
+  customerName: string | null;
+  inboundAt: string | null;
+  outboundAt: string | null;
+}
+
+export function fetchSerialTrace(params: { serialNo: string; productId?: string }) {
+  return request<SerialTraceView>({ url: '/inventory/trace/serial', method: 'get', params });
 }
 
 export interface LocationStockRow {
@@ -4234,4 +4306,25 @@ export interface LocationStockRow {
 
 export function fetchLocationStock(params: { warehouseId?: string; locationId?: string }) {
   return request<LocationStockRow[]>({ url: '/inventory/location-stock', method: 'get', params });
+}
+
+export interface LocationMovePayload {
+  productId: string;
+  warehouseId: string;
+  fromLocationId?: string | null;
+  toLocationId?: string | null;
+  quantity: number;
+  remark?: string | null;
+}
+
+export function upbinLocationStock(data: LocationMovePayload) {
+  return request<void>({ url: '/inventory/location-stock/upbin', method: 'post', data });
+}
+
+export function pickLocationStock(data: LocationMovePayload) {
+  return request<void>({ url: '/inventory/location-stock/pick', method: 'post', data });
+}
+
+export function moveLocationStock(data: LocationMovePayload) {
+  return request<void>({ url: '/inventory/location-stock/move', method: 'post', data });
 }

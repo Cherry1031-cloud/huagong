@@ -4,6 +4,7 @@ import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
 import com.huagong.erp.platform.finance.ledger.dto.CashFlowView;
+import com.huagong.erp.platform.finance.ledger.dto.EquityStatementView;
 import com.huagong.erp.platform.finance.ledger.dto.IncomeStatementView;
 import com.huagong.erp.platform.finance.ledger.dto.TrialBalanceView;
 import com.huagong.erp.platform.finance.ledger.service.LedgerReportService;
@@ -53,6 +54,13 @@ public class LedgerController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return Result.success(ledgerReportService.cashFlow(from, to));
+    }
+
+    @GetMapping("/equity-statement")
+    @RequiresPermission("fin:report:query")
+    public Result<EquityStatementView> equityStatement(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return Result.success(ledgerReportService.equityStatement(asOf));
     }
 
     @GetMapping("/trial-balance")

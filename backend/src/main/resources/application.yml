@@ -72,6 +72,13 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  mobile:
+    android:
+      version-code: ${APP_ANDROID_VERSION_CODE:1}
+      version-name: ${APP_ANDROID_VERSION_NAME:1.0.0}
+      download-url: ${APP_ANDROID_DOWNLOAD_URL:}
+      notes: ${APP_ANDROID_NOTES:}
+      force: ${APP_ANDROID_FORCE_UPDATE:false}
   print:
     pdf:
       font-path: ${PRINT_PDF_FONT_PATH:}

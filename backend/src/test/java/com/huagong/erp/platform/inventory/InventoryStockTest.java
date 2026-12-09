@@ -126,6 +126,85 @@ class InventoryStockTest {
     }
 
     @Test
+    void serialNumbersTraceInboundAndOutboundCustomer() throws Exception {
+        String suffix = suffix();
+        String serialA = "SN-A-" + suffix;
+        String serialB = "SN-B-" + suffix;
+        String customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "序列号客户_" + suffix, "status", 1));
+        String stockIn = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", new BigDecimal("2"),
+                        "serialNos", List.of(serialA, serialB)))));
+        confirm("/api/v1/inventory/stock-ins", stockIn);
+
+        JsonNode inbound = getJson("/api/v1/inventory/trace/serial",
+                "serialNo", serialA).path("data");
+        assertThat(inbound.path("status").asText()).isEqualTo("IN_STOCK");
+        assertThat(inbound.path("stockInCode").asText()).startsWith("RK");
+        assertThat(inbound.path("customerName").asText("")).isEmpty();
+
+        String stockOut = postForId("/api/v1/inventory/stock-outs", Map.of(
+                "warehouseId", warehouseId,
+                "customerId", customerId,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", BigDecimal.ONE,
+                        "serialNos", List.of(serialA)))));
+        confirm("/api/v1/inventory/stock-outs", stockOut);
+
+        JsonNode outbound = getJson("/api/v1/inventory/trace/serial",
+                "serialNo", serialA).path("data");
+        assertThat(outbound.path("status").asText()).isEqualTo("OUTBOUND");
+        assertThat(outbound.path("stockOutCode").asText()).startsWith("CK");
+        assertThat(outbound.path("customerName").asText()).startsWith("序列号客户_");
+
+        JsonNode stillInStock = getJson("/api/v1/inventory/trace/serial",
+                "serialNo", serialB).path("data");
+        assertThat(stillInStock.path("status").asText()).isEqualTo("IN_STOCK");
+    }
+
+    @Test
+    void locationUpbinPickAndMoveAdjustBalances() throws Exception {
+        String locationA = postForId("/api/v1/inventory/locations", Map.of(
+                "warehouseId", warehouseId, "code", "LA_" + suffix(),
+                "name", "一号库位", "status", 1));
+        String locationB = postForId("/api/v1/inventory/locations", Map.of(
+                "warehouseId", warehouseId, "code", "LB_" + suffix(),
+                "name", "二号库位", "status", 1));
+        String stockIn = createStockIn(new BigDecimal("10"));
+        confirm("/api/v1/inventory/stock-ins", stockIn);
+
+        postForId("/api/v1/inventory/location-stock/upbin", Map.of(
+                "productId", productId, "warehouseId", warehouseId,
+                "toLocationId", locationA, "quantity", new BigDecimal("4")));
+        assertThat(locationQuantity(locationA)).isEqualByComparingTo("4");
+
+        postForId("/api/v1/inventory/location-stock/pick", Map.of(
+                "productId", productId, "warehouseId", warehouseId,
+                "fromLocationId", locationA, "quantity", BigDecimal.ONE));
+        assertThat(locationQuantity(locationA)).isEqualByComparingTo("3");
+
+        postForId("/api/v1/inventory/location-stock/move", Map.of(
+                "productId", productId, "warehouseId", warehouseId,
+                "fromLocationId", locationA, "toLocationId", locationB,
+                "quantity", new BigDecimal("2")));
+        assertThat(locationQuantity(locationA)).isEqualByComparingTo("1");
+        assertThat(locationQuantity(locationB)).isEqualByComparingTo("2");
+
+        mvc.perform(post("/api/v1/inventory/location-stock/upbin")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "productId", productId, "warehouseId", warehouseId,
+                                "toLocationId", locationB, "quantity", new BigDecimal("8")))))
+                .andExpect(jsonPath("$.code").value("A0409"));
+        assertThat(stockQuantity()).isEqualByComparingTo("10");
+    }
+
+    @Test
     void inventoryDocumentsAreScopedByCompany() throws Exception {
         String companyB = postForId("/api/v1/system/companies", Map.of(
                 "code", "B_" + suffix(), "name", "库存乙公司", "status", 1,
@@ -336,6 +415,13 @@ class InventoryStockTest {
                         .header(AUTH, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"));
+    }
+
+    private BigDecimal locationQuantity(String locationId) throws Exception {
+        JsonNode rows = getJson("/api/v1/inventory/location-stock",
+                "warehouseId", warehouseId, "locationId", locationId).path("data");
+        return rows.isEmpty() ? BigDecimal.ZERO
+                : rows.get(0).path("quantity").decimalValue();
     }
 
     private BigDecimal stockQuantity() throws Exception {

@@ -10,6 +10,7 @@ import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.serial.service.SerialNumberService;
 import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
 import com.huagong.erp.platform.inventory.stock.dto.StockDocumentView;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
@@ -54,6 +55,7 @@ public class StockInService {
     private final CompanyService companyService;
     private final InvLocationMapper locationMapper;
     private final LocationStockService locationStockService;
+    private final SerialNumberService serialNumberService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
         var wrapper = Wrappers.<InvStockIn>lambdaQuery();
@@ -156,6 +158,8 @@ public class StockInService {
                 batchService.increase(item.getProductId(), doc.getWarehouseId(), item.getBatchNo(),
                         item.getProductionDate(), item.getExpiryDate(), item.getQuantity());
             }
+            serialNumberService.inbound(doc.getCompanyId(), item.getProductId(), doc.getWarehouseId(),
+                    item.getBatchNo(), doc.getId(), SerialNumberService.split(item.getSerialNos()));
             ledgerService.increase(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
                     item.getUnitPrice(), "STOCK_IN", doc.getId(), doc.getCode(),
                     item.getBatchNo(), item.getExpiryDate(), doc.getLocationId());
@@ -191,6 +195,7 @@ public class StockInService {
             item.setProductId(product.getId());
             item.setProductName(product.getName());
             item.setBatchNo(StringUtils.hasText(itemRequest.batchNo()) ? itemRequest.batchNo().trim() : null);
+            item.setSerialNos(serialNumberService.normalize(itemRequest.serialNos(), quantity));
             item.setProductionDate(itemRequest.productionDate());
             item.setExpiryDate(itemRequest.expiryDate());
             item.setUnit(product.getUnit());
@@ -270,7 +275,8 @@ public class StockInService {
 
     private StockItemView toItemView(InvStockInItem item) {
         return new StockItemView(item.getId(), item.getProductId(), item.getProductName(),
-                item.getBatchNo(), item.getProductionDate(), item.getExpiryDate(), item.getUnit(),
+                item.getBatchNo(), SerialNumberService.split(item.getSerialNos()),
+                item.getProductionDate(), item.getExpiryDate(), item.getUnit(),
                 item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
     }
 

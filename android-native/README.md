@@ -15,10 +15,16 @@ Kotlin + Jetpack Compose 原生客户端，直接调用现有 `/api/v1` 接口�
 - 通知中心、未读标记、全部已读
 - 按角色权限控制首页入口和底部导航
 - 我的信息、工资条、版本号、退出登录
+- 应用内更新检查（服务端 `/api/v1/public/app-version/android`，下载地址由
+  `APP_ANDROID_DOWNLOAD_URL` 配置）
+- 客户附件：查看、上传、下载后调用系统应用打开
+- 首页离线缓存：网络失败时显示最近一次经营概览并标注“离线缓存”
+- 后台未读通知轮询（WorkManager，15 分钟，本地通知；不是 APNs/FCM 推送）
 
 ## 权限
 
 - `INTERNET`
+- `POST_NOTIFICATIONS`（Android 13+，未读通知本地提醒）
 - `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`
 - `ACCESS_WIFI_STATE`
 - `NEARBY_WIFI_DEVICES`（Android 13+）

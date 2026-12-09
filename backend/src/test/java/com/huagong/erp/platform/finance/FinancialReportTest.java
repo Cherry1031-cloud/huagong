@@ -89,6 +89,64 @@ class FinancialReportTest {
         assertThat(cash.path("operatingNet").decimalValue()).isEqualByComparingTo("-30");
         assertThat(cash.path("net").decimalValue()).isEqualByComparingTo("-30");
 
+        String inventory = accountId("1405");
+        String payable = accountId("2202");
+        String investingVoucher = postForId("/api/v1/finance/vouchers", Map.of(
+                "voucherDate", DATE,
+                "remark", "购置设备",
+                "sourceType", "INVESTING",
+                "entries", List.of(
+                        Map.of("accountId", inventory, "summary", "购置设备",
+                                "debit", new BigDecimal("50")),
+                        Map.of("accountId", bank, "summary", "购置设备",
+                                "credit", new BigDecimal("50")))));
+        mvc.perform(post("/api/v1/finance/vouchers/" + investingVoucher + "/post")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String financingVoucher = postForId("/api/v1/finance/vouchers", Map.of(
+                "voucherDate", DATE,
+                "remark", "取得借款",
+                "sourceType", "FINANCING",
+                "entries", List.of(
+                        Map.of("accountId", bank, "summary", "取得借款",
+                                "debit", new BigDecimal("200")),
+                        Map.of("accountId", payable, "summary", "取得借款",
+                                "credit", new BigDecimal("200")))));
+        mvc.perform(post("/api/v1/finance/vouchers/" + financingVoucher + "/post")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode split = getJson("/api/v1/finance/ledger/cash-flow",
+                "from", DATE, "to", DATE).path("data");
+        assertThat(split.path("operatingNet").decimalValue()).isEqualByComparingTo("-30");
+        assertThat(split.path("investingNet").decimalValue()).isEqualByComparingTo("-50");
+        assertThat(split.path("financingNet").decimalValue()).isEqualByComparingTo("200");
+        assertThat(split.path("net").decimalValue()).isEqualByComparingTo("120");
+
+        String equity = accountId("4001");
+        String capitalVoucher = postForId("/api/v1/finance/vouchers", Map.of(
+                "voucherDate", DATE,
+                "remark", "实收资本",
+                "entries", List.of(
+                        Map.of("accountId", bank, "summary", "实收资本",
+                                "debit", new BigDecimal("100")),
+                        Map.of("accountId", equity, "summary", "实收资本",
+                                "credit", new BigDecimal("100")))));
+        mvc.perform(post("/api/v1/finance/vouchers/" + capitalVoucher + "/post")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode equityStatement = getJson("/api/v1/finance/ledger/equity-statement",
+                "asOf", DATE).path("data");
+        boolean found = false;
+        for (JsonNode row : equityStatement.path("rows")) {
+            if ("4001".equals(row.path("code").asText())) {
+                assertThat(row.path("increase").decimalValue()).isEqualByComparingTo("100");
+                assertThat(row.path("ending").decimalValue())
+                        .isEqualByComparingTo(row.path("opening").decimalValue().add(new BigDecimal("100")));
+                found = true;
+            }
+        }
+        assertThat(found).isTrue();
+
         JsonNode balance = balanceSheet();
         assertThat(balance.path("totalAssets").decimalValue())
                 .isEqualByComparingTo(balance.path("totalLiabilities").decimalValue()

@@ -4,6 +4,7 @@ import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
 import com.huagong.erp.platform.finance.ledger.dto.CashFlowView;
+import com.huagong.erp.platform.finance.ledger.dto.EquityStatementView;
 import com.huagong.erp.platform.finance.ledger.dto.FinancialReportRow;
 import com.huagong.erp.platform.finance.ledger.dto.IncomeStatementView;
 import com.huagong.erp.platform.finance.ledger.dto.TrialBalanceRow;
@@ -111,6 +112,49 @@ public class LedgerReportService {
     }
 
 
+
+    public EquityStatementView equityStatement(LocalDate asOf) {
+        LocalDate end = asOf == null ? LocalDate.now() : asOf;
+        LocalDate start = end.withDayOfYear(1);
+        long tenant = TenantContext.getOrDefault();
+        Long company = CompanyContext.get();
+        List<Map<String, Object>> records = jdbc.queryForList("""
+                SELECT a.id, a.code, a.name,
+                       COALESCE(SUM(CASE WHEN v.voucher_date < ? THEN e.debit - e.credit ELSE 0 END), 0) AS prior,
+                       COALESCE(SUM(CASE WHEN v.voucher_date >= ? THEN e.debit ELSE 0 END), 0) AS period_debit,
+                       COALESCE(SUM(CASE WHEN v.voucher_date >= ? THEN e.credit ELSE 0 END), 0) AS period_credit
+                FROM fin_account a
+                LEFT JOIN fin_voucher_entry e ON e.account_id = a.id AND e.tenant_id = a.tenant_id
+                  AND e.deleted_at IS NULL
+                LEFT JOIN fin_voucher v ON v.id = e.voucher_id AND v.tenant_id = e.tenant_id
+                  AND v.status = 'POSTED' AND v.deleted_at IS NULL
+                  AND v.voucher_date <= ? AND (? IS NULL OR v.company_id = ?)
+                WHERE a.tenant_id = ? AND a.deleted_at IS NULL AND a.category = 'EQUITY'
+                GROUP BY a.id, a.code, a.name
+                ORDER BY a.code
+                """, start, start, start, end, company, company, tenant);
+        List<EquityStatementView.EquityRow> rows = new ArrayList<>();
+        BigDecimal openingTotal = ZERO;
+        BigDecimal increaseTotal = ZERO;
+        BigDecimal decreaseTotal = ZERO;
+        BigDecimal endingTotal = ZERO;
+        for (Map<String, Object> record : records) {
+            BigDecimal opening = decimal(record.get("prior")).negate()
+                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal increase = decimal(record.get("period_credit")).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal decrease = decimal(record.get("period_debit")).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal ending = opening.add(increase).subtract(decrease);
+            openingTotal = openingTotal.add(opening);
+            increaseTotal = increaseTotal.add(increase);
+            decreaseTotal = decreaseTotal.add(decrease);
+            endingTotal = endingTotal.add(ending);
+            rows.add(new EquityStatementView.EquityRow(string(record.get("code")),
+                    string(record.get("name")), opening, increase, decrease, ending));
+        }
+        return new EquityStatementView(end, openingTotal, increaseTotal, decreaseTotal,
+                endingTotal, rows);
+    }
+
     public CashFlowView cashFlow(LocalDate from, LocalDate to) {
         LocalDate start = from == null ? LocalDate.now().withDayOfMonth(1) : from;
         LocalDate end = to == null ? LocalDate.now() : to;
@@ -132,14 +176,31 @@ public class LedgerReportService {
                 """, tenant, tenant, company, company, start, end);
         List<CashFlowView.CashFlowRow> rows = new ArrayList<>();
         BigDecimal operating = ZERO;
+        BigDecimal investing = ZERO;
+        BigDecimal financing = ZERO;
         for (Map<String, Object> record : records) {
             String source = string(record.get("source_type"));
             BigDecimal amount = decimal(record.get("net")).setScale(2, RoundingMode.HALF_UP);
-            operating = operating.add(amount);
-            rows.add(new CashFlowView.CashFlowRow(source, sourceLabel(source), amount));
+            String category = cashFlowCategory(source);
+            switch (category) {
+                case "INVESTING" -> investing = investing.add(amount);
+                case "FINANCING" -> financing = financing.add(amount);
+                default -> operating = operating.add(amount);
+            }
+            rows.add(new CashFlowView.CashFlowRow(source, sourceLabel(source), category, amount));
         }
-        return new CashFlowView(start, end, operating, ZERO, ZERO,
-                operating, rows);
+        return new CashFlowView(start, end, operating, investing, financing,
+                operating.add(investing).add(financing), rows);
+    }
+
+    private static String cashFlowCategory(String source) {
+        if ("INVESTING".equals(source)) {
+            return "INVESTING";
+        }
+        if ("FINANCING".equals(source)) {
+            return "FINANCING";
+        }
+        return "OPERATING";
     }
 
     private static String sourceLabel(String source) {
@@ -150,6 +211,9 @@ public class LedgerReportService {
             case "SALES_REFUND" -> "销售退款";
             case "PURCHASE_REFUND" -> "采购退款";
             case "MANUAL" -> "手工凭证";
+            case "OPERATING" -> "经营活动";
+            case "INVESTING" -> "投资活动";
+            case "FINANCING" -> "筹资活动";
             default -> source;
         };
     }

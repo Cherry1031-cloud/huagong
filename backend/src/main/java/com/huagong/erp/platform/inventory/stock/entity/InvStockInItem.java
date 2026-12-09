@@ -21,6 +21,8 @@ public class InvStockInItem extends BaseEntity {
 
     private String batchNo;
 
+    private String serialNos;
+
     private LocalDate productionDate;
 
     private LocalDate expiryDate;

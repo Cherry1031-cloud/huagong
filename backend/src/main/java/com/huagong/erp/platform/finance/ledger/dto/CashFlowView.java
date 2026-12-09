@@ -13,6 +13,6 @@ public record CashFlowView(
         BigDecimal net,
         List<CashFlowRow> rows
 ) {
-    public record CashFlowRow(String sourceType, String label, BigDecimal amount) {
+    public record CashFlowRow(String sourceType, String label, String category, BigDecimal amount) {
     }
 }

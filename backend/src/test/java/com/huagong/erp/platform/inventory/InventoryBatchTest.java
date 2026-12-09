@@ -119,6 +119,41 @@ class InventoryBatchTest {
     }
 
     @Test
+    void batchLinksTrackFinishedGoodsAndCustomer() throws Exception {
+        stockIn(warehouseA, "L1", LocalDate.now().plusDays(30), new BigDecimal("10"));
+        String customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "批次客户_" + suffix(), "status", 1));
+        String stockOut = postForId("/api/v1/inventory/stock-outs", Map.of(
+                "warehouseId", warehouseA,
+                "customerId", customerId,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "batchNo", "L1",
+                        "quantity", new BigDecimal("2")))));
+        confirm("/api/v1/inventory/stock-outs", stockOut);
+
+        String finishedId = postForId("/api/v1/inventory/products", Map.of(
+                "name", "成品_" + suffix(),
+                "unit", "件",
+                "purchasePrice", new BigDecimal("20"),
+                "salePrice", new BigDecimal("30"),
+                "status", 1));
+        postForId("/api/v1/inventory/trace/batch/link", Map.of(
+                "sourceProductId", productId,
+                "sourceBatchNo", "L1",
+                "targetProductId", finishedId,
+                "targetBatchNo", "FG-" + suffix(),
+                "quantity", new BigDecimal("2"),
+                "remark", "完工入库"));
+
+        JsonNode trace = getJson("/api/v1/inventory/trace/batch",
+                "batchNo", "L1", "productId", productId, "warehouseId", warehouseA).path("data");
+        assertThat(trace.path("links")).hasSize(1);
+        assertThat(trace.path("links").get(0).path("targetBatchNo").asText()).startsWith("FG-");
+        assertThat(trace.path("events").get(1).path("party").asText()).startsWith("批次客户_");
+    }
+
+    @Test
     void filtersBatchesByExpiryStatus() throws Exception {
         stockIn(warehouseA, "EXPIRED", LocalDate.now().minusDays(1), new BigDecimal("1"));
         stockIn(warehouseA, "SOON", LocalDate.now().plusDays(10), new BigDecimal("2"));

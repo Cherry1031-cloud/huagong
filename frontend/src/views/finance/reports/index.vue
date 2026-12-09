@@ -3,11 +3,13 @@ import { computed, h, onMounted, ref } from 'vue';
 import { NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchBalanceSheet, fetchCashFlow, fetchIncomeStatement } from '@/service/api';
+import { fetchBalanceSheet, fetchCashFlow, fetchEquityStatement, fetchIncomeStatement } from '@/service/api';
 import type {
   BalanceSheetView,
   CashFlowRow,
   CashFlowView,
+  EquityStatementRow,
+  EquityStatementView,
   FinancialReportRow,
   IncomeStatementView
 } from '@/service/api';
@@ -17,7 +19,7 @@ defineOptions({
 });
 
 const message = useMessage();
-const tab = ref<'income' | 'balance' | 'cash'>('income');
+const tab = ref<'income' | 'balance' | 'cash' | 'equity'>('income');
 const loading = ref(false);
 
 const incomeRange = ref<[number, number] | null>([dayjs().startOf('month').valueOf(), dayjs().valueOf()]);
@@ -25,6 +27,7 @@ const income = ref<IncomeStatementView | null>(null);
 const asOf = ref<number>(Date.now());
 const balance = ref<BalanceSheetView | null>(null);
 const cash = ref<CashFlowView | null>(null);
+const equity = ref<EquityStatementView | null>(null);
 
 const categoryLabels: Record<string, string> = {
   ASSET: '资产',
@@ -50,9 +53,30 @@ const columns: DataTableColumns<FinancialReportRow> = [
   { title: '金额', key: 'amount', width: 160, render: row => money(row.amount) }
 ];
 
+const cashCategoryLabels: Record<string, string> = {
+  OPERATING: '经营活动',
+  INVESTING: '投资活动',
+  FINANCING: '筹资活动'
+};
+
 const cashColumns: DataTableColumns<CashFlowRow> = [
   { title: '来源', key: 'label', minWidth: 180 },
+  {
+    title: '活动类别',
+    key: 'category',
+    width: 130,
+    render: row => cashCategoryLabels[row.category] || row.category || '-'
+  },
   { title: '净现金流', key: 'amount', width: 160, render: row => money(row.amount) }
+];
+
+const equityColumns: DataTableColumns<EquityStatementRow> = [
+  { title: '科目编码', key: 'code', width: 120 },
+  { title: '项目', key: 'name', minWidth: 200 },
+  { title: '期初余额', key: 'opening', width: 150, render: row => money(row.opening) },
+  { title: '本期增加', key: 'increase', width: 150, render: row => money(row.increase) },
+  { title: '本期减少', key: 'decrease', width: 150, render: row => money(row.decrease) },
+  { title: '期末余额', key: 'ending', width: 150, render: row => money(row.ending) }
 ];
 
 const balanced = computed(() => {
@@ -108,11 +132,25 @@ async function loadCash() {
   cash.value = data;
 }
 
-function onTabChange(value: 'income' | 'balance' | 'cash') {
+async function loadEquity() {
+  loading.value = true;
+  const { data, error } = await fetchEquityStatement({
+    asOf: dayjs(asOf.value).format('YYYY-MM-DD')
+  });
+  loading.value = false;
+  if (error) {
+    message.error('所有者权益变动表查询失败');
+    return;
+  }
+  equity.value = data;
+}
+
+function onTabChange(value: 'income' | 'balance' | 'cash' | 'equity') {
   tab.value = value;
   if (value === 'income' && !income.value) loadIncome();
   if (value === 'balance' && !balance.value) loadBalance();
   if (value === 'cash' && !cash.value) loadCash();
+  if (value === 'equity' && !equity.value) loadEquity();
 }
 
 onMounted(loadIncome);
@@ -125,6 +163,7 @@ onMounted(loadIncome);
         <NTab name="income" tab="利润表" />
         <NTab name="balance" tab="资产负债表" />
         <NTab name="cash" tab="现金流量表" />
+        <NTab name="equity" tab="所有者权益变动表" />
       </NTabs>
 
       <div v-if="tab === 'income'" class="mt-16px">
@@ -163,10 +202,18 @@ onMounted(loadIncome);
           <NButton type="primary" :loading="loading" @click="loadCash">查询</NButton>
           <span class="text-12px text-gray-500">现金/银行存款科目净变动，按业务来源汇总</span>
         </div>
-        <div v-if="cash" class="mb-16px grid grid-cols-2 gap-12px">
+        <div v-if="cash" class="mb-16px grid grid-cols-4 gap-12px">
           <div class="rounded-8px bg-gray-50 p-12px">
             <div class="text-12px text-gray-500">经营活动净现金流</div>
             <div class="mt-4px text-18px font-600">{{ money(cash.operatingNet) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">投资活动净现金流</div>
+            <div class="mt-4px text-18px font-600">{{ money(cash.investingNet) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">筹资活动净现金流</div>
+            <div class="mt-4px text-18px font-600">{{ money(cash.financingNet) }}</div>
           </div>
           <div class="rounded-8px bg-gray-50 p-12px">
             <div class="text-12px text-gray-500">现金净增加额</div>
@@ -180,6 +227,40 @@ onMounted(loadIncome);
           :row-key="row => row.sourceType"
           :pagination="false"
           :scroll-x="600"
+        />
+      </div>
+
+      <div v-else-if="tab === 'equity'" class="mt-16px">
+        <div class="mb-16px flex flex-wrap items-center gap-12px">
+          <NDatePicker v-model:value="asOf" type="date" class="w-180px" />
+          <NButton type="primary" :loading="loading" @click="loadEquity">查询</NButton>
+          <span class="text-12px text-gray-500">权益类科目期初余额及本期增减变动</span>
+        </div>
+        <div v-if="equity" class="mb-16px grid grid-cols-4 gap-12px">
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">期初合计</div>
+            <div class="mt-4px text-18px font-600">{{ money(equity.openingTotal) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">本期增加</div>
+            <div class="mt-4px text-18px font-600 text-green-600">{{ money(equity.increaseTotal) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">本期减少</div>
+            <div class="mt-4px text-18px font-600 text-red-500">{{ money(equity.decreaseTotal) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">期末合计</div>
+            <div class="mt-4px text-18px font-600">{{ money(equity.endingTotal) }}</div>
+          </div>
+        </div>
+        <NDataTable
+          :columns="equityColumns"
+          :data="equity?.rows || []"
+          :loading="loading"
+          :row-key="row => row.code"
+          :pagination="false"
+          :scroll-x="920"
         />
       </div>
 

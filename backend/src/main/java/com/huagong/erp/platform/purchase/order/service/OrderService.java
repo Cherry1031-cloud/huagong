@@ -231,7 +231,7 @@ public class OrderService {
                 throw BizException.conflict("入库数量超过未入库数量：" + item.getProductName());
             }
             stockItems.add(new StockItemRequest(item.getProductId(), receiveQty, item.getUnitPrice(),
-                    null, null, null, "采购入库"));
+                    null, null, null, null, "采购入库"));
             receiptAmount = receiptAmount.add(receiveQty.multiply(item.getUnitPrice()));
             BigDecimal newReceived = received.add(receiveQty);
             item.setReceivedQuantity(newReceived);

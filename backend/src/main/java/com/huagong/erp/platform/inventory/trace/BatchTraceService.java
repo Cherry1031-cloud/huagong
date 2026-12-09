@@ -33,7 +33,7 @@ public class BatchTraceService {
         List<Object> companyArgs = new ArrayList<>();
         if (companies != null) {
             if (companies.isEmpty()) {
-                return new TraceView(List.of(), List.of());
+                return new TraceView(List.of(), List.of(), List.of());
             }
             companySql = " AND w.company_id IN (" + String.join(",",
                     companies.stream().map(id -> "?").toList()) + ")";
@@ -103,7 +103,73 @@ public class BatchTraceService {
             events.set(i, events.get(i).withParty(party(tenant,
                     events.get(i).bizType(), events.get(i).bizId())));
         }
-        return new TraceView(batches, events);
+        List<LinkRow> links = links(tenant, batchNo.trim(), productId, companies);
+        return new TraceView(batches, events, links);
+    }
+
+    private List<LinkRow> links(long tenant, String batchNo, Long productId, Set<Long> companies) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT sp.code AS source_code, sp.name AS source_name,
+                       l.source_batch_no, tp.code AS target_code, tp.name AS target_name,
+                       l.target_batch_no, l.quantity, l.remark
+                FROM inv_batch_link l
+                JOIN inv_product sp ON sp.id = l.source_product_id AND sp.tenant_id = l.tenant_id
+                JOIN inv_product tp ON tp.id = l.target_product_id AND tp.tenant_id = l.tenant_id
+                WHERE l.tenant_id = ? AND l.deleted_at IS NULL
+                  AND ((l.source_batch_no = ?) OR (l.target_batch_no = ?))
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(tenant);
+        args.add(batchNo);
+        args.add(batchNo);
+        if (productId != null) {
+            sql.append(" AND (l.source_product_id = ? OR l.target_product_id = ?)");
+            args.add(productId);
+            args.add(productId);
+        }
+        if (companies != null) {
+            if (companies.isEmpty()) {
+                return List.of();
+            }
+            sql.append(" AND l.company_id IN (")
+                    .append(String.join(",", companies.stream().map(id -> "?").toList()))
+                    .append(")");
+            args.addAll(companies);
+        }
+        sql.append(" ORDER BY l.created_at, l.id");
+        return jdbc.query(sql.toString(), (rs, rowNum) -> new LinkRow(
+                rs.getString("source_code"), rs.getString("source_name"),
+                rs.getString("source_batch_no"), rs.getString("target_code"),
+                rs.getString("target_name"), rs.getString("target_batch_no"),
+                rs.getBigDecimal("quantity"), rs.getString("remark")), args.toArray());
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void link(BatchLinkRequest request) {
+        long tenant = TenantContext.getOrDefault();
+        Long source = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM inv_product WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, Long.class, request.sourceProductId(), tenant);
+        Long target = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM inv_product WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                """, Long.class, request.targetProductId(), tenant);
+        if (source == null || source == 0 || target == null || target == 0) {
+            throw BizException.badRequest("产品不存在");
+        }
+        String sourceBatch = request.sourceBatchNo().trim();
+        String targetBatch = request.targetBatchNo().trim();
+        if (request.sourceProductId().equals(request.targetProductId())
+                && sourceBatch.equals(targetBatch)) {
+            throw BizException.badRequest("源批次与成品批次不能相同");
+        }
+        jdbc.update("""
+                INSERT INTO inv_batch_link
+                    (id, tenant_id, company_id, source_product_id, source_batch_no,
+                     target_product_id, target_batch_no, quantity, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), tenant,
+                CompanyContext.get(), request.sourceProductId(), sourceBatch,
+                request.targetProductId(), targetBatch, request.quantity(), request.remark());
     }
 
     private String party(long tenant, String bizType, Long bizId) {
@@ -163,6 +229,12 @@ public class BatchTraceService {
         }
     }
 
-    public record TraceView(List<BatchRow> batches, List<EventRow> events) {
+    public record LinkRow(String sourceProductCode, String sourceProductName,
+                          String sourceBatchNo, String targetProductCode,
+                          String targetProductName, String targetBatchNo,
+                          BigDecimal quantity, String remark) {
+    }
+
+    public record TraceView(List<BatchRow> batches, List<EventRow> events, List<LinkRow> links) {
     }
 }

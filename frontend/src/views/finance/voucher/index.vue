@@ -24,7 +24,11 @@ const message = useMessage();
 const statusLabels: Record<string, string> = { DRAFT: '草稿', POSTED: '已过账' };
 const sourceLabels: Record<string, string> = {
   INVOICE: '发票登记',
-  INVOICE_VOID: '发票作废'
+  INVOICE_VOID: '发票作废',
+  MANUAL: '手工凭证',
+  OPERATING: '经营活动',
+  INVESTING: '投资活动',
+  FINANCING: '筹资活动'
 };
 const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, label]) => ({ label, value }));
 const sourceOptions: SelectOption[] = Object.entries(sourceLabels).map(([value, label]) => ({ label, value }));
@@ -151,6 +155,7 @@ interface VoucherForm {
   companyId: string | null;
   voucherDate: number | null;
   remark: string;
+  sourceType: string | null;
   entries: EntryForm[];
 }
 
@@ -159,7 +164,14 @@ function emptyEntry(): EntryForm {
 }
 
 function emptyForm(): VoucherForm {
-  return { id: '', companyId: null, voucherDate: Date.now(), remark: '', entries: [emptyEntry(), emptyEntry()] };
+  return {
+    id: '',
+    companyId: null,
+    voucherDate: Date.now(),
+    remark: '',
+    sourceType: 'MANUAL',
+    entries: [emptyEntry(), emptyEntry()]
+  };
 }
 
 const showModal = ref(false);
@@ -249,6 +261,7 @@ async function openEdit(row: VoucherView) {
     id: data.id,
     voucherDate: dayjs(data.voucherDate).valueOf(),
     remark: data.remark || '',
+    sourceType: data.sourceType || 'MANUAL',
     entries: data.entries.map(entry => ({
       accountId: entry.accountId,
       summary: entry.summary || '',
@@ -279,6 +292,7 @@ async function submit() {
     companyId: form.companyId,
     voucherDate: dayjs(form.voucherDate).format('YYYY-MM-DD'),
     remark: form.remark || null,
+    sourceType: form.sourceType,
     entries: entries.map(item => ({
       accountId: item.accountId as string,
       summary: item.summary || null,
@@ -385,6 +399,17 @@ onMounted(async () => {
             </NFormItem>
           </NGi>
           <NGi>
+            <NFormItem label="现金流类别">
+              <NSelect
+                v-model:value="form.sourceType"
+                :options="[
+                  { label: '未指定（计入经营）', value: 'MANUAL' },
+                  { label: '经营活动', value: 'OPERATING' },
+                  { label: '投资活动', value: 'INVESTING' },
+                  { label: '筹资活动', value: 'FINANCING' }
+                ]"
+              />
+            </NFormItem>
             <NFormItem label="备注"><NInput v-model:value="form.remark" /></NFormItem>
           </NGi>
         </NGrid>

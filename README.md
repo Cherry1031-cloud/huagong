@@ -8,10 +8,11 @@
 - 多租户已实现 SHARED（共享库 + `tenant_id`）与 SCHEMA（每租户独立 Schema）
   两种隔离，共享租户随单体 Flyway 迁移，独立 Schema 租户由 identity 开通、
   备份与升级；DATABASE 模式预留，尚未实现路由；
-- 当前阶段：2026-12-08 完成品牌更名、工作日志/员工动态、客户意向、公司管理、
-  业务附件、通知按人投递、产品价格台账、各公司概览、已发货未收款、按单选公司、
-  收款人/时间与原生安卓 1.3.0。服务器已升级到 `327bb55` 并验收；之后的
-  测试与 E2E 提交不影响运行。
+- 当前阶段：2026-12-09 完成序列号追溯、库位库存上架/拣货/移库、所有者权益
+  变动表、经营/投资/筹资现金流分类与原生安卓应用内更新检查；此前已完成品牌
+  更名、工作日志/员工动态、客户意向、公司管理、业务附件、通知按人投递、
+  产品价格台账、各公司概览、已发货未收款与按单选公司。服务器仍为已验收的
+  `327bb55`，本轮代码尚未部署生产。
 
 ## 文档
 
@@ -171,7 +172,7 @@ pnpm dev
 ## 测试
 
 ```bash
-# 单体后端（196 个用例）
+# 单体后端（218 个用例）
 JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.20.1" ./backend/mvnw -f backend/pom.xml test
 
 # identity / gateway
@@ -183,7 +184,7 @@ cd frontend && pnpm typecheck && pnpm build
 ```
 
 浏览器 E2E（需先启动 `deploy/docker-compose.auth-test.yml` 并写入
-`deploy/session-e2e/seed.sql`，共 26 个用例）：
+`deploy/session-e2e/seed.sql`，标准套件 29 个用例）：
 
 ```text
 reports 3（含图表切换与计算字段）、document-designer 2、designer 2、approval-flow 1、

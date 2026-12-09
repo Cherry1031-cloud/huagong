@@ -14,6 +14,7 @@ import com.huagong.erp.platform.inventory.batch.entity.InvStockBatch;
 import com.huagong.erp.platform.inventory.batch.service.StockBatchService;
 import com.huagong.erp.platform.inventory.product.entity.InvProduct;
 import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
+import com.huagong.erp.platform.inventory.serial.service.SerialNumberService;
 import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
 import com.huagong.erp.platform.inventory.stock.dto.StockDocumentView;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
@@ -60,6 +61,7 @@ public class StockOutService {
     private final LocationStockService locationStockService;
     private final CrmCustomerMapper customerMapper;
     private final CreditService creditService;
+    private final SerialNumberService serialNumberService;
 
     public PageResult<StockDocumentView> page(StockQuery query) {
         var wrapper = Wrappers.<InvStockOut>lambdaQuery();
@@ -181,6 +183,8 @@ public class StockOutService {
             } else if (batchService.hasStock(item.getProductId(), doc.getWarehouseId())) {
                 throw BizException.conflict("该产品存在批次库存，请选择批次后再出库");
             }
+            serialNumberService.outbound(item.getProductId(), doc.getWarehouseId(), doc.getId(),
+                    doc.getCustomerId(), SerialNumberService.split(item.getSerialNos()));
             locationStockService.decrease(item.getProductId(), doc.getWarehouseId(),
                     doc.getLocationId(), item.getQuantity());
             ledgerService.decrease(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
@@ -211,6 +215,7 @@ public class StockOutService {
             item.setProductId(product.getId());
             item.setProductName(product.getName());
             item.setBatchNo(StringUtils.hasText(itemRequest.batchNo()) ? itemRequest.batchNo().trim() : null);
+            item.setSerialNos(serialNumberService.normalize(itemRequest.serialNos(), quantity));
             item.setUnit(product.getUnit());
             item.setQuantity(quantity);
             item.setUnitPrice(unitPrice);
@@ -296,7 +301,7 @@ public class StockOutService {
 
     private StockItemView toItemView(InvStockOutItem item) {
         return new StockItemView(item.getId(), item.getProductId(), item.getProductName(),
-                item.getBatchNo(), null, null, item.getUnit(),
+                item.getBatchNo(), SerialNumberService.split(item.getSerialNos()), null, null, item.getUnit(),
                 item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
     }
 

@@ -157,6 +157,13 @@ function time(value: string | null | undefined) {
   return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-';
 }
 
+function parseSerials(text: string) {
+  return text
+    .split(/[\s,，]+/)
+    .map(value => value.trim())
+    .filter(Boolean);
+}
+
 function dateString(value: number | null) {
   return value ? dayjs(value).format('YYYY-MM-DD') : null;
 }
@@ -252,6 +259,12 @@ const columns: DataTableColumns<StockDocumentView> = [
 const detailItemColumns: DataTableColumns<StockItemView> = [
   { title: '产品名称', key: 'productName', minWidth: 180 },
   { title: '批号', key: 'batchNo', width: 120, render: row => row.batchNo || '-' },
+  {
+    title: '序列号',
+    key: 'serialNos',
+    minWidth: 160,
+    render: row => (row.serialNos?.length ? row.serialNos.join(', ') : '-')
+  },
   { title: '到期日期', key: 'expiryDate', width: 120, render: row => row.expiryDate || '-' },
   { title: '单位', key: 'unit', width: 80 },
   { title: '数量', key: 'quantity', width: 110, render: row => quantity(row.quantity) },
@@ -265,6 +278,7 @@ interface ItemForm {
   quantity: number | null;
   unitPrice: number | null;
   batchNo: string;
+  serialNosText: string;
   productionDate: number | null;
   expiryDate: number | null;
   batchOptions: { label: string; value: string }[];
@@ -289,6 +303,7 @@ function emptyItem(): ItemForm {
     quantity: 1,
     unitPrice: null,
     batchNo: '',
+    serialNosText: '',
     productionDate: null,
     expiryDate: null,
     batchOptions: [],
@@ -463,6 +478,7 @@ async function openEdit(row: StockDocumentView) {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       batchNo: item.batchNo || '',
+      serialNosText: (item.serialNos || []).join(', '),
       productionDate: item.productionDate ? dayjs(item.productionDate).valueOf() : null,
       expiryDate: item.expiryDate ? dayjs(item.expiryDate).valueOf() : null,
       batchOptions: [],
@@ -498,6 +514,7 @@ async function submit() {
       quantity: Number(item.quantity),
       unitPrice: item.unitPrice,
       batchNo: item.batchNo || null,
+      serialNos: parseSerials(item.serialNosText),
       productionDate: isIn.value ? dateString(item.productionDate) : null,
       expiryDate: isIn.value ? dateString(item.expiryDate) : null,
       remark: item.remark || null
@@ -681,6 +698,13 @@ onMounted(async () => {
               <NInput v-model:value="item.remark" class="w-full" placeholder="明细备注" />
             </div>
             <NButton text type="error" :disabled="form.items.length === 1" @click="removeItem(index)">删除</NButton>
+          </div>
+          <div class="mt-8px flex items-center gap-8px">
+            <NInput
+              v-model:value="item.serialNosText"
+              class="flex-1"
+              placeholder="序列号（可选，多个用逗号或空格分隔，数量需一致）"
+            />
           </div>
           <div v-if="isIn" class="mt-8px flex items-center gap-8px">
             <NInput v-model:value="item.batchNo" class="w-200px" placeholder="批号（可选）" />

@@ -1,5 +1,11 @@
 package com.huagong.erp.nativeapp.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,29 +20,37 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
+import androidx.core.content.FileProvider
+import com.huagong.erp.nativeapp.data.Attachment
 import com.huagong.erp.nativeapp.data.Contract
 import com.huagong.erp.nativeapp.data.Customer
 import com.huagong.erp.nativeapp.data.Payroll
 import com.huagong.erp.nativeapp.data.Stock
+import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun CustomersScreen() {
@@ -46,6 +60,74 @@ fun CustomersScreen() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selected by remember { mutableStateOf<Customer?>(null) }
+    var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
+    var attachmentBusy by remember { mutableStateOf(false) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
+
+    suspend fun loadAttachments(customer: Customer) {
+        attachmentBusy = true
+        attachmentError = null
+        try {
+            attachments = api.attachments("CRM_CUSTOMER", customer.id)
+        } catch (e: Exception) {
+            attachmentError = e.message ?: "加载附件失败"
+        } finally {
+            attachmentBusy = false
+        }
+    }
+
+    fun openAttachment(attachment: Attachment) {
+        val fileId = attachment.fileId ?: return
+        scope.launch {
+            try {
+                val bytes = api.downloadAttachment(fileId)
+                val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
+                val file = File(dir, attachment.name ?: "attachment")
+                file.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(
+                    context, "${context.packageName}.files", file
+                )
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, attachment.contentType ?: "*/*")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            } catch (e: Exception) {
+                attachmentError = e.message ?: "打开附件失败"
+            }
+        }
+    }
+
+    fun uploadAttachment(uri: Uri) {
+        val customer = selected ?: return
+        scope.launch {
+            attachmentBusy = true
+            attachmentError = null
+            try {
+                val resolver = context.contentResolver
+                val name = resolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+                } ?: "upload.bin"
+                val type = resolver.getType(uri) ?: "application/octet-stream"
+                val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("无法读取文件")
+                api.uploadAttachment("CRM_CUSTOMER", customer.id, name, type, bytes)
+                loadAttachments(customer)
+            } catch (e: Exception) {
+                attachmentError = e.message ?: "上传附件失败"
+            } finally {
+                attachmentBusy = false
+            }
+        }
+    }
+
+    val pickFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { uploadAttachment(it) } }
 
     LaunchedEffect(reload) {
         loading = true
@@ -70,7 +152,13 @@ fun CustomersScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { customer ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    ElevatedCard(
+                        onClick = {
+                            selected = customer
+                            scope.launch { loadAttachments(customer) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -99,12 +187,55 @@ fun CustomersScreen() {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "查看/上传附件",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
+    }
+
+    selected?.let { customer ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text("${customer.name ?: "客户"} · 附件") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (attachmentBusy) Text("处理中…", style = MaterialTheme.typography.bodySmall)
+                    attachmentError?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (attachments.isEmpty() && !attachmentBusy) {
+                        Text("暂无附件", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    attachments.forEach { attachment ->
+                        Text(
+                            attachment.name ?: "附件",
+                            modifier = Modifier.clickable { openAttachment(attachment) },
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickFile.launch(arrayOf("*/*")) }) {
+                    Text("上传附件")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selected = null }) { Text("关闭") }
+            }
+        )
     }
 }
 

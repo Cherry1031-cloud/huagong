@@ -90,6 +90,13 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (session.cacheHit) {
+                    Text(
+                        "网络不可用，当前显示离线缓存",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
 

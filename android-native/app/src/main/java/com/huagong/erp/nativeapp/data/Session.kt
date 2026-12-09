@@ -26,6 +26,8 @@ class SessionStore(context: Context) {
         private set
     var companyId by mutableStateOf(prefs.getString(KEY_COMPANY, "ALL").orEmpty().ifBlank { "ALL" })
         private set
+    var cacheHit by mutableStateOf(false)
+        private set
 
     val isLoggedIn: Boolean get() = token.isNotBlank()
 
@@ -95,6 +97,20 @@ class SessionStore(context: Context) {
     }
 
     fun apiBase(): String = serverUrl.trimEnd('/') + "/api/v1"
+
+    /** Caches the last successful JSON response for offline fallback. */
+    fun saveCache(key: String, value: String) {
+        prefs.edit().putString(cacheKey(key), value).apply()
+    }
+
+    fun readCache(key: String): String? = prefs.getString(cacheKey(key), null)
+
+    fun markCacheHit(value: Boolean) {
+        cacheHit = value
+    }
+
+    private fun cacheKey(key: String): String =
+        "cache_" + userName.ifBlank { "anonymous" } + "_" + key
 
     private companion object {
         const val KEY_SERVER = "server_url"

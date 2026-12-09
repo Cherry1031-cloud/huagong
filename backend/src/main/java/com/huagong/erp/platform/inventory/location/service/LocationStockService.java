@@ -3,8 +3,10 @@ package com.huagong.erp.platform.inventory.location.service;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.inventory.location.dto.LocationMoveRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -46,6 +48,63 @@ public class LocationStockService {
                 locationId, quantity);
         if (updated == 0) {
             throw BizException.conflict("库位库存不足，无法出库");
+        }
+    }
+
+    @Transactional
+    public void upbin(LocationMoveRequest request) {
+        requireLocation(request.toLocationId(), request.warehouseId());
+        BigDecimal unscoped = unassigned(request.productId(), request.warehouseId());
+        if (unscoped.compareTo(request.quantity()) < 0) {
+            throw BizException.conflict("未分配库位库存不足，无法上架");
+        }
+        increase(request.productId(), request.warehouseId(), request.toLocationId(),
+                request.quantity());
+    }
+
+    @Transactional
+    public void pick(LocationMoveRequest request) {
+        requireLocation(request.fromLocationId(), request.warehouseId());
+        decrease(request.productId(), request.warehouseId(), request.fromLocationId(),
+                request.quantity());
+    }
+
+    @Transactional
+    public void move(LocationMoveRequest request) {
+        requireLocation(request.fromLocationId(), request.warehouseId());
+        requireLocation(request.toLocationId(), request.warehouseId());
+        if (request.fromLocationId().equals(request.toLocationId())) {
+            throw BizException.badRequest("源库位与目标库位不能相同");
+        }
+        decrease(request.productId(), request.warehouseId(), request.fromLocationId(),
+                request.quantity());
+        increase(request.productId(), request.warehouseId(), request.toLocationId(),
+                request.quantity());
+    }
+
+    private BigDecimal unassigned(Long productId, Long warehouseId) {
+        BigDecimal total = jdbc.queryForObject("""
+                SELECT COALESCE(quantity, 0) FROM inv_inventory
+                WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ? AND deleted_at IS NULL
+                """, BigDecimal.class, TenantContext.getOrDefault(), productId, warehouseId);
+        BigDecimal assigned = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0) FROM inv_location_stock
+                WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ?
+                """, BigDecimal.class, TenantContext.getOrDefault(), productId, warehouseId);
+        return (total == null ? BigDecimal.ZERO : total)
+                .subtract(assigned == null ? BigDecimal.ZERO : assigned);
+    }
+
+    private void requireLocation(Long locationId, Long warehouseId) {
+        if (locationId == null) {
+            throw BizException.badRequest("库位不能为空");
+        }
+        Long count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM inv_location
+                WHERE id = ? AND tenant_id = ? AND warehouse_id = ? AND deleted_at IS NULL
+                """, Long.class, locationId, TenantContext.getOrDefault(), warehouseId);
+        if (count == null || count == 0) {
+            throw BizException.badRequest("库位不存在或不属于该仓库");
         }
     }
 

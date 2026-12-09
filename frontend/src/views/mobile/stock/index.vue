@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { fetchInventoryPage } from '@/service/api';
 import type { InventoryView } from '@/service/api';
 import MobileShell from '@/components/custom/mobile-shell.vue';
+import ScanCode from '@/components/custom/scan-code.vue';
 
 defineOptions({
   name: 'MobileStock'
@@ -38,6 +39,11 @@ function search() {
   load(true);
 }
 
+function onScanned(value: string) {
+  keyword.value = value;
+  load(true);
+}
+
 function loadMore() {
   if (rows.value.length >= total.value) return;
   current.value += 1;
@@ -51,6 +57,7 @@ onMounted(() => load(true));
   <MobileShell title="库存查询">
     <div class="mb-12px flex gap-8px">
       <NInput v-model:value="keyword" placeholder="产品名称 / 编码" clearable @keyup.enter="search" />
+      <ScanCode @scanned="onScanned" />
       <NButton type="primary" :loading="loading" @click="search">查询</NButton>
     </div>
 

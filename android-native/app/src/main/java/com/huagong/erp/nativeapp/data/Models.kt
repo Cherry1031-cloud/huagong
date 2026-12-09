@@ -227,6 +227,27 @@ data class Notification(
 )
 
 @Serializable
+data class Attachment(
+    val id: String,
+    val fileId: String? = null,
+    val name: String? = null,
+    val size: Long = 0,
+    val contentType: String? = null,
+    val uploaderName: String? = null,
+    val createdAt: String? = null,
+    val url: String? = null
+)
+
+@Serializable
+data class AppVersion(
+    val versionCode: Int = 0,
+    val versionName: String = "",
+    val downloadUrl: String = "",
+    val notes: String = "",
+    val force: Boolean = false
+)
+
+@Serializable
 data class ClockStatus(
     val date: String? = null,
     val workday: Boolean = false,

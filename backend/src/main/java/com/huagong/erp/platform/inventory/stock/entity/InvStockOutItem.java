@@ -20,6 +20,8 @@ public class InvStockOutItem extends BaseEntity {
 
     private String batchNo;
 
+    private String serialNos;
+
     private String unit;
 
     private BigDecimal quantity;

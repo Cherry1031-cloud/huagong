@@ -10,6 +10,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -63,7 +65,12 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun profile(): Profile = decode(execute("GET", "auth/profile"))
 
-    suspend fun dashboard(): DashboardSummary = decode(execute("GET", "dashboard/summary"))
+    suspend fun dashboard(): DashboardSummary = withCache("dashboard") {
+        execute("GET", "dashboard/summary")
+    }
+
+    suspend fun appVersion(): AppVersion =
+        decode(execute("GET", "public/app-version/android", auth = false))
 
     suspend fun dashboardInsights(): DashboardInsights = decode(execute("GET", "dashboard/insights"))
 
@@ -74,7 +81,28 @@ class ApiClient(private val session: SessionStore) {
             if (status.isNotBlank()) add("status" to status)
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
-        return decode(execute("GET", "approvals", params = params, baseUrl = approvalBase()))
+        return withCache("approvals_$status") {
+            execute("GET", "approvals", params = params, baseUrl = approvalBase())
+        }
+    }
+
+    /**
+     * Network errors fall back to the last successful payload; authorization
+     * and business errors are surfaced so stale data cannot mask them.
+     */
+    private inline fun <reified T> withCache(key: String, request: () -> String): T {
+        return try {
+            val text = request()
+            session.markCacheHit(false)
+            session.saveCache(key, text)
+            decode<T>(text)
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Exception) {
+            val cached = session.readCache(key) ?: throw e
+            session.markCacheHit(true)
+            decode<T>(cached)
+        }
     }
 
     suspend fun decideApproval(id: String, approve: Boolean, comment: String) {
@@ -185,6 +213,63 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun markAllNotificationsRead() {
         ensureOk(execute("POST", "notifications/read-all"))
+    }
+
+    suspend fun attachments(bizType: String, bizId: String): List<Attachment> {
+        val params = listOf("bizType" to bizType, "bizId" to bizId)
+        return decode(execute("GET", "files/attachments", params = params))
+    }
+
+    suspend fun uploadAttachment(
+        bizType: String,
+        bizId: String,
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray
+    ) {
+        withContext(Dispatchers.IO) {
+            val url = session.apiBase().toHttpUrl().newBuilder()
+                .addPathSegments("files/attachments")
+                .addQueryParameter("bizType", bizType)
+                .addQueryParameter("bizId", bizId)
+                .build()
+            val body = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart(
+                    "file", fileName,
+                    bytes.toRequestBody(contentType.toMediaTypeOrNull())
+                )
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer ${session.token}")
+                .post(body)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw ApiException("HTTP_${response.code}", "上传失败 HTTP ${response.code}")
+                }
+                ensureOk(text)
+            }
+        }
+    }
+
+    suspend fun downloadAttachment(fileId: String): ByteArray = withContext(Dispatchers.IO) {
+        val url = session.apiBase().toHttpUrl().newBuilder()
+            .addPathSegments("files/$fileId")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${session.token}")
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw ApiException("HTTP_${response.code}", "下载失败 HTTP ${response.code}")
+            }
+            response.body?.bytes() ?: ByteArray(0)
+        }
     }
 
     suspend fun clockStatus(wifi: WifiSnapshot): ClockStatus {

@@ -108,6 +108,20 @@ public class VoucherService {
         return count != null && count > 0;
     }
 
+    private static final java.util.Set<String> CASH_FLOW_SOURCES = java.util.Set.of(
+            "MANUAL", "OPERATING", "INVESTING", "FINANCING");
+
+    private static String cashFlowSource(String sourceType) {
+        if (!StringUtils.hasText(sourceType)) {
+            return null;
+        }
+        String value = sourceType.trim().toUpperCase();
+        if (!CASH_FLOW_SOURCES.contains(value)) {
+            throw BizException.badRequest("现金流类别不正确");
+        }
+        return value;
+    }
+
     @Transactional
     public Long create(VoucherRequest request) {
         FinVoucher voucher = new FinVoucher();
@@ -117,6 +131,7 @@ public class VoucherService {
         voucher.setPeriod(YearMonth.from(request.voucherDate()).toString());
         voucher.setStatus(DRAFT);
         voucher.setRemark(request.remark());
+        voucher.setSourceType(cashFlowSource(request.sourceType()));
         List<FinVoucherEntry> entries = buildEntries(request.entries());
         voucher.setTotalDebit(totalDebit(entries));
         voucher.setTotalCredit(totalCredit(entries));
@@ -135,6 +150,7 @@ public class VoucherService {
         voucher.setVoucherDate(request.voucherDate());
         voucher.setPeriod(YearMonth.from(request.voucherDate()).toString());
         voucher.setRemark(request.remark());
+        voucher.setSourceType(cashFlowSource(request.sourceType()));
         voucher.setTotalDebit(totalDebit(entries));
         voucher.setTotalCredit(totalCredit(entries));
         voucherMapper.updateById(voucher);

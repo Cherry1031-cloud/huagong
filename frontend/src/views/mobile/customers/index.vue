@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { fetchCustomerPage } from '@/service/api';
 import type { CustomerView } from '@/service/api';
 import MobileShell from '@/components/custom/mobile-shell.vue';
+import ScanCode from '@/components/custom/scan-code.vue';
 
 defineOptions({
   name: 'MobileCustomers'
@@ -36,6 +37,11 @@ function search() {
   load(true);
 }
 
+function onScanned(value: string) {
+  keyword.value = value;
+  load(true);
+}
+
 function loadMore() {
   if (rows.value.length >= total.value) return;
   current.value += 1;
@@ -49,6 +55,7 @@ onMounted(() => load(true));
   <MobileShell title="客户查询">
     <div class="mb-12px flex gap-8px">
       <NInput v-model:value="keyword" placeholder="客户名称 / 编码" clearable @keyup.enter="search" />
+      <ScanCode @scanned="onScanned" />
       <NButton type="primary" :loading="loading" @click="search">查询</NButton>
     </div>
 

@@ -220,7 +220,7 @@ public class DataImportService {
             if (errors.size() == before && warehouse != null && product != null && quantity != null) {
                 grouped.computeIfAbsent(warehouse.getId(), key -> new ArrayList<>())
                         .add(new StockItemRequest(product.getId(), quantity, null,
-                                batchNo, productionDate, expiryDate, "期初库存"));
+                                batchNo, null, productionDate, expiryDate, "期初库存"));
             }
         }
         if (!errors.isEmpty()) {

@@ -1,9 +1,15 @@
 package com.huagong.erp.nativeapp
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.huagong.erp.nativeapp.data.ApiClient
+import com.huagong.erp.nativeapp.data.NotificationWorker
 import com.huagong.erp.nativeapp.data.SessionStore
 import com.huagong.erp.nativeapp.ui.AppRoot
 import com.huagong.erp.nativeapp.ui.HuagongTheme
@@ -25,6 +31,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppGraph.init(applicationContext)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2001
+            )
+        }
+        NotificationWorker.schedule(applicationContext)
         setContent {
             HuagongTheme {
                 AppRoot()
