@@ -120,6 +120,7 @@ interface Form {
   status: string;
   description: string;
   resolution: string;
+  itemsText: string;
 }
 function emptyForm(): Form {
   return {
@@ -131,7 +132,8 @@ function emptyForm(): Form {
     type: 'REPAIR',
     status: 'OPEN',
     description: '',
-    resolution: ''
+    resolution: '',
+    itemsText: ''
   };
 }
 const showModal = ref(false);
@@ -182,7 +184,16 @@ async function submit() {
     return;
   }
   saving.value = true;
-  const payload: AfterSalePayload = { ...form };
+  let items: AfterSalePayload['items'] = null;
+  if (form.itemsText.trim()) {
+    try {
+      items = JSON.parse(form.itemsText);
+    } catch {
+      message.error('换货明细 JSON 格式不正确');
+      return;
+    }
+  }
+  const payload: AfterSalePayload = { ...form, items };
   const res = editing.value ? await updateAfterSale(form.id, payload) : await createAfterSale(payload);
   saving.value = false;
   if (res.error) return;
@@ -306,6 +317,14 @@ onMounted(async () => {
         </NGrid>
         <NFormItem label="问题描述"><NInput v-model:value="form.description" type="textarea" :rows="3" /></NFormItem>
         <NFormItem label="处理结果"><NInput v-model:value="form.resolution" type="textarea" :rows="3" /></NFormItem>
+        <NFormItem v-if="form.type === 'EXCHANGE'" label="换货明细 JSON">
+          <NInput
+            v-model:value="form.itemsText"
+            type="textarea"
+            :rows="5"
+            placeholder='[{"productId":"...","quantity":1,"warehouseId":"...","replacementProductId":"...","replacementQuantity":1}]'
+          />
+        </NFormItem>
       </NForm>
       <template #footer>
         <div class="flex justify-end gap-12px">
