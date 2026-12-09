@@ -90,6 +90,8 @@ class AfterSaleExchangeTest {
         JsonNode detail = getJson("/api/v1/sales/after-sales/" + afterSale).path("data");
         assertThat(detail.path("inventoryStatus").asText()).isEqualTo("DONE");
         assertThat(detail.path("items")).hasSize(1);
+        assertThat(detail.path("items").get(0).path("stockInId").asText()).isNotBlank();
+        assertThat(detail.path("items").get(0).path("stockOutId").asText()).isNotBlank();
 
         mvc.perform(post("/api/v1/sales/after-sales/" + afterSale + "/confirm-exchange")
                         .header(AUTH, "Bearer " + token))

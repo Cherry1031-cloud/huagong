@@ -172,12 +172,23 @@ public class AfterSaleService {
             Long docId = stockInService.create(new StockDocumentRequest(warehouseId, null,
                     locationId, record.getCompanyId(), LocalDate.now(), "售后退回", returns));
             stockInService.confirm(docId);
+            for (SalAfterSaleItem item : items) {
+                item.setStockInId(docId);
+                itemMapper.updateById(item);
+            }
             record.setInventoryStatus("DONE");
         }
         if (!replacements.isEmpty()) {
             Long docId = stockOutService.create(new StockDocumentRequest(warehouseId, null,
                     locationId, record.getCompanyId(), LocalDate.now(), "售后换出", replacements));
             stockOutService.confirm(docId);
+            for (SalAfterSaleItem item : items) {
+                if (item.getReplacementQuantity() != null
+                        && item.getReplacementQuantity().signum() > 0) {
+                    item.setStockOutId(docId);
+                    itemMapper.updateById(item);
+                }
+            }
             record.setInventoryStatus("DONE");
         }
         record.setInventoryStatus("DONE");
