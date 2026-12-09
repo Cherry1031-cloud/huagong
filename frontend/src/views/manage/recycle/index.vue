@@ -20,7 +20,7 @@ const entityOptions: SelectOption[] = [
   { label: '线索', value: 'leads' },
   { label: '跟进', value: 'follow-ups' },
   { label: '合同', value: 'contracts' },
-  { label: '报价', value: 'quotes' },
+  { label: '报价', value: 'quotations' },
   { label: '供应商', value: 'suppliers' },
   { label: '采购订单', value: 'purchase-orders' },
   { label: '产品', value: 'products' },
