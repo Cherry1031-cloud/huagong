@@ -37,7 +37,7 @@ public class ApprovalFlowService {
             "EXPENSE_REIMBURSEMENT");
     private static final Set<String> CONDITION_OPERATORS = Set.of(
             "ALWAYS", "GT", "GTE", "LT", "LTE", "EQ", "NE");
-    private static final Set<String> APPROVAL_MODES = Set.of("ANY", "ALL");
+    private static final Set<String> APPROVAL_MODES = Set.of("ANY", "ALL", "RATIO", "COUNT");
 
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;
@@ -96,6 +96,15 @@ public class ApprovalFlowService {
             if (!APPROVAL_MODES.contains(mode)) {
                 throw BizException.badRequest("不支持的审批方式：" + step.approvalMode());
             }
+            if ("RATIO".equals(mode) && (step.approvalRatio() == null
+                    || step.approvalRatio().signum() <= 0
+                    || step.approvalRatio().compareTo(BigDecimal.valueOf(100)) > 0)) {
+                throw BizException.badRequest("会签比例必须在 0 到 100 之间：" + step.roleCode());
+            }
+            if ("COUNT".equals(mode) && (step.approvalCount() == null
+                    || step.approvalCount() < 1)) {
+                throw BizException.badRequest("会签人数必须大于 0：" + step.roleCode());
+            }
             String operator = normalizeOperator(step.conditionOperator());
             if (!CONDITION_OPERATORS.contains(operator)) {
                 throw BizException.badRequest("不支持的条件运算符：" + step.conditionOperator());
@@ -134,6 +143,9 @@ public class ApprovalFlowService {
             step.setStepNo(stepNo++);
             step.setRoleCode(request.roleCode());
             step.setApprovalMode(normalizeMode(request.approvalMode()));
+            String mode = normalizeMode(request.approvalMode());
+            step.setApprovalRatio("RATIO".equals(mode) ? request.approvalRatio() : null);
+            step.setApprovalCount("COUNT".equals(mode) ? request.approvalCount() : null);
             step.setConditionOperator(normalizeOperator(request.conditionOperator()));
             step.setConditionAmount(request.conditionAmount());
             step.setConditionExpression(StringUtils.hasText(request.conditionExpression())
@@ -158,6 +170,7 @@ public class ApprovalFlowService {
             for (SysApprovalFlowStep step : byFlow.getOrDefault(flow.getId(), List.of())) {
                 views.add(new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
                         roleNames.get(step.getRoleCode()), step.getApprovalMode(),
+                        step.getApprovalRatio(), step.getApprovalCount(),
                         step.getConditionOperator(), step.getConditionAmount(),
                         step.getConditionExpression()));
             }
@@ -174,6 +187,7 @@ public class ApprovalFlowService {
         List<FlowStepView> views = steps.stream()
                 .map(step -> new FlowStepView(step.getId(), step.getStepNo(), step.getRoleCode(),
                         roleNames.get(step.getRoleCode()), step.getApprovalMode(),
+                        step.getApprovalRatio(), step.getApprovalCount(),
                         step.getConditionOperator(), step.getConditionAmount(),
                         step.getConditionExpression()))
                 .toList();
@@ -181,31 +195,8 @@ public class ApprovalFlowService {
                 flow.getEnabled(), flow.getRemark(), flow.getCreatedAt(), views);
     }
 
-    static final java.util.regex.Pattern EXPRESSION = java.util.regex.Pattern.compile(
-            "\\s*([A-Za-z][A-Za-z0-9_.-]{0,80})\\s*(>=|<=|!=|==|=|>|<|contains)\\s*(.+?)\\s*",
-            java.util.regex.Pattern.CASE_INSENSITIVE);
-
     private void validateExpression(String expression) {
-        var matcher = EXPRESSION.matcher(expression);
-        if (!matcher.matches()) {
-            throw BizException.badRequest("条件表达式格式不正确");
-        }
-        String field = matcher.group(1);
-        if (!"amount".equals(field) && !"bizType".equals(field) && !"bizNo".equals(field)
-                && !field.matches("payload\\.[A-Za-z][A-Za-z0-9_]{0,49}")) {
-            throw BizException.badRequest("不支持的条件字段：" + field);
-        }
-        String value = matcher.group(3).trim();
-        if (value.isEmpty()) {
-            throw BizException.badRequest("条件值不能为空");
-        }
-        if ("amount".equals(field)) {
-            try {
-                new BigDecimal(value.replace("\"", "").replace("'", ""));
-            } catch (NumberFormatException ex) {
-                throw BizException.badRequest("金额条件值必须是数字");
-            }
-        }
+        ApprovalConditionEvaluator.validate(expression);
     }
 
     private String normalizeOperator(String operator) {

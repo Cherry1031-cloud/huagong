@@ -232,8 +232,20 @@ public class ApprovalService {
             publish(instance, false, comment);
             return;
         }
-        if (!pendingTasksForUpdate(instance.getId(), currentStep.getStepNo()).isEmpty()) {
+        List<SysApprovalTask> remaining = pendingTasksForUpdate(
+                instance.getId(), currentStep.getStepNo());
+        Long approvedCount = taskMapper.selectCount(Wrappers.<SysApprovalTask>lambdaQuery()
+                .eq(SysApprovalTask::getInstanceId, instance.getId())
+                .eq(SysApprovalTask::getStepNo, currentStep.getStepNo())
+                .eq(SysApprovalTask::getStatus, APPROVED));
+        int required = task.getRequiredApprovals() == null ? 1 : task.getRequiredApprovals();
+        if ((approvedCount == null ? 0 : approvedCount) < required) {
             return;
+        }
+        for (SysApprovalTask pending : remaining) {
+            pending.setStatus(CANCELLED);
+            pending.setActedAt(LocalDateTime.now());
+            taskMapper.updateById(pending);
         }
         if (position < applicable.size()) {
             SysApprovalFlowStep next = applicable.get(position);
@@ -249,22 +261,45 @@ public class ApprovalService {
         publish(instance, true, comment);
     }
 
-    /** Creates the tasks for one step: one per user for ALL, one role task for ANY. */
+    /** Creates the tasks for one step: one per user for countersign, one role task for ANY. */
     private void enterStep(SysApprovalInstance instance, SysApprovalFlowStep step) {
-        if (isAll(step)) {
+        String mode = step.getApprovalMode() == null ? "ANY" : step.getApprovalMode().toUpperCase();
+        if ("ALL".equals(mode) || "RATIO".equals(mode) || "COUNT".equals(mode)) {
             List<Long> users = eligibleUserIds(step.getRoleCode());
             if (users.isEmpty()) {
-                log.warn("ALL step {} of flow {} has no eligible users; falling back to a role task",
-                        step.getStepNo(), instance.getFlowId());
-                createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ANY", null);
+                log.warn("{} step {} of flow {} has no eligible users; falling back to a role task",
+                        mode, step.getStepNo(), instance.getFlowId());
+                createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ANY", null, 1);
                 return;
             }
+            int required = requiredApprovals(step, users.size());
             for (Long userId : users) {
-                createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ALL", userId);
+                createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), mode,
+                        userId, required);
             }
             return;
         }
-        createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ANY", null);
+        createTask(instance.getId(), step.getStepNo(), step.getRoleCode(), "ANY", null, 1);
+    }
+
+    private int requiredApprovals(SysApprovalFlowStep step, int total) {
+        String mode = step.getApprovalMode() == null ? "ANY" : step.getApprovalMode().toUpperCase();
+        return switch (mode) {
+            case "ALL" -> total;
+            case "RATIO" -> {
+                BigDecimal ratio = step.getApprovalRatio() == null
+                        ? BigDecimal.valueOf(100) : step.getApprovalRatio();
+                int value = BigDecimal.valueOf(total).multiply(ratio)
+                        .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.CEILING)
+                        .intValue();
+                yield Math.max(1, Math.min(total, value));
+            }
+            case "COUNT" -> {
+                int value = step.getApprovalCount() == null ? total : step.getApprovalCount();
+                yield Math.max(1, Math.min(total, value));
+            }
+            default -> 1;
+        };
     }
 
     private List<Long> eligibleUserIds(String roleCode) {
@@ -326,12 +361,13 @@ public class ApprovalService {
     }
 
     private void createTask(Long instanceId, int stepNo, String roleCode,
-                            String approvalMode, Long approverId) {
+                            String approvalMode, Long approverId, int requiredApprovals) {
         SysApprovalTask task = new SysApprovalTask();
         task.setInstanceId(instanceId);
         task.setStepNo(stepNo);
         task.setRoleCode(roleCode);
         task.setApprovalMode(approvalMode);
+        task.setRequiredApprovals(requiredApprovals);
         task.setApproverId(approverId);
         task.setStatus(PENDING);
         taskMapper.insert(task);
@@ -362,61 +398,12 @@ public class ApprovalService {
     }
 
     private boolean evaluate(String expression, ConditionContext context) {
-        var matcher = ApprovalFlowService.EXPRESSION.matcher(expression);
-        if (!matcher.matches()) {
-            return false;
-        }
-        String field = matcher.group(1).toLowerCase();
-        String operator = matcher.group(2).toLowerCase();
-        String rawValue = unquote(matcher.group(3).trim());
-        String actual;
-        if ("amount".equals(field)) {
-            actual = context.amount().stripTrailingZeros().toPlainString();
-        } else if ("biztype".equals(field)) {
-            actual = context.bizType();
-        } else if ("bizno".equals(field)) {
-            actual = context.bizNo();
-        } else {
-            actual = context.payload().get(field.substring("payload.".length()));
-        }
-        if (actual == null) {
-            return false;
-        }
-        if ("contains".equals(operator)) {
-            return actual.toLowerCase().contains(rawValue.toLowerCase());
-        }
-        BigDecimal left = numeric(actual);
-        BigDecimal right = numeric(rawValue);
-        int cmp = left != null && right != null
-                ? left.compareTo(right) : actual.compareToIgnoreCase(rawValue);
-        return switch (operator) {
-            case "gt" -> cmp > 0;
-            case "gte" -> cmp >= 0;
-            case "lt" -> cmp < 0;
-            case "lte" -> cmp <= 0;
-            case "eq", "==", "=" -> cmp == 0;
-            case "ne", "!=" -> cmp != 0;
-            default -> false;
-        };
-    }
-
-    private String unquote(String value) {
-        if (value.length() >= 2) {
-            char first = value.charAt(0);
-            char last = value.charAt(value.length() - 1);
-            if ((first == '\'' || first == '"') && first == last) {
-                return value.substring(1, value.length() - 1);
-            }
-        }
-        return value;
-    }
-
-    private BigDecimal numeric(String value) {
-        try {
-            return new BigDecimal(value);
-        } catch (RuntimeException ex) {
-            return null;
-        }
+        Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("amount", context.amount().stripTrailingZeros().toPlainString());
+        values.put("biztype", context.bizType());
+        values.put("bizno", context.bizNo());
+        values.putAll(context.payload());
+        return ApprovalConditionEvaluator.evaluate(expression, values);
     }
 
     private Map<String, String> payloadFields(String payload) {
@@ -429,15 +416,25 @@ public class ApprovalService {
                 return Map.of();
             }
             Map<String, String> result = new java.util.LinkedHashMap<>();
-            node.properties().forEach(entry -> {
-                JsonNode value = entry.getValue();
-                if (value != null && (value.isValueNode())) {
-                    result.put(entry.getKey(), value.asText());
-                }
-            });
+            flatten("payload", node, result);
             return result;
         } catch (RuntimeException ex) {
             return Map.of();
+        }
+    }
+
+    private void flatten(String prefix, JsonNode node, Map<String, String> result) {
+        if (node == null) {
+            return;
+        }
+        if (node.isValueNode()) {
+            result.put(prefix.toLowerCase(), node.asText());
+            return;
+        }
+        if (node.isObject()) {
+            node.properties().forEach(entry -> flatten(
+                    prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey(),
+                    entry.getValue(), result));
         }
     }
 

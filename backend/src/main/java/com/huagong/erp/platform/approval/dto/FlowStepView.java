@@ -11,6 +11,8 @@ public record FlowStepView(
         String roleCode,
         String roleName,
         String approvalMode,
+        BigDecimal approvalRatio,
+        Integer approvalCount,
         String conditionOperator,
         BigDecimal conditionAmount,
         String conditionExpression

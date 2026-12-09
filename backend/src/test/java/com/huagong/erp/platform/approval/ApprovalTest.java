@@ -303,6 +303,63 @@ class ApprovalTest {
     }
 
     @Test
+    void ratioCountersignAdvancesWhenThresholdReached() throws Exception {
+        String suffix = suffix();
+        String roleCode = "R_RATIO_" + suffix;
+        long roleId = IdWorker.getId();
+        jdbc.update("""
+                INSERT INTO sys_role (id, tenant_id, code, name, data_scope, sort, status)
+                VALUES (?, 1, ?, ?, 'SELF', 0, 1)
+                """, roleId, roleCode, "比例会签角色" + suffix);
+        jdbc.update("INSERT INTO sys_role_menu (tenant_id, role_id, menu_id) VALUES (1, ?, 8100)",
+                roleId);
+        jdbc.update("INSERT INTO sys_role_menu (tenant_id, role_id, menu_id) VALUES (1, ?, 8111)",
+                roleId);
+        String user1 = "ratio1_" + suffix;
+        String user2 = "ratio2_" + suffix;
+        createUser(user1, roleId);
+        createUser(user2, roleId);
+
+        mvc.perform(post("/api/v1/approval-flows")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "PURCHASE_ORDER",
+                                "name", "比例会签流程_" + suffix,
+                                "minAmount", 0,
+                                "enabled", 1,
+                                "steps", List.of(Map.of(
+                                        "roleCode", roleCode,
+                                        "approvalMode", "RATIO",
+                                        "approvalRatio", new BigDecimal("50")))))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(
+                "name", "比例会签供应商_" + suffix, "status", 1));
+        String productId = postForId("/api/v1/inventory/products", Map.of(
+                "name", "比例会签产品_" + suffix, "unit", "袋",
+                "purchasePrice", new BigDecimal("10"), "status", 1));
+        String orderId = createOrder(supplierId, productId);
+        mvc.perform(post("/api/v1/purchase/orders/" + orderId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String orderCode = getJson("/api/v1/purchase/orders/" + orderId)
+                .path("data").path("code").asText();
+
+        JsonNode instance = approvalByKeyword(orderCode);
+        String instanceId = instance.path("id").asText();
+        assertThat(instance.path("tasks").size()).isEqualTo(2);
+        for (JsonNode task : instance.path("tasks")) {
+            assertThat(task.path("approvalMode").asText()).isEqualTo("RATIO");
+        }
+        decideAs(instanceId, loginToken(user1, "Secret@123"), true, "比例通过");
+        assertThat(getJson("/api/v1/approvals/" + instanceId)
+                .path("data").path("status").asText()).isEqualTo("APPROVED");
+        assertThat(getJson("/api/v1/purchase/orders/" + orderId)
+                .path("data").path("status").asText()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
     void batchApprovalDecidesAllSelectedInstances() throws Exception {
         createFlow("PURCHASE_ORDER", List.of("R_ADMIN"));
         String productId = postForId("/api/v1/inventory/products", Map.of(

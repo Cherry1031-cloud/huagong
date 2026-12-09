@@ -20,6 +20,10 @@ public class SysApprovalFlowStep extends BaseEntity {
 
     private String approvalMode;
 
+    private BigDecimal approvalRatio;
+
+    private Integer approvalCount;
+
     private String conditionOperator;
 
     private BigDecimal conditionAmount;

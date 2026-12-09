@@ -29,7 +29,7 @@ public class ApprovalService {
 
     private static final Set<String> CONDITION_OPERATORS = Set.of(
             "ALWAYS", "GT", "GTE", "LT", "LTE", "EQ", "NE");
-    private static final Set<String> APPROVAL_MODES = Set.of("ANY", "ALL");
+    private static final Set<String> APPROVAL_MODES = Set.of("ANY", "ALL", "RATIO", "COUNT");
     private static final Pattern EXPRESSION = Pattern.compile(
             "\\s*([A-Za-z][A-Za-z0-9_.-]{0,80})\\s*(>=|<=|!=|==|=|>|<|contains)\\s*(.+?)\\s*",
             Pattern.CASE_INSENSITIVE);
@@ -147,6 +147,15 @@ public class ApprovalService {
             if (!APPROVAL_MODES.contains(mode)) {
                 throw BizException.badRequest("不支持的审批方式：" + step.approvalMode());
             }
+            if ("RATIO".equals(mode) && (step.approvalRatio() == null
+                    || step.approvalRatio().signum() <= 0
+                    || step.approvalRatio().compareTo(java.math.BigDecimal.valueOf(100)) > 0)) {
+                throw BizException.badRequest("会签比例必须在 0 到 100 之间");
+            }
+            if ("COUNT".equals(mode) && (step.approvalCount() == null
+                    || step.approvalCount() < 1)) {
+                throw BizException.badRequest("会签人数必须大于 0");
+            }
             String operator = normalizeOperator(step.conditionOperator());
             if (!CONDITION_OPERATORS.contains(operator)) {
                 throw BizException.badRequest("不支持的条件运算符：" + step.conditionOperator());
@@ -162,26 +171,7 @@ public class ApprovalService {
     }
 
     private void validateExpression(String expression) {
-        var matcher = EXPRESSION.matcher(expression);
-        if (!matcher.matches()) {
-            throw BizException.badRequest("条件表达式格式不正确");
-        }
-        String field = matcher.group(1);
-        if (!"amount".equals(field) && !"bizType".equals(field) && !"bizNo".equals(field)
-                && !field.matches("payload\\.[A-Za-z][A-Za-z0-9_]{0,49}")) {
-            throw BizException.badRequest("不支持的条件字段：" + field);
-        }
-        String value = matcher.group(3).trim();
-        if (value.isEmpty()) {
-            throw BizException.badRequest("条件值不能为空");
-        }
-        if ("amount".equals(field)) {
-            try {
-                new BigDecimal(value.replace("\"", "").replace("'", ""));
-            } catch (NumberFormatException ex) {
-                throw BizException.badRequest("金额条件值必须是数字");
-            }
-        }
+        ApprovalConditionEvaluator.validate(expression);
     }
 
     private void writeSteps(long definitionId, List<ApprovalDtos.StepRequest> steps) {
@@ -190,13 +180,17 @@ public class ApprovalService {
             jdbc.update("""
                     INSERT INTO appr_definition_step
                         (id, tenant_id, definition_id, seq, name, approver_type, approver_ref,
-                         remark, approval_mode, condition_operator, condition_amount,
-                         condition_expression)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         remark, approval_mode, approval_ratio, approval_count,
+                         condition_operator, condition_amount, condition_expression)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, ids.next(), TenantContext.tenantId(), definitionId,
                     step.seq() == null ? index : step.seq(), step.name(),
                     step.approverType().toUpperCase(), step.approverRef(), step.remark(),
                     normalizeMode(step.approvalMode()),
+                    "RATIO".equals(normalizeMode(step.approvalMode()))
+                            ? step.approvalRatio() : null,
+                    "COUNT".equals(normalizeMode(step.approvalMode()))
+                            ? step.approvalCount() : null,
                     normalizeOperator(step.conditionOperator()),
                     step.conditionAmount(),
                     StringUtils.hasText(step.conditionExpression())
@@ -223,6 +217,7 @@ public class ApprovalService {
                 String.valueOf(rs.getLong("id")), rs.getInt("seq"), rs.getString("name"),
                 rs.getString("approver_type"), rs.getString("approver_ref"),
                 rs.getString("remark"), rs.getString("approval_mode"),
+                rs.getBigDecimal("approval_ratio"), rs.getObject("approval_count", Integer.class),
                 rs.getString("condition_operator"), rs.getBigDecimal("condition_amount"),
                 rs.getString("condition_expression")), TenantContext.tenantId(), id);
         return new ApprovalDtos.DefinitionView(String.valueOf(id), code, name, bizType,
@@ -319,31 +314,54 @@ public class ApprovalService {
     }
 
     private void enterStep(long instanceId, StepRecord step) {
-        if ("ALL".equalsIgnoreCase(step.approvalMode())) {
+        String mode = step.approvalMode() == null ? "ANY" : step.approvalMode().toUpperCase();
+        if ("ALL".equals(mode) || "RATIO".equals(mode) || "COUNT".equals(mode)) {
             List<Long> members = roleMembers.members(step.approverRef());
             if (members.isEmpty()) {
-                log.warn("ALL step {} of instance {} has no eligible users; falling back to a role task",
-                        step.seq(), instanceId);
-                createTask(instanceId, step, "ANY", null);
+                log.warn("{} step {} of instance {} has no eligible users; falling back to a role task",
+                        mode, step.seq(), instanceId);
+                createTask(instanceId, step, "ANY", null, 1);
                 return;
             }
+            int required = requiredApprovals(step, members.size());
             for (Long member : members) {
-                createTask(instanceId, step, "ALL", member);
+                createTask(instanceId, step, mode, member, required);
             }
             return;
         }
-        createTask(instanceId, step, "ANY", null);
+        createTask(instanceId, step, "ANY", null, 1);
+    }
+
+    private int requiredApprovals(StepRecord step, int total) {
+        String mode = step.approvalMode() == null ? "ANY" : step.approvalMode().toUpperCase();
+        return switch (mode) {
+            case "ALL" -> total;
+            case "RATIO" -> {
+                BigDecimal ratio = step.approvalRatio() == null
+                        ? BigDecimal.valueOf(100) : step.approvalRatio();
+                int value = BigDecimal.valueOf(total).multiply(ratio)
+                        .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.CEILING)
+                        .intValue();
+                yield Math.max(1, Math.min(total, value));
+            }
+            case "COUNT" -> {
+                int value = step.approvalCount() == null ? total : step.approvalCount();
+                yield Math.max(1, Math.min(total, value));
+            }
+            default -> 1;
+        };
     }
 
     private void createTask(long instanceId, StepRecord step, String approvalMode,
-                            Long approverId) {
+                            Long approverId, int requiredApprovals) {
         jdbc.update("""
                 INSERT INTO appr_task
                     (id, tenant_id, instance_id, step_seq, step_name, approver_type,
-                     approver_ref, approval_mode, approver_id, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
+                     approver_ref, approval_mode, required_approvals, approver_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')
                 """, ids.next(), TenantContext.tenantId(), instanceId, step.seq(), step.name(),
-                step.approverType(), step.approverRef(), approvalMode, approverId);
+                step.approverType(), step.approverRef(), approvalMode, requiredApprovals,
+                approverId);
     }
 
     public PageResult<ApprovalDtos.InstanceView> instances(ApprovalQuery query) {
@@ -509,8 +527,22 @@ public class ApprovalService {
                     approver_id = ?, updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND status = 'PENDING'
                 """, comment, TenantContext.userId(), taskId, TenantContext.tenantId());
-        if (pending.size() > 1) {
+        Long approvedCount = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM appr_task
+                WHERE tenant_id = ? AND instance_id = ? AND step_seq = ?
+                  AND status = 'APPROVED' AND deleted_at IS NULL
+                """, Long.class, TenantContext.tenantId(), task.instanceId(), task.stepSeq());
+        int required = task.requiredApprovals() == null ? 1 : task.requiredApprovals();
+        if ((approvedCount == null ? 0 : approvedCount) < required) {
             return;
+        }
+        if (pending.size() > 1) {
+            jdbc.update("""
+                    UPDATE appr_task SET status = 'CANCELLED', action_at = NOW(3),
+                        updated_at = NOW(3)
+                    WHERE tenant_id = ? AND instance_id = ? AND step_seq = ?
+                      AND status = 'PENDING'
+                    """, TenantContext.tenantId(), task.instanceId(), task.stepSeq());
         }
         List<StepRecord> applicable = steps(task.definitionId()).stream()
                 .filter(step -> matches(step, task.bizType(), task.bizNo(), task.amount(),
@@ -646,7 +678,8 @@ public class ApprovalService {
                 rs.getLong("instance_id"), rs.getLong("definition_id"),
                 rs.getInt("step_seq"), rs.getString("approver_type"),
                 rs.getString("approver_ref"), rs.getString("status"),
-                rs.getString("approval_mode"), rs.getObject("approver_id", Long.class),
+                rs.getString("approval_mode"), rs.getObject("required_approvals", Integer.class),
+                rs.getObject("approver_id", Long.class),
                 rs.getString("biz_type"), rs.getObject("biz_id", Long.class),
                 rs.getString("biz_no"), rs.getBigDecimal("amount"),
                 rs.getString("payload")),
@@ -663,7 +696,9 @@ public class ApprovalService {
                 WHERE tenant_id = ? AND definition_id = ? AND deleted_at IS NULL ORDER BY seq
                 """, (rs, rowNum) -> new StepRecord(rs.getInt("seq"), rs.getString("name"),
                 rs.getString("approver_type"), rs.getString("approver_ref"),
-                rs.getString("approval_mode"), rs.getString("condition_operator"),
+                rs.getString("approval_mode"), rs.getBigDecimal("approval_ratio"),
+                rs.getObject("approval_count", Integer.class),
+                rs.getString("condition_operator"),
                 rs.getBigDecimal("condition_amount"), rs.getString("condition_expression")),
                 TenantContext.tenantId(), definitionId);
     }
@@ -703,43 +738,13 @@ public class ApprovalService {
 
     private boolean evaluate(String expression, String bizType, String bizNo, BigDecimal amount,
                              Map<String, String> payload) {
-        var matcher = EXPRESSION.matcher(expression);
-        if (!matcher.matches()) {
-            return false;
-        }
-        String field = matcher.group(1).toLowerCase();
-        String operator = matcher.group(2).toLowerCase();
-        String rawValue = unquote(matcher.group(3).trim());
-        String actual;
-        if ("amount".equals(field)) {
-            actual = (amount == null ? BigDecimal.ZERO : amount)
-                    .stripTrailingZeros().toPlainString();
-        } else if ("biztype".equals(field)) {
-            actual = bizType;
-        } else if ("bizno".equals(field)) {
-            actual = bizNo;
-        } else {
-            actual = payload.get(field.substring("payload.".length()));
-        }
-        if (actual == null) {
-            return false;
-        }
-        if ("contains".equals(operator)) {
-            return actual.toLowerCase().contains(rawValue.toLowerCase());
-        }
-        BigDecimal left = numeric(actual);
-        BigDecimal right = numeric(rawValue);
-        int cmp = left != null && right != null
-                ? left.compareTo(right) : actual.compareToIgnoreCase(rawValue);
-        return switch (operator) {
-            case "gt" -> cmp > 0;
-            case "gte" -> cmp >= 0;
-            case "lt" -> cmp < 0;
-            case "lte" -> cmp <= 0;
-            case "eq", "==", "=" -> cmp == 0;
-            case "ne", "!=" -> cmp != 0;
-            default -> false;
-        };
+        Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("amount", (amount == null ? BigDecimal.ZERO : amount)
+                .stripTrailingZeros().toPlainString());
+        values.put("biztype", bizType);
+        values.put("bizno", bizNo);
+        values.putAll(payload);
+        return ApprovalConditionEvaluator.evaluate(expression, values);
     }
 
     private String unquote(String value) {
@@ -771,15 +776,25 @@ public class ApprovalService {
                 return Map.of();
             }
             Map<String, String> result = new java.util.LinkedHashMap<>();
-            node.properties().forEach(entry -> {
-                JsonNode value = entry.getValue();
-                if (value != null && value.isValueNode()) {
-                    result.put(entry.getKey(), value.asText());
-                }
-            });
+            flatten("payload", node, result);
             return result;
         } catch (RuntimeException ex) {
             return Map.of();
+        }
+    }
+
+    private void flatten(String prefix, JsonNode node, Map<String, String> result) {
+        if (node == null) {
+            return;
+        }
+        if (node.isValueNode()) {
+            result.put(prefix.toLowerCase(), node.asText());
+            return;
+        }
+        if (node.isObject()) {
+            node.properties().forEach(entry -> flatten(
+                    prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey(),
+                    entry.getValue(), result));
         }
     }
 
@@ -841,8 +856,9 @@ public class ApprovalService {
                                                         String code) {
         List<ApprovalDtos.StepRequest> steps = request.steps().stream()
                 .map(step -> new ApprovalDtos.StepRequest(null, step.roleCode(), "ROLE",
-                        step.roleCode(), null, step.approvalMode(), step.conditionOperator(),
-                        step.conditionAmount(), step.conditionExpression()))
+                        step.roleCode(), null, step.approvalMode(), null, null,
+                        step.conditionOperator(), step.conditionAmount(),
+                        step.conditionExpression()))
                 .toList();
         return new ApprovalDtos.DefinitionRequest(code, request.name(), request.bizType(),
                 request.minAmount(), request.enabled() == null ? 1 : request.enabled(),
@@ -997,13 +1013,14 @@ public class ApprovalService {
     }
 
     private record StepRecord(int seq, String name, String approverType, String approverRef,
-                              String approvalMode, String conditionOperator,
+                              String approvalMode, BigDecimal approvalRatio, Integer approvalCount,
+                              String conditionOperator,
                               BigDecimal conditionAmount, String conditionExpression) {
     }
 
     private record TaskRecord(long id, long instanceId, long definitionId, int stepSeq,
                               String approverType, String approverRef, String status,
-                              String approvalMode, Long approverId,
+                              String approvalMode, Integer requiredApprovals, Long approverId,
                               String bizType, Long bizId, String bizNo, BigDecimal amount,
                               String payload) {
     }

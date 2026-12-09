@@ -28,6 +28,8 @@ declare namespace Env {
     readonly VITE_ICON_LOCAL_PREFIX: 'icon-local';
     /** backend service base url */
     readonly VITE_SERVICE_BASE_URL: string;
+    /** optional approval-service base URL; blank keeps approvals on the monolith */
+    readonly VITE_APPROVAL_API_URL: string;
     /**
      * success code of backend service
      *

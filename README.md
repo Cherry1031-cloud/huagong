@@ -233,7 +233,7 @@ permission-templates 5、roles-users 5、session-admin 8
 - [x] Playwright E2E：标准 27 + approval-service 3 + remote 1，新增模板打印
   与图表超限用例
 - [ ] 自定义报表多关联/跨数据源组合；图表超过 5000 行的聚合
-- [ ] 审批回调真实通知渠道、H5 移动审批显式切流
+- [ ] 审批回调真实通知渠道
 - [ ] 移动端推送、iOS/鸿蒙
 - [ ] Phase 11：ACK/ALB/RDS/Redis/OSS/ACR、域名/ICP/TLS、Argo CD、
   压测与恢复演练、灰度与回滚

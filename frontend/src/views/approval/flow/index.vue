@@ -36,10 +36,17 @@ function money(value: number | null | undefined) {
 
 const modeOptions: SelectOption[] = [
   { label: '或签（任一人）', value: 'ANY' },
-  { label: '会签（全部人）', value: 'ALL' }
+  { label: '会签（全部人）', value: 'ALL' },
+  { label: '会签（按比例）', value: 'RATIO' },
+  { label: '会签（指定人数）', value: 'COUNT' }
 ];
 
-const modeLabel: Record<string, string> = { ANY: '或签', ALL: '会签' };
+const modeLabel: Record<string, string> = {
+  ANY: '或签',
+  ALL: '会签',
+  RATIO: '比例会签',
+  COUNT: '人数会签'
+};
 
 const conditionOptions: SelectOption[] = [
   { label: '总是执行', value: 'ALWAYS' },
@@ -127,6 +134,8 @@ const columns: DataTableColumns<FlowView> = [
 interface StepForm {
   roleCode: string | null;
   approvalMode: string;
+  approvalRatio: number | null;
+  approvalCount: number | null;
   conditionOperator: string;
   conditionAmount: number | null;
   conditionExpression: string;
@@ -154,6 +163,8 @@ function emptyForm(): FlowForm {
       {
         roleCode: null,
         approvalMode: 'ANY',
+        approvalRatio: null,
+        approvalCount: null,
         conditionOperator: 'ALWAYS',
         conditionAmount: null,
         conditionExpression: ''
@@ -204,6 +215,8 @@ function openEdit(row: FlowView) {
     steps: row.steps.map(step => ({
       roleCode: step.roleCode,
       approvalMode: step.approvalMode || 'ANY',
+      approvalRatio: step.approvalRatio == null ? null : Number(step.approvalRatio),
+      approvalCount: step.approvalCount == null ? null : Number(step.approvalCount),
       conditionOperator: step.conditionOperator || 'ALWAYS',
       conditionAmount: step.conditionAmount == null ? null : Number(step.conditionAmount),
       conditionExpression: step.conditionExpression || ''
@@ -213,6 +226,8 @@ function openEdit(row: FlowView) {
     form.steps.push({
       roleCode: null,
       approvalMode: 'ANY',
+      approvalRatio: null,
+      approvalCount: null,
       conditionOperator: 'ALWAYS',
       conditionAmount: null,
       conditionExpression: ''
@@ -226,6 +241,8 @@ function addStep() {
   form.steps.push({
     roleCode: null,
     approvalMode: 'ANY',
+    approvalRatio: null,
+    approvalCount: null,
     conditionOperator: 'ALWAYS',
     conditionAmount: null,
     conditionExpression: ''
@@ -255,6 +272,8 @@ async function submit() {
     steps: steps.map(step => ({
       roleCode: step.roleCode as string,
       approvalMode: step.approvalMode || 'ANY',
+      approvalRatio: step.approvalRatio == null ? null : Number(step.approvalRatio),
+      approvalCount: step.approvalCount == null ? null : Number(step.approvalCount),
       conditionOperator: step.conditionOperator || 'ALWAYS',
       conditionAmount: step.conditionOperator && step.conditionOperator !== 'ALWAYS' ? step.conditionAmount : null,
       conditionExpression: step.conditionExpression.trim() || null
@@ -363,6 +382,23 @@ onMounted(async () => {
             filterable
           />
           <NSelect v-model:value="step.approvalMode" class="step-approval-mode w-150px" :options="modeOptions" />
+          <NInputNumber
+            v-if="step.approvalMode === 'RATIO'"
+            v-model:value="step.approvalRatio"
+            class="w-120px"
+            :min="1"
+            :max="100"
+            :precision="2"
+            placeholder="比例 %"
+          />
+          <NInputNumber
+            v-if="step.approvalMode === 'COUNT'"
+            v-model:value="step.approvalCount"
+            class="w-120px"
+            :min="1"
+            :precision="0"
+            placeholder="通过人数"
+          />
           <NSelect v-model:value="step.conditionOperator" class="step-condition w-120px" :options="conditionOptions" />
           <NInputNumber
             v-if="step.conditionOperator !== 'ALWAYS'"

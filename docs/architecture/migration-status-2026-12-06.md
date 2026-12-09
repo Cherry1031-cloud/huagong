@@ -5,6 +5,15 @@
 
 ## 2026-12-09 增量（未部署生产）
 
+### 审批能力
+
+- 条件表达式支持 `AND`/`OR`、括号、`payload.a.b` 嵌套字段和 `contains`；
+  单体与 approval-service 使用同一套安全解析器。
+- 会签新增 `RATIO`（按比例）与 `COUNT`（指定人数）；任务记录
+  `required_approvals`，达到阈值后自动推进并取消剩余待办。
+- H5 审批显式切流开关 `VITE_APPROVAL_API_URL`；留空继续走单体。
+- 新增迁移：单体 V125、approval-service V5。
+
 - 序列号全链路：V122 `inv_serial_number`；入库登记、出库校验并标记客户，
   `/api/v1/inventory/trace/serial` 查询入库单、出库单、客户与时间；
   库存追溯页新增“序列号追溯”。

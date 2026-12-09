@@ -501,6 +501,40 @@ class ApprovalApiTest {
     }
 
     @Test
+    void ratioCountersignAdvancesAtConfiguredRatio() throws Exception {
+        data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "code", "RATIO_FLOW",
+                        "name", "比例会签审批",
+                        "bizType", "PAYMENT",
+                        "steps", List.of(Map.of(
+                                "name", "比例会签",
+                                "approverType", "ROLE",
+                                "approverRef", "R_COUNTER",
+                                "approvalMode", "RATIO",
+                                "approvalRatio", 50))))));
+
+        String instance = data(auth(post("/api/v1/approval/instances"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("definitionCode", "RATIO_FLOW",
+                        "bizId", 3101, "bizNo", "PAY-3101", "title", "比例会签付款",
+                        "amount", 100)))).asText();
+
+        JsonNode tasks = data(auth(get("/api/v1/approval/tasks")
+                .param("mine", "true").param("status", "PENDING"), 6001L, "R_USER"));
+        assertThat(tasks.path("total").asLong()).isEqualTo(1);
+        assertThat(tasks.path("records").get(0).path("approvalMode").asText())
+                .isEqualTo("RATIO");
+        data(auth(post("/api/v1/approval/tasks/"
+                + tasks.path("records").get(0).path("id").asText() + "/approve"),
+                6001L, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON).content(body(Map.of("comment", "同意"))));
+        assertThat(data(auth(get("/api/v1/approval/instances/" + instance), APPLICANT, "R_USER"))
+                .path("status").asText()).isEqualTo("APPROVED");
+    }
+
+    @Test
     void bizTypeStartSelectsHighestMinAmountFlow() throws Exception {
         data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
                 .contentType(MediaType.APPLICATION_JSON)

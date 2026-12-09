@@ -1991,6 +1991,8 @@ export interface FlowStepView {
   roleCode: string;
   roleName: string | null;
   approvalMode: string | null;
+  approvalRatio: number | null;
+  approvalCount: number | null;
   conditionOperator: string | null;
   conditionAmount: number | null;
   conditionExpression: string | null;
@@ -2010,6 +2012,8 @@ export interface FlowView {
 export interface FlowStepPayload {
   roleCode: string;
   approvalMode?: string;
+  approvalRatio?: number | null;
+  approvalCount?: number | null;
   conditionOperator?: string;
   conditionAmount?: number | null;
   conditionExpression?: string | null;
@@ -2070,6 +2074,12 @@ export interface ApprovalInstanceView {
   tasks: ApprovalTaskView[];
 }
 
+const approvalApiUrl = (import.meta.env.VITE_APPROVAL_API_URL || '').replace(/\/$/, '');
+
+function approvalUrl(path: string) {
+  return approvalApiUrl ? `${approvalApiUrl}${path}` : path;
+}
+
 export function fetchApprovalPage(params: {
   current: number;
   size: number;
@@ -2077,19 +2087,19 @@ export function fetchApprovalPage(params: {
   bizType?: string;
   status?: string;
 }) {
-  return request<PageResult<ApprovalInstanceView>>({ url: '/approvals', method: 'get', params });
+  return request<PageResult<ApprovalInstanceView>>({ url: approvalUrl('/approvals'), method: 'get', params });
 }
 
 export function fetchApproval(id: string) {
-  return request<ApprovalInstanceView>({ url: `/approvals/${id}`, method: 'get' });
+  return request<ApprovalInstanceView>({ url: approvalUrl(`/approvals/${id}`), method: 'get' });
 }
 
 export function approveApproval(id: string, comment?: string | null) {
-  return request<void>({ url: `/approvals/${id}/approve`, method: 'post', data: { comment } });
+  return request<void>({ url: approvalUrl(`/approvals/${id}/approve`), method: 'post', data: { comment } });
 }
 
 export function rejectApproval(id: string, comment?: string | null) {
-  return request<void>({ url: `/approvals/${id}/reject`, method: 'post', data: { comment } });
+  return request<void>({ url: approvalUrl(`/approvals/${id}/reject`), method: 'post', data: { comment } });
 }
 
 export function batchDecideApprovals(ids: string[], approve: boolean, comment?: string | null) {

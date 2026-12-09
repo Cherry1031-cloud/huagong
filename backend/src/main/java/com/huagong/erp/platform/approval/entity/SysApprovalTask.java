@@ -20,6 +20,8 @@ public class SysApprovalTask extends BaseEntity {
 
     private String approvalMode;
 
+    private Integer requiredApprovals;
+
     private String status;
 
     private Long approverId;

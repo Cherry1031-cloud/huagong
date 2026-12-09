@@ -19,6 +19,8 @@ public final class ApprovalDtos {
             @NotBlank String approverRef,
             String remark,
             String approvalMode,
+            java.math.BigDecimal approvalRatio,
+            Integer approvalCount,
             String conditionOperator,
             java.math.BigDecimal conditionAmount,
             String conditionExpression
@@ -38,7 +40,8 @@ public final class ApprovalDtos {
 
     public record StepView(
             String id, Integer seq, String name, String approverType, String approverRef,
-            String remark, String approvalMode, String conditionOperator,
+            String remark, String approvalMode, java.math.BigDecimal approvalRatio,
+            Integer approvalCount, String conditionOperator,
             java.math.BigDecimal conditionAmount, String conditionExpression
     ) {
     }
