@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue';
-import { NButton, NCard, NDataTable, NPopconfirm, NSelect, NSpace, NTag, useMessage } from 'naive-ui';
+import { NButton, NCard, NDataTable, NInput, NPopconfirm, NSelect, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { batchPurgeRecycleItems, batchRestoreRecycleItems, fetchRecycleBin, restoreRecycleItem } from '@/service/api';
 import type { RecycleBinRow } from '@/service/api';
@@ -119,7 +119,8 @@ onMounted(load);
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <div class="text-16px font-600">回收站</div>
         <NSelect v-model:value="query.entity" :options="entityOptions" class="w-180px" @update:value="onEntityChange" />
-        <NButton :loading="loading" @click="load">刷新</NButton>
+        <NInput v-model:value="query.keyword" class="w-220px" clearable placeholder="名称关键字" @keyup.enter="load" />
+        <NButton :loading="loading" @click="load">查询</NButton>
         <NButton type="primary" ghost :disabled="!checked.length" @click="batchRestore">批量恢复</NButton>
         <NPopconfirm @positive-click="batchPurge">
           <template #trigger>
