@@ -463,3 +463,13 @@ Phase 10 仍有未实现功能，部署清单只覆盖已完成的服务拆分�
 - 验证：后端 251 tests 通过；前端 typecheck/build 通过；Android assembleRelease 成功
 - 未完成：Android 复杂单据/离线队列、生产工序/排产/委外/成本、批次级成本、
   人资流程、DATABASE 租户隔离、E2E 全量
+
+## 2026-12-09 第三批增量（未部署生产）
+
+- 人资 V144、字段权限 V145、COA/MSDS V146、批次成本 V147、维修成本 V148、
+  应付外币 V149、字段权限页 V150、期初公司隔离 V151
+- manufacturing 服务 V2：工艺路线/排产/委外/成本/批次关联、多级 BOM
+- DATABASE 租户隔离开通/路由/备份恢复/升级
+- Android：离线队列、崩溃上报、单据草稿、发票/审批附件、深色模式
+- 验证：后端 260 tests 通过；前端 typecheck/build；Android release；
+  E2E 15 passed/0 failed/33 env-gated skipped
