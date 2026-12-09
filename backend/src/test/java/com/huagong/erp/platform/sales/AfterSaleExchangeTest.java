@@ -96,6 +96,25 @@ class AfterSaleExchangeTest {
         mvc.perform(post("/api/v1/sales/after-sales/" + afterSale + "/confirm-exchange")
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("A0409"));
+
+        mvc.perform(post("/api/v1/sales/after-sales")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "ticketNo", "AS-REPAIR-" + suffix,
+                                "type", "REPAIR",
+                                "items", List.of(Map.of(
+                                        "productId", returned,
+                                        "quantity", BigDecimal.ONE,
+                                        "warehouseId", warehouse))))))
+                .andExpect(jsonPath("$.code").value("A0400"));
+
+        String repair = postForId("/api/v1/sales/after-sales", Map.of(
+                "ticketNo", "AS-REPAIR2-" + suffix,
+                "type", "REPAIR"));
+        mvc.perform(post("/api/v1/sales/after-sales/" + repair + "/confirm-exchange")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0400"));
     }
 
     private BigDecimal stock(String productId, String warehouseId) throws Exception {
