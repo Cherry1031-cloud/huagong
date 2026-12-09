@@ -4,6 +4,7 @@ import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record AfterSaleView(
         @JsonSerialize(using = ToStringSerializer.class) Long id,
@@ -16,10 +17,12 @@ public record AfterSaleView(
         String contractCode,
         String type,
         String status,
+        String inventoryStatus,
         String description,
         String resolution,
         @JsonSerialize(using = ToStringSerializer.class) Long ownerId,
         String ownerName,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        List<AfterSaleItemView> items
 ) {
 }

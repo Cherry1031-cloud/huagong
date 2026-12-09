@@ -16,6 +16,8 @@ public class SalAfterSale extends BaseEntity {
     private Long contractId;
     private String type;
     private String status;
+
+    private String inventoryStatus;
     private String description;
     private String resolution;
     private Long ownerId;

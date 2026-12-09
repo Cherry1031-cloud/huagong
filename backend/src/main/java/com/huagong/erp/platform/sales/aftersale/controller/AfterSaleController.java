@@ -53,6 +53,14 @@ public class AfterSaleController {
         return Result.success();
     }
 
+    @PostMapping("/{id}/confirm-exchange")
+    @AuditLog(module = "after_sale", action = "confirm_exchange")
+    @RequiresPermission("sal:aftersale:update")
+    public Result<Void> confirmExchange(@PathVariable Long id) {
+        afterSaleService.confirmExchange(id);
+        return Result.success();
+    }
+
     @DeleteMapping("/{id}")
     @AuditLog(module = "after_sale", action = "delete")
     @RequiresPermission("sal:aftersale:delete")

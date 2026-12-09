@@ -13,11 +13,19 @@ import com.huagong.erp.platform.company.mapper.SysCompanyMapper;
 import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.sales.aftersale.dto.AfterSaleItemRequest;
 import com.huagong.erp.platform.sales.aftersale.dto.AfterSaleQuery;
 import com.huagong.erp.platform.sales.aftersale.dto.AfterSaleRequest;
+import com.huagong.erp.platform.sales.aftersale.dto.AfterSaleItemView;
 import com.huagong.erp.platform.sales.aftersale.dto.AfterSaleView;
 import com.huagong.erp.platform.sales.aftersale.entity.SalAfterSale;
+import com.huagong.erp.platform.sales.aftersale.entity.SalAfterSaleItem;
+import com.huagong.erp.platform.sales.aftersale.mapper.SalAfterSaleItemMapper;
 import com.huagong.erp.platform.sales.aftersale.mapper.SalAfterSaleMapper;
+import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
+import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
+import com.huagong.erp.platform.inventory.stock.service.StockInService;
+import com.huagong.erp.platform.inventory.stock.service.StockOutService;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
@@ -27,6 +35,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +49,9 @@ import java.util.stream.Collectors;
 public class AfterSaleService {
 
     private final SalAfterSaleMapper afterSaleMapper;
+    private final SalAfterSaleItemMapper itemMapper;
+    private final StockInService stockInService;
+    private final StockOutService stockOutService;
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final SysUserMapper userMapper;
@@ -90,6 +104,7 @@ public class AfterSaleService {
         record.setOwnerId(owner.id());
         record.setDeptId(owner.deptId());
         afterSaleMapper.insert(record);
+        saveItems(record.getId(), request.items());
         return record.getId();
     }
 
@@ -101,12 +116,83 @@ public class AfterSaleService {
         }
         apply(record, request);
         afterSaleMapper.updateById(record);
+        itemMapper.delete(Wrappers.<SalAfterSaleItem>lambdaQuery()
+                .eq(SalAfterSaleItem::getAfterSaleId, id));
+        saveItems(id, request.items());
     }
 
     @Transactional
     public void delete(Long id) {
         require(id);
         afterSaleMapper.deleteById(id);
+    }
+
+    @Transactional
+    public void confirmExchange(Long id) {
+        SalAfterSale record = require(id);
+        if ("DONE".equals(record.getInventoryStatus())) {
+            throw BizException.conflict("售后单已完成库存处理");
+        }
+        List<SalAfterSaleItem> items = itemMapper.selectList(Wrappers.<SalAfterSaleItem>lambdaQuery()
+                .eq(SalAfterSaleItem::getAfterSaleId, id));
+        if (items.isEmpty()) {
+            throw BizException.badRequest("售后单没有明细，无法生成出入库");
+        }
+        List<StockItemRequest> returns = new ArrayList<>();
+        List<StockItemRequest> replacements = new ArrayList<>();
+        Long warehouseId = null;
+        Long locationId = null;
+        for (SalAfterSaleItem item : items) {
+            if (warehouseId == null) {
+                warehouseId = item.getWarehouseId();
+                locationId = item.getLocationId();
+            } else if (!warehouseId.equals(item.getWarehouseId())) {
+                throw BizException.badRequest("换货明细必须使用同一仓库");
+            }
+            returns.add(new StockItemRequest(item.getProductId(), item.getQuantity(),
+                    null, item.getBatchNo(), null, null, null, "售后退回:" + record.getTicketNo()));
+            if (item.getReplacementQuantity() != null
+                    && item.getReplacementQuantity().signum() > 0) {
+                replacements.add(new StockItemRequest(
+                        item.getReplacementProductId() == null
+                                ? item.getProductId() : item.getReplacementProductId(),
+                        item.getReplacementQuantity(), null, null, null, null, null,
+                        "售后换出:" + record.getTicketNo()));
+            }
+        }
+        if (!returns.isEmpty()) {
+            Long docId = stockInService.create(new StockDocumentRequest(warehouseId, null,
+                    locationId, record.getCompanyId(), LocalDate.now(), "售后退回", returns));
+            stockInService.confirm(docId);
+            record.setInventoryStatus("DONE");
+        }
+        if (!replacements.isEmpty()) {
+            Long docId = stockOutService.create(new StockDocumentRequest(warehouseId, null,
+                    locationId, record.getCompanyId(), LocalDate.now(), "售后换出", replacements));
+            stockOutService.confirm(docId);
+            record.setInventoryStatus("DONE");
+        }
+        record.setInventoryStatus("DONE");
+        afterSaleMapper.updateById(record);
+    }
+
+    private void saveItems(Long afterSaleId, List<AfterSaleItemRequest> requests) {
+        if (requests == null) {
+            return;
+        }
+        for (AfterSaleItemRequest request : requests) {
+            SalAfterSaleItem item = new SalAfterSaleItem();
+            item.setAfterSaleId(afterSaleId);
+            item.setProductId(request.productId());
+            item.setProductName("产品" + request.productId());
+            item.setQuantity(request.quantity());
+            item.setWarehouseId(request.warehouseId());
+            item.setLocationId(request.locationId());
+            item.setBatchNo(request.batchNo());
+            item.setReplacementProductId(request.replacementProductId());
+            item.setReplacementQuantity(request.replacementQuantity());
+            itemMapper.insert(item);
+        }
     }
 
     private void ensureUnique(String ticketNo, Long excludeId) {
@@ -139,6 +225,13 @@ public class AfterSaleService {
             companyService.assertAccess(companyId);
         }
         record.setCompanyId(companyId);
+    }
+
+    private AfterSaleItemView toItemView(SalAfterSaleItem item) {
+        return new AfterSaleItemView(item.getId(), item.getProductId(), item.getProductName(),
+                item.getQuantity(), item.getWarehouseId(), item.getLocationId(),
+                item.getBatchNo(), item.getReplacementProductId(),
+                item.getReplacementQuantity(), item.getStockInId(), item.getStockOutId());
     }
 
     private SalAfterSale require(Long id) {
@@ -182,9 +275,14 @@ public class AfterSaleService {
                 record.getCustomerId() == null ? null : customerNames.get(record.getCustomerId()),
                 record.getContractId(),
                 record.getContractId() == null ? null : contractCodes.get(record.getContractId()),
-                record.getType(), record.getStatus(), record.getDescription(), record.getResolution(),
+                record.getType(), record.getStatus(), record.getInventoryStatus(),
+                record.getDescription(), record.getResolution(),
                 record.getOwnerId(),
                 record.getOwnerId() == null ? null : ownerNames.get(record.getOwnerId()),
-                record.getCreatedAt())).toList();
+                record.getCreatedAt(),
+                itemMapper.selectList(Wrappers.<SalAfterSaleItem>lambdaQuery()
+                                .eq(SalAfterSaleItem::getAfterSaleId, record.getId()))
+                        .stream().map(this::toItemView).toList()))
+                .toList();
     }
 }
