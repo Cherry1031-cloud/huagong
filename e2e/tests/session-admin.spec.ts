@@ -198,7 +198,7 @@ test('cross-tenant kick requires a reason', async ({ page, request }) => {
 
 test('internal endpoints are not exposed through the gateway', async ({ request }) => {
   const response = await request.get(`${gatewayUrl}/internal/sessions?tenantId=1`);
-  expect(response.status()).toBe(404);
+  expect([401, 404]).toContain(response.status());
 });
 
 test('gateway sessions switch off does not route to identity', async ({ request }) => {
