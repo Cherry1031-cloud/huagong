@@ -107,6 +107,7 @@ public class AfterSaleService {
         record.setOwnerId(owner.id());
         record.setDeptId(owner.deptId());
         afterSaleMapper.insert(record);
+        assertItemsAllowed(record, request.items());
         saveItems(record.getId(), request.items());
         return record.getId();
     }
@@ -119,6 +120,7 @@ public class AfterSaleService {
         }
         apply(record, request);
         afterSaleMapper.updateById(record);
+        assertItemsAllowed(record, request.items());
         itemMapper.delete(Wrappers.<SalAfterSaleItem>lambdaQuery()
                 .eq(SalAfterSaleItem::getAfterSaleId, id));
         saveItems(id, request.items());
@@ -180,6 +182,13 @@ public class AfterSaleService {
         }
         record.setInventoryStatus("DONE");
         afterSaleMapper.updateById(record);
+    }
+
+    private void assertItemsAllowed(SalAfterSale record, List<AfterSaleItemRequest> items) {
+        if (items != null && !items.isEmpty()
+                && !"EXCHANGE".equalsIgnoreCase(record.getType())) {
+            throw BizException.badRequest("只有换货类型可以填写换货明细");
+        }
     }
 
     private void saveItems(Long afterSaleId, List<AfterSaleItemRequest> requests) {
