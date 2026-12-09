@@ -101,4 +101,26 @@ public class ApprovalController {
         service.reject(id, request == null ? null : request.comment());
         return ApiResult.success();
     }
+
+    @PostMapping("/condition-test")
+    public ApiResult<Boolean> testCondition(@RequestBody ConditionTestRequest request) {
+        ApprovalConditionEvaluator.validate(request.expression());
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("amount", request.amount() == null
+                ? "0" : request.amount().stripTrailingZeros().toPlainString());
+        values.put("biztype", request.bizType());
+        values.put("bizno", request.bizNo());
+        if (request.payload() != null) {
+            request.payload().forEach((key, value) -> {
+                String field = key.toLowerCase();
+                values.put(field.startsWith("payload.") ? field : "payload." + field, value);
+            });
+        }
+        return ApiResult.success(ApprovalConditionEvaluator.evaluate(request.expression(), values));
+    }
+
+    public record ConditionTestRequest(String expression, String bizType, String bizNo,
+                                       java.math.BigDecimal amount,
+                                       java.util.Map<String, String> payload) {
+    }
 }
