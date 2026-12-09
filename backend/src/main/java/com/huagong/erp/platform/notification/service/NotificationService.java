@@ -33,6 +33,8 @@ import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
 import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
+import com.huagong.erp.platform.sales.aftersale.entity.SalAfterSale;
+import com.huagong.erp.platform.sales.aftersale.mapper.SalAfterSaleMapper;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.tenant.entity.SysTenantBill;
@@ -66,6 +68,7 @@ public class NotificationService {
     public static final String TYPE_TENANT_BILL_DUE = "TENANT_BILL_DUE";
     public static final String TYPE_FOLLOW_UP_REMINDER = "FOLLOW_UP_REMINDER";
     public static final String TYPE_CONTRACT_EXPIRING = "CONTRACT_EXPIRING";
+    public static final String TYPE_SALES_RETURN_PENDING = "SALES_RETURN_PENDING";
 
     private final SysNotificationMapper notificationMapper;
     private final SalPaymentPlanMapper planMapper;
@@ -80,32 +83,41 @@ public class NotificationService {
     private final SysApprovalInstanceMapper approvalInstanceMapper;
     private final SysApprovalTaskMapper approvalTaskMapper;
     private final CrmFollowUpMapper followUpMapper;
+    private final SalAfterSaleMapper afterSaleMapper;
+    private final NotificationStreamHub streamHub;
     private final JdbcTemplate jdbc;
 
     @Transactional
     public PageResult<NotificationView> page(NotificationQuery query) {
         refresh();
+        LoginUser current = CurrentUser.require();
         var wrapper = Wrappers.<SysNotification>lambdaQuery();
         visibleToCurrentUser(wrapper);
         if (StringUtils.hasText(query.getType())) {
             wrapper.eq(SysNotification::getType, query.getType());
         }
         if (query.getReadFlag() != null) {
-            wrapper.eq(SysNotification::getReadFlag, query.getReadFlag());
+            applyReadFilter(wrapper, query.getReadFlag(), current.id());
         }
         wrapper.orderByDesc(SysNotification::getCreatedAt).orderByDesc(SysNotification::getId);
 
         Page<SysNotification> page = notificationMapper.selectPage(query.toPage(), wrapper);
-        return new PageResult<>(page.getRecords().stream().map(this::toView).toList(),
-                page.getTotal(), page.getCurrent(), page.getSize());
+        Set<Long> sharedRead = sharedReadIds(page.getRecords().stream()
+                .filter(item -> item.getUserId() == null)
+                .map(SysNotification::getId)
+                .collect(Collectors.toSet()), current.id());
+        return new PageResult<>(page.getRecords().stream()
+                .map(item -> toView(item, sharedRead.contains(item.getId())))
+                .toList(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     @Transactional
     public long unreadCount() {
         refresh();
-        var wrapper = Wrappers.<SysNotification>lambdaQuery()
-                .eq(SysNotification::getReadFlag, 0);
+        LoginUser current = CurrentUser.require();
+        var wrapper = Wrappers.<SysNotification>lambdaQuery();
         visibleToCurrentUser(wrapper);
+        applyReadFilter(wrapper, 0, current.id());
         Long count = notificationMapper.selectCount(wrapper);
         return count == null ? 0 : count;
     }
@@ -120,6 +132,10 @@ public class NotificationService {
         if (notification.getUserId() != null && !notification.getUserId().equals(current.id())) {
             throw BizException.notFound("通知不存在");
         }
+        if (notification.getUserId() == null) {
+            markSharedRead(id, current.id());
+            return;
+        }
         if (!Integer.valueOf(1).equals(notification.getReadFlag())) {
             notification.setReadFlag(1);
             notificationMapper.updateById(notification);
@@ -131,9 +147,64 @@ public class NotificationService {
         LoginUser current = CurrentUser.require();
         notificationMapper.update(null, Wrappers.<SysNotification>lambdaUpdate()
                 .eq(SysNotification::getReadFlag, 0)
-                .and(w -> w.isNull(SysNotification::getUserId)
-                        .or().eq(SysNotification::getUserId, current.id()))
+                .eq(SysNotification::getUserId, current.id())
                 .set(SysNotification::getReadFlag, 1));
+        jdbc.update("""
+                INSERT IGNORE INTO sys_notification_read (id, tenant_id, notification_id, user_id, read_at)
+                SELECT n.id, n.tenant_id, n.id, ?, NOW(3)
+                  FROM sys_notification n
+                 WHERE n.tenant_id = ? AND n.user_id IS NULL AND n.read_flag = 0
+                   AND n.deleted_at IS NULL
+                """, current.id(), com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+    }
+
+    private void markSharedRead(Long notificationId, Long userId) {
+        jdbc.update("""
+                INSERT IGNORE INTO sys_notification_read (id, tenant_id, notification_id, user_id, read_at)
+                VALUES (?, ?, ?, ?, NOW(3))
+                """, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
+                com.huagong.erp.common.tenant.TenantContext.getOrDefault(), notificationId, userId);
+    }
+
+    private Set<Long> sharedReadIds(Set<Long> notificationIds, Long userId) {
+        if (notificationIds.isEmpty()) {
+            return Set.of();
+        }
+        String placeholders = notificationIds.stream().map(id -> "?").collect(Collectors.joining(","));
+        Object[] args = new Object[notificationIds.size() + 2];
+        args[0] = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        args[1] = userId;
+        int index = 2;
+        for (Long id : notificationIds) {
+            args[index++] = id;
+        }
+        return Set.copyOf(jdbc.queryForList("""
+                SELECT notification_id FROM sys_notification_read
+                 WHERE tenant_id = ? AND user_id = ? AND notification_id IN (%s)
+                """.formatted(placeholders), Long.class, args));
+    }
+
+    private void applyReadFilter(
+            com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysNotification> wrapper,
+            int readFlag, Long userId) {
+        String sharedReadExists = String.format(
+                "EXISTS (SELECT 1 FROM sys_notification_read r"
+                        + " WHERE r.notification_id = sys_notification.id AND r.user_id = %d)", userId);
+        if (readFlag == 0) {
+            wrapper.and(w -> w
+                    .and(own -> own.eq(SysNotification::getUserId, userId)
+                            .eq(SysNotification::getReadFlag, 0))
+                    .or(shared -> shared.isNull(SysNotification::getUserId)
+                            .eq(SysNotification::getReadFlag, 0)
+                            .apply("NOT " + sharedReadExists)));
+        } else {
+            wrapper.and(w -> w
+                    .and(own -> own.eq(SysNotification::getUserId, userId)
+                            .eq(SysNotification::getReadFlag, 1))
+                    .or(shared -> shared.isNull(SysNotification::getUserId)
+                            .and(done -> done.eq(SysNotification::getReadFlag, 1)
+                                    .or().apply(sharedReadExists))));
+        }
     }
 
     /**
@@ -148,6 +219,7 @@ public class NotificationService {
         refreshFollowUpReminders(today);
         refreshContractExpiring(today);
         refreshApprovalPending();
+        refreshSalesReturnPending();
     }
 
     private void refreshReceivableOverdue(LocalDate today) {
@@ -228,8 +300,8 @@ public class NotificationService {
                     + "，到期日 " + batch.getExpiryDate()
                     + (expired ? "，已过期 " + days + " 天" : "，" + days + " 天后到期")
                     + "，剩余 " + quantity(batch.getQuantity());
-            upsert(TYPE_BATCH_EXPIRING, batch.getId(), "BATCH", title, content,
-                    expired ? "ERROR" : "WARNING");
+            upsertToRoles(TYPE_BATCH_EXPIRING, batch.getId(), "BATCH", title, content,
+                    expired ? "ERROR" : "WARNING", Set.of("R_STOCK", "R_ADMIN", "R_SUPER"));
         }
     }
 
@@ -270,8 +342,8 @@ public class NotificationService {
             String content = "当前库存 " + quantity(item.quantity())
                     + "，安全库存 " + quantity(item.product().getSafetyStock())
                     + "，缺口 " + quantity(item.shortage());
-            upsert(TYPE_LOW_STOCK, item.product().getId(), "PRODUCT", title, content,
-                    item.quantity().signum() == 0 ? "ERROR" : "WARNING");
+            upsertToRoles(TYPE_LOW_STOCK, item.product().getId(), "PRODUCT", title, content,
+                    item.quantity().signum() == 0 ? "ERROR" : "WARNING", Set.of("R_STOCK", "R_ADMIN", "R_SUPER"));
         }
     }
 
@@ -296,7 +368,34 @@ public class NotificationService {
             String content = "供应商 " + (supplier == null ? "-" : supplier.getName())
                     + "，预计到货 " + order.getExpectedDate()
                     + "，金额 " + money(order.getTotalAmount()) + " 元，尚未入库";
-            upsert(TYPE_PURCHASE_PENDING, order.getId(), "PURCHASE", title, content, "WARNING");
+            upsertToRoles(TYPE_PURCHASE_PENDING, order.getId(), "PURCHASE", title, content,
+                    "WARNING", Set.of("R_PURCHASE", "R_ADMIN", "R_SUPER"));
+        }
+    }
+
+    private void refreshSalesReturnPending() {
+        List<SalAfterSale> tickets = afterSaleMapper.selectList(
+                Wrappers.<SalAfterSale>lambdaQuery()
+                        .eq(SalAfterSale::getStatus, "OPEN")
+                        .orderByDesc(SalAfterSale::getCreatedAt)
+                        .last("limit 200"));
+        if (tickets.isEmpty()) {
+            return;
+        }
+        Set<Long> customerIds = tickets.stream().map(SalAfterSale::getCustomerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> customerNames = customerIds.isEmpty() ? Map.of()
+                : customerMapper.selectBatchIds(customerIds).stream()
+                        .collect(Collectors.toMap(CrmCustomer::getId, CrmCustomer::getName));
+        for (SalAfterSale ticket : tickets) {
+            String type = "EXCHANGE".equals(ticket.getType()) ? "换货"
+                    : "REPAIR".equals(ticket.getType()) ? "维修" : "退货";
+            String title = "销售" + type + "待处理：" + ticket.getTicketNo();
+            String content = "客户 " + (ticket.getCustomerId() == null ? "-"
+                    : customerNames.getOrDefault(ticket.getCustomerId(), "-"))
+                    + "，类型 " + type + "，状态待处理；请及时受理。";
+            upsertToRoles(TYPE_SALES_RETURN_PENDING, ticket.getId(), "AFTER_SALE", title, content,
+                    "WARNING", Set.of("R_SALES", "R_SALES_MANAGER", "R_ADMIN", "R_SUPER"));
         }
     }
 
@@ -327,6 +426,26 @@ public class NotificationService {
                         "待审批：" + instance.getTitle(), content, "WARNING");
             }
         }
+    }
+
+    private List<Long> usersWithAnyRole(Set<String> roleCodes) {
+        if (roleCodes == null || roleCodes.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = roleCodes.stream().map(code -> "?").collect(Collectors.joining(","));
+        Object[] args = new Object[roleCodes.size() + 1];
+        args[0] = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        int index = 1;
+        for (String code : roleCodes) {
+            args[index++] = code;
+        }
+        return jdbc.queryForList("""
+                SELECT DISTINCT ur.user_id
+                FROM sys_user_role ur
+                JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id
+                JOIN sys_user u ON u.id = ur.user_id AND u.status = 1
+                WHERE ur.tenant_id = ? AND r.code IN (%s)
+                """.formatted(placeholders), Long.class, args);
     }
 
     private List<Long> usersWithRole(String roleCode) {
@@ -406,6 +525,23 @@ public class NotificationService {
         upsert(type, bizId, bizType, title, content, level, null);
     }
 
+    /**
+     * Deliver a business reminder to every member of the given roles; when the
+     * tenant has nobody in those roles yet, fall back to a tenant-wide notice so
+     * the reminder is not lost.
+     */
+    private void upsertToRoles(String type, Long bizId, String bizType, String title, String content,
+                               String level, Set<String> roleCodes) {
+        List<Long> users = usersWithAnyRole(roleCodes);
+        if (users.isEmpty()) {
+            upsert(type, bizId, bizType, title, content, level, null);
+            return;
+        }
+        for (Long userId : users) {
+            upsert(type, bizId, bizType, title, content, level, userId);
+        }
+    }
+
     private void upsert(String type, Long bizId, String bizType, String title, String content,
                         String level, Long userId) {
         if (bizId == null) {
@@ -431,6 +567,8 @@ public class NotificationService {
             notification.setUserId(userId);
             notification.setReadFlag(0);
             notificationMapper.insert(notification);
+            streamHub.publish(com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                    userId, toView(notification, false));
             return;
         }
         if (!Integer.valueOf(1).equals(existing.getReadFlag())) {
@@ -453,10 +591,12 @@ public class NotificationService {
                 .or().eq(SysNotification::getUserId, current.id()));
     }
 
-    private NotificationView toView(SysNotification notification) {
+    private NotificationView toView(SysNotification notification, boolean sharedRead) {
+        int readFlag = notification.getUserId() == null && sharedRead
+                ? 1 : notification.getReadFlag();
         return new NotificationView(notification.getId(), notification.getType(), notification.getTitle(),
                 notification.getContent(), notification.getBizType(), notification.getBizId(),
-                notification.getLevel(), notification.getReadFlag(), notification.getCreatedAt());
+                notification.getLevel(), readFlag, notification.getCreatedAt());
     }
 
     private String money(BigDecimal value) {

@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import dayjs from 'dayjs';
+import { getServiceBaseURL } from '@/utils/service';
 import {
   fetchNotificationPage,
   fetchNotificationUnreadCount,
@@ -9,6 +10,7 @@ import {
   markNotificationRead
 } from '@/service/api';
 import type { NotificationView } from '@/service/api';
+import { getAuthorization } from '@/service/request/shared';
 
 defineOptions({
   name: 'NotificationBell'
@@ -26,13 +28,19 @@ const unread = ref(0);
 const filter = ref<'unread' | 'all'>('unread');
 
 let timer: ReturnType<typeof setInterval> | undefined;
+let streamController: AbortController | null = null;
+let streamRetry: ReturnType<typeof setTimeout> | undefined;
+let streamStopped = false;
 
 const routeMap: Record<string, string> = {
   RECEIVABLE: '/finance/receivable',
   BATCH: '/inventory/batch',
   PRODUCT: '/inventory/stock',
   PURCHASE: '/purchase/order',
-  APPROVAL: '/approval/center'
+  APPROVAL: '/approval/center',
+  AFTER_SALE: '/sales/after_sale',
+  FOLLOW_UP: '/crm/followup',
+  CONTRACT: '/sales/contract'
 };
 
 function levelType(level: string) {
@@ -116,13 +124,74 @@ function onPageChange(page: number) {
   load();
 }
 
+function handleStreamChunk(chunk: string) {
+  const lines = chunk.split('\n');
+  let eventName = 'message';
+  const data: string[] = [];
+  for (const line of lines) {
+    if (line.startsWith('event:')) eventName = line.slice(6).trim();
+    else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+  }
+  if (eventName !== 'notification' || !data.length) return;
+  refreshCount();
+  if (visible.value) {
+    load();
+  }
+}
+
+async function connectStream() {
+  if (streamController || streamStopped) return;
+  const controller = new AbortController();
+  streamController = controller;
+  const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === 'Y';
+  const { baseURL } = getServiceBaseURL(import.meta.env, isHttpProxy);
+  try {
+    const response = await fetch(`${baseURL}/notifications/stream`, {
+      headers: {
+        Authorization: getAuthorization() || '',
+        Accept: 'text/event-stream'
+      },
+      signal: controller.signal
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`notification stream failed: ${response.status}`);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (!controller.signal.aborted) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index = buffer.indexOf('\n\n');
+      while (index >= 0) {
+        handleStreamChunk(buffer.slice(0, index));
+        buffer = buffer.slice(index + 2);
+        index = buffer.indexOf('\n\n');
+      }
+    }
+  } catch {
+    // Fall through to the reconnect timer; polling remains active regardless.
+  } finally {
+    if (streamController === controller) streamController = null;
+    if (!streamStopped && !controller.signal.aborted) {
+      streamRetry = setTimeout(connectStream, 15_000);
+    }
+  }
+}
+
 onMounted(() => {
   refreshCount();
   timer = setInterval(refreshCount, 60_000);
+  connectStream();
 });
 
 onUnmounted(() => {
+  streamStopped = true;
   if (timer) clearInterval(timer);
+  if (streamRetry) clearTimeout(streamRetry);
+  streamController?.abort();
+  streamController = null;
 });
 </script>
 

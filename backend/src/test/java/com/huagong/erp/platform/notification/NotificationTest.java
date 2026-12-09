@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,9 @@ class NotificationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String token;
 
@@ -130,6 +134,63 @@ class NotificationTest {
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));
         assertThat(getJson("/api/v1/notifications/unread-count").path("data").asLong()).isZero();
+    }
+
+    @Test
+    void isolatesSharedNotificationReadStatePerUser() throws Exception {
+        long bizId = Math.abs(UUID.randomUUID().getMostSignificantBits());
+        jdbc.update("""
+                INSERT INTO sys_notification
+                    (id, tenant_id, type, title, content, biz_type, biz_id, level, read_flag, user_id)
+                VALUES (?, 1, 'TEST_SHARED', '共享提醒', '共享通知内容', 'TEST', ?, 'INFO', 0, NULL)
+                """, -bizId, bizId);
+
+        String salesToken = login("sales01");
+        long salesBefore = unread(salesToken);
+        long adminBefore = unread(token);
+        assertThat(salesBefore).isGreaterThan(0);
+
+        mvc.perform(post("/api/v1/notifications/" + (-bizId) + "/read")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        assertThat(unread(salesToken)).isEqualTo(salesBefore);
+        assertThat(unread(token)).isEqualTo(adminBefore - 1);
+    }
+
+    @Test
+    void generatesSalesReturnPendingNotification() throws Exception {
+        String ticketNo = "AS_" + suffix();
+        String id = postForId("/api/v1/sales/after-sales", Map.of(
+                "ticketNo", ticketNo,
+                "type", "RETURN",
+                "status", "OPEN",
+                "description", "通知测试退货"));
+
+        JsonNode page = getJson("/api/v1/notifications",
+                "type", "SALES_RETURN_PENDING", "size", "50");
+        JsonNode record = findByBizId(page, id);
+        assertThat(record).isNotNull();
+        assertThat(record.path("title").asText()).contains(ticketNo);
+    }
+
+    private long unread(String bearer) throws Exception {
+        String response = mvc.perform(get("/api/v1/notifications/unread-count")
+                        .header(AUTH, "Bearer " + bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").asLong();
+    }
+
+    private String login(String username) throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", "Admin@123"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
     }
 
     private JsonNode findByBizId(JsonNode page, String bizId) {

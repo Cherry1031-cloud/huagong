@@ -24,10 +24,11 @@
 
 ## 2. 通知
 
-- [🟡] 低库存/批次/采购共享通知按角色或仓库归属投递
-- [🟡] 已读按人隔离（当前共享通知 `user_id NULL`，已读全员共享）
-- [ ] 站内实时推送（SSE/WebSocket，保留轮询兜底）
-- [ ] 销售退货待处理进入通知中心
+- [x] 低库存/批次/采购共享通知按角色投递（无角色成员时回退共享）
+- [x] 已读按人隔离（`sys_notification_read`，V129）
+- [x] 站内实时推送（SSE `/notifications/stream`，保留 60 秒轮询兜底）
+- [x] 销售退货待处理进入通知中心
+- 测试 `NotificationTest` 3/3；文档 `docs/modules/m9-01-notification-center.md`
 
 ## 3. 附件与打印
 
