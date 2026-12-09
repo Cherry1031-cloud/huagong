@@ -10,6 +10,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const testPayload = ref('');
 
 const bizLabels: Record<string, string> = {
   PURCHASE_ORDER: '采购订单',
@@ -258,10 +259,20 @@ async function testStep(step: StepForm) {
     message.warning('请先填写条件表达式');
     return;
   }
+  let payload: Record<string, string> | null = null;
+  if (testPayload.value.trim()) {
+    try {
+      payload = JSON.parse(testPayload.value);
+    } catch {
+      message.error('测试 payload 不是合法 JSON');
+      return;
+    }
+  }
   const { data, error } = await testApprovalCondition({
     expression: step.conditionExpression.trim(),
     bizType: form.bizType,
-    amount: step.conditionAmount
+    amount: step.conditionAmount,
+    payload
   });
   if (error) return;
   message.success(data ? '条件匹配' : '条件不匹配');
@@ -432,6 +443,14 @@ onMounted(async () => {
           <NButton text type="error" :disabled="form.steps.length === 1" @click="removeStep(index)">删除</NButton>
         </div>
 
+        <NFormItem label="条件测试 payload（JSON，可选）">
+          <NInput
+            v-model:value="testPayload"
+            type="textarea"
+            :rows="2"
+            placeholder='{"method":"BANK","urgent":"true"}'
+          />
+        </NFormItem>
         <NFormItem class="mt-12px" label="备注">
           <NInput v-model:value="form.remark" type="textarea" :rows="2" />
         </NFormItem>
