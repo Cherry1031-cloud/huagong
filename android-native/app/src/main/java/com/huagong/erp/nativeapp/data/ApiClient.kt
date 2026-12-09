@@ -162,6 +162,73 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("GET", "inventory/products", params = params))
     }
 
+    suspend fun suppliers(): List<IdName> {
+        val params = listOf("current" to "1", "size" to "200", "status" to "1")
+        return decode<PageData<IdName>>(execute("GET", "purchase/suppliers", params = params)).records
+    }
+
+    suspend fun warehouses(): List<IdName> {
+        val params = listOf("current" to "1", "size" to "200")
+        return decode<PageData<IdName>>(execute("GET", "inventory/warehouses", params = params)).records
+    }
+
+    suspend fun createExpenseDraft(title: String, amount: String, remark: String?): String {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("title", kotlinx.serialization.json.JsonPrimitive(title))
+            put("expenseDate", kotlinx.serialization.json.JsonPrimitive(java.time.LocalDate.now().toString()))
+            if (!remark.isNullOrBlank()) put("remark", kotlinx.serialization.json.JsonPrimitive(remark))
+            put("items", kotlinx.serialization.json.buildJsonArray {
+                add(kotlinx.serialization.json.buildJsonObject {
+                    put("amount", kotlinx.serialization.json.JsonPrimitive(amount))
+                })
+            })
+        }
+        return decode(execute("POST", "finance/expenses",
+            json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body)))
+    }
+
+    suspend fun createPurchaseDraft(
+        supplierId: String,
+        productId: String,
+        quantity: String,
+        unitPrice: String?
+    ): String {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("supplierId", kotlinx.serialization.json.JsonPrimitive(supplierId))
+            put("orderDate", kotlinx.serialization.json.JsonPrimitive(java.time.LocalDate.now().toString()))
+            put("items", kotlinx.serialization.json.buildJsonArray {
+                add(kotlinx.serialization.json.buildJsonObject {
+                    put("productId", kotlinx.serialization.json.JsonPrimitive(productId))
+                    put("quantity", kotlinx.serialization.json.JsonPrimitive(quantity))
+                    if (!unitPrice.isNullOrBlank()) {
+                        put("unitPrice", kotlinx.serialization.json.JsonPrimitive(unitPrice))
+                    }
+                })
+            })
+        }
+        return decode(execute("POST", "purchase/orders",
+            json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body)))
+    }
+
+    suspend fun createStockOutDraft(
+        warehouseId: String,
+        productId: String,
+        quantity: String
+    ): String {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("warehouseId", kotlinx.serialization.json.JsonPrimitive(warehouseId))
+            put("bizDate", kotlinx.serialization.json.JsonPrimitive(java.time.LocalDate.now().toString()))
+            put("items", kotlinx.serialization.json.buildJsonArray {
+                add(kotlinx.serialization.json.buildJsonObject {
+                    put("productId", kotlinx.serialization.json.JsonPrimitive(productId))
+                    put("quantity", kotlinx.serialization.json.JsonPrimitive(quantity))
+                })
+            })
+        }
+        return decode(execute("POST", "inventory/stock-outs",
+            json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body)))
+    }
+
     suspend fun createContract(body: ContractBody): String {
         val jsonBody = json.encodeToString(ContractBody.serializer(), body)
         return decode(execute("POST", "sales/contracts", jsonBody))
@@ -330,7 +397,8 @@ class ApiClient(private val session: SessionStore) {
         auth: Boolean = true,
         allowRefresh: Boolean = true,
         params: List<Pair<String, String>> = emptyList(),
-        baseUrl: String? = null
+        baseUrl: String? = null,
+        allowQueue: Boolean = true
     ): String = withContext(Dispatchers.IO) {
         val url = (baseUrl ?: session.apiBase()).toHttpUrl().newBuilder().apply {
             path.trim('/').split('/').filter { it.isNotBlank() }.forEach { addPathSegment(it) }
@@ -354,18 +422,51 @@ class ApiClient(private val session: SessionStore) {
             else -> error("Unsupported method $method")
         }
 
-        client.newCall(builder.build()).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw ApiException("HTTP_${response.code}", "服务器返回 HTTP ${response.code}")
+        try {
+            client.newCall(builder.build()).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw ApiException("HTTP_${response.code}", "服务器返回 HTTP ${response.code}")
+                }
+                if (auth && allowRefresh && isExpired(text) && refreshTokens()) {
+                    return@withContext execute(
+                        method, path, body, auth = true, allowRefresh = false, params = params
+                    )
+                }
+                return@withContext text
             }
-            if (auth && allowRefresh && isExpired(text) && refreshTokens()) {
-                return@withContext execute(
-                    method, path, body, auth = true, allowRefresh = false, params = params
-                )
+        } catch (e: java.io.IOException) {
+            if (allowQueue && auth && method in setOf("POST", "PUT", "DELETE") &&
+                !path.startsWith("auth/")
+            ) {
+                OfflineQueue.enqueue(method, path, body, params)
+                throw ApiException("OFFLINE_QUEUED", "网络不可用，操作已排队，恢复网络后自动重试")
             }
-            text
+            throw ApiException("NETWORK_ERROR", "网络不可用：${e.message ?: "连接失败"}")
         }
+    }
+
+    /** Replays queued writes in order; stops on the first network failure. */
+    suspend fun flushQueue() {
+        for (item in OfflineQueue.snapshot()) {
+            try {
+                execute(
+                    item.method, item.path, item.body, auth = true,
+                    allowRefresh = false,
+                    params = item.params.map { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } },
+                    allowQueue = false
+                )
+                OfflineQueue.remove(item.id)
+            } catch (e: ApiException) {
+                if (e.code == "NETWORK_ERROR" || e.code == "OFFLINE_QUEUED") {
+                    OfflineQueue.markError("仍有待重试操作：${e.message}")
+                    return
+                }
+                OfflineQueue.remove(item.id)
+                OfflineQueue.markError("排队操作失败（${item.method} ${item.path}）：${e.message}")
+            }
+        }
+        OfflineQueue.markError(null)
     }
 
     private fun isExpired(text: String): Boolean = runCatching {

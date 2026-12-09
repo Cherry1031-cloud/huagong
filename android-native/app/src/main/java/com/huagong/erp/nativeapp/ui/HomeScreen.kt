@@ -26,6 +26,9 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Card
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.DashboardSummary
+import com.huagong.erp.nativeapp.data.OfflineQueue
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(onOpen: (String) -> Unit) {
@@ -78,6 +83,27 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (OfflineQueue.count > 0) {
+            item {
+                val scope = rememberCoroutineScope()
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "有 ${OfflineQueue.count} 条操作待同步",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            OfflineQueue.lastError ?: "恢复网络后将按顺序自动重试",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { scope.launch { AppGraph.api.flushQueue() } }
+                        ) { Text("立即重试") }
+                    }
+                }
+            }
+        }
         item {
             Column(Modifier.padding(top = 14.dp)) {
                 Text(
@@ -166,6 +192,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 QuickAction("工资条", Icons.Outlined.Payments, Modifier.weight(1f)) { onOpen("payroll") }
                 QuickAction("通知", Icons.Outlined.Notifications, Modifier.weight(1f)) { onOpen("notifications") }
                 QuickAction("分析", Icons.Outlined.Analytics, Modifier.weight(1f)) { onOpen("insights") }
+                QuickAction("单据", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("documents") }
             }
         }
 

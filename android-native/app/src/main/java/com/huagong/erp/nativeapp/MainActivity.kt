@@ -7,8 +7,12 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.app.ActivityCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import com.huagong.erp.nativeapp.data.ApiClient
+import com.huagong.erp.nativeapp.data.CrashReporter
+import com.huagong.erp.nativeapp.data.OfflineQueue
 import com.huagong.erp.nativeapp.data.NotificationWorker
 import com.huagong.erp.nativeapp.data.SessionStore
 import com.huagong.erp.nativeapp.ui.AppRoot
@@ -24,6 +28,8 @@ object AppGraph {
         if (::session.isInitialized) return
         session = SessionStore(context)
         api = ApiClient(session)
+        OfflineQueue.init(context)
+        CrashReporter.install(session)
     }
 }
 
@@ -40,6 +46,9 @@ class MainActivity : ComponentActivity() {
             )
         }
         NotificationWorker.schedule(applicationContext)
+        lifecycleScope.launch {
+            runCatching { AppGraph.api.flushQueue() }
+        }
         setContent {
             HuagongTheme {
                 AppRoot()

@@ -335,3 +335,11 @@ data class ContractBody(
     val companyId: String? = null,
     val items: List<ContractItemBody>
 )
+
+
+@kotlinx.serialization.Serializable
+data class IdName(
+    val id: String,
+    val name: String? = null,
+    val code: String? = null
+)

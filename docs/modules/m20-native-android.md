@@ -59,3 +59,14 @@ huagong-native-android-release/app-release.apk
 - 只做查询与审批/打卡，不在 App 内录入合同、采购单等复杂单据
 - 依赖 HTTP 时需允许明文流量；正式公网建议 HTTPS
 - 没有离线缓存和消息推送
+
+## 离线队列、崩溃上报与单据草稿（2026-12-09）
+
+- 写操作（POST/PUT/DELETE，登录除外）网络失败时写入 `OfflineQueue`
+  （SharedPreferences + kotlinx.serialization），首页显示待同步数量与最后错误，
+  可“立即重试”；应用启动与点击重试时按顺序重放，网络仍不可用则保留并停止
+- 崩溃上报：`CrashReporter` 捕获未处理异常，POST `/system/frontend-errors`，
+  不接第三方
+- 单据草稿页（首页“单据”）：采购订单、销售出库、费用报销最小录入，只建草稿
+- 深色模式：按系统深色主题切换 Material3 darkColorScheme
+- APK：`android-native/app/build/outputs/apk/release/app-release.apk`（1.0.0）
