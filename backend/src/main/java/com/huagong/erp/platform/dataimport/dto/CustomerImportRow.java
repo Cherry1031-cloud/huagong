@@ -10,6 +10,9 @@ import lombok.Setter;
 @ColumnWidth(20)
 public class CustomerImportRow {
 
+    @ExcelProperty("客户编号")
+    private String code;
+
     @ExcelProperty("客户名称")
     private String name;
 

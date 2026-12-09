@@ -188,11 +188,47 @@ class DataImportTest {
                 .andExpect(header().string("Content-Type", containsString("spreadsheetml")));
     }
 
+    @Test
+    void deduplicatesCustomersByCodeWithSkipOrUpdate() throws Exception {
+        String prefix = "查重客户_" + suffix();
+        String code = "IMP-" + suffix();
+        CustomerImportRow first = new CustomerImportRow();
+        first.setCode(code);
+        first.setName(prefix + "_A");
+        first.setType("单位");
+
+        JsonNode created = importFile("customers", excel(CustomerImportRow.class, List.of(first)));
+        assertThat(created.path("data").path("success").asInt()).isEqualTo(1);
+        assertThat(created.path("data").path("skipped").asInt()).isZero();
+
+        CustomerImportRow second = new CustomerImportRow();
+        second.setCode(code);
+        second.setName(prefix + "_B");
+        JsonNode skipped = importFile("customers", excel(CustomerImportRow.class, List.of(second)), "SKIP");
+        assertThat(skipped.path("data").path("success").asInt()).isZero();
+        assertThat(skipped.path("data").path("skipped").asInt()).isEqualTo(1);
+        assertThat(customerPage(prefix).path("data").path("records").get(0).path("name").asText())
+                .isEqualTo(prefix + "_A");
+
+        JsonNode updated = importFile("customers", excel(CustomerImportRow.class, List.of(second)), "UPDATE");
+        assertThat(updated.path("data").path("success").asInt()).isEqualTo(1);
+        assertThat(customerPage(prefix).path("data").path("records").get(0).path("name").asText())
+                .isEqualTo(prefix + "_B");
+    }
+
     private JsonNode importFile(String type, byte[] content) throws Exception {
+        return importFile(type, content, null);
+    }
+
+    private JsonNode importFile(String type, byte[] content, String onDuplicate) throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", type + ".xlsx", XLSX, content);
-        String response = mvc.perform(multipart("/api/v1/import/" + type)
-                        .file(file)
-                        .header(AUTH, "Bearer " + token))
+        var request = multipart("/api/v1/import/" + type)
+                .file(file)
+                .header(AUTH, "Bearer " + token);
+        if (onDuplicate != null) {
+            request = request.param("onDuplicate", onDuplicate);
+        }
+        String response = mvc.perform(request)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andReturn()

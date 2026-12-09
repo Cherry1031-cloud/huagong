@@ -68,11 +68,14 @@ public class DataImportService {
     private final FinPayableMapper payableMapper;
 
     @Transactional
-    public ImportResult importCustomers(MultipartFile file) {
+    public ImportResult importCustomers(MultipartFile file, String onDuplicate) {
+        boolean update = isUpdateMode(onDuplicate);
         List<CustomerImportRow> rows = read(file, CustomerImportRow.class);
         List<ImportError> errors = new ArrayList<>();
-        List<CustomerRequest> requests = new ArrayList<>();
+        List<ImportAction<CustomerRequest>> actions = new ArrayList<>();
+        Map<String, Long> seenCodes = new LinkedHashMap<>();
         int total = 0;
+        int skipped = 0;
         int rowNo = 1;
         for (CustomerImportRow row : rows) {
             rowNo++;
@@ -81,6 +84,7 @@ public class DataImportService {
             }
             total++;
             int before = errors.size();
+            String code = optional(row.getCode(), "客户编号", 50, rowNo, errors);
             String name = required(row.getName(), "客户名称", 200, rowNo, errors);
             String shortName = optional(row.getShortName(), "简称", 100, rowNo, errors);
             String phone = optional(row.getPhone(), "电话", 50, rowNo, errors);
@@ -91,24 +95,63 @@ public class DataImportService {
             String address = optional(row.getAddress(), "地址", 255, rowNo, errors);
             String remark = optional(row.getRemark(), "备注", 500, rowNo, errors);
             String type = customerType(row.getType(), rowNo, errors);
-            if (errors.size() == before) {
-                requests.add(new CustomerRequest(name, shortName, type, null, null, null, null, null, null,
-                        phone, email, null, address, null, null, 1, remark));
+            if (errors.size() != before) {
+                continue;
             }
+            if (code != null && seenCodes.containsKey(code)) {
+                errors.add(new ImportError(rowNo, "文件内客户编号重复：" + code));
+                continue;
+            }
+            if (code != null) {
+                seenCodes.put(code, (long) rowNo);
+            }
+            CustomerRequest request = new CustomerRequest(name, shortName, type, null, null, null,
+                    null, null, null, phone, email, null, address, null, null, 1, remark);
+            CrmCustomer existing = code == null ? null : customerMapper.selectOne(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<CrmCustomer>lambdaQuery()
+                            .eq(CrmCustomer::getCode, code).last("limit 1"));
+            if (existing != null && !update) {
+                skipped++;
+                continue;
+            }
+            actions.add(new ImportAction<>(existing == null ? null : existing.getId(), code, request));
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors);
+            return new ImportResult(total, 0, errors, 0);
         }
-        requests.forEach(customerService::create);
-        return new ImportResult(total, requests.size(), List.of());
+        int success = 0;
+        for (ImportAction<CustomerRequest> action : actions) {
+            if (action.id() == null) {
+                Long id = customerService.create(action.request());
+                if (action.code() != null) {
+                    CrmCustomer created = customerMapper.selectById(id);
+                    created.setCode(action.code());
+                    customerMapper.updateById(created);
+                }
+            } else {
+                customerService.update(action.id(), action.request());
+            }
+            success++;
+        }
+        return new ImportResult(total, success, List.of(), skipped);
+    }
+
+    private boolean isUpdateMode(String mode) {
+        return "UPDATE".equalsIgnoreCase(mode == null ? "" : mode.trim());
+    }
+
+    private record ImportAction<T>(Long id, String code, T request) {
     }
 
     @Transactional
-    public ImportResult importSuppliers(MultipartFile file) {
+    public ImportResult importSuppliers(MultipartFile file, String onDuplicate) {
+        boolean update = isUpdateMode(onDuplicate);
         List<SupplierImportRow> rows = read(file, SupplierImportRow.class);
         List<ImportError> errors = new ArrayList<>();
-        List<SupplierRequest> requests = new ArrayList<>();
+        List<ImportAction<SupplierRequest>> actions = new ArrayList<>();
+        java.util.Set<String> seenCodes = new java.util.LinkedHashSet<>();
         int total = 0;
+        int skipped = 0;
         int rowNo = 1;
         for (SupplierImportRow row : rows) {
             rowNo++;
@@ -117,6 +160,7 @@ public class DataImportService {
             }
             total++;
             int before = errors.size();
+            String code = optional(row.getCode(), "供应商编号", 50, rowNo, errors);
             String name = required(row.getName(), "供应商名称", 200, rowNo, errors);
             String contact = optional(row.getContact(), "联系人", 50, rowNo, errors);
             String phone = optional(row.getPhone(), "电话", 50, rowNo, errors);
@@ -126,23 +170,52 @@ public class DataImportService {
             }
             String address = optional(row.getAddress(), "地址", 500, rowNo, errors);
             String remark = optional(row.getRemark(), "备注", 500, rowNo, errors);
-            if (errors.size() == before) {
-                requests.add(new SupplierRequest(name, contact, phone, email, address, 1, remark));
+            if (errors.size() != before) {
+                continue;
             }
+            if (code != null && !seenCodes.add(code)) {
+                errors.add(new ImportError(rowNo, "文件内供应商编号重复：" + code));
+                continue;
+            }
+            SupplierRequest request = new SupplierRequest(name, contact, phone, email, address, 1, remark);
+            PurSupplier existing = code == null ? null : supplierLookupMapper.selectOne(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<PurSupplier>lambdaQuery()
+                            .eq(PurSupplier::getCode, code).last("limit 1"));
+            if (existing != null && !update) {
+                skipped++;
+                continue;
+            }
+            actions.add(new ImportAction<>(existing == null ? null : existing.getId(), code, request));
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors);
+            return new ImportResult(total, 0, errors, 0);
         }
-        requests.forEach(supplierService::create);
-        return new ImportResult(total, requests.size(), List.of());
+        int success = 0;
+        for (ImportAction<SupplierRequest> action : actions) {
+            if (action.id() == null) {
+                Long id = supplierService.create(action.request());
+                if (action.code() != null) {
+                    PurSupplier created = supplierLookupMapper.selectById(id);
+                    created.setCode(action.code());
+                    supplierLookupMapper.updateById(created);
+                }
+            } else {
+                supplierService.update(action.id(), action.request());
+            }
+            success++;
+        }
+        return new ImportResult(total, success, List.of(), skipped);
     }
 
     @Transactional
-    public ImportResult importProducts(MultipartFile file) {
+    public ImportResult importProducts(MultipartFile file, String onDuplicate) {
+        boolean update = isUpdateMode(onDuplicate);
         List<ProductImportRow> rows = read(file, ProductImportRow.class);
         List<ImportError> errors = new ArrayList<>();
-        List<ProductRequest> requests = new ArrayList<>();
+        List<ImportAction<ProductRequest>> actions = new ArrayList<>();
+        java.util.Set<String> seenCodes = new java.util.LinkedHashSet<>();
         int total = 0;
+        int skipped = 0;
         int rowNo = 1;
         for (ProductImportRow row : rows) {
             rowNo++;
@@ -151,6 +224,7 @@ public class DataImportService {
             }
             total++;
             int before = errors.size();
+            String code = optional(row.getCode(), "产品编号", 50, rowNo, errors);
             String name = required(row.getName(), "产品名称", 200, rowNo, errors);
             String spec = optional(row.getSpec(), "规格", 100, rowNo, errors);
             String category = optional(row.getCategory(), "分类", 50, rowNo, errors);
@@ -160,23 +234,52 @@ public class DataImportService {
             BigDecimal purchasePrice = decimal(row.getPurchasePrice(), "采购价", rowNo, errors);
             BigDecimal salePrice = decimal(row.getSalePrice(), "销售价", rowNo, errors);
             BigDecimal safetyStock = decimal(row.getSafetyStock(), "安全库存", rowNo, errors);
-            if (errors.size() == before) {
-                requests.add(new ProductRequest(name, spec, category, unit, barcode,
-                        purchasePrice, salePrice, safetyStock, 1, remark));
+            if (errors.size() != before) {
+                continue;
             }
+            if (code != null && !seenCodes.add(code)) {
+                errors.add(new ImportError(rowNo, "文件内产品编号重复：" + code));
+                continue;
+            }
+            ProductRequest request = new ProductRequest(name, spec, category, unit, barcode,
+                    purchasePrice, salePrice, safetyStock, 1, remark);
+            InvProduct existing = code == null ? null : productMapper.selectOne(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<InvProduct>lambdaQuery()
+                            .eq(InvProduct::getCode, code).last("limit 1"));
+            if (existing != null && !update) {
+                skipped++;
+                continue;
+            }
+            actions.add(new ImportAction<>(existing == null ? null : existing.getId(), code, request));
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors);
+            return new ImportResult(total, 0, errors, 0);
         }
-        requests.forEach(productService::create);
-        return new ImportResult(total, requests.size(), List.of());
+        int success = 0;
+        for (ImportAction<ProductRequest> action : actions) {
+            if (action.id() == null) {
+                Long id = productService.create(action.request());
+                if (action.code() != null) {
+                    InvProduct created = productMapper.selectById(id);
+                    created.setCode(action.code());
+                    productMapper.updateById(created);
+                }
+            } else {
+                productService.update(action.id(), action.request());
+            }
+            success++;
+        }
+        return new ImportResult(total, success, List.of(), skipped);
     }
 
     @Transactional
-    public ImportResult importOpeningStock(MultipartFile file) {
+    public ImportResult importOpeningStock(MultipartFile file, String onDuplicate) {
+        boolean update = isUpdateMode(onDuplicate);
         List<OpeningStockImportRow> rows = read(file, OpeningStockImportRow.class);
         List<ImportError> errors = new ArrayList<>();
         Map<Long, List<StockItemRequest>> grouped = new LinkedHashMap<>();
+        Map<String, Long> itemKeys = new LinkedHashMap<>();
+        int skipped = 0;
 
         List<InvWarehouse> warehouses = warehouseMapper.selectList(null);
         List<InvProduct> products = productMapper.selectList(null);
@@ -218,13 +321,27 @@ public class DataImportService {
                 errors.add(new ImportError(rowNo, "到期日期不能早于生产日期"));
             }
             if (errors.size() == before && warehouse != null && product != null && quantity != null) {
-                grouped.computeIfAbsent(warehouse.getId(), key -> new ArrayList<>())
-                        .add(new StockItemRequest(product.getId(), quantity, null,
-                                batchNo, null, productionDate, expiryDate, "期初库存"));
+                String key = warehouse.getId() + "|" + product.getId() + "|"
+                        + (batchNo == null ? "" : batchNo);
+                StockItemRequest item = new StockItemRequest(product.getId(), quantity, null,
+                        batchNo, null, productionDate, expiryDate, "期初库存");
+                List<StockItemRequest> list = grouped.computeIfAbsent(warehouse.getId(),
+                        ignored -> new ArrayList<>());
+                if (itemKeys.containsKey(key)) {
+                    if (!update) {
+                        skipped++;
+                        continue;
+                    }
+                    list.removeIf(existing -> key.equals(warehouse.getId() + "|"
+                            + existing.productId() + "|"
+                            + (existing.batchNo() == null ? "" : existing.batchNo())));
+                }
+                itemKeys.put(key, warehouse.getId());
+                list.add(item);
             }
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors);
+            return new ImportResult(total, 0, errors, 0);
         }
         for (Map.Entry<Long, List<StockItemRequest>> entry : grouped.entrySet()) {
             Long stockInId = stockInService.create(new StockDocumentRequest(
@@ -232,7 +349,7 @@ public class DataImportService {
                     entry.getValue()));
             stockInService.confirm(stockInId);
         }
-        return new ImportResult(total, total, List.of());
+        return new ImportResult(total, total - skipped, List.of(), skipped);
     }
 
     private InvWarehouse resolveWarehouse(OpeningStockImportRow row, Map<String, InvWarehouse> byCode,

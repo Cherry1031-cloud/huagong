@@ -1895,6 +1895,7 @@ export interface ImportRowError {
 export interface ImportResult {
   total: number;
   success: number;
+  skipped?: number;
   errors: ImportRowError[];
 }
 
@@ -1910,12 +1911,12 @@ export function importTemplateUrl(type: ImportType) {
   return `${import.meta.env.VITE_SERVICE_BASE_URL}/import/templates/${type}`;
 }
 
-export async function importExcel(type: ImportType, file: File) {
+export async function importExcel(type: ImportType, file: File, onDuplicate: 'SKIP' | 'UPDATE' = 'SKIP') {
   const data = new FormData();
   data.append('file', file);
   const token = localStg.get('token');
   try {
-    const response = await fetch(`${import.meta.env.VITE_SERVICE_BASE_URL}/import/${type}`, {
+    const response = await fetch(`${import.meta.env.VITE_SERVICE_BASE_URL}/import/${type}?onDuplicate=${onDuplicate}`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: data

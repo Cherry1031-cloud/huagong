@@ -74,29 +74,33 @@ public class ImportController {
     @PostMapping("/customers")
     @AuditLog(module = "import", action = "customers")
     @RequiresPermission("crm:customer:create")
-    public Result<ImportResult> importCustomers(@RequestParam("file") MultipartFile file) {
-        return Result.success(importService.importCustomers(file));
+    public Result<ImportResult> importCustomers(@RequestParam("file") MultipartFile file,
+                                                @RequestParam(defaultValue = "SKIP") String onDuplicate) {
+        return Result.success(importService.importCustomers(file, onDuplicate));
     }
 
     @PostMapping("/suppliers")
     @AuditLog(module = "import", action = "suppliers")
     @RequiresPermission("pur:supplier:create")
-    public Result<ImportResult> importSuppliers(@RequestParam("file") MultipartFile file) {
-        return Result.success(importService.importSuppliers(file));
+    public Result<ImportResult> importSuppliers(@RequestParam("file") MultipartFile file,
+                                                @RequestParam(defaultValue = "SKIP") String onDuplicate) {
+        return Result.success(importService.importSuppliers(file, onDuplicate));
     }
 
     @PostMapping("/products")
     @AuditLog(module = "import", action = "products")
     @RequiresPermission("inv:product:create")
-    public Result<ImportResult> importProducts(@RequestParam("file") MultipartFile file) {
-        return Result.success(importService.importProducts(file));
+    public Result<ImportResult> importProducts(@RequestParam("file") MultipartFile file,
+                                               @RequestParam(defaultValue = "SKIP") String onDuplicate) {
+        return Result.success(importService.importProducts(file, onDuplicate));
     }
 
     @PostMapping("/opening-stocks")
     @AuditLog(module = "import", action = "opening_stocks")
     @RequiresPermission("inv:stockin:create")
-    public Result<ImportResult> importOpeningStocks(@RequestParam("file") MultipartFile file) {
-        return Result.success(importService.importOpeningStock(file));
+    public Result<ImportResult> importOpeningStocks(@RequestParam("file") MultipartFile file,
+                                                    @RequestParam(defaultValue = "SKIP") String onDuplicate) {
+        return Result.success(importService.importOpeningStock(file, onDuplicate));
     }
 
     @PostMapping("/opening-receivables")

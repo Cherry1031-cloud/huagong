@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { NButton, useMessage } from 'naive-ui';
+import { NButton, NSelect, useMessage } from 'naive-ui';
 import type { UploadFileInfo } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { importExcel, importTemplateUrl } from '@/service/api';
@@ -26,12 +26,18 @@ const importing = ref(false);
 const file = ref<File | null>(null);
 const fileList = ref<UploadFileInfo[]>([]);
 const result = ref<ImportResult | null>(null);
+const onDuplicate = ref<'SKIP' | 'UPDATE'>('SKIP');
+const duplicateOptions = [
+  { label: '按编号查重：跳过已存在', value: 'SKIP' },
+  { label: '按编号查重：更新已存在', value: 'UPDATE' }
+];
 
 function open() {
   visible.value = true;
   file.value = null;
   fileList.value = [];
   result.value = null;
+  onDuplicate.value = 'SKIP';
 }
 
 async function downloadTemplate() {
@@ -54,7 +60,7 @@ async function submit() {
     return;
   }
   importing.value = true;
-  const res = await importExcel(props.type, file.value);
+  const res = await importExcel(props.type, file.value, onDuplicate.value);
   importing.value = false;
   if (res.error || !res.data) return;
   result.value = res.data;
@@ -80,13 +86,17 @@ async function submit() {
         <NButton>选择文件</NButton>
       </NUpload>
     </div>
+    <NFormItem label="重复编号" class="mt-16px">
+      <NSelect v-model:value="onDuplicate" :options="duplicateOptions" />
+    </NFormItem>
     <template v-if="result">
       <NAlert
         class="mt-16px"
         :type="result.success > 0 ? (result.errors.length ? 'warning' : 'success') : 'error'"
         :bordered="false"
       >
-        共 {{ result.total }} 行，成功 {{ result.success }} 行，错误 {{ result.errors.length }} 行
+        共 {{ result.total }} 行，成功 {{ result.success }} 行，跳过 {{ result.skipped || 0 }} 行，错误
+        {{ result.errors.length }} 行
       </NAlert>
       <div v-if="result.errors.length" class="mt-12px max-h-260px overflow-y-auto">
         <div v-for="err in result.errors" :key="`${err.row}-${err.message}`" class="text-13px text-#d03050">
