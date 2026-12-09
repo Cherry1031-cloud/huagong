@@ -4370,3 +4370,25 @@ export function pickLocationStock(data: LocationMovePayload) {
 export function moveLocationStock(data: LocationMovePayload) {
   return request<void>({ url: '/inventory/location-stock/move', method: 'post', data });
 }
+
+export interface RecycleBinRow {
+  id: string;
+  name: string | null;
+  deletedAt: string | null;
+}
+
+export function fetchRecycleBin(params: { entity: string; current: number; size: number; keyword?: string }) {
+  return request<PageResult<RecycleBinRow>>({ url: '/recycle-bin', method: 'get', params });
+}
+
+export function restoreRecycleItem(entity: string, id: string) {
+  return request<void>({ url: `/recycle-bin/${entity}/${id}/restore`, method: 'post' });
+}
+
+export function batchRestoreRecycleItems(entity: string, ids: string[]) {
+  return request<number>({ url: `/recycle-bin/${entity}/batch-restore`, method: 'post', data: { ids } });
+}
+
+export function batchPurgeRecycleItems(entity: string, ids: string[]) {
+  return request<number>({ url: `/recycle-bin/${entity}/batch-purge`, method: 'post', data: { ids } });
+}
