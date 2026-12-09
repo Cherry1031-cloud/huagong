@@ -71,6 +71,12 @@ const columns: DataTableColumns<AfterSale> = [
       )
   },
   {
+    title: '库存处理',
+    key: 'inventoryStatus',
+    width: 100,
+    render: row => (row.type === 'EXCHANGE' ? (row.inventoryStatus === 'DONE' ? '已完成' : '待处理') : '-')
+  },
+  {
     title: '换货明细',
     key: 'items',
     width: 100,
