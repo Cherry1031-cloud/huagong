@@ -45,6 +45,9 @@ services:
       FLYWAY_ENABLED: "true"
       LEGACY_RBAC_WRITE_ENABLED: "false"
       PAYMENT_CHANNEL: mock
+      WEBAUTHN_RP_ID: localhost
+      WEBAUTHN_RP_NAME: 山东宇硕化工有限公司
+      WEBAUTHN_ORIGIN: http://localhost:19527
       SERVER_PORT: 8080
       TZ: Asia/Shanghai
     depends_on:

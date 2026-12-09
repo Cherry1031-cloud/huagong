@@ -66,11 +66,16 @@ test('MFA login asks for a TOTP code', async ({ page, request }) => {
   const password = 'E2e@12345';
   const createRes = await request.post(`${API}/system/users`, {
     headers: adminHeaders,
-    data: { username, password, realName: 'E2E MFA', status: 1, roleIds: [superRole!.id] }
+    data: { username, password, realName: 'E2E MFA', status: 1 }
   });
   const createBody = await createRes.json();
   expect(createBody.code).toBe('0000');
   const userId = createBody.data as string;
+  const assignRes = await request.put(`${API}/system/roles/users/${userId}`, {
+    headers: adminHeaders,
+    data: { roleIds: [superRole!.id] }
+  });
+  expect((await assignRes.json()).code).toBe('0000');
 
   try {
     const userLogin = await apiLogin(request, username, password);

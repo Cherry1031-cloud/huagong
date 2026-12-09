@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
 
+test.use({ baseURL: process.env.E2E_PASSKEY_BASE_URL || 'http://localhost:19527' });
+
 const API = process.env.E2E_API_URL || 'http://localhost:8080/api/v1';
 
 async function loginWithPassword(page: Page) {
