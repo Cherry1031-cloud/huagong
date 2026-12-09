@@ -4392,3 +4392,15 @@ export function batchRestoreRecycleItems(entity: string, ids: string[]) {
 export function batchPurgeRecycleItems(entity: string, ids: string[]) {
   return request<number>({ url: `/recycle-bin/${entity}/batch-purge`, method: 'post', data: { ids } });
 }
+
+export interface ApprovalConditionTestPayload {
+  expression: string;
+  bizType?: string | null;
+  bizNo?: string | null;
+  amount?: number | null;
+  payload?: Record<string, string> | null;
+}
+
+export function testApprovalCondition(data: ApprovalConditionTestPayload) {
+  return request<boolean>({ url: '/approval-flows/condition-test', method: 'post', data });
+}
