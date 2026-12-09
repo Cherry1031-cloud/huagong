@@ -26,6 +26,8 @@ import com.huagong.erp.platform.inventory.stock.dto.StockDocumentRequest;
 import com.huagong.erp.platform.inventory.stock.dto.StockItemRequest;
 import com.huagong.erp.platform.inventory.stock.service.StockInService;
 import com.huagong.erp.platform.inventory.stock.service.StockOutService;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
@@ -52,6 +54,7 @@ public class AfterSaleService {
     private final SalAfterSaleItemMapper itemMapper;
     private final StockInService stockInService;
     private final StockOutService stockOutService;
+    private final InvProductMapper productMapper;
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final SysUserMapper userMapper;
@@ -184,7 +187,8 @@ public class AfterSaleService {
             SalAfterSaleItem item = new SalAfterSaleItem();
             item.setAfterSaleId(afterSaleId);
             item.setProductId(request.productId());
-            item.setProductName("产品" + request.productId());
+            InvProduct product = productMapper.selectById(request.productId());
+            item.setProductName(product == null ? String.valueOf(request.productId()) : product.getName());
             item.setQuantity(request.quantity());
             item.setWarehouseId(request.warehouseId());
             item.setLocationId(request.locationId());
