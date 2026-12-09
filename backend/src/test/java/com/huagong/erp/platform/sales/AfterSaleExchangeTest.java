@@ -58,6 +58,9 @@ class AfterSaleExchangeTest {
         String replacement = postForId("/api/v1/inventory/products", Map.of(
                 "name", "换出品_" + suffix, "unit", "件",
                 "purchasePrice", new BigDecimal("20"), "status", 1));
+        String returned2 = postForId("/api/v1/inventory/products", Map.of(
+                "name", "退回品二_" + suffix, "unit", "件",
+                "purchasePrice", new BigDecimal("5"), "status", 1));
         String warehouse = postForId("/api/v1/inventory/warehouses", Map.of(
                 "code", "AW_" + suffix, "name", "售后仓", "status", 1));
 
@@ -78,7 +81,11 @@ class AfterSaleExchangeTest {
                         "quantity", new BigDecimal("2"),
                         "warehouseId", warehouse,
                         "replacementProductId", replacement,
-                        "replacementQuantity", BigDecimal.ONE))));
+                        "replacementQuantity", BigDecimal.ONE),
+                Map.of(
+                        "productId", returned2,
+                        "quantity", BigDecimal.ONE,
+                        "warehouseId", warehouse))));
 
         mvc.perform(post("/api/v1/sales/after-sales/" + afterSale + "/confirm-exchange")
                         .header(AUTH, "Bearer " + token))
@@ -86,11 +93,16 @@ class AfterSaleExchangeTest {
 
         assertThat(stock(returned, warehouse)).isEqualByComparingTo("2");
         assertThat(stock(replacement, warehouse)).isEqualByComparingTo("4");
+        assertThat(stock(returned2, warehouse)).isEqualByComparingTo("1");
 
         JsonNode detail = getJson("/api/v1/sales/after-sales/" + afterSale).path("data");
         assertThat(detail.path("inventoryStatus").asText()).isEqualTo("DONE");
-        assertThat(detail.path("items")).hasSize(1);
-        assertThat(detail.path("items").get(0).path("stockInId").asText()).isNotBlank();
+        assertThat(detail.path("items")).hasSize(2);
+        java.util.Set<String> inboundIds = new java.util.HashSet<>();
+        detail.path("items").forEach(item -> {
+            inboundIds.add(item.path("stockInId").asText());
+        });
+        assertThat(inboundIds).hasSize(2);
         assertThat(detail.path("items").get(0).path("stockOutId").asText()).isNotBlank();
 
         mvc.perform(post("/api/v1/sales/after-sales/" + afterSale + "/confirm-exchange")
