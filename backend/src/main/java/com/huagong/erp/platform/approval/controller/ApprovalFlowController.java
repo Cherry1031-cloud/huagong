@@ -5,6 +5,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.approval.dto.FlowRequest;
 import com.huagong.erp.platform.approval.dto.FlowView;
+import com.huagong.erp.platform.approval.service.ApprovalConditionEvaluator;
 import com.huagong.erp.platform.approval.service.ApprovalFlowService;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
@@ -59,5 +60,28 @@ public class ApprovalFlowController {
     public Result<Void> delete(@PathVariable Long id) {
         flowService.delete(id);
         return Result.success();
+    }
+
+    @PostMapping("/condition-test")
+    @RequiresPermission("approval:flow:query")
+    public Result<Boolean> testCondition(@RequestBody ConditionTestRequest request) {
+        ApprovalConditionEvaluator.validate(request.expression());
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("amount", request.amount() == null
+                ? "0" : request.amount().stripTrailingZeros().toPlainString());
+        values.put("biztype", request.bizType());
+        values.put("bizno", request.bizNo());
+        if (request.payload() != null) {
+            request.payload().forEach((key, value) -> {
+                String field = key.toLowerCase();
+                values.put(field.startsWith("payload.") ? field : "payload." + field, value);
+            });
+        }
+        return Result.success(ApprovalConditionEvaluator.evaluate(request.expression(), values));
+    }
+
+    public record ConditionTestRequest(String expression, String bizType, String bizNo,
+                                       java.math.BigDecimal amount,
+                                       java.util.Map<String, String> payload) {
     }
 }
