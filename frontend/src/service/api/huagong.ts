@@ -443,6 +443,9 @@ export interface CustomerView {
   creditLimit: number;
   status: number;
   remark: string | null;
+  poolStatus?: string;
+  poolAt?: string | null;
+  poolReason?: string | null;
   createdAt: string;
 }
 
@@ -487,6 +490,64 @@ export function transferCustomer(id: string, ownerId: string) {
 
 export function mergeCustomer(sourceId: string, targetId: string) {
   return request<void>({ url: `/crm/customers/${sourceId}/merge/${targetId}`, method: 'post' });
+}
+
+export interface MergePreview {
+  sourceId: string;
+  sourceName: string;
+  targetId: string;
+  targetName: string;
+  contacts: number;
+  followUps: number;
+  contracts: number;
+  quotations: number;
+  attachments: number;
+  mergeable: boolean;
+  blockedReason: string | null;
+}
+
+export function fetchMergePreview(sourceId: string, targetId: string) {
+  return request<MergePreview>({
+    url: `/crm/customers/${sourceId}/merge-preview`,
+    params: { targetId }
+  });
+}
+
+export interface PoolLogView {
+  id: string;
+  action: string;
+  fromOwnerId: string | null;
+  fromOwnerName: string | null;
+  toOwnerId: string | null;
+  toOwnerName: string | null;
+  operatorId: string;
+  operatorName: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export function fetchCustomerPool(params: { current: number; size: number; keyword?: string }) {
+  return request<PageResult<CustomerView>>({ url: '/crm/customers/pool', method: 'get', params });
+}
+
+export function releaseCustomerToPool(id: string, reason?: string) {
+  return request<void>({ url: `/crm/customers/${id}/pool`, method: 'post', data: { reason } });
+}
+
+export function claimCustomer(id: string) {
+  return request<void>({ url: `/crm/customers/${id}/claim`, method: 'post' });
+}
+
+export function assignPoolCustomer(id: string, ownerId: string, reason?: string) {
+  return request<void>({ url: `/crm/customers/${id}/assign`, method: 'post', data: { ownerId, reason } });
+}
+
+export function recycleCustomer(id: string, reason?: string) {
+  return request<void>({ url: `/crm/customers/${id}/recycle`, method: 'post', data: { reason } });
+}
+
+export function fetchPoolLogs(id: string) {
+  return request<PoolLogView[]>({ url: `/crm/customers/${id}/pool-logs` });
 }
 
 export function fetchCustomer(id: string) {

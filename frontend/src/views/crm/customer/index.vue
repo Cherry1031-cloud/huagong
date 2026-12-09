@@ -5,6 +5,8 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
 import {
+  assignPoolCustomer,
+  claimCustomer,
   createContact,
   createCustomer,
   createFollowUp,
@@ -15,10 +17,17 @@ import {
   fetchCustomFieldDefinitions,
   fetchCustomFieldValues,
   fetchCustomerCredit,
+  fetchCustomerDuplicates,
   fetchCustomerFollowUps,
   fetchCustomerPage,
+  fetchCustomerPool,
+  fetchMergePreview,
+  fetchPoolLogs,
   fetchPrintTemplates,
   fetchUserPage,
+  mergeCustomer,
+  recycleCustomer,
+  releaseCustomerToPool,
   renderPrintTemplate,
   saveCustomFieldValues,
   transferCustomer,
@@ -34,6 +43,8 @@ import type {
   CustomerView,
   FollowUpPayload,
   FollowUpView,
+  MergePreview,
+  PoolLogView,
   PrintTemplate,
   UserView
 } from '@/service/api';
@@ -172,7 +183,7 @@ const columns: DataTableColumns<CustomerView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 320,
+    width: 460,
     render: row =>
       h(
         NSpace,
@@ -198,6 +209,16 @@ const columns: DataTableColumns<CustomerView> = [
               NButton,
               { size: 'small', type: 'warning', ghost: true, onClick: () => openTransfer(row) },
               { default: () => '转移' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openMerge(row) },
+              { default: () => '合并' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openRelease(row, 'pool') },
+              { default: () => '放公海' }
             ),
             h(
               NButton,
@@ -431,6 +452,279 @@ async function submitTransfer() {
   void load();
 }
 
+const duplicateVisible = ref(false);
+const duplicateRows = ref<CustomerView[]>([]);
+const mergeAfterSave = ref(false);
+const pendingDuplicateTarget = ref<CustomerView | null>(null);
+
+async function checkDuplicates(): Promise<boolean> {
+  if (!form.name.trim()) return false;
+  const { data, error } = await fetchCustomerDuplicates(form.name.trim());
+  if (error || !data) return false;
+  const others = data.filter(item => item.id !== form.id);
+  if (!others.length) return false;
+  duplicateRows.value = others;
+  duplicateVisible.value = true;
+  return true;
+}
+
+async function continueSave() {
+  duplicateVisible.value = false;
+  await submit(true);
+}
+
+async function mergeFromDuplicate() {
+  duplicateVisible.value = false;
+  const target = duplicateRows.value[0];
+  if (!target) return;
+  if (editing.value) {
+    const source = rows.value.find(item => item.id === form.id) || null;
+    await openMerge(source, target);
+    return;
+  }
+  pendingDuplicateTarget.value = target;
+  mergeAfterSave.value = true;
+  await submit(true);
+}
+
+const duplicateColumns: DataTableColumns<CustomerView> = [
+  { title: '编号', key: 'code', width: 150 },
+  { title: '名称', key: 'name', minWidth: 160 },
+  { title: '负责人', key: 'ownerName', width: 110, render: row => row.ownerName || '-' },
+  { title: '电话', key: 'phone', width: 130 }
+];
+
+const mergeVisible = ref(false);
+const mergeLoading = ref(false);
+const mergeSaving = ref(false);
+const mergeSource = ref<CustomerView | null>(null);
+const mergeTargetId = ref<string | null>(null);
+const mergeTargetOptions = ref<SelectOption[]>([]);
+const mergePreview = ref<MergePreview | null>(null);
+
+async function searchMergeTargets(keyword: string) {
+  const { data } = await fetchCustomerPage({ current: 1, size: 30, keyword: keyword || undefined });
+  if (!data) return;
+  mergeTargetOptions.value = data.records
+    .filter(item => item.id !== mergeSource.value?.id)
+    .map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }));
+}
+
+async function openMerge(row: CustomerView | null, preselect?: CustomerView) {
+  if (!row) {
+    message.warning('请先从客户列表选择要合并的客户');
+    return;
+  }
+  mergeSource.value = row;
+  mergeTargetId.value = preselect && preselect.id !== row.id ? preselect.id : null;
+  mergePreview.value = null;
+  mergeVisible.value = true;
+  await searchMergeTargets('');
+  if (mergeTargetId.value) {
+    await loadMergePreview();
+  }
+}
+
+function onMergeTargetChange() {
+  void loadMergePreview();
+}
+
+async function loadMergePreview() {
+  if (!mergeSource.value || !mergeTargetId.value) {
+    mergePreview.value = null;
+    return;
+  }
+  mergeLoading.value = true;
+  const { data, error } = await fetchMergePreview(mergeSource.value.id, mergeTargetId.value);
+  mergeLoading.value = false;
+  if (!error && data) mergePreview.value = data;
+}
+
+async function submitMerge() {
+  if (!mergeSource.value || !mergeTargetId.value) {
+    message.warning('请选择目标客户');
+    return;
+  }
+  if (mergePreview.value && !mergePreview.value.mergeable) {
+    message.error(mergePreview.value.blockedReason || '当前客户不可合并');
+    return;
+  }
+  mergeSaving.value = true;
+  const res = await mergeCustomer(mergeSource.value.id, mergeTargetId.value);
+  mergeSaving.value = false;
+  if (res.error) return;
+  message.success('客户已合并');
+  mergeVisible.value = false;
+  await load();
+}
+
+const releaseVisible = ref(false);
+const releaseRow = ref<CustomerView | null>(null);
+const releaseReason = ref('');
+const releaseMode = ref<'pool' | 'recycle'>('pool');
+
+function openRelease(row: CustomerView, mode: 'pool' | 'recycle') {
+  releaseRow.value = row;
+  releaseMode.value = mode;
+  releaseReason.value = '';
+  releaseVisible.value = true;
+}
+
+async function submitRelease() {
+  if (!releaseRow.value) return;
+  const res =
+    releaseMode.value === 'recycle'
+      ? await recycleCustomer(releaseRow.value.id, releaseReason.value || undefined)
+      : await releaseCustomerToPool(releaseRow.value.id, releaseReason.value || undefined);
+  if (res.error) return;
+  message.success(releaseMode.value === 'recycle' ? '客户已回收到公海' : '客户已放入公海');
+  releaseVisible.value = false;
+  await load();
+  if (poolVisible.value) await loadPool();
+}
+
+const poolVisible = ref(false);
+const poolLoading = ref(false);
+const poolRows = ref<CustomerView[]>([]);
+const poolTotal = ref(0);
+const poolCurrent = ref(1);
+const poolKeyword = ref('');
+const assignVisible = ref(false);
+const assignRow = ref<CustomerView | null>(null);
+const assignOwnerId = ref<string | null>(null);
+const poolLogVisible = ref(false);
+const poolLogLoading = ref(false);
+const poolLogs = ref<PoolLogView[]>([]);
+
+async function openPool() {
+  poolVisible.value = true;
+  poolCurrent.value = 1;
+  await loadPool();
+}
+
+async function loadPool() {
+  poolLoading.value = true;
+  const { data, error } = await fetchCustomerPool({
+    current: poolCurrent.value,
+    size: 10,
+    keyword: poolKeyword.value || undefined
+  });
+  poolLoading.value = false;
+  if (!error && data) {
+    poolRows.value = data.records;
+    poolTotal.value = data.total;
+  }
+}
+
+async function claim(row: CustomerView) {
+  const res = await claimCustomer(row.id);
+  if (res.error) return;
+  message.success('领取成功');
+  await Promise.all([loadPool(), load()]);
+}
+
+function openAssign(row: CustomerView) {
+  assignRow.value = row;
+  assignOwnerId.value = null;
+  if (!userOptions.value.length) {
+    void loadUsers();
+  }
+  assignVisible.value = true;
+}
+
+async function loadUsers() {
+  const { data } = await fetchUserPage({ current: 1, size: 200, status: 1 });
+  if (data) {
+    userOptions.value = data.records.map((user: UserView) => ({
+      label: user.realName || user.username,
+      value: user.id
+    }));
+  }
+}
+
+async function submitAssign() {
+  if (!assignRow.value || !assignOwnerId.value) {
+    message.warning('请选择接收人');
+    return;
+  }
+  const res = await assignPoolCustomer(assignRow.value.id, assignOwnerId.value);
+  if (res.error) return;
+  message.success('分配成功');
+  assignVisible.value = false;
+  await Promise.all([loadPool(), load()]);
+}
+
+async function openPoolLogs(row: CustomerView) {
+  poolLogVisible.value = true;
+  poolLogLoading.value = true;
+  const { data, error } = await fetchPoolLogs(row.id);
+  poolLogLoading.value = false;
+  if (!error && data) poolLogs.value = data;
+}
+
+function onPoolPageChange(page: number) {
+  poolCurrent.value = page;
+  loadPool();
+}
+
+const poolColumns: DataTableColumns<CustomerView> = [
+  { title: '客户编号', key: 'code', width: 150 },
+  { title: '客户名称', key: 'name', minWidth: 180 },
+  { title: '等级', key: 'level', width: 80, render: row => levelLabels[row.level || ''] || row.level || '-' },
+  { title: '电话', key: 'phone', width: 130 },
+  { title: '原负责人', key: 'ownerName', width: 110, render: row => row.ownerName || '-' },
+  {
+    title: '入池时间',
+    key: 'poolAt',
+    width: 170,
+    render: row => formatTime(row.poolAt || null)
+  },
+  { title: '入池原因', key: 'poolReason', minWidth: 140, render: row => row.poolReason || '-' },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 220,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'primary', ghost: true, onClick: () => claim(row) },
+              { default: () => '领取' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'warning', ghost: true, onClick: () => openAssign(row) },
+              { default: () => '分配' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openPoolLogs(row) },
+              { default: () => '记录' }
+            )
+          ]
+        }
+      )
+  }
+];
+
+const poolLogColumns: DataTableColumns<PoolLogView> = [
+  {
+    title: '动作',
+    key: 'action',
+    width: 90,
+    render: row => ({ RELEASE: '放入', CLAIM: '领取', ASSIGN: '分配', RECYCLE: '回收' })[row.action] || row.action
+  },
+  { title: '原负责人', key: 'fromOwnerName', width: 110, render: row => row.fromOwnerName || '-' },
+  { title: '新负责人', key: 'toOwnerName', width: 110, render: row => row.toOwnerName || '-' },
+  { title: '操作人', key: 'operatorName', width: 110, render: row => row.operatorName || '-' },
+  { title: '原因', key: 'reason', minWidth: 140, render: row => row.reason || '-' },
+  { title: '时间', key: 'createdAt', width: 170, render: row => formatTime(row.createdAt) }
+];
+
 const creditVisible = ref(false);
 const creditLoading = ref(false);
 const credit = ref<CreditView | null>(null);
@@ -580,9 +874,12 @@ async function openEdit(row: CustomerView) {
   showModal.value = true;
 }
 
-async function submit() {
+async function submit(force = false) {
   if (!form.name) {
     message.error('客户名称必填');
+    return;
+  }
+  if (!force && (await checkDuplicates())) {
     return;
   }
   saving.value = true;
@@ -626,6 +923,15 @@ async function submit() {
   message.success('保存成功');
   showModal.value = false;
   await load();
+  if (mergeAfterSave.value && pendingDuplicateTarget.value) {
+    const saved = rows.value.find(item => item.id === customerId) || null;
+    mergeAfterSave.value = false;
+    const target = pendingDuplicateTarget.value;
+    pendingDuplicateTarget.value = null;
+    if (saved) {
+      await openMerge(saved, target);
+    }
+  }
 }
 
 async function remove(row: CustomerView) {
@@ -808,6 +1114,7 @@ onMounted(async () => {
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
         <NButton @click="exportCustomers">导出</NButton>
+        <NButton @click="openPool">客户公海</NButton>
         <ExcelImport type="customers" title="客户" @success="load" />
         <NButton type="primary" @click="openCreate">新增客户</NButton>
       </div>
@@ -910,7 +1217,7 @@ onMounted(async () => {
       <template #footer>
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
-          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+          <NButton type="primary" :loading="saving" @click="() => submit()">保存</NButton>
         </div>
       </template>
     </NModal>
@@ -1022,6 +1329,124 @@ onMounted(async () => {
           <NButton type="primary" :loading="transferSaving" @click="submitTransfer">确认转移</NButton>
         </div>
       </template>
+    </NModal>
+
+    <NModal v-model:show="duplicateVisible" preset="card" title="发现同名客户" style="width: 620px">
+      <NAlert type="warning" :bordered="false" class="mb-12px">
+        名称为“{{ form.name }}”的客户已存在。可以继续保存，或合并到已有客户。
+      </NAlert>
+      <NDataTable :columns="duplicateColumns" :data="duplicateRows" :row-key="row => row.id" :pagination="false" />
+      <template #footer>
+        <div class="flex justify-end gap-10px">
+          <NButton @click="duplicateVisible = false">取消</NButton>
+          <NButton @click="mergeFromDuplicate">去合并</NButton>
+          <NButton type="primary" @click="continueSave">仍然保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="mergeVisible" preset="card" title="合并客户" style="width: 620px">
+      <NForm label-placement="left" label-width="100">
+        <NFormItem label="源客户">{{ mergeSource?.name }}（{{ mergeSource?.code }}）</NFormItem>
+        <NFormItem label="目标客户">
+          <NSelect
+            v-model:value="mergeTargetId"
+            :options="mergeTargetOptions"
+            filterable
+            remote
+            clearable
+            placeholder="搜索并选择保留的客户"
+            @search="searchMergeTargets"
+            @update:value="onMergeTargetChange"
+          />
+        </NFormItem>
+      </NForm>
+      <NSpin :show="mergeLoading">
+        <NDescriptions v-if="mergePreview" :column="2" label-placement="left" bordered>
+          <NDescriptionsItem label="联系人">{{ mergePreview.contacts }}</NDescriptionsItem>
+          <NDescriptionsItem label="跟进记录">{{ mergePreview.followUps }}</NDescriptionsItem>
+          <NDescriptionsItem label="附件">{{ mergePreview.attachments }}</NDescriptionsItem>
+          <NDescriptionsItem label="合同/报价">
+            {{ mergePreview.contracts }} / {{ mergePreview.quotations }}
+          </NDescriptionsItem>
+        </NDescriptions>
+        <NAlert v-if="mergePreview && !mergePreview.mergeable" type="error" :bordered="false" class="mt-12px">
+          {{ mergePreview.blockedReason }}
+        </NAlert>
+        <div v-else-if="mergePreview" class="mt-12px text-12px text-gray-500">
+          合并后源客户将被删除，联系人与跟进记录转移到目标客户。
+        </div>
+      </NSpin>
+      <template #footer>
+        <div class="flex justify-end gap-10px">
+          <NButton @click="mergeVisible = false">取消</NButton>
+          <NButton type="primary" :loading="mergeSaving" :disabled="!mergePreview?.mergeable" @click="submitMerge">
+            确认合并
+          </NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal
+      v-model:show="releaseVisible"
+      preset="card"
+      :title="releaseMode === 'recycle' ? '回收到公海' : '放入公海'"
+      style="width: 480px"
+    >
+      <NFormItem label="客户">{{ releaseRow?.name }}</NFormItem>
+      <NFormItem label="原因">
+        <NInput v-model:value="releaseReason" type="textarea" :rows="2" placeholder="可选，例如长期未跟进" />
+      </NFormItem>
+      <NAlert type="info" :bordered="false">放入公海后负责人将清空，可由销售人员领取或经理分配。</NAlert>
+      <template #footer>
+        <div class="flex justify-end gap-10px">
+          <NButton @click="releaseVisible = false">取消</NButton>
+          <NButton type="primary" @click="submitRelease">确认</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="poolVisible" preset="card" title="客户公海" style="width: 1080px">
+      <div class="mb-12px flex items-center gap-10px">
+        <NInput
+          v-model:value="poolKeyword"
+          class="w-260px"
+          placeholder="客户名称 / 编号 / 电话"
+          clearable
+          @keyup.enter="loadPool"
+        />
+        <NButton type="primary" @click="loadPool">查询</NButton>
+      </div>
+      <NDataTable
+        :columns="poolColumns"
+        :data="poolRows"
+        :loading="poolLoading"
+        :row-key="row => row.id"
+        :pagination="false"
+        :scroll-x="1050"
+      />
+      <div class="mt-16px flex justify-end">
+        <NPagination :page="poolCurrent" :page-size="10" :item-count="poolTotal" @update:page="onPoolPageChange" />
+      </div>
+    </NModal>
+
+    <NModal v-model:show="assignVisible" preset="card" title="分配公海客户" style="width: 460px">
+      <NFormItem label="客户">{{ assignRow?.name }}</NFormItem>
+      <NFormItem label="接收人">
+        <NSelect v-model:value="assignOwnerId" :options="userOptions" filterable placeholder="选择接收人" />
+      </NFormItem>
+      <template #footer>
+        <div class="flex justify-end gap-10px">
+          <NButton @click="assignVisible = false">取消</NButton>
+          <NButton type="primary" @click="submitAssign">确认分配</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="poolLogVisible" preset="card" title="公海操作记录" style="width: 780px">
+      <NSpin :show="poolLogLoading">
+        <NDataTable :columns="poolLogColumns" :data="poolLogs" :row-key="row => row.id" :pagination="false" />
+      </NSpin>
     </NModal>
 
     <NModal

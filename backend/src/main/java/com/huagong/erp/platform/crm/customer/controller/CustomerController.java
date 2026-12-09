@@ -11,6 +11,10 @@ import com.huagong.erp.platform.crm.customer.dto.CustomerExportRow;
 import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
 import com.huagong.erp.platform.crm.customer.dto.CustomerView;
+import com.huagong.erp.platform.crm.customer.dto.MergePreview;
+import com.huagong.erp.platform.crm.customer.dto.PoolActionRequest;
+import com.huagong.erp.platform.crm.customer.dto.PoolAssignRequest;
+import com.huagong.erp.platform.crm.customer.dto.PoolLogView;
 import com.huagong.erp.platform.crm.customer.dto.TransferRequest;
 import com.huagong.erp.platform.crm.customer.entity.CrmContact;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
@@ -75,6 +79,54 @@ public class CustomerController {
     @RequiresPermission("crm:customer:query")
     public Result<List<CustomerView>> duplicates(@RequestParam String name) {
         return Result.success(customerService.duplicates(name));
+    }
+
+    @GetMapping("/pool")
+    @RequiresPermission("crm:customer:pool")
+    public Result<PageResult<CustomerView>> pool(@Valid CustomerQuery query) {
+        return Result.success(customerService.poolPage(query));
+    }
+
+    @PostMapping("/{id}/pool")
+    @RequiresPermission("crm:customer:update")
+    public Result<Void> releaseToPool(@PathVariable Long id,
+                                      @Valid @RequestBody(required = false) PoolActionRequest request) {
+        customerService.releaseToPool(id, request == null ? null : request.reason());
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/claim")
+    @RequiresPermission("crm:customer:pool")
+    public Result<Void> claim(@PathVariable Long id) {
+        customerService.claim(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/assign")
+    @RequiresPermission("crm:customer:pool:manage")
+    public Result<Void> assign(@PathVariable Long id, @Valid @RequestBody PoolAssignRequest request) {
+        customerService.assignFromPool(id, request.ownerId(), request.reason());
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/recycle")
+    @RequiresPermission("crm:customer:pool:manage")
+    public Result<Void> recycle(@PathVariable Long id,
+                                @Valid @RequestBody(required = false) PoolActionRequest request) {
+        customerService.recycle(id, request == null ? null : request.reason());
+        return Result.success();
+    }
+
+    @GetMapping("/{id}/pool-logs")
+    @RequiresPermission("crm:customer:query")
+    public Result<List<PoolLogView>> poolLogs(@PathVariable Long id) {
+        return Result.success(customerService.poolLogs(id));
+    }
+
+    @GetMapping("/{id}/merge-preview")
+    @RequiresPermission("crm:customer:query")
+    public Result<MergePreview> mergePreview(@PathVariable Long id, @RequestParam Long targetId) {
+        return Result.success(customerService.mergePreview(id, targetId));
     }
 
     @PostMapping("/{id}/merge/{targetId}")

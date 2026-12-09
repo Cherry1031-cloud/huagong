@@ -55,6 +55,34 @@
 - 客户表单：名称、简称、类型、等级、意向、来源、行业、区域、电话、邮箱、税号、地址、信用额度、状态、备注
 - 菜单：客户管理 → 客户列表（`view.crm_customer`）
 
+## 客户合并与公海（V128）
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| GET | `/api/v1/crm/customers/duplicates?name=` | `crm:customer:query` |
+| GET | `/api/v1/crm/customers/{id}/merge-preview?targetId=` | `crm:customer:query` |
+| POST | `/api/v1/crm/customers/{id}/merge/{targetId}` | `crm:customer:update` |
+| GET | `/api/v1/crm/customers/pool` | `crm:customer:pool` |
+| POST | `/api/v1/crm/customers/{id}/pool` | `crm:customer:update` |
+| POST | `/api/v1/crm/customers/{id}/claim` | `crm:customer:pool` |
+| POST | `/api/v1/crm/customers/{id}/assign` | `crm:customer:pool:manage` |
+| POST | `/api/v1/crm/customers/{id}/recycle` | `crm:customer:pool:manage` |
+| GET | `/api/v1/crm/customers/{id}/pool-logs` | `crm:customer:query` |
+
+规则（采用合理默认，已与产品口径对齐）：
+
+- **同名提示**：新增/改名保存前调用查重；同名时提示并允许“仍然保存”或“去合并”。
+  查重只比对未入池客户，避免公海客户反复打断录入。
+- **合并**：源客户不得已有合同或报价；联系人、跟进记录、客户附件转移到目标客户，
+  源客户软删除。预览接口返回各自数量，前端确认后才执行。
+- **入池**：负责人与部门清空，`pool_status=POOL`，记录入池时间与原因；
+  列表默认只显示 `OWNED` 客户。
+- **领取**：拥有 `crm:customer:pool` 的用户可领取，条件更新保证并发下只有一人成功。
+- **分配/回收**：需要 `crm:customer:pool:manage`（默认授予超级管理员、管理员、
+  集团身份、销售经理）。分配可指定接收人；回收把负责人清空回公海。
+- **留痕**：`crm_customer_pool_log` 记录 RELEASE/CLAIM/ASSIGN/RECYCLE、
+  原/新负责人、操作人、原因与时间，前端“记录”可查。
+
 ## 验证
 
 - `CustomerControllerTest`：客户 CRUD、编号、分页、联系人主联系人切换、删除
@@ -64,6 +92,4 @@
 
 ## 待办（M1-05）
 
-- 客户导入/导出
-- 客户共享/转移
-- 行业/区域接入字典
+- 行业/区域接入字典（当前为自由文本）

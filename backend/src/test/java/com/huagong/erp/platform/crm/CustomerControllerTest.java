@@ -154,12 +154,65 @@ class CustomerControllerTest {
     void mergesSourceCustomerIntoTarget() throws Exception {
         String source = createCustomer(adminToken, "待合并_" + suffix(), "B", "PHONE");
         String target = createCustomer(adminToken, "目标_" + suffix(), "A", "PHONE");
+        createContact(adminToken, source, "随迁联系人", 0);
+
+        JsonNode preview = getJson("/api/v1/crm/customers/" + source
+                + "/merge-preview?targetId=" + target, adminToken).path("data");
+        assertThat(preview.path("contacts").asLong()).isEqualTo(1);
+        assertThat(preview.path("mergeable").asBoolean()).isTrue();
+
         mvc.perform(post("/api/v1/crm/customers/" + source + "/merge/" + target)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"));
         assertThat(getJson("/api/v1/crm/customers/" + target, adminToken)
                 .path("data").path("id").asText()).isEqualTo(target);
+        assertThat(getJson("/api/v1/crm/customers/" + target + "/contacts", adminToken)
+                .path("data").size()).isEqualTo(1);
+    }
+
+    @Test
+    void releasesClaimsAndAssignsPublicPoolCustomers() throws Exception {
+        String id = createCustomer(adminToken, "公海客户_" + suffix(), "B", "PHONE");
+        createContact(adminToken, id, "公海联系人", 0);
+
+        mvc.perform(post("/api/v1/crm/customers/" + id + "/pool")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "长期未跟进"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode pool = getJson("/api/v1/crm/customers/pool?keyword=公海客户", adminToken).path("data");
+        assertThat(pool.path("total").asInt()).isEqualTo(1);
+        assertThat(pool.path("records").get(0).path("poolStatus").asText()).isEqualTo("POOL");
+
+        String salesToken = login("sales01", "Admin@123");
+        JsonNode salesPool = getJson("/api/v1/crm/customers/pool?keyword=公海客户", salesToken).path("data");
+        assertThat(salesPool.path("total").asInt()).isEqualTo(1);
+
+        mvc.perform(post("/api/v1/crm/customers/" + id + "/claim")
+                        .header(AUTH, "Bearer " + salesToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        assertThat(getJson("/api/v1/crm/customers/pool?keyword=公海客户", adminToken)
+                .path("data").path("total").asInt()).isZero();
+        assertThat(getJson("/api/v1/crm/customers/" + id, salesToken)
+                .path("data").path("ownerName").asText()).isEqualTo("销售代表");
+
+        JsonNode logs = getJson("/api/v1/crm/customers/" + id + "/pool-logs", adminToken).path("data");
+        assertThat(logs.size()).isEqualTo(2);
+        assertThat(logs.get(0).path("action").asText()).isEqualTo("CLAIM");
+        assertThat(logs.get(1).path("action").asText()).isEqualTo("RELEASE");
+
+        mvc.perform(post("/api/v1/crm/customers/" + id + "/recycle")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "回收"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(getJson("/api/v1/crm/customers/pool?keyword=公海客户", adminToken)
+                .path("data").path("total").asInt()).isEqualTo(1);
     }
 
     @Test

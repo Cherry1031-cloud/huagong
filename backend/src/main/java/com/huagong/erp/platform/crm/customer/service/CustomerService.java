@@ -14,10 +14,14 @@ import com.huagong.erp.platform.crm.customer.dto.CustomerExportRow;
 import com.huagong.erp.platform.crm.customer.dto.CustomerQuery;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
 import com.huagong.erp.platform.crm.customer.dto.CustomerView;
+import com.huagong.erp.platform.crm.customer.dto.MergePreview;
+import com.huagong.erp.platform.crm.customer.dto.PoolLogView;
 import com.huagong.erp.platform.crm.customer.entity.CrmContact;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
+import com.huagong.erp.platform.crm.customer.entity.CrmCustomerPoolLog;
 import com.huagong.erp.platform.crm.customer.mapper.CrmContactMapper;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
+import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerPoolLogMapper;
 import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
 import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
@@ -33,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,7 +48,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CustomerService {
 
+    public static final String POOL_STATUS_OWNED = "OWNED";
+    public static final String POOL_STATUS_POOL = "POOL";
+
     private final CrmCustomerMapper customerMapper;
+    private final CrmCustomerPoolLogMapper poolLogMapper;
     private final CrmContactMapper contactMapper;
     private final CrmFollowUpMapper followUpMapper;
     private final NumberRuleService numberRuleService;
@@ -86,7 +95,8 @@ public class CustomerService {
 
     private com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CrmCustomer> buildQuery(
             CustomerQuery query) {
-        var wrapper = Wrappers.<CrmCustomer>lambdaQuery();
+        var wrapper = Wrappers.<CrmCustomer>lambdaQuery()
+                .eq(CrmCustomer::getPoolStatus, POOL_STATUS_OWNED);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(CrmCustomer::getName, keyword)
@@ -182,6 +192,7 @@ public class CustomerService {
         customer.setCode(code);
         customer.setName(request.name());
         apply(customer, request);
+        customer.setPoolStatus(POOL_STATUS_OWNED);
         customer.setOwnerId(owner.id());
         customer.setDeptId(owner.deptId());
         customer.setCompanyId(companyService.resolveForCreate(request.companyId()));
@@ -210,26 +221,171 @@ public class CustomerService {
         customerMapper.updateById(customer);
     }
 
-    @Transactional
-    public void merge(Long sourceId, Long targetId) {
+    public MergePreview mergePreview(Long sourceId, Long targetId) {
         if (sourceId.equals(targetId)) {
             throw BizException.badRequest("不能合并到自身");
         }
-        requireVisible(sourceId);
-        requireVisible(targetId);
-        Integer referenced = jdbc.queryForObject("""
-                SELECT
-                  (SELECT COUNT(*) FROM sal_contract WHERE customer_id = ? AND deleted_at IS NULL)
-                + (SELECT COUNT(*) FROM sal_quotation WHERE customer_id = ? AND deleted_at IS NULL)
-                """, Integer.class, sourceId, sourceId);
-        if (referenced != null && referenced > 0) {
-            throw BizException.conflict("源客户已有合同或报价，不能合并");
+        CrmCustomer source = requireVisible(sourceId);
+        CrmCustomer target = requireVisible(targetId);
+        long contacts = count("SELECT COUNT(*) FROM crm_contact WHERE customer_id = ? AND deleted_at IS NULL", sourceId);
+        long followUps = count("SELECT COUNT(*) FROM crm_follow_up WHERE customer_id = ? AND deleted_at IS NULL", sourceId);
+        long contracts = count("SELECT COUNT(*) FROM sal_contract WHERE customer_id = ? AND deleted_at IS NULL", sourceId);
+        long quotations = count("SELECT COUNT(*) FROM sal_quotation WHERE customer_id = ? AND deleted_at IS NULL", sourceId);
+        long attachments = count("SELECT COUNT(*) FROM sys_attachment WHERE biz_type = 'CUSTOMER' AND biz_id = ?", sourceId);
+        String blocked = contracts > 0 || quotations > 0 ? "源客户已有合同或报价，不能合并" : null;
+        return new MergePreview(sourceId, source.getName(), targetId, target.getName(),
+                contacts, followUps, contracts, quotations, attachments, blocked == null, blocked);
+    }
+
+    @Transactional
+    public void merge(Long sourceId, Long targetId) {
+        MergePreview preview = mergePreview(sourceId, targetId);
+        if (!preview.mergeable()) {
+            throw BizException.conflict(preview.blockedReason());
         }
         jdbc.update("UPDATE crm_contact SET customer_id = ? WHERE customer_id = ?",
                 targetId, sourceId);
         jdbc.update("UPDATE crm_follow_up SET customer_id = ? WHERE customer_id = ?",
                 targetId, sourceId);
+        jdbc.update("UPDATE sys_attachment SET biz_id = ? WHERE biz_type = 'CUSTOMER' AND biz_id = ?",
+                targetId, sourceId);
         customerMapper.deleteById(sourceId);
+    }
+
+    public PageResult<CustomerView> poolPage(CustomerQuery query) {
+        var wrapper = Wrappers.<CrmCustomer>lambdaQuery()
+                .eq(CrmCustomer::getPoolStatus, POOL_STATUS_POOL);
+        if (StringUtils.hasText(query.getKeyword())) {
+            String keyword = query.getKeyword().trim();
+            wrapper.and(w -> w.like(CrmCustomer::getName, keyword)
+                    .or().like(CrmCustomer::getCode, keyword)
+                    .or().like(CrmCustomer::getPhone, keyword));
+        }
+        if (CompanyContext.get() != null) {
+            companyService.assertAccess(CompanyContext.get());
+            wrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(CrmCustomer::getCompanyId, allowed);
+            }
+        }
+        wrapper.orderByDesc(CrmCustomer::getPoolAt).orderByDesc(CrmCustomer::getId);
+        Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), wrapper);
+        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    @Transactional
+    public void releaseToPool(Long id, String reason) {
+        CrmCustomer customer = requireVisible(id);
+        if (POOL_STATUS_POOL.equals(customer.getPoolStatus())) {
+            throw BizException.conflict("客户已在公海");
+        }
+        Long fromOwner = customer.getOwnerId();
+        LoginUser current = CurrentUser.require();
+        customer.setPoolStatus(POOL_STATUS_POOL);
+        customer.setPoolAt(LocalDateTime.now());
+        customer.setPoolReason(reason);
+        customer.setOwnerId(null);
+        customer.setDeptId(null);
+        customerMapper.updateById(customer);
+        writeLog(id, "RELEASE", fromOwner, null, current.id(), reason);
+    }
+
+    @Transactional
+    public void claim(Long id) {
+        LoginUser current = CurrentUser.require();
+        int updated = jdbc.update("""
+                UPDATE crm_customer
+                   SET owner_id = ?, dept_id = ?, pool_status = 'OWNED',
+                       pool_at = NULL, pool_reason = NULL
+                 WHERE id = ? AND tenant_id = ? AND pool_status = 'POOL' AND deleted_at IS NULL
+                """, current.id(), current.deptId(), id,
+                com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+        if (updated == 0) {
+            throw BizException.conflict("客户已被领取或不在公海");
+        }
+        writeLog(id, "CLAIM", null, current.id(), current.id(), null);
+    }
+
+    @Transactional
+    public void assignFromPool(Long id, Long ownerId, String reason) {
+        SysUser owner = userMapper.selectById(ownerId);
+        if (owner == null || !Integer.valueOf(1).equals(owner.getStatus())) {
+            throw BizException.badRequest("接收人不存在或已停用");
+        }
+        LoginUser current = CurrentUser.require();
+        int updated = jdbc.update("""
+                UPDATE crm_customer
+                   SET owner_id = ?, dept_id = ?, pool_status = 'OWNED',
+                       pool_at = NULL, pool_reason = NULL
+                 WHERE id = ? AND tenant_id = ? AND pool_status = 'POOL' AND deleted_at IS NULL
+                """, ownerId, owner.getDeptId(), id,
+                com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+        if (updated == 0) {
+            throw BizException.conflict("客户已被领取或不在公海");
+        }
+        writeLog(id, "ASSIGN", null, ownerId, current.id(), reason);
+    }
+
+    @Transactional
+    public void recycle(Long id, String reason) {
+        CrmCustomer customer = requireVisible(id);
+        Long fromOwner = customer.getOwnerId();
+        LoginUser current = CurrentUser.require();
+        customer.setPoolStatus(POOL_STATUS_POOL);
+        customer.setPoolAt(LocalDateTime.now());
+        customer.setPoolReason(reason);
+        customer.setOwnerId(null);
+        customer.setDeptId(null);
+        customerMapper.updateById(customer);
+        writeLog(id, "RECYCLE", fromOwner, null, current.id(), reason);
+    }
+
+    public List<PoolLogView> poolLogs(Long customerId) {
+        requireVisible(customerId);
+        List<CrmCustomerPoolLog> logs = poolLogMapper.selectList(
+                Wrappers.<CrmCustomerPoolLog>lambdaQuery()
+                        .eq(CrmCustomerPoolLog::getCustomerId, customerId)
+                        .orderByDesc(CrmCustomerPoolLog::getId)
+                        .last("limit 100"));
+        if (logs.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> userIds = logs.stream()
+                .flatMap(log -> java.util.stream.Stream.of(
+                        log.getFromOwnerId(), log.getToOwnerId(), log.getOperatorId()))
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> names = userIds.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(userIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> user.getRealName() == null ? user.getUsername() : user.getRealName()));
+        return logs.stream().map(log -> new PoolLogView(log.getId(), log.getAction(),
+                log.getFromOwnerId(), names.get(log.getFromOwnerId()),
+                log.getToOwnerId(), names.get(log.getToOwnerId()),
+                log.getOperatorId(), names.get(log.getOperatorId()),
+                log.getReason(), log.getCreatedAt())).toList();
+    }
+
+    private void writeLog(Long customerId, String action, Long fromOwnerId, Long toOwnerId,
+                          Long operatorId, String reason) {
+        CrmCustomerPoolLog log = new CrmCustomerPoolLog();
+        log.setCustomerId(customerId);
+        log.setAction(action);
+        log.setFromOwnerId(fromOwnerId);
+        log.setToOwnerId(toOwnerId);
+        log.setOperatorId(operatorId);
+        log.setReason(reason);
+        log.setTenantId(com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+        log.setCreatedAt(LocalDateTime.now());
+        poolLogMapper.insert(log);
+    }
+
+    private long count(String sql, Long id) {
+        Long value = jdbc.queryForObject(sql, Long.class, id);
+        return value == null ? 0 : value;
     }
 
     public List<CustomerView> duplicates(String name) {
@@ -238,6 +394,7 @@ public class CustomerService {
         }
         var wrapper = Wrappers.<CrmCustomer>lambdaQuery()
                 .eq(CrmCustomer::getName, name.trim())
+                .eq(CrmCustomer::getPoolStatus, POOL_STATUS_OWNED)
                 .last("limit 10");
         dataScopeService.apply(wrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         return toViews(customerMapper.selectList(wrapper));
@@ -413,6 +570,9 @@ public class CustomerService {
                 customer.getCreditLimit(),
                 customer.getStatus(),
                 customer.getRemark(),
+                customer.getPoolStatus(),
+                customer.getPoolAt(),
+                customer.getPoolReason(),
                 customer.getCreatedAt());
         }).toList();
     }

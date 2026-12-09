@@ -34,6 +34,12 @@ public class CrmCustomer extends BaseEntity {
 
     private Long ownerId;
 
+    private String poolStatus;
+
+    private java.time.LocalDateTime poolAt;
+
+    private String poolReason;
+
     private Long deptId;
 
     private Long companyId;

@@ -32,6 +32,9 @@ public record CustomerView(
         BigDecimal creditLimit,
         Integer status,
         String remark,
+        String poolStatus,
+        LocalDateTime poolAt,
+        String poolReason,
         LocalDateTime createdAt
 ) {
 }
