@@ -77,6 +77,18 @@ const columns: DataTableColumns<AfterSale> = [
     render: row => (row.type === 'EXCHANGE' ? (row.inventoryStatus === 'DONE' ? '已完成' : '待处理') : '-')
   },
   {
+    title: '库存单据',
+    key: 'stockDocs',
+    width: 110,
+    render: row => {
+      if (row.type !== 'EXCHANGE' || !row.items?.length) return '-';
+      const inbound = new Set(row.items.map(item => item.stockInId).filter(Boolean));
+      const outbound = new Set(row.items.map(item => item.stockOutId).filter(Boolean));
+      if (!inbound.size && !outbound.size) return '-';
+      return `入 ${inbound.size} / 出 ${outbound.size}`;
+    }
+  },
+  {
     title: '换货明细',
     key: 'items',
     width: 100,
