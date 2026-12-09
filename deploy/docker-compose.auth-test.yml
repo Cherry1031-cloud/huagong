@@ -44,7 +44,7 @@ services:
       MFA_SECRET_KEY: auth-test-mfa-key
       FLYWAY_ENABLED: "true"
       LEGACY_RBAC_WRITE_ENABLED: "false"
-      PAYMENT_CHANNEL: none
+      PAYMENT_CHANNEL: mock
       SERVER_PORT: 8080
       TZ: Asia/Shanghai
     depends_on:
@@ -105,7 +105,7 @@ services:
       MFA_SECRET_KEY: auth-test-mfa-key
       FLYWAY_ENABLED: "true"
       LEGACY_RBAC_WRITE_ENABLED: "false"
-      PAYMENT_CHANNEL: none
+      PAYMENT_CHANNEL: mock
       APPROVAL_REMOTE_ENABLED: "true"
       APPROVAL_SERVICE_URL: http://approval:8080
       APPROVAL_CALLBACK_TOKEN: auth-test-internal-token
