@@ -56,9 +56,10 @@
 
 ## 6. 报价
 
-- [ ] 报价单审批流（QUOTATION）
-- [ ] 报价单 PDF 模板
-- [ ] 报价转合同回写合同变更记录
+- [x] 报价单审批流（QUOTATION，未配置流程时直接发送）
+- [x] 报价单 PDF 模板（V131）
+- [x] 报价转合同回写合同变更记录（V134）
+- 测试 `QuotationTest` 3/3；文档 `docs/modules/m14-03-quotation-price.md`
 
 ## 7. 原生 App
 

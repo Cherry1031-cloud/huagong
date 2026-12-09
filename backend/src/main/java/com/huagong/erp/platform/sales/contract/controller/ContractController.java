@@ -45,6 +45,13 @@ public class ContractController {
         return Result.success(contractService.view(id));
     }
 
+    @GetMapping("/{id}/changes")
+    @RequiresPermission("sal:contract:query")
+    public Result<java.util.List<com.huagong.erp.platform.sales.contract.dto.ContractChangeView>> changes(
+            @PathVariable Long id) {
+        return Result.success(contractService.changes(id));
+    }
+
     @GetMapping("/export")
     @RequiresPermission("sal:contract:query")
     public void export(@Valid ContractQuery query, HttpServletResponse response) throws IOException {

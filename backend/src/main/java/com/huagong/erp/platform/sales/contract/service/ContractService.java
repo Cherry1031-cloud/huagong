@@ -25,9 +25,12 @@ import com.huagong.erp.platform.sales.contract.dto.ContractItemRequest;
 import com.huagong.erp.platform.sales.contract.dto.ContractItemView;
 import com.huagong.erp.platform.sales.contract.dto.ContractQuery;
 import com.huagong.erp.platform.sales.contract.dto.ContractRequest;
+import com.huagong.erp.platform.sales.contract.dto.ContractChangeView;
 import com.huagong.erp.platform.sales.contract.dto.ContractView;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
+import com.huagong.erp.platform.sales.contract.entity.SalContractChange;
 import com.huagong.erp.platform.sales.contract.entity.SalContractItem;
+import com.huagong.erp.platform.sales.contract.mapper.SalContractChangeMapper;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractItemMapper;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
@@ -64,6 +67,7 @@ public class ContractService {
 
     private final SalContractMapper contractMapper;
     private final SalContractItemMapper itemMapper;
+    private final SalContractChangeMapper changeMapper;
     private final CustomerService customerService;
     private final CrmCustomerMapper customerMapper;
     private final SysUserMapper userMapper;
@@ -147,6 +151,43 @@ public class ContractService {
 
     public ContractView view(Long id) {
         return toViews(List.of(requireVisible(id)), true).get(0);
+    }
+
+    @Transactional
+    public void recordChange(Long contractId, String changeType, String sourceType,
+                             Long sourceId, String summary) {
+        SalContractChange change = new SalContractChange();
+        change.setTenantId(com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+        change.setContractId(contractId);
+        change.setChangeType(changeType);
+        change.setSourceType(sourceType);
+        change.setSourceId(sourceId);
+        change.setSummary(summary);
+        LoginUser current = CurrentUser.get();
+        change.setOperatorId(current == null ? null : current.id());
+        change.setCreatedAt(java.time.LocalDateTime.now());
+        changeMapper.insert(change);
+    }
+
+    public List<ContractChangeView> changes(Long contractId) {
+        requireVisible(contractId);
+        List<SalContractChange> rows = changeMapper.selectList(
+                Wrappers.<SalContractChange>lambdaQuery()
+                        .eq(SalContractChange::getContractId, contractId)
+                        .orderByDesc(SalContractChange::getId));
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        java.util.Set<Long> userIds = rows.stream().map(SalContractChange::getOperatorId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Long, String> names = userIds.isEmpty() ? java.util.Map.of()
+                : userMapper.selectBatchIds(userIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName())
+                                        ? user.getRealName() : user.getUsername()));
+        return rows.stream().map(row -> new ContractChangeView(row.getId(), row.getChangeType(),
+                row.getSourceType(), row.getSourceId(), row.getSummary(),
+                row.getOperatorId(), names.get(row.getOperatorId()), row.getCreatedAt())).toList();
     }
 
     @Transactional

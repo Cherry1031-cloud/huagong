@@ -2501,6 +2501,25 @@ export function deleteQuotation(id: string) {
   return request<void>({ url: `/sales/quotations/${id}`, method: 'delete' });
 }
 
+export interface ContractChangeView {
+  id: string;
+  changeType: string;
+  sourceType: string | null;
+  sourceId: string | null;
+  summary: string | null;
+  operatorId: string | null;
+  operatorName: string | null;
+  createdAt: string;
+}
+
+export function fetchContractChanges(id: string) {
+  return request<ContractChangeView[]>({ url: `/sales/contracts/${id}/changes` });
+}
+
+export function submitQuotation(id: string) {
+  return request<void>({ url: `/sales/quotations/${id}/submit`, method: 'post' });
+}
+
 export function sendQuotation(id: string) {
   return request<void>({ url: `/sales/quotations/${id}/send`, method: 'post' });
 }

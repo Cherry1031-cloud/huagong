@@ -84,9 +84,19 @@ DRAFT --send--> SENT --accept--> ACCEPTED --convert--> CONVERTED
   - 价格策略列表显示客户/产品范围、折扣率
 - 后端全量 **99 个测试通过**；前端 `vue-tsc`、`pnpm build` 通过
 
+## 审批、PDF 与合同变更（2026-12-09）
+
+- `POST /api/v1/sales/quotations/{id}/submit`：草稿提交审批，业务类型 `QUOTATION`
+  - 租户未配置 QUOTATION 审批流时直接进入 `SENT`
+  - 有流程时进入 `PENDING_APPROVAL`，审批通过回写 `SENT`，驳回回写 `DRAFT`
+- 状态新增 `PENDING_APPROVAL`（前端显示“审批中”）
+- 打印：`QUOTATION` 默认模板（V131），报价详情“打印 / PDF”
+- 转合同：`sal_contract_change` 记录 `FROM_QUOTATION`，含来源报价 id、金额摘要、
+  操作人与时间；合同详情抽屉展示“变更记录”
+- 接口 `GET /api/v1/sales/contracts/{id}/changes`
+
 ## 已知限制
 
 - 销售订单未单列，直接以销售合同承载订单与收款计划
-- 报价转合同后不回写合同变更；合同再修改不影响报价
+- 合同再修改不影响报价；合同手工修改暂未生成变更记录
 - 价格策略只影响报价单取价，合同录入仍可手工定价
-- 报价单无审批流（合同折扣已有审批），无 PDF 打印模板

@@ -15,6 +15,7 @@ import {
   matchPricePolicy,
   rejectQuotation,
   sendQuotation,
+  submitQuotation,
   updateQuotation
 } from '@/service/api';
 import type { CustomerView, Product, QuotationItemView, QuotationPayload, QuotationView } from '@/service/api';
@@ -29,6 +30,7 @@ const message = useMessage();
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
+  PENDING_APPROVAL: '审批中',
   SENT: '已发送',
   ACCEPTED: '已接受',
   REJECTED: '已拒绝',
@@ -37,6 +39,7 @@ const statusLabels: Record<string, string> = {
 
 const statusTypes: Record<string, 'default' | 'info' | 'success' | 'error' | 'warning'> = {
   DRAFT: 'default',
+  PENDING_APPROVAL: 'warning',
   SENT: 'info',
   ACCEPTED: 'success',
   REJECTED: 'error',
@@ -129,8 +132,8 @@ const columns: DataTableColumns<QuotationView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'info', ghost: true, onClick: () => runAction(row, 'send') },
-                    { default: () => '发送' }
+                    { size: 'small', type: 'info', ghost: true, onClick: () => runAction(row, 'submit') },
+                    { default: () => '提交审批' }
                   )
                 : null,
               row.status === 'DRAFT'
@@ -450,8 +453,9 @@ async function submit() {
   await load();
 }
 
-async function runAction(row: QuotationView, action: 'send' | 'accept' | 'reject' | 'convert') {
+async function runAction(row: QuotationView, action: 'submit' | 'send' | 'accept' | 'reject' | 'convert') {
   const map = {
+    submit: submitQuotation,
     send: sendQuotation,
     accept: acceptQuotation,
     reject: rejectQuotation,

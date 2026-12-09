@@ -2,6 +2,9 @@ package com.huagong.erp.platform.sales.quotation.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
+import org.springframework.context.event.EventListener;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.auth.security.CurrentUser;
@@ -50,6 +53,7 @@ import java.util.stream.Collectors;
 public class QuotationService {
 
     public static final String DRAFT = "DRAFT";
+    public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
     public static final String SENT = "SENT";
     public static final String ACCEPTED = "ACCEPTED";
     public static final String REJECTED = "REJECTED";
@@ -67,6 +71,7 @@ public class QuotationService {
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final ContractService contractService;
+    private final ApprovalService approvalService;
     private final CompanyService companyService;
 
     public PageResult<QuotationView> page(QuotationQuery query) {
@@ -148,6 +153,32 @@ public class QuotationService {
     }
 
     @Transactional
+    public void submit(Long id) {
+        SalQuotation quotation = requireVisible(id);
+        if (!DRAFT.equals(quotation.getStatus())) {
+            throw BizException.conflict("只有草稿报价单可以提交审批");
+        }
+        Long approvalId = approvalService.start("QUOTATION", quotation.getId(),
+                quotation.getCode(), "报价单审批：" + quotation.getCode(),
+                quotation.getTotalAmount(), null);
+        quotation.setStatus(approvalId == null ? SENT : PENDING_APPROVAL);
+        quotationMapper.updateById(quotation);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"QUOTATION".equals(event.bizType())) {
+            return;
+        }
+        SalQuotation quotation = quotationMapper.selectById(event.bizId());
+        if (quotation == null || !PENDING_APPROVAL.equals(quotation.getStatus())) {
+            return;
+        }
+        quotation.setStatus(event.approved() ? SENT : DRAFT);
+        quotationMapper.updateById(quotation);
+    }
+
+    @Transactional
     public void send(Long id) {
         transition(id, DRAFT, SENT);
     }
@@ -194,6 +225,9 @@ public class QuotationService {
         quotation.setContractId(contractId);
         quotation.setConvertedAt(LocalDateTime.now());
         quotationMapper.updateById(quotation);
+        contractService.recordChange(contractId, "FROM_QUOTATION", "QUOTATION", id,
+                "由报价单 " + quotation.getCode() + " 转入，金额 "
+                        + quotation.getTotalAmount() + " 元");
         return contractId;
     }
 

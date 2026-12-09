@@ -61,6 +61,14 @@ public class QuotationController {
         return Result.success();
     }
 
+    @PostMapping("/{id}/submit")
+    @AuditLog(module = "quotation", action = "submit")
+    @RequiresPermission("sal:quotation:status")
+    public Result<Void> submit(@PathVariable Long id) {
+        quotationService.submit(id);
+        return Result.success();
+    }
+
     @PostMapping("/{id}/send")
     @AuditLog(module = "quotation", action = "send")
     @RequiresPermission("sal:quotation:status")

@@ -12,6 +12,7 @@ import {
   createContract,
   deleteContract,
   fetchContract,
+  fetchContractChanges,
   fetchContractPage,
   fetchCustomer,
   fetchCurrencyOptions,
@@ -296,6 +297,26 @@ const form = reactive<ContractForm>(emptyForm());
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<ContractView | null>(null);
+const changes = ref<
+  { id: string; changeType: string; summary: string | null; operatorName: string | null; createdAt: string }[]
+>([]);
+const changeColumns: DataTableColumns<{
+  id: string;
+  changeType: string;
+  summary: string | null;
+  operatorName: string | null;
+  createdAt: string;
+}> = [
+  { title: '类型', key: 'changeType', width: 130 },
+  { title: '说明', key: 'summary', minWidth: 300, render: row => row.summary || '-' },
+  { title: '操作人', key: 'operatorName', width: 110, render: row => row.operatorName || '-' },
+  {
+    title: '时间',
+    key: 'createdAt',
+    width: 170,
+    render: row => (row.createdAt ? row.createdAt.replace('T', ' ').slice(0, 19) : '-')
+  }
+];
 const customerDetail = ref<CustomerView | null>(null);
 
 const plans = ref<PaymentPlanView[]>([]);
@@ -508,6 +529,8 @@ async function openDetail(row: ContractView) {
   ]);
   if (!contractRes.error && contractRes.data) {
     detail.value = contractRes.data;
+    const changeRes = await fetchContractChanges(row.id);
+    changes.value = changeRes.data || [];
   }
   if (!planRes.error && planRes.data) {
     plans.value = planRes.data;
@@ -875,6 +898,15 @@ onMounted(async () => {
               :columns="planColumns"
               :data="plans"
               :loading="planLoading"
+              :row-key="row => row.id"
+              :pagination="false"
+            />
+
+            <div v-if="changes.length" class="mb-12px mt-20px text-16px font-500">变更记录</div>
+            <NDataTable
+              v-if="changes.length"
+              :columns="changeColumns"
+              :data="changes"
               :row-key="row => row.id"
               :pagination="false"
             />

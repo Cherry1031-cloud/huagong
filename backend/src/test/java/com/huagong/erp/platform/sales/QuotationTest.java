@@ -83,6 +83,21 @@ class QuotationTest {
         assertThat(contract.path("status").asText()).isEqualTo("DRAFT");
         assertThat(contract.path("totalAmount").decimalValue()).isEqualByComparingTo("1000");
         assertThat(contract.path("items").get(0).path("productId").asText()).isEqualTo(productId);
+
+        JsonNode changes = getJson("/api/v1/sales/contracts/" + contractId + "/changes").path("data");
+        assertThat(changes.size()).isEqualTo(1);
+        assertThat(changes.get(0).path("changeType").asText()).isEqualTo("FROM_QUOTATION");
+        assertThat(changes.get(0).path("sourceId").asText()).isEqualTo(quotationId);
+    }
+
+    @Test
+    void submitsQuotationForApproval() throws Exception {
+        String quotationId = createQuotation();
+        postExpect("/api/v1/sales/quotations/" + quotationId + "/submit", "0000");
+        JsonNode submitted = getJson("/api/v1/sales/quotations/" + quotationId).path("data");
+        // No QUOTATION flow is configured in the test tenant, so approval is skipped.
+        assertThat(submitted.path("status").asText()).isEqualTo("SENT");
+        postExpect("/api/v1/sales/quotations/" + quotationId + "/submit", "A0409");
     }
 
     @Test
