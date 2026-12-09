@@ -6,8 +6,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 COMPOSE=(docker compose -p huagong-auth-test -f "$ROOT/deploy/docker-compose.auth-test.yml")
 
-"${COMPOSE[@]}" exec -T mysql mysql -uroot -pauth_test_root huagong_auth_test \
-  < "$ROOT/services/approval/src/main/resources/db/migration/V4__decision_callback_outbox.sql"
+for migration in "$ROOT"/services/approval/src/main/resources/db/migration/V*.sql; do
+  "${COMPOSE[@]}" exec -T mysql mysql -uroot -pauth_test_root huagong_auth_test \
+    < "$migration"
+done
 
 "${COMPOSE[@]}" exec -T mysql mysql --default-character-set=utf8mb4 -uroot -pauth_test_root \
   huagong_auth_test < "$ROOT/deploy/session-e2e/seed.sql"
