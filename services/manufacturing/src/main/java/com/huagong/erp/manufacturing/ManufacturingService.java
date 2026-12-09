@@ -324,6 +324,16 @@ public class ManufacturingService {
         if (updated == 0) {
             throw BizException.conflict("工单状态已变化，请刷新");
         }
+        if (StringUtils.hasText(order.sourceBatchNo())
+                && StringUtils.hasText(order.finishedBatchNo())) {
+            jdbc.update("""
+                    INSERT INTO mfg_batch_link
+                        (id, tenant_id, work_order_id, source_batch_no, finished_batch_no, quantity)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, ids.next(), TenantContext.tenantId(), id,
+                    order.sourceBatchNo(), order.finishedBatchNo(),
+                    request.completedQuantity());
+        }
         event("WORK_ORDER", id, "work_order.completed", Map.of(
                 "id", String.valueOf(id), "completedQuantity", request.completedQuantity()));
     }
@@ -394,11 +404,13 @@ public class ManufacturingService {
 
     private WorkOrderRecord requireWorkOrder(long id) {
         List<WorkOrderRecord> rows = jdbc.query(
-                "SELECT id, bom_id, planned_quantity, status FROM mfg_work_order"
+                "SELECT id, bom_id, planned_quantity, status, source_batch_no, finished_batch_no"
+                        + " FROM mfg_work_order"
                         + " WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL",
                 (rs, rowNum) -> new WorkOrderRecord(rs.getLong("id"),
                         rs.getLong("bom_id"), rs.getBigDecimal("planned_quantity"),
-                        rs.getString("status")),
+                        rs.getString("status"), rs.getString("source_batch_no"),
+                        rs.getString("finished_batch_no")),
                 id, TenantContext.tenantId());
         if (rows.isEmpty()) {
             throw BizException.notFound("生产工单不存在");
@@ -457,7 +469,8 @@ public class ManufacturingService {
     }
 
     private record WorkOrderRecord(long id, long bomId, BigDecimal plannedQuantity,
-                                   String status) {
+                                   String status, String sourceBatchNo,
+                                   String finishedBatchNo) {
     }
 
     private record MaterialRecord(long id, BigDecimal requiredQuantity,

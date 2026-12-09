@@ -91,7 +91,7 @@
 - [x] 工序/工艺路线、排产（优先级/计划时间）
 - [x] 委外登记与状态流转
 - [x] 工单成本归集（材料/人工/制造费用）
-- [🟡] 批次关联：工单可自动记录来源/成品批次并写 mfg_batch_link，但未与库存批次库自动联动
+- [🟡] 批次关联：完工时按工单来源/成品批次自动写 mfg_batch_link；仍未直接写库存 inv_batch_link
 - [🟡] BOM 多级字段已加，递归展开未做；单体/前端无生产页面
 - 测试 `ManufacturingApiTest` 4/4
 
@@ -155,7 +155,7 @@
 - [x] 本轮新增后端功能均有集成/单元测试
 - [x] 前端 typecheck/build 通过
 - [ ] 关键流程 E2E 全量（未执行）
-- [x] 后端全量：251 tests, 0 failures（2026-12-09）
+- [x] 后端全量：260 tests, 0 failures（2026-12-09）
 - [🟡] README/roadmap/模块文档已更新；backlog/migration-status 仍部分滞后
 - [ ] Android 真机测试（留给用户）
 
