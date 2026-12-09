@@ -225,3 +225,18 @@ pnpm test:session
   一律限定在 `.card-wrapper` 内
 - 最近一次执行：8/8 通过（Chrome，gateway-session 18081 + gateway-session-off
   18082）
+
+## 本轮 E2E 执行（2026-12-09）
+
+```bash
+# 后端使用 mock 支付渠道
+cd backend && PAYMENT_CHANNEL=mock ./mvnw spring-boot:run
+# 前端
+cd frontend && pnpm dev
+# E2E
+cd e2e && E2E_API_URL=http://localhost:8080/api/v1 PW_CHANNEL=chrome pnpm test
+```
+
+结果：15 passed，0 failed，33 skipped。跳过项由 `E2E_APPROVAL_FLOW`、
+`E2E_PERMISSION_TEMPLATES`、`E2E_ROLES_USERS`、`E2E_IDENTITY_ROLE_ASSIGNMENT`
+等环境开关控制，需要 approval-service/gateway/identity 联调环境。

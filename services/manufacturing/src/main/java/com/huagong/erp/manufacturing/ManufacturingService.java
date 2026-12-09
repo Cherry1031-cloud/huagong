@@ -380,11 +380,11 @@ public class ManufacturingService {
         for (ManufacturingDtos.BomItemRequest item : items) {
             jdbc.update("""
                     INSERT INTO mfg_bom_item
-                        (id, tenant_id, bom_id, component_id, component_name,
+                        (id, tenant_id, bom_id, component_id, sub_bom_id, component_name,
                          quantity, loss_rate, remark)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, ids.next(), TenantContext.tenantId(), bomId,
-                    item.componentId(), item.componentName(), item.quantity(),
+                    item.componentId(), item.subBomId(), item.componentName(), item.quantity(),
                     nz(item.lossRate()), item.remark());
         }
     }

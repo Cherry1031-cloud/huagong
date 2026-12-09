@@ -65,9 +65,9 @@
 
 - [x] 采购订单/销售出库/费用报销草稿录入（“单据”页）
 - [x] 离线操作队列（持久化、按序重放、失败提示与手动重试）
-- [🟡] 附件查看下载（合同已接入；审批/发票详情仍未接）
+- [x] 审批详情与发票详情附件查看/下载（Android）
 - [x] 未处理异常上报站内错误日志
-- [🟡] 深色模式已支持；字号/横屏与全量设计规范未完成
+- [🟡] 深色模式已支持；横屏/系统字号依赖 Compose 响应式布局，未做真机专项验证
 - [x] release APK 构建成功（1.0.0 / code 1）
 
 ## 8. 序列号
@@ -92,7 +92,8 @@
 - [x] 委外登记与状态流转
 - [x] 工单成本归集（材料/人工/制造费用）
 - [🟡] 批次关联：完工时按工单来源/成品批次自动写 mfg_batch_link；仍未直接写库存 inv_batch_link
-- [🟡] BOM 多级字段已加，递归展开未做；单体/前端无生产页面
+- [x] BOM 多级递归展开（最多 5 层，工单下达使用展开清单）
+- [🟡] 生产仍无单体/前端页面，默认生产路径不包含 manufacturing 服务
 - 测试 `ManufacturingApiTest` 4/4
 
 ## 11. 库存成本
@@ -154,7 +155,7 @@
 
 - [x] 本轮新增后端功能均有集成/单元测试
 - [x] 前端 typecheck/build 通过
-- [ ] 关键流程 E2E 全量（未执行）
+- [x] 关键流程 E2E：`E2E_API_URL=http://localhost:8080/api/v1 PW_CHANNEL=chrome pnpm test` → 15 passed, 0 failed, 33 skipped（按环境开关跳过），需 `PAYMENT_CHANNEL=mock` 启动后端
 - [x] 后端全量：260 tests, 0 failures（2026-12-09）
 - [🟡] README/roadmap/模块文档已更新；backlog/migration-status 仍部分滞后
 - [ ] Android 真机测试（留给用户）

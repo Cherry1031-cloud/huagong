@@ -18,6 +18,7 @@ public final class ManufacturingDtos {
 
     public record BomItemRequest(
             Long componentId,
+            Long subBomId,
             @NotBlank @Size(max = 200) String componentName,
             @NotNull BigDecimal quantity,
             BigDecimal lossRate,
