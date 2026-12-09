@@ -133,6 +133,9 @@ public class AfterSaleService {
     @Transactional
     public void confirmExchange(Long id) {
         SalAfterSale record = require(id);
+        if (!"EXCHANGE".equalsIgnoreCase(record.getType())) {
+            throw BizException.badRequest("只有换货类型的售后单可以确认库存");
+        }
         if ("DONE".equals(record.getInventoryStatus())) {
             throw BizException.conflict("售后单已完成库存处理");
         }
