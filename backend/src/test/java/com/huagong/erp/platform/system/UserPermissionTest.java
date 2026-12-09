@@ -75,6 +75,39 @@ class UserPermissionTest {
     }
 
     @Test
+    void fieldPermissionRulesHideAndRevealCustomerPhone() throws Exception {
+        String salesToken = login("sales01");
+        String customerId = createCustomer(salesToken);
+
+        mvc.perform(post("/api/v1/system/field-permissions")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "CUSTOMER",
+                                "fieldKey", "phone",
+                                "roleId", 4,
+                                "mode", "HIDE"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode rules = getJson("/api/v1/system/field-permissions?bizType=CUSTOMER", adminToken).path("data");
+        assertThat(rules.toString()).contains("phone");
+        JsonNode hidden = getJson("/api/v1/crm/customers/" + customerId, salesToken).path("data");
+        assertThat(hidden.has("phone")).isFalse();
+
+        String salesId = userId(salesToken);
+        mvc.perform(post("/api/v1/system/field-permissions")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "CUSTOMER",
+                                "fieldKey", "phone",
+                                "userId", salesId,
+                                "mode", "VISIBLE"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode visible = getJson("/api/v1/crm/customers/" + customerId, salesToken).path("data");
+        assertThat(visible.path("phone").asText()).isEqualTo("13800009999");
+    }
+
+    @Test
     void masksContactSensitiveFieldsWithoutPermission() throws Exception {
         String managerToken = login("sales_mgr");
         String managerId = userId(managerToken);
@@ -115,6 +148,8 @@ class UserPermissionTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "name", "脱敏客户_" + UUID.randomUUID().toString().substring(0, 8),
+                                "phone", "13800009999",
+                                "email", "customer@example.com",
                                 "status", 1))))
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andReturn().getResponse().getContentAsString();

@@ -61,6 +61,7 @@ public class CustomerService {
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
     private final CompanyService companyService;
+    private final com.huagong.erp.platform.auth.security.FieldPermissionService fieldPermissionService;
     private final JdbcTemplate jdbc;
 
     public PageResult<CustomerView> page(CustomerQuery query) {
@@ -413,14 +414,14 @@ public class CustomerService {
                 .eq(CrmContact::getCustomerId, customerId)
                 .orderByDesc(CrmContact::getIsPrimary)
                 .orderByAsc(CrmContact::getId));
-        if (!canSeeSensitive(customer)) {
-            contacts.forEach(contact -> {
-                contact.setPhone(maskPhone(contact.getPhone()));
-                contact.setMobile(maskPhone(contact.getMobile()));
-                contact.setEmail(maskEmail(contact.getEmail()));
-                contact.setWechat(maskPhone(contact.getWechat()));
-            });
-        }
+        boolean allowed = canSeeSensitive(customer);
+        java.util.Map<String, String> fieldModes = fieldPermissionService.modes("CONTACT");
+        contacts.forEach(contact -> {
+            contact.setPhone(fieldValue(contact.getPhone(), "phone", fieldModes, allowed, "phone"));
+            contact.setMobile(fieldValue(contact.getMobile(), "mobile", fieldModes, allowed, "phone"));
+            contact.setEmail(fieldValue(contact.getEmail(), "email", fieldModes, allowed, "email"));
+            contact.setWechat(fieldValue(contact.getWechat(), "wechat", fieldModes, allowed, "phone"));
+        });
         return contacts;
     }
 
@@ -433,6 +434,27 @@ public class CustomerService {
                 || current.id().equals(customer.getOwnerId())
                 || com.huagong.erp.platform.auth.security.PermissionChecker
                         .has("crm:contact:sensitive");
+    }
+
+    private static String fieldValue(String value, String field,
+                                     java.util.Map<String, String> modes,
+                                     boolean allowed, String kind) {
+        if (value == null) {
+            return null;
+        }
+        String mode = modes.get(field);
+        if (mode == null) {
+            mode = allowed ? "VISIBLE" : "MASK";
+        }
+        return switch (mode) {
+            case "HIDE" -> null;
+            case "MASK" -> switch (kind) {
+                case "email" -> maskEmail(value);
+                case "tax" -> maskTaxNo(value);
+                default -> maskPhone(value);
+            };
+            default -> value;
+        };
     }
 
     private static String maskPhone(String value) {
@@ -585,6 +607,7 @@ public class CustomerService {
                                 user -> StringUtils.hasText(user.getRealName())
                                         ? user.getRealName() : user.getUsername()));
 
+        java.util.Map<String, String> fieldModes = fieldPermissionService.modes("CUSTOMER");
         return customers.stream().map(customer -> {
             CrmFollowUp last = lastFollowUps.get(customer.getId());
             boolean sensitive = canSeeSensitive(customer);
@@ -608,9 +631,9 @@ public class CustomerService {
                 last == null || last.getOwnerId() == null ? null
                         : followUpOwnerNames.get(last.getOwnerId()),
                 last == null ? null : last.getCreatedAt(),
-                sensitive ? customer.getPhone() : maskPhone(customer.getPhone()),
-                sensitive ? customer.getEmail() : maskEmail(customer.getEmail()),
-                sensitive ? customer.getTaxNo() : maskTaxNo(customer.getTaxNo()),
+                fieldValue(customer.getPhone(), "phone", fieldModes, sensitive, "phone"),
+                fieldValue(customer.getEmail(), "email", fieldModes, sensitive, "email"),
+                fieldValue(customer.getTaxNo(), "taxno", fieldModes, sensitive, "tax"),
                 customer.getAddress(),
                 customer.getCreditLimit(),
                 customer.getStatus(),

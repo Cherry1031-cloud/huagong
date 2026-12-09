@@ -35,6 +35,10 @@ import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
 import com.huagong.erp.platform.sales.aftersale.entity.SalAfterSale;
 import com.huagong.erp.platform.sales.aftersale.mapper.SalAfterSaleMapper;
+import com.huagong.erp.platform.hr.employee.entity.HrEmployee;
+import com.huagong.erp.platform.hr.employee.entity.HrEmployeeContract;
+import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeContractMapper;
+import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeMapper;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.tenant.entity.SysTenantBill;
@@ -69,6 +73,7 @@ public class NotificationService {
     public static final String TYPE_FOLLOW_UP_REMINDER = "FOLLOW_UP_REMINDER";
     public static final String TYPE_CONTRACT_EXPIRING = "CONTRACT_EXPIRING";
     public static final String TYPE_SALES_RETURN_PENDING = "SALES_RETURN_PENDING";
+    public static final String TYPE_EMPLOYEE_CONTRACT_EXPIRING = "EMPLOYEE_CONTRACT_EXPIRING";
 
     private final SysNotificationMapper notificationMapper;
     private final SalPaymentPlanMapper planMapper;
@@ -84,6 +89,8 @@ public class NotificationService {
     private final SysApprovalTaskMapper approvalTaskMapper;
     private final CrmFollowUpMapper followUpMapper;
     private final SalAfterSaleMapper afterSaleMapper;
+    private final HrEmployeeContractMapper employeeContractMapper;
+    private final HrEmployeeMapper employeeMapper;
     private final NotificationStreamHub streamHub;
     private final JdbcTemplate jdbc;
 
@@ -220,6 +227,7 @@ public class NotificationService {
         refreshContractExpiring(today);
         refreshApprovalPending();
         refreshSalesReturnPending();
+        refreshEmployeeContractExpiring(today);
     }
 
     private void refreshReceivableOverdue(LocalDate today) {
@@ -396,6 +404,36 @@ public class NotificationService {
                     + "，类型 " + type + "，状态待处理；请及时受理。";
             upsertToRoles(TYPE_SALES_RETURN_PENDING, ticket.getId(), "AFTER_SALE", title, content,
                     "WARNING", Set.of("R_SALES", "R_SALES_MANAGER", "R_ADMIN", "R_SUPER"));
+        }
+    }
+
+    private void refreshEmployeeContractExpiring(LocalDate today) {
+        List<HrEmployeeContract> contracts = employeeContractMapper.selectList(
+                Wrappers.<HrEmployeeContract>lambdaQuery()
+                        .eq(HrEmployeeContract::getStatus, "ACTIVE")
+                        .isNotNull(HrEmployeeContract::getEndDate)
+                        .ge(HrEmployeeContract::getEndDate, today)
+                        .le(HrEmployeeContract::getEndDate, today.plusDays(30))
+                        .last("limit 200"));
+        if (contracts.isEmpty()) {
+            return;
+        }
+        Set<Long> employeeIds = contracts.stream().map(HrEmployeeContract::getEmployeeId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, HrEmployee> employees = employeeIds.isEmpty() ? Map.of()
+                : employeeMapper.selectBatchIds(employeeIds).stream()
+                        .collect(Collectors.toMap(HrEmployee::getId, item -> item));
+        for (HrEmployeeContract contract : contracts) {
+            HrEmployee employee = contract.getEmployeeId() == null
+                    ? null : employees.get(contract.getEmployeeId());
+            long days = ChronoUnit.DAYS.between(today, contract.getEndDate());
+            String name = employee == null ? "员工" : employee.getName();
+            upsertToRoles(TYPE_EMPLOYEE_CONTRACT_EXPIRING, contract.getId(), "EMPLOYEE_CONTRACT",
+                    "劳动合同即将到期：" + name,
+                    "合同 " + contract.getContractNo() + " 将于 " + contract.getEndDate()
+                            + " 到期，剩余 " + days + " 天",
+                    days <= 7 ? "ERROR" : "WARNING",
+                    Set.of("R_ADMIN", "R_SUPER", "R_GROUP"));
         }
     }
 

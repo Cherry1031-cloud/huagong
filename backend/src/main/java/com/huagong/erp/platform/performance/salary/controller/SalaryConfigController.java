@@ -32,6 +32,13 @@ public class SalaryConfigController {
         return Result.success(salaryService.page(query));
     }
 
+    @GetMapping("/{id}/adjustments")
+    @RequiresPermission("hr:salary:query")
+    public Result<java.util.List<com.huagong.erp.platform.performance.salary.dto.SalaryAdjustmentView>> adjustments(
+            @PathVariable Long id) {
+        return Result.success(salaryService.adjustments(id));
+    }
+
     @PostMapping
     @AuditLog(module = "salary_config", action = "create")
     @RequiresPermission("hr:salary:create")

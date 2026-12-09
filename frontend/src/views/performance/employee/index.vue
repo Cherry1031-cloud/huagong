@@ -13,6 +13,8 @@ import {
   fetchEmployeePage,
   fetchMyCompanies,
   fetchPosts,
+  onboardEmployee,
+  regularizeEmployee,
   updateEmployee
 } from '@/service/api';
 import type {
@@ -24,6 +26,7 @@ import type {
   EmployeePayload,
   Post
 } from '@/service/api';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({ name: 'PerformanceEmployee' });
 
@@ -98,6 +101,20 @@ const columns: DataTableColumns<Employee> = [
             ),
             h(NButton, { size: 'small', onClick: () => openContracts(row) }, { default: () => '劳动合同' }),
             h(NButton, { size: 'small', onClick: () => openChanges(row) }, { default: () => '调岗/离职' }),
+            row.status === 'PROBATION'
+              ? h(
+                  NButton,
+                  { size: 'small', type: 'success', ghost: true, onClick: () => regularize(row) },
+                  { default: () => '转正' }
+                )
+              : null,
+            row.status !== 'RESIGNED'
+              ? h(
+                  NButton,
+                  { size: 'small', type: 'info', ghost: true, onClick: () => onboard(row) },
+                  { default: () => '重新入职' }
+                )
+              : null,
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
@@ -206,6 +223,20 @@ async function submit() {
   showModal.value = false;
   await load();
 }
+async function onboard(row: Employee) {
+  const res = await onboardEmployee(row.id, { hireDate: null, reason: '重新入职' });
+  if (res.error) return;
+  message.success('已记录入职');
+  await load();
+}
+
+async function regularize(row: Employee) {
+  const res = await regularizeEmployee(row.id, { reason: '试用期转正' });
+  if (res.error) return;
+  message.success('已转正');
+  await load();
+}
+
 async function remove(row: Employee) {
   const res = await deleteEmployee(row.id);
   if (!res.error) {
@@ -380,6 +411,9 @@ onMounted(async () => {
           </NGi>
           <NGi>
             <NFormItem label="状态"><NSelect v-model:value="form.status" :options="statusOptions" /></NFormItem>
+            <div v-if="form.id" class="mt-16px">
+              <AttachmentPanel biz-type="EMPLOYEE" :biz-id="form.id" />
+            </div>
           </NGi>
           <NGi>
             <NFormItem label="邮箱"><NInput v-model:value="form.email" /></NFormItem>

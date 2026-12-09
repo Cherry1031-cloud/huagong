@@ -1,0 +1,178 @@
+package com.huagong.erp.platform.hr;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class EmployeeEnhancementTest {
+
+    private static final String AUTH = HttpHeaders.AUTHORIZATION;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private String token;
+
+    @BeforeEach
+    void login() throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", "admin", "password", "Admin@123"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        token = objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    @Test
+    void probationEmployeeCanBeRegularizedAndKeepsHistory() throws Exception {
+        String employeeId = createEmployee("PROBATION");
+        mvc.perform(post("/api/v1/hr/employees/" + employeeId + "/regularize")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "表现合格"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode employee = getJson("/api/v1/hr/employees/" + employeeId).path("data");
+        assertThat(employee.path("status").asText()).isEqualTo("ACTIVE");
+        JsonNode changes = getJson("/api/v1/hr/employees/" + employeeId + "/changes").path("data");
+        assertThat(changes.get(0).path("changeType").asText()).isEqualTo("REGULAR");
+    }
+
+    @Test
+    void expiringContractCreatesNotification() throws Exception {
+        String employeeId = createEmployee("ACTIVE");
+        mvc.perform(post("/api/v1/hr/employees/" + employeeId + "/contracts")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractNo", "HT-" + suffix(),
+                                "contractType", "FIXED",
+                                "startDate", LocalDate.now().minusMonths(11).toString(),
+                                "endDate", LocalDate.now().plusDays(10).toString(),
+                                "status", "ACTIVE"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode page = getJson("/api/v1/notifications?type=EMPLOYEE_CONTRACT_EXPIRING&size=50");
+        assertThat(page.path("data").path("total").asInt()).isGreaterThan(0);
+    }
+
+    @Test
+    void salaryUpdateRecordsAdjustmentAndEmployeeAttachmentWorks() throws Exception {
+        String employeeId = createEmployee("ACTIVE");
+        String userId = postForId("/api/v1/system/users", Map.of(
+                "username", "salary_" + suffix(),
+                "password", "Salary@12345",
+                "realName", "调薪员工",
+                "status", 1));
+        String configId = postForId("/api/v1/performance/salary-configs", Map.of(
+                "userId", userId,
+                "baseSalary", new BigDecimal("8000"),
+                "socialBase", new BigDecimal("8000"),
+                "socialRate", new BigDecimal("0.1"),
+                "fundBase", new BigDecimal("8000"),
+                "fundRate", new BigDecimal("0.07"),
+                "status", 1));
+        mvc.perform(put("/api/v1/performance/salary-configs/" + configId)
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userId", userId,
+                                "baseSalary", new BigDecimal("9000"),
+                                "socialBase", new BigDecimal("9000"),
+                                "socialRate", new BigDecimal("0.1"),
+                                "fundBase", new BigDecimal("9000"),
+                                "fundRate", new BigDecimal("0.07"),
+                                "status", 1,
+                                "remark", "年度调薪"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode adjustments = getJson("/api/v1/performance/salary-configs/" + configId
+                + "/adjustments").path("data");
+        assertThat(adjustments.size()).isEqualTo(1);
+        assertThat(adjustments.get(0).path("afterBase").decimalValue()).isEqualByComparingTo("9000");
+        assertThat(adjustments.get(0).path("reason").asText()).isEqualTo("年度调薪");
+
+        MockMultipartFile file = new MockMultipartFile("file", "id-card.txt", "text/plain",
+                "员工证件".getBytes());
+        mvc.perform(multipart("/api/v1/files/attachments")
+                        .file(file)
+                        .param("bizType", "EMPLOYEE")
+                        .param("bizId", employeeId)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+    }
+
+    @Test
+    void publishesOrgVersionSnapshot() throws Exception {
+        mvc.perform(post("/api/v1/system/org-versions")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "2026年组织架构"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode versions = getJson("/api/v1/system/org-versions").path("data");
+        assertThat(versions.size()).isGreaterThan(0);
+        String id = versions.get(0).path("id").asText();
+        JsonNode detail = getJson("/api/v1/system/org-versions/" + id).path("data");
+        assertThat(detail.path("snapshot").isArray()).isTrue();
+        assertThat(detail.path("snapshot").size()).isGreaterThan(0);
+    }
+
+    private String createEmployee(String status) throws Exception {
+        return postForId("/api/v1/hr/employees", Map.of(
+                "employeeNo", "EMP-" + suffix(),
+                "name", "HR测试员工",
+                "gender", "M",
+                "phone", "13900001111",
+                "hireDate", LocalDate.now().minusMonths(2).toString(),
+                "status", status));
+    }
+
+    private String postForId(String url, Map<String, Object> body) throws Exception {
+        String response = mvc.perform(post(url)
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").asText();
+    }
+
+    private JsonNode getJson(String url) throws Exception {
+        String response = mvc.perform(get(url).header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response);
+    }
+
+    private static String suffix() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    }
+}

@@ -43,7 +43,7 @@ public class FileService {
     private static final Set<String> BIZ_TYPES = Set.of(
             "CUSTOMER", "SUPPLIER", "PRODUCT", "CONTRACT", "QUOTATION",
             "PURCHASE_ORDER", "SALES_RETURN", "PURCHASE_RETURN", "INVOICE",
-            "EXPENSE", "QUALITY", "AFTER_SALE", "PAYMENT", "OTHER");
+            "EXPENSE", "QUALITY", "AFTER_SALE", "EMPLOYEE", "PAYMENT", "OTHER");
 
     /** Permission prefix guarding each attachment business type. */
     private static final java.util.Map<String, String> BIZ_PERMISSIONS = java.util.Map.ofEntries(
@@ -57,7 +57,8 @@ public class FileService {
             java.util.Map.entry("PURCHASE_RETURN", "pur:return"),
             java.util.Map.entry("INVOICE", "fin:invoice"),
             java.util.Map.entry("EXPENSE", "fin:expense"),
-            java.util.Map.entry("AFTER_SALE", "sal:aftersale"));
+            java.util.Map.entry("AFTER_SALE", "sal:aftersale"),
+            java.util.Map.entry("EMPLOYEE", "hr:employee"));
 
     private final SysFileMapper fileMapper;
     private final SysAttachmentMapper attachmentMapper;

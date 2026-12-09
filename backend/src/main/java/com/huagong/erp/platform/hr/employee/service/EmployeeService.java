@@ -101,6 +101,53 @@ public class EmployeeService {
     }
 
     @Transactional
+    public void onboard(Long id, com.huagong.erp.platform.hr.employee.dto.OnboardRequest request) {
+        HrEmployee employee = require(id);
+        if ("RESIGNED".equals(employee.getStatus())) {
+            throw BizException.conflict("离职员工不能重新入职");
+        }
+        employee.setStatus("PROBATION");
+        if (request.hireDate() != null) {
+            employee.setHireDate(request.hireDate());
+        }
+        if (request.deptId() != null) {
+            employee.setDeptId(request.deptId());
+        }
+        if (request.postId() != null) {
+            employee.setPostId(request.postId());
+        }
+        employeeMapper.updateById(employee);
+        recordChange(employee, "ONBOARD", request.reason(), null, null);
+    }
+
+    @Transactional
+    public void regularize(Long id, com.huagong.erp.platform.hr.employee.dto.RegularizeRequest request) {
+        HrEmployee employee = require(id);
+        if (!"PROBATION".equals(employee.getStatus())) {
+            throw BizException.conflict("只有试用期员工可以转正");
+        }
+        employee.setStatus("ACTIVE");
+        employeeMapper.updateById(employee);
+        recordChange(employee, "REGULAR", request.reason(),
+                request.effectiveDate(), null);
+    }
+
+    private void recordChange(HrEmployee employee, String type, String reason,
+                              java.time.LocalDate effectiveDate, String ignored) {
+        HrEmployeeChange change = new HrEmployeeChange();
+        change.setEmployeeId(employee.getId());
+        change.setChangeType(type);
+        change.setEffectiveDate(effectiveDate == null ? java.time.LocalDate.now() : effectiveDate);
+        change.setFromDeptId(employee.getDeptId());
+        change.setToDeptId(employee.getDeptId());
+        change.setFromPostId(employee.getPostId());
+        change.setToPostId(employee.getPostId());
+        change.setReason(reason);
+        change.setStatus("DONE");
+        changeMapper.insert(change);
+    }
+
+    @Transactional
     public void delete(Long id) {
         require(id);
         employeeMapper.deleteById(id);

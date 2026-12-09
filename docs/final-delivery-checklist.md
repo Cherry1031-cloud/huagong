@@ -43,7 +43,7 @@
 ## 4. 权限
 
 - [x] 用户级权限覆盖（GRANT/DENY，V133，用户管理“单独授权”）
-- [🟡] 字段级权限：客户/联系人电话、邮箱、税号按 `crm:contact:sensitive` 隐藏/脱敏；尚未做成可配置字段表
+- [x] 字段级权限：`sys_field_permission` 按角色/用户配置 VISIBLE/MASK/HIDE（V145）
 - [🟡] 按钮级权限：后端注解全覆盖；前端 `usePermission` 已接入客户/质检，其余页面逐步接入
 - [x] 联系人等个人信息脱敏
 - 测试 `UserPermissionTest` 2/2；文档 `docs/modules/m0-05-rbac.md`
@@ -111,12 +111,13 @@
 
 ## 13. 人资
 
-- [🟡] 员工档案/合同/异动已有
-- [ ] 入职/转正流程
-- [ ] 员工合同到期提醒
-- [ ] 员工附件
-- [ ] 薪资调整历史
-- [ ] 组织架构版本
+- [x] 员工档案/合同/异动
+- [x] 入职/转正流程（ONBOARD/REGULAR 留痕）
+- [x] 员工合同到期提醒（通知中心）
+- [x] 员工附件（EMPLOYEE）
+- [x] 薪资调整历史（V144）
+- [x] 组织架构版本快照（V144）
+- 测试 `EmployeeEnhancementTest` 4/4；文档 `docs/modules/m16-03-hr-employee.md`
 
 ## 14. 质量
 

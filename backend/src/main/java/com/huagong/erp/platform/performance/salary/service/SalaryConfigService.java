@@ -9,6 +9,10 @@ import com.huagong.erp.platform.performance.salary.dto.SalaryRequest;
 import com.huagong.erp.platform.performance.salary.dto.SalaryView;
 import com.huagong.erp.platform.performance.salary.entity.HrSalaryConfig;
 import com.huagong.erp.platform.performance.salary.mapper.HrSalaryConfigMapper;
+import com.huagong.erp.platform.performance.salary.mapper.HrSalaryAdjustmentMapper;
+import com.huagong.erp.platform.performance.salary.entity.HrSalaryAdjustment;
+import com.huagong.erp.platform.performance.salary.dto.SalaryAdjustmentView;
+import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +32,7 @@ import java.util.stream.Collectors;
 public class SalaryConfigService {
 
     private final HrSalaryConfigMapper salaryMapper;
+    private final HrSalaryAdjustmentMapper adjustmentMapper;
     private final SysUserMapper userMapper;
 
     public PageResult<SalaryView> page(SalaryQuery query) {
@@ -72,8 +77,32 @@ public class SalaryConfigService {
         HrSalaryConfig config = require(id);
         ensureUser(request.userId());
         ensureUnique(request.userId(), id);
+        BigDecimal beforeBase = nz(config.getBaseSalary());
+        BigDecimal beforeSocial = nz(config.getSocialBase()).multiply(nz(config.getSocialRate()));
+        BigDecimal beforeFund = nz(config.getFundBase()).multiply(nz(config.getFundRate()));
         apply(config, request);
         salaryMapper.updateById(config);
+        BigDecimal afterBase = nz(config.getBaseSalary());
+        BigDecimal afterSocial = nz(config.getSocialBase()).multiply(nz(config.getSocialRate()));
+        BigDecimal afterFund = nz(config.getFundBase()).multiply(nz(config.getFundRate()));
+        if (beforeBase.compareTo(afterBase) != 0
+                || beforeSocial.compareTo(afterSocial) != 0
+                || beforeFund.compareTo(afterFund) != 0) {
+            HrSalaryAdjustment adjustment = new HrSalaryAdjustment();
+            adjustment.setTenantId(com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+            adjustment.setUserId(config.getUserId());
+            adjustment.setBeforeBase(beforeBase);
+            adjustment.setAfterBase(afterBase);
+            adjustment.setBeforeSocial(beforeSocial.setScale(2, java.math.RoundingMode.HALF_UP));
+            adjustment.setAfterSocial(afterSocial.setScale(2, java.math.RoundingMode.HALF_UP));
+            adjustment.setBeforeFund(beforeFund.setScale(2, java.math.RoundingMode.HALF_UP));
+            adjustment.setAfterFund(afterFund.setScale(2, java.math.RoundingMode.HALF_UP));
+            adjustment.setEffectiveDate(java.time.LocalDate.now());
+            adjustment.setReason(request.remark());
+            adjustment.setOperatorId(CurrentUser.get() == null ? null : CurrentUser.get().id());
+            adjustment.setCreatedAt(java.time.LocalDateTime.now());
+            adjustmentMapper.insert(adjustment);
+        }
     }
 
     @Transactional
@@ -95,6 +124,28 @@ public class SalaryConfigService {
         if (count != null && count > 0) {
             throw BizException.conflict("该员工已配置薪资");
         }
+    }
+
+    public List<SalaryAdjustmentView> adjustments(Long configId) {
+        HrSalaryConfig config = require(configId);
+        List<HrSalaryAdjustment> rows = adjustmentMapper.selectList(
+                Wrappers.<HrSalaryAdjustment>lambdaQuery()
+                        .eq(HrSalaryAdjustment::getUserId, config.getUserId())
+                        .orderByDesc(HrSalaryAdjustment::getId));
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> operators = rows.stream().map(HrSalaryAdjustment::getOperatorId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> names = operators.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(operators).stream()
+                        .collect(Collectors.toMap(SysUser::getId,
+                                user -> StringUtils.hasText(user.getRealName())
+                                        ? user.getRealName() : user.getUsername()));
+        return rows.stream().map(row -> new SalaryAdjustmentView(row.getId(), row.getUserId(),
+                row.getBeforeBase(), row.getAfterBase(), row.getBeforeSocial(), row.getAfterSocial(),
+                row.getBeforeFund(), row.getAfterFund(), row.getEffectiveDate(), row.getReason(),
+                row.getOperatorId(), names.get(row.getOperatorId()), row.getCreatedAt())).toList();
     }
 
     private HrSalaryConfig require(Long id) {

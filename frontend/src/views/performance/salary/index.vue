@@ -2,8 +2,15 @@
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { createSalary, deleteSalary, fetchSalaryPage, fetchUserPage, updateSalary } from '@/service/api';
-import type { SalaryPayload, SalaryView, UserView } from '@/service/api';
+import {
+  createSalary,
+  deleteSalary,
+  fetchSalaryAdjustments,
+  fetchSalaryPage,
+  fetchUserPage,
+  updateSalary
+} from '@/service/api';
+import type { SalaryAdjustment, SalaryPayload, SalaryView, UserView } from '@/service/api';
 
 defineOptions({
   name: 'PerformanceSalary'
@@ -65,7 +72,7 @@ const columns: DataTableColumns<SalaryView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 150,
+    width: 220,
     render: row =>
       h(
         NSpace,
@@ -77,6 +84,7 @@ const columns: DataTableColumns<SalaryView> = [
               { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
               { default: () => '编辑' }
             ),
+            h(NButton, { size: 'small', onClick: () => openHistory(row) }, { default: () => '调整记录' }),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
@@ -170,6 +178,41 @@ function openCreate() {
   Object.assign(form, emptyForm());
   editing.value = false;
   showModal.value = true;
+}
+
+const historyVisible = ref(false);
+const historyLoading = ref(false);
+const adjustments = ref<SalaryAdjustment[]>([]);
+const historyColumns: DataTableColumns<SalaryAdjustment> = [
+  { title: '生效日期', key: 'effectiveDate', width: 120, render: row => row.effectiveDate || '-' },
+  {
+    title: '基本工资',
+    key: 'afterBase',
+    width: 170,
+    render: row => `${money(row.beforeBase)} → ${money(row.afterBase)}`
+  },
+  {
+    title: '社保',
+    key: 'afterSocial',
+    width: 150,
+    render: row => `${money(row.beforeSocial)} → ${money(row.afterSocial)}`
+  },
+  {
+    title: '公积金',
+    key: 'afterFund',
+    width: 150,
+    render: row => `${money(row.beforeFund)} → ${money(row.afterFund)}`
+  },
+  { title: '原因', key: 'reason', minWidth: 160, render: row => row.reason || '-' },
+  { title: '操作人', key: 'operatorName', width: 110, render: row => row.operatorName || '-' }
+];
+
+async function openHistory(row: SalaryView) {
+  historyVisible.value = true;
+  historyLoading.value = true;
+  const { data } = await fetchSalaryAdjustments(row.id);
+  historyLoading.value = false;
+  adjustments.value = data || [];
 }
 
 function openEdit(row: SalaryView) {
@@ -303,6 +346,11 @@ onMounted(async () => {
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
         </div>
       </template>
+    </NModal>
+    <NModal v-model:show="historyVisible" preset="card" title="薪资调整记录" style="width: 900px">
+      <NSpin :show="historyLoading">
+        <NDataTable :columns="historyColumns" :data="adjustments" :row-key="row => row.id" :pagination="false" />
+      </NSpin>
     </NModal>
   </div>
 </template>

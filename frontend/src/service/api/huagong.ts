@@ -4667,3 +4667,45 @@ export function runReportSubscription(id: string) {
 export function deleteReportSubscription(id: string) {
   return request<void>({ url: `/reports/subscriptions/${id}`, method: 'delete' });
 }
+
+export function onboardEmployee(
+  id: string,
+  data: {
+    hireDate?: string | null;
+    deptId?: string | null;
+    postId?: string | null;
+    reason?: string | null;
+  }
+) {
+  return request<void>({ url: `/hr/employees/${id}/onboard`, method: 'post', data });
+}
+
+export function regularizeEmployee(
+  id: string,
+  data: {
+    effectiveDate?: string | null;
+    reason?: string | null;
+  }
+) {
+  return request<void>({ url: `/hr/employees/${id}/regularize`, method: 'post', data });
+}
+
+export interface SalaryAdjustment {
+  id: string;
+  userId: string;
+  beforeBase: number;
+  afterBase: number;
+  beforeSocial: number;
+  afterSocial: number;
+  beforeFund: number;
+  afterFund: number;
+  effectiveDate: string | null;
+  reason: string | null;
+  operatorId: string | null;
+  operatorName: string | null;
+  createdAt: string;
+}
+
+export function fetchSalaryAdjustments(configId: string) {
+  return request<SalaryAdjustment[]>({ url: `/performance/salary-configs/${configId}/adjustments` });
+}

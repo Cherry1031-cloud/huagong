@@ -11,6 +11,8 @@ import com.huagong.erp.platform.hr.employee.dto.ContractView;
 import com.huagong.erp.platform.hr.employee.dto.EmployeeQuery;
 import com.huagong.erp.platform.hr.employee.dto.EmployeeRequest;
 import com.huagong.erp.platform.hr.employee.dto.EmployeeView;
+import com.huagong.erp.platform.hr.employee.dto.OnboardRequest;
+import com.huagong.erp.platform.hr.employee.dto.RegularizeRequest;
 import com.huagong.erp.platform.hr.employee.service.EmployeeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,22 @@ public class EmployeeController {
     @RequiresPermission("hr:employee:query")
     public Result<PageResult<EmployeeView>> page(@Valid EmployeeQuery query) {
         return Result.success(employeeService.page(query));
+    }
+
+    @PostMapping("/{id}/onboard")
+    @AuditLog(module = "employee", action = "onboard")
+    @RequiresPermission("hr:employee:update")
+    public Result<Void> onboard(@PathVariable Long id, @Valid @RequestBody OnboardRequest request) {
+        employeeService.onboard(id, request);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/regularize")
+    @AuditLog(module = "employee", action = "regularize")
+    @RequiresPermission("hr:employee:update")
+    public Result<Void> regularize(@PathVariable Long id, @Valid @RequestBody RegularizeRequest request) {
+        employeeService.regularize(id, request);
+        return Result.success();
     }
 
     @GetMapping("/{id}")
