@@ -2,7 +2,7 @@
 import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { createFlow, deleteFlow, fetchAllRoles, fetchFlowPage, updateFlow } from '@/service/api';
+import { createFlow, deleteFlow, fetchAllRoles, fetchFlowPage, testApprovalCondition, updateFlow } from '@/service/api';
 import type { FlowPayload, FlowView, Role } from '@/service/api';
 
 defineOptions({
@@ -253,6 +253,20 @@ function removeStep(index: number) {
   form.steps.splice(index, 1);
 }
 
+async function testStep(step: StepForm) {
+  if (!step.conditionExpression.trim()) {
+    message.warning('请先填写条件表达式');
+    return;
+  }
+  const { data, error } = await testApprovalCondition({
+    expression: step.conditionExpression.trim(),
+    bizType: form.bizType,
+    amount: step.conditionAmount
+  });
+  if (error) return;
+  message.success(data ? '条件匹配' : '条件不匹配');
+}
+
 async function submit() {
   if (!form.name) {
     message.error('流程名称必填');
@@ -414,6 +428,7 @@ onMounted(async () => {
             placeholder="表达式，如 payload.method = BANK"
             clearable
           />
+          <NButton size="small" ghost @click="testStep(step)">测试</NButton>
           <NButton text type="error" :disabled="form.steps.length === 1" @click="removeStep(index)">删除</NButton>
         </div>
 
