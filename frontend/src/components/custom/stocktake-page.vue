@@ -202,6 +202,7 @@ const detailItemColumns: DataTableColumns<StocktakeItemView> = [
   { title: '单位', key: 'unit', width: 80 },
   { title: '账面数量', key: 'bookQty', width: 120, render: row => quantity(row.bookQty) },
   { title: '实盘数量', key: 'actualQty', width: 120, render: row => quantity(row.actualQty) },
+  { title: '序列号', key: 'serialNos', minWidth: 160, render: row => row.serialNos || '-' },
   {
     title: '差异',
     key: 'diffQty',
@@ -217,6 +218,7 @@ interface ItemForm {
   unit: string | null;
   bookQty: number;
   actualQty: number | null;
+  serialNosText: string;
   remark: string;
 }
 
@@ -317,6 +319,7 @@ async function loadInventory() {
     unit: item.unit,
     bookQty: Number(item.quantity || 0),
     actualQty: Number(item.quantity || 0),
+    serialNosText: '',
     remark: ''
   }));
   if (!form.items.length) message.warning('该仓库暂无库存');
@@ -359,6 +362,7 @@ async function openEdit(row: StocktakeView) {
       unit: item.unit,
       bookQty: item.bookQty,
       actualQty: item.actualQty,
+      serialNosText: item.serialNos || '',
       remark: item.remark || ''
     }))
   });
@@ -388,6 +392,7 @@ async function submit() {
     items: form.items.map(item => ({
       productId: item.productId,
       actualQty: Number(item.actualQty),
+      serialNos: item.serialNosText ? item.serialNosText.split(/[,，\s]+/).filter(Boolean) : null,
       remark: item.remark || null
     }))
   };
@@ -534,6 +539,7 @@ onMounted(async () => {
             <span class="w-80px text-13px" :class="diffColor(Number(item.actualQty || 0) - item.bookQty)">
               {{ diffText(Number(item.actualQty || 0) - item.bookQty) }}
             </span>
+            <NInput v-model:value="item.serialNosText" class="w-260px flex-none" placeholder="序列号（逗号分隔）" />
             <div class="w-180px flex-none">
               <NInput v-model:value="item.remark" class="w-full" placeholder="备注" />
             </div>

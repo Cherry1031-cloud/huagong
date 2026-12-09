@@ -64,6 +64,7 @@ public class StocktakeService {
     private final InvLocationMapper locationMapper;
     private final LocationStockService locationStockService;
     private final ApprovalService approvalService;
+    private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
 
     public PageResult<StocktakeView> page(StocktakeQuery query) {
         var wrapper = Wrappers.<InvStocktake>lambdaQuery();
@@ -225,6 +226,12 @@ public class StocktakeService {
             } else if (batchService.hasAnyBatch(item.getProductId(), doc.getWarehouseId())) {
                 batchService.addAdjustment(item.getProductId(), doc.getWarehouseId(), item.getDiffQty());
             }
+            if (item.getSerialNos() != null) {
+                serialNumberService.stocktakeReconcile(doc.getCompanyId(), item.getProductId(),
+                        doc.getWarehouseId(), doc.getId(), null,
+                        com.huagong.erp.platform.inventory.serial.service.SerialNumberService
+                                .split(item.getSerialNos()));
+            }
         }
         doc.setStatus(CONFIRMED);
         stocktakeMapper.updateById(doc);
@@ -265,7 +272,9 @@ public class StocktakeService {
                 throw BizException.badRequest("产品不存在");
             }
             BigDecimal bookQty = currentQuantity(product.getId(), warehouseId);
+            String serialNos = serialNumberService.normalize(request.serialNos(), request.actualQty());
             InvStocktakeItem item = newItem(product, bookQty, request.actualQty(), request.remark());
+            item.setSerialNos(serialNos);
             items.add(item);
             totalQuantity = totalQuantity.add(item.getActualQty());
             diffQuantity = diffQuantity.add(item.getDiffQty());
@@ -351,7 +360,8 @@ public class StocktakeService {
 
     private StocktakeItemView toItemView(InvStocktakeItem item) {
         return new StocktakeItemView(item.getId(), item.getProductId(), item.getProductName(), item.getUnit(),
-                item.getBookQty(), item.getActualQty(), item.getDiffQty(), item.getUnitPrice(), item.getRemark());
+                item.getBookQty(), item.getActualQty(), item.getDiffQty(), item.getSerialNos(),
+                item.getUnitPrice(), item.getRemark());
     }
 
     private record Built(List<InvStocktakeItem> items, BigDecimal totalQuantity, BigDecimal diffQuantity) {

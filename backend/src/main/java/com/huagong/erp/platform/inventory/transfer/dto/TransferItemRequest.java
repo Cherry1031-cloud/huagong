@@ -14,6 +14,7 @@ public record TransferItemRequest(
         @DecimalMin(value = "0.0000", message = "单价不能为负")
         BigDecimal unitPrice,
         @Size(max = 50) String batchNo,
+        java.util.List<@Size(max = 100) String> serialNos,
         @Size(max = 255) String remark
 ) {
 }

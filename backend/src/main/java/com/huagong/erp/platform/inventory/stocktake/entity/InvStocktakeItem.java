@@ -26,6 +26,8 @@ public class InvStocktakeItem extends BaseEntity {
 
     private BigDecimal diffQty;
 
+    private String serialNos;
+
     private BigDecimal unitPrice;
 
     private String remark;

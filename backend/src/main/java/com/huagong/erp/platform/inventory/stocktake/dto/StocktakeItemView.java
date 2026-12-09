@@ -13,6 +13,7 @@ public record StocktakeItemView(
         BigDecimal bookQty,
         BigDecimal actualQty,
         BigDecimal diffQty,
+        String serialNos,
         BigDecimal unitPrice,
         String remark
 ) {

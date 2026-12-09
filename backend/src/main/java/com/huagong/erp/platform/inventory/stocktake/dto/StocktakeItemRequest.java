@@ -11,6 +11,7 @@ public record StocktakeItemRequest(
         @NotNull(message = "实盘数量不能为空")
         @DecimalMin(value = "0.0000", message = "实盘数量不能为负")
         BigDecimal actualQty,
+        java.util.List<@Size(max = 100) String> serialNos,
         @Size(max = 255) String remark
 ) {
 }

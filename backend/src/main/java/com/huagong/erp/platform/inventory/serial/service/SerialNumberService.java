@@ -122,6 +122,95 @@ public class SerialNumberService {
         }
     }
 
+    /**
+     * Move serial numbers from one warehouse to another together with the
+     * transfer document; serials must still be in stock at the source.
+     */
+    @Transactional
+    public void transfer(Long productId, Long fromWarehouseId, Long toWarehouseId,
+                         Long transferId, List<String> serialNos) {
+        if (serialNos == null || serialNos.isEmpty()) {
+            return;
+        }
+        for (String serialNo : serialNos) {
+            InvSerialNumber row = mapper.selectOne(Wrappers.<InvSerialNumber>lambdaQuery()
+                    .eq(InvSerialNumber::getProductId, productId)
+                    .eq(InvSerialNumber::getSerialNo, serialNo));
+            if (row == null) {
+                throw BizException.notFound("序列号不存在：" + serialNo);
+            }
+            if (!IN_STOCK.equals(row.getStatus())) {
+                throw BizException.conflict("序列号不在库：" + serialNo);
+            }
+            if (!fromWarehouseId.equals(row.getWarehouseId())) {
+                throw BizException.badRequest("序列号不属于调出仓库：" + serialNo);
+            }
+            row.setWarehouseId(toWarehouseId);
+            row.setTransferId(transferId);
+            mapper.updateById(row);
+        }
+    }
+
+    /**
+     * Stocktake serial reconciliation: extra serials are added in stock, missing
+     * serials are marked outbound with the stocktake as source.
+     */
+    @Transactional
+    public void stocktakeReconcile(Long companyId, Long productId, Long warehouseId,
+                                   Long stocktakeId, String batchNo, List<String> actualSerials) {
+        if (actualSerials == null) {
+            return;
+        }
+        List<InvSerialNumber> systemRows = mapper.selectList(
+                Wrappers.<InvSerialNumber>lambdaQuery()
+                        .eq(InvSerialNumber::getProductId, productId)
+                        .eq(InvSerialNumber::getWarehouseId, warehouseId)
+                        .eq(InvSerialNumber::getStatus, IN_STOCK));
+        java.util.Set<String> actual = new LinkedHashSet<>(actualSerials);
+        java.util.Set<String> system = systemRows.stream()
+                .map(InvSerialNumber::getSerialNo).collect(java.util.stream.Collectors.toSet());
+        for (InvSerialNumber row : systemRows) {
+            if (!actual.contains(row.getSerialNo())) {
+                row.setStatus(OUTBOUND);
+                row.setStocktakeId(stocktakeId);
+                row.setOutboundAt(LocalDateTime.now());
+                mapper.updateById(row);
+            }
+        }
+        for (String serialNo : actual) {
+            if (system.contains(serialNo)) {
+                continue;
+            }
+            InvSerialNumber existing = mapper.selectOne(Wrappers.<InvSerialNumber>lambdaQuery()
+                    .eq(InvSerialNumber::getProductId, productId)
+                    .eq(InvSerialNumber::getSerialNo, serialNo)
+                    .last("limit 1"));
+            if (existing != null) {
+                existing.setCompanyId(companyId);
+                existing.setWarehouseId(warehouseId);
+                existing.setStatus(IN_STOCK);
+                existing.setStocktakeId(stocktakeId);
+                existing.setInboundAt(LocalDateTime.now());
+                existing.setOutboundAt(null);
+                if (StringUtils.hasText(batchNo)) {
+                    existing.setBatchNo(batchNo);
+                }
+                mapper.updateById(existing);
+                continue;
+            }
+            InvSerialNumber row = new InvSerialNumber();
+            row.setCompanyId(companyId);
+            row.setProductId(productId);
+            row.setWarehouseId(warehouseId);
+            row.setSerialNo(serialNo);
+            row.setBatchNo(StringUtils.hasText(batchNo) ? batchNo : null);
+            row.setStatus(IN_STOCK);
+            row.setStocktakeId(stocktakeId);
+            row.setInboundAt(LocalDateTime.now());
+            mapper.insert(row);
+        }
+    }
+
     public SerialTrace trace(String serialNo, Long productId) {
         if (!StringUtils.hasText(serialNo)) {
             throw BizException.badRequest("序列号不能为空");

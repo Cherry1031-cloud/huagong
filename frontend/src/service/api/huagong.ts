@@ -1278,6 +1278,7 @@ export interface TransferItemPayload {
   quantity: number;
   unitPrice?: number | null;
   batchNo?: string | null;
+  serialNos?: string[] | null;
   remark?: string | null;
 }
 
@@ -1297,6 +1298,7 @@ export interface TransferItemView {
   productId: string;
   productName: string;
   batchNo: string | null;
+  serialNos?: string | null;
   unit: string | null;
   quantity: number;
   unitPrice: number;
@@ -1355,6 +1357,7 @@ export function confirmTransfer(id: string) {
 export interface StocktakeItemPayload {
   productId: string;
   actualQty: number;
+  serialNos?: string[] | null;
   remark?: string | null;
 }
 
@@ -1375,6 +1378,7 @@ export interface StocktakeItemView {
   bookQty: number;
   actualQty: number;
   diffQty: number;
+  serialNos?: string | null;
   unitPrice: number;
   remark: string | null;
 }

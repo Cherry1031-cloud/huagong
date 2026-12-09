@@ -210,6 +210,7 @@ const columns: DataTableColumns<TransferView> = [
 const detailItemColumns: DataTableColumns<TransferItemView> = [
   { title: '产品名称', key: 'productName', minWidth: 180 },
   { title: '批号', key: 'batchNo', width: 120, render: row => row.batchNo || '-' },
+  { title: '序列号', key: 'serialNos', minWidth: 160, render: row => row.serialNos || '-' },
   { title: '单位', key: 'unit', width: 80 },
   { title: '数量', key: 'quantity', width: 110, render: row => quantity(row.quantity) },
   { title: '单价', key: 'unitPrice', width: 110, render: row => money(row.unitPrice) },
@@ -222,6 +223,7 @@ interface ItemForm {
   quantity: number | null;
   unitPrice: number | null;
   batchNo: string;
+  serialNosText: string;
   batchOptions: { label: string; value: string }[];
   batchHint: string;
   remark: string;
@@ -240,7 +242,16 @@ interface TransferForm {
 }
 
 function emptyItem(): ItemForm {
-  return { productId: null, quantity: 1, unitPrice: null, batchNo: '', batchOptions: [], batchHint: '', remark: '' };
+  return {
+    productId: null,
+    quantity: 1,
+    unitPrice: null,
+    batchNo: '',
+    serialNosText: '',
+    batchOptions: [],
+    batchHint: '',
+    remark: ''
+  };
 }
 
 function emptyForm(): TransferForm {
@@ -397,6 +408,7 @@ async function openEdit(row: TransferView) {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       batchNo: item.batchNo || '',
+      serialNosText: item.serialNos || '',
       batchOptions: [],
       batchHint: '',
       remark: item.remark || ''
@@ -435,6 +447,7 @@ async function submit() {
       quantity: Number(item.quantity),
       unitPrice: item.unitPrice,
       batchNo: item.batchNo || null,
+      serialNos: item.serialNosText ? item.serialNosText.split(/[,，\s]+/).filter(Boolean) : null,
       remark: item.remark || null
     }))
   };
@@ -623,6 +636,13 @@ onMounted(async () => {
               />
             </div>
             <span class="text-12px text-#888">{{ item.batchHint }}</span>
+          </div>
+          <div class="mt-8px">
+            <NInput
+              v-model:value="item.serialNosText"
+              class="w-400px"
+              placeholder="序列号（逗号分隔，需与数量一致；非序列号产品可留空）"
+            />
           </div>
         </div>
 

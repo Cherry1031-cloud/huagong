@@ -55,6 +55,7 @@ public class TransferService {
     private final PeriodService periodService;
     private final CompanyService companyService;
     private final InvLocationMapper locationMapper;
+    private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
     private final LocationStockService locationStockService;
 
     public PageResult<TransferView> page(TransferQuery query) {
@@ -194,6 +195,10 @@ public class TransferService {
                     batchNo, expiryDate, doc.getToLocationId());
             locationStockService.increase(item.getProductId(), doc.getToWarehouseId(),
                     doc.getToLocationId(), item.getQuantity());
+            serialNumberService.transfer(item.getProductId(), doc.getFromWarehouseId(),
+                    doc.getToWarehouseId(), doc.getId(),
+                    com.huagong.erp.platform.inventory.serial.service.SerialNumberService
+                            .split(item.getSerialNos()));
         }
         doc.setStatus(CONFIRMED);
         transferMapper.updateById(doc);
@@ -248,6 +253,7 @@ public class TransferService {
             item.setProductId(product.getId());
             item.setProductName(product.getName());
             item.setBatchNo(StringUtils.hasText(itemRequest.batchNo()) ? itemRequest.batchNo().trim() : null);
+            item.setSerialNos(serialNumberService.normalize(itemRequest.serialNos(), quantity));
             item.setUnit(product.getUnit());
             item.setQuantity(quantity);
             item.setUnitPrice(unitPrice);
@@ -298,7 +304,7 @@ public class TransferService {
 
     private TransferItemView toItemView(InvTransferItem item) {
         return new TransferItemView(item.getId(), item.getProductId(), item.getProductName(),
-                item.getBatchNo(), item.getUnit(),
+                item.getBatchNo(), item.getSerialNos(), item.getUnit(),
                 item.getQuantity(), item.getUnitPrice(), item.getAmount(), item.getRemark());
     }
 

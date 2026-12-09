@@ -28,6 +28,10 @@ public class InvSerialNumber extends BaseEntity {
 
     private Long stockOutId;
 
+    private Long transferId;
+
+    private Long stocktakeId;
+
     private Long customerId;
 
     private LocalDateTime inboundAt;

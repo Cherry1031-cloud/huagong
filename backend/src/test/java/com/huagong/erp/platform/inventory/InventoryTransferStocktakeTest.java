@@ -156,6 +156,52 @@ class InventoryTransferStocktakeTest {
     }
 
     @Test
+    void transfersAndStocktakesSerialNumbers() throws Exception {
+        String s1 = "TR-S1-" + suffix();
+        String s2 = "TR-S2-" + suffix();
+        String s3 = "TR-S3-" + suffix();
+        String stockInId = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseA,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", new BigDecimal("3"),
+                        "serialNos", List.of(s1, s2, s3)))));
+        confirm("/api/v1/inventory/stock-ins", stockInId);
+
+        String transferId = postForId("/api/v1/inventory/transfers", Map.of(
+                "fromWarehouseId", warehouseA,
+                "toWarehouseId", warehouseB,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", new BigDecimal("2"),
+                        "serialNos", List.of(s1, s2)))));
+        confirm("/api/v1/inventory/transfers", transferId);
+        JsonNode moved = getJson("/api/v1/inventory/trace/serial", "serialNo", s1).path("data");
+        assertThat(moved.path("warehouseCode").asText()).startsWith("TB_");
+
+        String stocktakeId = postForId("/api/v1/inventory/stocktakes", Map.of(
+                "warehouseId", warehouseB,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "actualQty", new BigDecimal("1"),
+                        "serialNos", List.of(s1)))));
+        confirm("/api/v1/inventory/stocktakes", stocktakeId);
+        JsonNode loss = getJson("/api/v1/inventory/trace/serial", "serialNo", s2).path("data");
+        assertThat(loss.path("status").asText()).isEqualTo("OUTBOUND");
+
+        String gainSerial = "TR-S4-" + suffix();
+        String gainDoc = postForId("/api/v1/inventory/stocktakes", Map.of(
+                "warehouseId", warehouseB,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "actualQty", new BigDecimal("2"),
+                        "serialNos", List.of(s1, gainSerial)))));
+        confirm("/api/v1/inventory/stocktakes", gainDoc);
+        JsonNode gain = getJson("/api/v1/inventory/trace/serial", "serialNo", gainSerial).path("data");
+        assertThat(gain.path("status").asText()).isEqualTo("IN_STOCK");
+    }
+
+    @Test
     void stocktakeRejectsStaleBookQuantity() throws Exception {
         stockIn(warehouseA, new BigDecimal("10"));
         String stocktakeId = createStocktake(new BigDecimal("5"));
