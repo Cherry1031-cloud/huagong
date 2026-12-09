@@ -66,6 +66,12 @@ const columns: DataTableColumns<AfterSale> = [
         { default: () => labelOf(statusOptions, row.status) }
       )
   },
+  {
+    title: '换货明细',
+    key: 'items',
+    width: 100,
+    render: row => (row.items?.length ? `${row.items.length} 行` : '-')
+  },
   { title: '问题描述', key: 'description', minWidth: 200, render: row => row.description || '-' },
   { title: '处理结果', key: 'resolution', minWidth: 180, render: row => row.resolution || '-' },
   { title: '负责人', key: 'ownerName', width: 100, render: row => row.ownerName || '-' },
