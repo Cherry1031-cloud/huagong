@@ -137,6 +137,22 @@ class AfterSaleExchangeTest {
                 : rows.get(0).path("quantity").decimalValue();
     }
 
+
+    @Test
+    void computesRepairCostFromLaborAndParts() throws Exception {
+        String id = postForId("/api/v1/sales/after-sales", Map.of(
+                "ticketNo", "RC-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                "type", "REPAIR",
+                "status", "OPEN",
+                "laborHours", new BigDecimal("2.5"),
+                "laborRate", new BigDecimal("100"),
+                "partsCost", new BigDecimal("80"),
+                "otherCost", new BigDecimal("20")));
+        JsonNode view = getJson("/api/v1/sales/after-sales/" + id).path("data");
+        assertThat(view.path("repairCost").decimalValue()).isEqualByComparingTo("350");
+        assertThat(view.path("laborHours").decimalValue()).isEqualByComparingTo("2.5");
+    }
+
     private String postForId(String url, Map<String, Object> body) throws Exception {
         String response = mvc.perform(post(url)
                         .header(AUTH, "Bearer " + token)

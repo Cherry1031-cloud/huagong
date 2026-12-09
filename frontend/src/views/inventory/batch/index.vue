@@ -43,6 +43,10 @@ const statusOptions: SelectOption[] = [
   { label: '正常', value: 'NORMAL' }
 ];
 
+function money(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
 function quantity(value: number | null | undefined) {
   return Number(value || 0)
     .toFixed(4)
@@ -73,7 +77,9 @@ const columns: DataTableColumns<BatchView> = [
         { default: () => statusLabels[row.status] || row.status }
       )
   },
-  { title: '批次数量', key: 'quantity', width: 120, render: row => quantity(row.quantity) }
+  { title: '批次数量', key: 'quantity', width: 120, render: row => quantity(row.quantity) },
+  { title: '批次成本价', key: 'unitCost', width: 120, render: row => money(row.unitCost) },
+  { title: '批次金额', key: 'amount', width: 120, render: row => money(row.amount) }
 ];
 
 async function load() {

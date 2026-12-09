@@ -24,4 +24,6 @@ public class InvStockBatch extends BaseEntity {
     private LocalDate expiryDate;
 
     private BigDecimal quantity;
+
+    private BigDecimal unitCost;
 }

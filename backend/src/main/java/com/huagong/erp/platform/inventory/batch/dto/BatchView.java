@@ -17,6 +17,8 @@ public record BatchView(
         LocalDate productionDate,
         LocalDate expiryDate,
         BigDecimal quantity,
+        BigDecimal unitCost,
+        BigDecimal amount,
         Long daysToExpiry,
         String status
 ) {

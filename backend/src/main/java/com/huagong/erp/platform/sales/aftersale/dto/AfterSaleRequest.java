@@ -3,6 +3,7 @@ package com.huagong.erp.platform.sales.aftersale.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record AfterSaleRequest(
@@ -14,6 +15,10 @@ public record AfterSaleRequest(
         @Size(max = 1000) String description,
         @Size(max = 1000) String resolution,
         Long companyId,
+        BigDecimal laborHours,
+        BigDecimal laborRate,
+        BigDecimal partsCost,
+        BigDecimal otherCost,
         List<AfterSaleItemRequest> items
 ) {
 }

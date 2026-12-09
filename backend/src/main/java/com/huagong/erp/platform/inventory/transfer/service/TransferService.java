@@ -186,7 +186,7 @@ public class TransferService {
                 expiryDate = batch.getExpiryDate();
                 batchService.decrease(item.getProductId(), doc.getFromWarehouseId(), batchNo, item.getQuantity());
                 batchService.increase(item.getProductId(), doc.getToWarehouseId(), batchNo,
-                        productionDate, expiryDate, item.getQuantity());
+                        productionDate, expiryDate, item.getQuantity(), batch.getUnitCost());
             } else if (batchService.hasStock(item.getProductId(), doc.getFromWarehouseId())) {
                 throw BizException.conflict("该产品存在批次库存，请选择批次后再调拨");
             }

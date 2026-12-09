@@ -15,10 +15,13 @@ public interface InvStockBatchMapper extends BaseMapper<InvStockBatch> {
 
     @Insert("""
             insert into inv_stock_batch(id, tenant_id, product_id, warehouse_id, batch_no,
-                                        production_date, expiry_date, quantity)
+                                        production_date, expiry_date, quantity, unit_cost)
             values(#{id}, 1, #{productId}, #{warehouseId}, #{batchNo},
-                   #{productionDate}, #{expiryDate}, #{quantity})
+                   #{productionDate}, #{expiryDate}, #{quantity}, #{unitCost})
             on duplicate key update
+                unit_cost = case when quantity + #{quantity} = 0 then 0
+                    else (unit_cost * quantity + #{unitCost} * #{quantity})
+                         / (quantity + #{quantity}) end,
                 quantity = quantity + #{quantity},
                 production_date = coalesce(#{productionDate}, production_date),
                 expiry_date = coalesce(#{expiryDate}, expiry_date)
@@ -29,7 +32,8 @@ public interface InvStockBatchMapper extends BaseMapper<InvStockBatch> {
                  @Param("batchNo") String batchNo,
                  @Param("productionDate") LocalDate productionDate,
                  @Param("expiryDate") LocalDate expiryDate,
-                 @Param("quantity") BigDecimal quantity);
+                 @Param("quantity") BigDecimal quantity,
+                 @Param("unitCost") BigDecimal unitCost);
 
     @Update("""
             update inv_stock_batch

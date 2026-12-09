@@ -211,6 +211,14 @@ public class AfterSaleService {
         }
     }
 
+    private java.math.BigDecimal nonNegative(java.math.BigDecimal value, String label) {
+        java.math.BigDecimal amount = value == null ? java.math.BigDecimal.ZERO : value;
+        if (amount.signum() < 0) {
+            throw BizException.badRequest(label + "不能为负");
+        }
+        return amount.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
     private void apply(SalAfterSale record, AfterSaleRequest request) {
         record.setTicketNo(request.ticketNo().trim());
         record.setCustomerId(request.customerId());
@@ -219,6 +227,16 @@ public class AfterSaleService {
         record.setStatus(StringUtils.hasText(request.status()) ? request.status() : "OPEN");
         record.setDescription(request.description());
         record.setResolution(request.resolution());
+        java.math.BigDecimal hours = nonNegative(request.laborHours(), "工时");
+        java.math.BigDecimal rate = nonNegative(request.laborRate(), "工时单价");
+        java.math.BigDecimal parts = nonNegative(request.partsCost(), "备件费用");
+        java.math.BigDecimal other = nonNegative(request.otherCost(), "其他费用");
+        record.setLaborHours(hours);
+        record.setLaborRate(rate);
+        record.setPartsCost(parts);
+        record.setOtherCost(other);
+        record.setRepairCost(hours.multiply(rate).add(parts).add(other)
+                .setScale(2, java.math.RoundingMode.HALF_UP));
         Long companyId = request.companyId();
         if (companyId == null) {
             companyId = record.getCompanyId();
@@ -295,6 +313,8 @@ public class AfterSaleService {
                 record.getContractId(),
                 record.getContractId() == null ? null : contractCodes.get(record.getContractId()),
                 record.getType(), record.getStatus(), record.getInventoryStatus(),
+                record.getLaborHours(), record.getLaborRate(), record.getPartsCost(),
+                record.getOtherCost(), record.getRepairCost(),
                 record.getDescription(), record.getResolution(),
                 record.getOwnerId(),
                 record.getOwnerId() == null ? null : ownerNames.get(record.getOwnerId()),

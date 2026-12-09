@@ -18,6 +18,11 @@ public class SalAfterSale extends BaseEntity {
     private String status;
 
     private String inventoryStatus;
+    private java.math.BigDecimal laborHours;
+    private java.math.BigDecimal laborRate;
+    private java.math.BigDecimal partsCost;
+    private java.math.BigDecimal otherCost;
+    private java.math.BigDecimal repairCost;
     private String description;
     private String resolution;
     private Long ownerId;

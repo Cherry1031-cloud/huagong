@@ -77,6 +77,8 @@ class InventoryBatchTest {
         JsonNode batch = batches.path("data").path("records").get(0);
         assertThat(batch.path("batchNo").asText()).isEqualTo("B1");
         assertThat(batch.path("quantity").decimalValue()).isEqualByComparingTo("10");
+        assertThat(batch.path("unitCost").decimalValue()).isEqualByComparingTo("10");
+        assertThat(batch.path("amount").decimalValue()).isEqualByComparingTo("100");
         assertThat(batch.path("status").asText()).isEqualTo("EXPIRING");
 
         String noBatchOut = postForId("/api/v1/inventory/stock-outs", Map.of(

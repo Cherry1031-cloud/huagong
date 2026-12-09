@@ -159,7 +159,8 @@ public class StockInService {
                     doc.getLocationId(), doc.getWarehouseId());
             if (StringUtils.hasText(item.getBatchNo())) {
                 batchService.increase(item.getProductId(), doc.getWarehouseId(), item.getBatchNo(),
-                        item.getProductionDate(), item.getExpiryDate(), item.getQuantity());
+                        item.getProductionDate(), item.getExpiryDate(), item.getQuantity(),
+                        item.getUnitPrice());
             }
             serialNumberService.inbound(doc.getCompanyId(), item.getProductId(), doc.getWarehouseId(),
                     item.getBatchNo(), doc.getId(), SerialNumberService.split(item.getSerialNos()));

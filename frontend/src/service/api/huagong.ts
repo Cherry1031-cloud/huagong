@@ -1444,6 +1444,8 @@ export interface BatchView {
   productionDate: string | null;
   expiryDate: string | null;
   quantity: number;
+  unitCost?: number;
+  amount?: number;
   daysToExpiry: number | null;
   status: string;
 }
@@ -4268,6 +4270,11 @@ export interface AfterSale {
   type: string;
   status: string;
   inventoryStatus: string | null;
+  laborHours?: number;
+  laborRate?: number;
+  partsCost?: number;
+  otherCost?: number;
+  repairCost?: number;
   description: string | null;
   resolution: string | null;
   ownerId: string | null;
@@ -4308,6 +4315,10 @@ export interface AfterSalePayload {
   contractId?: string | null;
   type?: string;
   status?: string;
+  laborHours?: number | null;
+  laborRate?: number | null;
+  partsCost?: number | null;
+  otherCost?: number | null;
   description?: string | null;
   resolution?: string | null;
   companyId?: string | null;

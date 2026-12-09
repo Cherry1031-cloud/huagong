@@ -41,8 +41,16 @@ public class StockBatchService {
     @Transactional
     public void increase(Long productId, Long warehouseId, String batchNo, LocalDate productionDate,
                          LocalDate expiryDate, BigDecimal quantity) {
+        increase(productId, warehouseId, batchNo, productionDate, expiryDate, quantity,
+                BigDecimal.ZERO);
+    }
+
+    @Transactional
+    public void increase(Long productId, Long warehouseId, String batchNo, LocalDate productionDate,
+                         LocalDate expiryDate, BigDecimal quantity, BigDecimal unitCost) {
         batchMapper.increase(IdWorker.getId(), productId, warehouseId, batchNo,
-                productionDate, expiryDate, quantity);
+                productionDate, expiryDate, quantity,
+                unitCost == null ? BigDecimal.ZERO : unitCost);
     }
 
     @Transactional
@@ -194,7 +202,10 @@ public class StockBatchService {
                     batch.getWarehouseId(),
                     warehouse == null ? null : warehouse.getName(),
                     batch.getBatchNo(), batch.getProductionDate(), batch.getExpiryDate(),
-                    batch.getQuantity(), days, status);
+                    batch.getQuantity(), batch.getUnitCost(),
+                    (batch.getUnitCost() == null ? BigDecimal.ZERO : batch.getUnitCost())
+                            .multiply(batch.getQuantity() == null ? BigDecimal.ZERO : batch.getQuantity()),
+                    days, status);
         }).toList();
     }
 }

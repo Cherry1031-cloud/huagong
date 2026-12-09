@@ -77,6 +77,7 @@ const columns: DataTableColumns<AfterSale> = [
   { title: '客户', key: 'customerName', width: 140, render: row => row.customerName || '-' },
   { title: '合同', key: 'contractCode', width: 140, render: row => row.contractCode || '-' },
   { title: '类型', key: 'type', width: 90, render: row => labelOf(typeOptions, row.type) },
+  { title: '维修成本', key: 'repairCost', width: 110, render: row => Number(row.repairCost || 0).toFixed(2) },
   {
     title: '状态',
     key: 'status',
@@ -200,6 +201,10 @@ interface Form {
   status: string;
   description: string;
   resolution: string;
+  laborHours: number;
+  laborRate: number;
+  partsCost: number;
+  otherCost: number;
   items: ItemRow[];
 }
 function emptyForm(): Form {
@@ -213,6 +218,10 @@ function emptyForm(): Form {
     status: 'OPEN',
     description: '',
     resolution: '',
+    laborHours: 0,
+    laborRate: 0,
+    partsCost: 0,
+    otherCost: 0,
     items: []
   };
 }
@@ -445,6 +454,26 @@ onMounted(async () => {
         </NGrid>
         <NFormItem label="问题描述"><NInput v-model:value="form.description" type="textarea" :rows="3" /></NFormItem>
         <NFormItem label="处理结果"><NInput v-model:value="form.resolution" type="textarea" :rows="3" /></NFormItem>
+        <NGrid :cols="4" :x-gap="12">
+          <NGi>
+            <NFormItem label="工时"><NInputNumber v-model:value="form.laborHours" class="w-full" :min="0" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="工时单价">
+              <NInputNumber v-model:value="form.laborRate" class="w-full" :min="0" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="备件费用">
+              <NInputNumber v-model:value="form.partsCost" class="w-full" :min="0" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="其他费用">
+              <NInputNumber v-model:value="form.otherCost" class="w-full" :min="0" />
+            </NFormItem>
+          </NGi>
+        </NGrid>
         <template v-if="form.type === 'EXCHANGE'">
           <div class="mb-10px flex items-center justify-between">
             <span class="text-15px font-500">换货明细</span>
