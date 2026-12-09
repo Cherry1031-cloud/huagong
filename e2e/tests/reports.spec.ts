@@ -52,7 +52,7 @@ test('built-in report queries filtered rows and exports Excel', async ({ page })
 
   await page.getByText('图表', { exact: true }).click();
   const chartSummary = page.locator('.chart-summary');
-  await expect(chartSummary).toHaveText(/图表汇总全部 \d+ 条/);
+  await expect(chartSummary).toHaveText(/服务端汇总 \d+ 行，共 \d+ 个分组/);
   const charted = Number((await chartSummary.innerText()).match(/\d+/)?.[0]);
   expect(charted).toBeGreaterThanOrEqual(25);
   await expect(page.locator('.report-center canvas').first()).toBeVisible();
@@ -71,18 +71,9 @@ test('built-in report queries filtered rows and exports Excel', async ({ page })
   expect(download.suggestedFilename()).toContain('销售合同明细');
 });
 
-test('chart warns when the result exceeds the aggregation cap', async ({ page }) => {
+test('chart uses server-side aggregation without a 5000-row cap', async ({ page }) => {
   await loginViaUi(page, tenantUser);
-  await page.route('**/api/v1/reports/SALES_CONTRACT_LIST/query', async route => {
-    const rows = Array.from({ length: 200 }, (_item, index) => [
-      `CAP-${index}`,
-      `超量合同${index}`,
-      'E2E客户',
-      'DRAFT',
-      '2026-12-01',
-      100,
-      '2026-12-01 10:00:00'
-    ]);
+  await page.route('**/api/v1/reports/SALES_CONTRACT_LIST/aggregate', async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -99,21 +90,23 @@ test('chart warns when the result exceeds the aggregation cap', async ({ page })
             { key: 'totalAmount', label: '合同金额' },
             { key: 'createdAt', label: '创建时间' }
           ],
-          rows,
-          total: 6000,
-          page: 1,
-          size: 200
+          rows: [
+            [null, null, 'E2E客户', 'DRAFT', null, 6000, null]
+          ],
+          groups: 1,
+          sourceTotal: 6000,
+          scannedRows: 6000,
+          truncated: false
         }
       })
     });
   });
-
   await page.goto('/system/reports');
   await page.getByText('销售合同明细', { exact: true }).first().click();
   await page.getByText('图表', { exact: true }).click();
-  const warning = page.locator('.chart-truncated');
-  await expect(warning).toBeVisible({ timeout: 20_000 });
-  await expect(warning).toContainText('仅汇总前 5000 行');
+  const summary = page.locator('.chart-summary');
+  await expect(summary).toHaveText(/服务端汇总 6000 行/);
+  await expect(page.locator('.chart-truncated')).toHaveCount(0);
 });
 
 test('custom report is designed, run and deleted', async ({ page, request }) => {
