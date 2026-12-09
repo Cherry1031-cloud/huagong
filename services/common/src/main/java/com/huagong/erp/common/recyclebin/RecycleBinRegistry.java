@@ -26,6 +26,10 @@ public class RecycleBinRegistry {
         entities.put(entity.key(), entity);
     }
 
+    public java.util.Collection<RecycleBinEntity> all() {
+        return java.util.List.copyOf(entities.values());
+    }
+
     public RecycleBinEntity require(String key) {
         RecycleBinEntity entity = entities.get(key);
         if (entity == null) {
