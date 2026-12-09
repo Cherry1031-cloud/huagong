@@ -3,10 +3,18 @@ import { computed, h, onMounted, ref } from 'vue';
 import { NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchBalanceSheet, fetchCashFlow, fetchEquityStatement, fetchIncomeStatement } from '@/service/api';
+import {
+  fetchArReconciliation,
+  fetchBalanceSheet,
+  fetchCashFlow,
+  fetchEquityStatement,
+  fetchIncomeStatement
+} from '@/service/api';
 import type {
   BalanceSheetView,
   CashFlowRow,
+  ArReconciliationRow,
+  ArReconciliationView,
   CashFlowView,
   EquityStatementRow,
   EquityStatementView,
@@ -19,7 +27,7 @@ defineOptions({
 });
 
 const message = useMessage();
-const tab = ref<'income' | 'balance' | 'cash' | 'equity'>('income');
+const tab = ref<'income' | 'balance' | 'cash' | 'equity' | 'ar'>('income');
 const loading = ref(false);
 
 const incomeRange = ref<[number, number] | null>([dayjs().startOf('month').valueOf(), dayjs().valueOf()]);
@@ -28,6 +36,7 @@ const asOf = ref<number>(Date.now());
 const balance = ref<BalanceSheetView | null>(null);
 const cash = ref<CashFlowView | null>(null);
 const equity = ref<EquityStatementView | null>(null);
+const ar = ref<ArReconciliationView | null>(null);
 
 const categoryLabels: Record<string, string> = {
   ASSET: '资产',
@@ -68,6 +77,11 @@ const cashColumns: DataTableColumns<CashFlowRow> = [
     render: row => cashCategoryLabels[row.category] || row.category || '-'
   },
   { title: '净现金流', key: 'amount', width: 160, render: row => money(row.amount) }
+];
+
+const arColumns: DataTableColumns<ArReconciliationRow> = [
+  { title: '客户', key: 'customerName', minWidth: 220, render: row => row.customerName || '-' },
+  { title: '未收金额', key: 'subledgerOutstanding', width: 180, render: row => money(row.subledgerOutstanding) }
 ];
 
 const equityColumns: DataTableColumns<EquityStatementRow> = [
@@ -145,12 +159,26 @@ async function loadEquity() {
   equity.value = data;
 }
 
-function onTabChange(value: 'income' | 'balance' | 'cash' | 'equity') {
+async function loadAr() {
+  loading.value = true;
+  const { data, error } = await fetchArReconciliation({
+    asOf: dayjs(asOf.value).format('YYYY-MM-DD')
+  });
+  loading.value = false;
+  if (error) {
+    message.error('应收对账查询失败');
+    return;
+  }
+  ar.value = data;
+}
+
+function onTabChange(value: 'income' | 'balance' | 'cash' | 'equity' | 'ar') {
   tab.value = value;
   if (value === 'income' && !income.value) loadIncome();
   if (value === 'balance' && !balance.value) loadBalance();
   if (value === 'cash' && !cash.value) loadCash();
   if (value === 'equity' && !equity.value) loadEquity();
+  if (value === 'ar' && !ar.value) loadAr();
 }
 
 onMounted(loadIncome);
@@ -164,6 +192,7 @@ onMounted(loadIncome);
         <NTab name="balance" tab="资产负债表" />
         <NTab name="cash" tab="现金流量表" />
         <NTab name="equity" tab="所有者权益变动表" />
+        <NTab name="ar" tab="应收对账" />
       </NTabs>
 
       <div v-if="tab === 'income'" class="mt-16px">
@@ -227,6 +256,38 @@ onMounted(loadIncome);
           :row-key="row => row.sourceType"
           :pagination="false"
           :scroll-x="600"
+        />
+      </div>
+
+      <div v-else-if="tab === 'ar'" class="mt-16px">
+        <div class="mb-16px flex flex-wrap items-center gap-12px">
+          <NDatePicker v-model:value="asOf" type="date" class="w-180px" />
+          <NButton type="primary" :loading="loading" @click="loadAr">查询</NButton>
+          <NTag v-if="ar" :type="ar.matched ? 'success' : 'error'">
+            {{ ar.matched ? 'GL 与子台账一致' : 'GL 与子台账存在差异' }}
+          </NTag>
+        </div>
+        <div v-if="ar" class="mb-16px grid grid-cols-3 gap-12px">
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">GL 应收账款余额</div>
+            <div class="mt-4px text-18px font-600">{{ money(ar.glBalance) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">应收子台账未收</div>
+            <div class="mt-4px text-18px font-600">{{ money(ar.subledgerBalance) }}</div>
+          </div>
+          <div class="rounded-8px bg-gray-50 p-12px">
+            <div class="text-12px text-gray-500">差异</div>
+            <div class="mt-4px text-18px font-600">{{ money(ar.difference) }}</div>
+          </div>
+        </div>
+        <NDataTable
+          :columns="arColumns"
+          :data="ar?.rows || []"
+          :loading="loading"
+          :row-key="row => row.customerId || row.customerName || ''"
+          :pagination="false"
+          :scroll-x="700"
         />
       </div>
 

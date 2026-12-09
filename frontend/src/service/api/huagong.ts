@@ -4405,3 +4405,22 @@ export function testApprovalCondition(data: ApprovalConditionTestPayload) {
   const url = approvalApiUrl ? `${approvalApiUrl}/approval/condition-test` : '/approval-flows/condition-test';
   return request<boolean>({ url, method: 'post', data });
 }
+
+export interface ArReconciliationRow {
+  customerId: string | null;
+  customerName: string | null;
+  subledgerOutstanding: number;
+}
+
+export interface ArReconciliationView {
+  asOf: string;
+  glBalance: number;
+  subledgerBalance: number;
+  difference: number;
+  matched: boolean;
+  rows: ArReconciliationRow[];
+}
+
+export function fetchArReconciliation(params: { asOf?: string }) {
+  return request<ArReconciliationView>({ url: '/finance/ledger/ar-reconciliation', method: 'get', params });
+}
