@@ -66,6 +66,24 @@ public class RecycleBinService {
     }
 
     @Transactional
+    public int restoreBatch(String entityKey, java.util.List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw BizException.badRequest("请选择要恢复的记录");
+        }
+        if (ids.size() > 200) {
+            throw BizException.badRequest("单次最多恢复 200 条");
+        }
+        int restored = 0;
+        for (Long id : ids) {
+            if (id != null) {
+                restore(entityKey, id);
+                restored++;
+            }
+        }
+        return restored;
+    }
+
+    @Transactional
     public void purge(String entityKey, long id) {
         RecycleBinEntity entity = registry.require(entityKey);
         Integer existing = jdbc.queryForObject("SELECT COUNT(*) FROM `" + entity.table() + "`"

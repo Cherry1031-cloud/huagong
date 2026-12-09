@@ -6,6 +6,10 @@ import java.time.LocalDateTime;
 
 public final class RecycleBinDtos {
 
+    public record BatchRequest(java.util.List<Long> ids) {
+    }
+
+
     private RecycleBinDtos() {
     }
 
