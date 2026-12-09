@@ -535,6 +535,29 @@ class ApprovalApiTest {
     }
 
     @Test
+    void conditionTesterEvaluatesExpressions() throws Exception {
+        JsonNode result = data(auth(post("/api/v1/approval/condition-test"), APPLICANT, "R_USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of(
+                        "expression", "(amount > 1000 OR payload.urgent = true)"
+                                + " AND bizType = PAYMENT",
+                        "bizType", "PAYMENT",
+                        "bizNo", "PAY-TEST",
+                        "amount", 1500,
+                        "payload", Map.of("urgent", "true")))));
+        assertThat(result.asBoolean()).isTrue();
+
+        mvc.perform(auth(post("/api/v1/approval/condition-test"), APPLICANT, "R_USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of(
+                                "expression", "amount > 1000 AND (bizType = PAYMENT",
+                                "bizType", "PAYMENT",
+                                "amount", 1500))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.code").value("A0400"));
+    }
+
+    @Test
     void bizTypeStartSelectsHighestMinAmountFlow() throws Exception {
         data(auth(post("/api/v1/approval/definitions"), APPLICANT, "R_USER")
                 .contentType(MediaType.APPLICATION_JSON)
