@@ -71,6 +71,23 @@ public class RecycleBinService {
         }
     }
 
+    /** Optional retention cleanup across tenants; disabled by callers when days <= 0. */
+    @Transactional
+    public int cleanupExpired(int retentionDays, int batchSize) {
+        if (retentionDays <= 0) {
+            return 0;
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
+        int limit = Math.min(Math.max(batchSize, 1), 1000);
+        int deleted = 0;
+        for (Entity entity : ENTITIES.values()) {
+            deleted += jdbc.update("DELETE FROM `" + entity.table()
+                            + "` WHERE deleted_at IS NOT NULL AND deleted_at < ? LIMIT ?",
+                    cutoff, limit);
+        }
+        return deleted;
+    }
+
     @Transactional
     public int restoreBatch(String entityKey, List<Long> ids) {
         return batch(entityKey, ids, true);
