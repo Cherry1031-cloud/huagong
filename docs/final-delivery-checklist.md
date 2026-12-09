@@ -69,7 +69,7 @@
 - [x] 审批详情与发票详情附件查看/下载（Android）
 - [x] 未处理异常上报站内错误日志
 - [🟡] 深色模式已支持；横屏/系统字号依赖 Compose 响应式布局，未做真机专项验证
-- [x] release APK 构建成功（1.0.0 / code 1）
+- [x] release APK 构建成功（1.4.0 / code 104，`release/android-native/app-release-1.4.0.apk`）
 
 ## 8. 序列号
 
