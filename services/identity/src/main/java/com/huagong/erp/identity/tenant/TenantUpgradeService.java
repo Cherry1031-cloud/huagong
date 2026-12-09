@@ -65,7 +65,7 @@ public class TenantUpgradeService {
             }
         } else {
             for (TenantDescriptor tenant : tenants.findAll()) {
-                if ("SCHEMA".equals(tenant.isolationMode())) {
+                if (isIndependent(tenant.isolationMode())) {
                     results.add(runOne(tenant, repair));
                 }
             }
@@ -96,9 +96,9 @@ public class TenantUpgradeService {
     }
 
     private TenantUpgradeResult upgradeTenant(TenantDescriptor tenant, boolean repair) {
-        if (!"SCHEMA".equals(tenant.isolationMode())
+        if (!isIndependent(tenant.isolationMode())
                 || tenant.dbName() == null || tenant.dbName().isBlank()) {
-            throw AuthException.conflict("只有 SCHEMA 租户支持升级");
+            throw AuthException.conflict("只有 SCHEMA/DATABASE 租户支持升级");
         }
         String schema = tenant.dbName();
         ReentrantLock lock = locks.computeIfAbsent(tenant.id(), ignored -> new ReentrantLock());
@@ -171,13 +171,17 @@ public class TenantUpgradeService {
         }
     }
 
+    private boolean isIndependent(String mode) {
+        return "SCHEMA".equals(mode) || "DATABASE".equals(mode);
+    }
+
     private TenantMigrationStatusView toStatus(TenantDescriptor tenant) {
         TenantMigrationRecord record = ledger.find(tenant.id()).orElse(null);
         String liveVersion = null;
         Integer livePending = null;
         Integer liveFailed = null;
         String liveError = null;
-        if ("SCHEMA".equals(tenant.isolationMode())
+        if (isIndependent(tenant.isolationMode())
                 && tenant.dbName() != null && !tenant.dbName().isBlank()) {
             try {
                 TenantSchemaMigrator.SchemaState state = migrator.inspect(tenant.dbName());

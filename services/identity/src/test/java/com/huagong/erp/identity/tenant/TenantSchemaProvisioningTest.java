@@ -214,6 +214,20 @@ class TenantSchemaProvisioningTest {
         assertThat(count(schema, "SELECT COUNT(*) FROM sys_login_log")).isEqualTo(1);
     }
 
+
+    @Test
+    void provisionsDatabaseIsolationTenantAndRoutesToItsDatabase() {
+        var view = provisioningService.provision(new ProvisionTenantRequest(
+                "dbiso", "独立库租户", "db_admin", "Dbiso@12345", null, null, "DATABASE"));
+        assertThat(view.isolationMode()).isEqualTo("DATABASE");
+        TenantDescriptor tenant = tenants.findByCode("dbiso").orElseThrow();
+        assertThat(tenant.isolationMode()).isEqualTo("DATABASE");
+        JdbcTemplate tenantJdbc = registry.jdbcFor(tenant);
+        Integer users = tenantJdbc.queryForObject(
+                "SELECT COUNT(*) FROM sys_user WHERE tenant_id = ?", Integer.class, tenant.id());
+        assertThat(users).isEqualTo(1);
+    }
+
     @Test
     void sharedTenantKeepsPrimaryDataSourceAndCannotBeBackedUpPerTenant() {
         TenantDescriptor shared = tenants.findByCode("default").orElseThrow();
@@ -346,7 +360,7 @@ class TenantSchemaProvisioningTest {
 
     private ProvisionTenantRequest request(String code, String name,
                                            String adminUsername, String adminPassword) {
-        return new ProvisionTenantRequest(code, name, adminUsername, adminPassword, null, null);
+        return new ProvisionTenantRequest(code, name, adminUsername, adminPassword, null, null, null);
     }
 
     private int count(JdbcTemplate jdbc, String sql) {

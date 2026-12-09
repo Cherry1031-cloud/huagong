@@ -63,7 +63,7 @@ class TenantSchemaNamesTest {
                 null, null, null, null, null, null);
 
         assertThatThrownBy(() -> service.provision(new ProvisionTenantRequest(
-                "acme", "Acme", "acme_admin", "Acme@12345", null, null)))
+                "acme", "Acme", "acme_admin", "Acme@12345", null, null, null)))
                 .isInstanceOf(AuthException.class)
                 .hasMessageContaining("未启用");
     }

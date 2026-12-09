@@ -192,11 +192,15 @@ public class TenantSchemaBackupService {
     private TenantDescriptor requireSchemaTenant(String code) {
         TenantDescriptor tenant = tenants.findByCode(code)
                 .orElseThrow(() -> AuthException.notFound("租户不存在"));
-        if (!"SCHEMA".equals(tenant.isolationMode())
+        if (!isIndependent(tenant.isolationMode())
                 || tenant.dbName() == null || tenant.dbName().isBlank()) {
-            throw AuthException.conflict("只有 SCHEMA 隔离的租户支持按租户备份/恢复");
+            throw AuthException.conflict("只有 SCHEMA/DATABASE 隔离的租户支持按租户备份/恢复");
         }
         return tenant;
+    }
+
+    private boolean isIndependent(String mode) {
+        return "SCHEMA".equals(mode) || "DATABASE".equals(mode);
     }
 
     private void requireEnabled() {

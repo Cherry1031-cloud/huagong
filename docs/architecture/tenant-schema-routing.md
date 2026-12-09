@@ -257,3 +257,16 @@ sales                  tenant_<id>_sales
 - Schema 迁移失败数
 - 单租户数据量/表大小
 - 租户路由错误数
+
+## DATABASE 隔离接入（2026-12-09）
+
+- DATABASE 与 SCHEMA 在 MySQL 中都是独立 database，本轮把 DATABASE 走同一套
+  物理库路径：
+  - 开通：`ProvisionTenantRequest.isolationMode=DATABASE`，创建 `tenant_<id>` 库、
+    执行租户迁移、种子并写 `sys_tenant.isolation_mode='DATABASE'`
+  - 路由：`TenantDataSourceFactory` 对 SCHEMA/DATABASE 都按租户库创建连接池；
+    identity `TenantDataSourceRegistry` 同样接受 DATABASE
+  - 运维：备份/恢复、升级、状态扫描接受 SCHEMA 与 DATABASE
+- 集成测试：`TenantSchemaProvisioningTest#provisionsDatabaseIsolationTenantAndRoutesToItsDatabase`
+  使用 Testcontainers MySQL 开通 DATABASE 租户并查询其独立库数据
+- 说明：业务服务仍通过 `X-Tenant-Id`/`X-Tenant-Isolation` 头切库，未新增外部依赖

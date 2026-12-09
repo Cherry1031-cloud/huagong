@@ -147,8 +147,8 @@
 ## 17. 多公司与租户
 
 - [🟡] 财务期初/批量导入按公司隔离（期初已支持，导入待核对）
-- [ ] DATABASE 租户隔离：TenantContext、DataSource 路由、开通/迁移/备份/恢复/升级（仍拒绝）
-- [ ] 本地 MySQL 双租户库集成测试
+- [x] DATABASE 租户隔离：TenantContext、DataSource 路由、开通/迁移/备份/恢复/升级
+- [x] Testcontainers MySQL 独立库开通与查询测试（`TenantSchemaProvisioningTest` 7/7）
 
 ## 18. 质量保障
 

@@ -49,8 +49,9 @@ public class TenantDataSourceRegistry {
         if ("SHARED".equals(tenant.isolationMode())) {
             return primary;
         }
-        if (!"SCHEMA".equals(tenant.isolationMode())) {
-            throw new IllegalArgumentException("DATABASE isolation is not wired yet");
+        if (!"SCHEMA".equals(tenant.isolationMode())
+                && !"DATABASE".equals(tenant.isolationMode())) {
+            throw new IllegalArgumentException("unsupported isolation: " + tenant.isolationMode());
         }
         String dbName = tenant.dbName();
         if (dbName == null || dbName.isBlank()) {

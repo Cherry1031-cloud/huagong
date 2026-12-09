@@ -20,6 +20,8 @@ public record ProvisionTenantRequest(
         String adminPassword,
         LocalDate expireAt,
         @Size(max = 500, message = "备注最长 500 个字符")
-        String remark
+        String remark,
+        @Pattern(regexp = "SCHEMA|DATABASE", message = "隔离模式只能是 SCHEMA 或 DATABASE")
+        String isolationMode
 ) {
 }

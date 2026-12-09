@@ -67,5 +67,9 @@ public final class TenantContext {
         public boolean isSchema() {
             return SCHEMA.equals(isolationMode);
         }
+
+        public boolean isDatabase() {
+            return DATABASE.equals(isolationMode);
+        }
     }
 }

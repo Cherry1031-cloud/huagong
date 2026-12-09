@@ -75,7 +75,8 @@ public class TenantProvisioningService {
                 throw AuthException.conflict("租户编码已存在");
             }
             return doProvision(code, name, adminUsername, request.adminPassword(),
-                    request.expireAt(), request.remark());
+                    request.expireAt(), request.remark(),
+                    request.isolationMode() == null ? "SCHEMA" : request.isolationMode());
         } finally {
             lock.unlock();
         }
@@ -83,7 +84,7 @@ public class TenantProvisioningService {
 
     private ProvisionedTenantView doProvision(String code, String name, String adminUsername,
                                               String adminPassword, LocalDate expireAt,
-                                              String remark) {
+                                              String remark, String isolationMode) {
         long tenantId = idGenerator.next();
         String schemaName = TenantSchemaNames.forTenant(tenantId);
         String phase = "control-plane";
@@ -91,7 +92,7 @@ public class TenantProvisioningService {
         boolean schemaCreated = false;
         boolean activated = false;
         try {
-            tenants.insertProvisioningTenant(tenantId, code, name, schemaName, expireAt, remark);
+            tenants.insertProvisioningTenant(tenantId, code, name, schemaName, expireAt, remark, isolationMode);
             rowInserted = true;
 
             phase = "create-schema";
@@ -104,7 +105,7 @@ public class TenantProvisioningService {
             phase = "seed";
             schemaAdmin.purgeData(schemaName);
             TenantDescriptor descriptor = new TenantDescriptor(
-                    tenantId, code, name, 0, "SCHEMA", schemaName, 0, expireAt);
+                    tenantId, code, name, 0, isolationMode, schemaName, 0, expireAt);
             JdbcTemplate tenantJdbc = registry.jdbcFor(descriptor);
             TenantDataSeeder.SeedSummary seed = seeder.seed(
                     tenantId, name, tenantJdbc, adminUsername, adminPassword);
@@ -118,7 +119,7 @@ public class TenantProvisioningService {
 
             log.info("tenant {} provisioned in schema {} at migration {}",
                     code, schemaName, migration.version());
-            return new ProvisionedTenantView(tenantId, code, name, "SCHEMA", schemaName,
+            return new ProvisionedTenantView(tenantId, code, name, isolationMode, schemaName,
                     migration.version(), schemaAdmin.tableCount(schemaName), adminUsername, seed);
         } catch (RuntimeException ex) {
             rollback(tenantId, schemaName, rowInserted, schemaCreated, activated, phase, ex);

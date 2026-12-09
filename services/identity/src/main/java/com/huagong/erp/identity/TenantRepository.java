@@ -98,13 +98,13 @@ public class TenantRepository {
      * finishes and {@link #activate(long)} runs.
      */
     public void insertProvisioningTenant(long id, String code, String name, String schemaName,
-                                         LocalDate expireAt, String remark) {
+                                         LocalDate expireAt, String remark, String isolationMode) {
         jdbc.update("""
                 INSERT INTO sys_tenant
                     (id, code, name, status, isolation_mode, db_name, expire_at, remark,
                      created_at, updated_at, version)
-                VALUES (?, ?, ?, 0, 'SCHEMA', ?, ?, ?, NOW(3), NOW(3), 0)
-                """, id, code, name, schemaName, expireAt, remark);
+                VALUES (?, ?, ?, 0, ?, ?, ?, ?, NOW(3), NOW(3), 0)
+                """, id, code, name, isolationMode, schemaName, expireAt, remark);
     }
 
     public void activate(long id) {

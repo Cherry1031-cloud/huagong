@@ -30,10 +30,12 @@ public class TenantDataSourceFactory {
         if (identity.isShared()) {
             return sharedDataSource();
         }
-        if (identity.isSchema()) {
+        if (identity.isSchema() || identity.isDatabase()) {
+            // MySQL treats a database and a schema as the same object; both
+            // isolation modes use one physical database per tenant.
             return schemaDataSource(properties.schemaName(identity.tenantId()));
         }
-        throw BizException.conflict("DATABASE 隔离尚未接入: " + identity.tenantId());
+        throw BizException.conflict("未知租户隔离模式: " + identity.isolationMode());
     }
 
     public DataSource sharedDataSource() {
