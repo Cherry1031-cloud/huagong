@@ -255,6 +255,8 @@ const routeMap: RouteMap = {
   "manage_session": "/manage/session",
   "manage_user": "/manage/user",
   "manage_user-detail": "/manage/user-detail/:id",
+  "manufacturing": "/manufacturing",
+  "manufacturing_work-order": "/manufacturing/work-order",
   "mobile": "/mobile",
   "mobile_approvals": "/mobile/approvals",
   "mobile_attendance": "/mobile/attendance",

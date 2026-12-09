@@ -4816,3 +4816,77 @@ export function upsertFieldPermission(data: {
 export function deleteFieldPermission(id: string) {
   return request<void>({ url: `/system/field-permissions/${id}`, method: 'delete' });
 }
+
+export interface ManufacturingRecord {
+  [key: string]: unknown;
+}
+
+export function fetchManufacturingBoms(keyword?: string) {
+  return request<ManufacturingRecord[]>({ url: '/manufacturing/boms', params: { keyword } });
+}
+
+export function createManufacturingBom(data: {
+  code: string;
+  productName: string;
+  productId?: string | null;
+  version?: string;
+  items: { componentName: string; quantity: number; lossRate?: number }[];
+}) {
+  return request<string>({ url: '/manufacturing/boms', method: 'post', data });
+}
+
+export function activateManufacturingBom(id: string) {
+  return request<void>({ url: `/manufacturing/boms/${id}/activate`, method: 'post' });
+}
+
+export function fetchWorkOrders(params: { keyword?: string; status?: string }) {
+  return request<ManufacturingRecord[]>({ url: '/manufacturing/work-orders', params });
+}
+
+export function createWorkOrder(data: {
+  bomId: string;
+  plannedQuantity: number;
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
+  priority?: number;
+  remark?: string | null;
+}) {
+  return request<string>({ url: '/manufacturing/work-orders', method: 'post', data });
+}
+
+export function workOrderAction(id: string, action: 'release' | 'start' | 'cancel') {
+  return request<void>({ url: `/manufacturing/work-orders/${id}/${action}`, method: 'post' });
+}
+
+export function completeWorkOrder(
+  id: string,
+  data: {
+    completedQuantity: number;
+    sourceBatchNo?: string | null;
+    finishedBatchNo?: string | null;
+  }
+) {
+  return request<void>({ url: `/manufacturing/work-orders/${id}/complete`, method: 'post', data });
+}
+
+export function scheduleWorkOrder(
+  id: string,
+  data: {
+    plannedStart?: string | null;
+    plannedEnd?: string | null;
+    priority?: number;
+  }
+) {
+  return request<void>({ url: `/manufacturing/work-orders/${id}/schedule`, method: 'put', data });
+}
+
+export function workOrderCosts(
+  id: string,
+  data: {
+    materialCost?: number;
+    laborCost?: number;
+    overheadCost?: number;
+  }
+) {
+  return request<void>({ url: `/manufacturing/work-orders/${id}/costs`, method: 'put', data });
+}

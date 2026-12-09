@@ -172,7 +172,7 @@ const columns: DataTableColumns<OrderView> = [
               { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
               { default: () => '模板打印' }
             ),
-            row.status === 'DRAFT'
+            row.status === 'DRAFT' && has('pur:order:update')
               ? h(
                   NButton,
                   { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
@@ -208,7 +208,7 @@ const columns: DataTableColumns<OrderView> = [
                   }
                 )
               : null,
-            row.status === 'DRAFT'
+            row.status === 'DRAFT' && has('pur:order:delete')
               ? h(
                   NPopconfirm,
                   { onPositiveClick: () => remove(row) },

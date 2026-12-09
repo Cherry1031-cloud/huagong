@@ -109,6 +109,8 @@ declare module "@elegant-router/types" {
     "manage_session": "/manage/session";
     "manage_user": "/manage/user";
     "manage_user-detail": "/manage/user-detail/:id";
+    "manufacturing": "/manufacturing";
+    "manufacturing_work-order": "/manufacturing/work-order";
     "mobile": "/mobile";
     "mobile_approvals": "/mobile/approvals";
     "mobile_attendance": "/mobile/attendance";
@@ -253,6 +255,7 @@ declare module "@elegant-router/types" {
     | "inventory"
     | "login"
     | "manage"
+    | "manufacturing"
     | "mobile"
     | "multi-menu"
     | "performance"
@@ -347,6 +350,7 @@ declare module "@elegant-router/types" {
     | "manage_session"
     | "manage_user-detail"
     | "manage_user"
+    | "manufacturing_work-order"
     | "mobile_approvals"
     | "mobile_attendance"
     | "mobile_contracts"

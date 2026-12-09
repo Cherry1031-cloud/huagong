@@ -11,7 +11,7 @@
 - [x] backend 全量测试：228 tests, 0 failures（2026-12-09 基线）
 - [x] frontend typecheck：通过（2026-12-09 全量）
 - [x] frontend build：`pnpm build` 成功
-- [x] E2E：15 passed, 0 failed, 33 env-gated skipped（mock 支付、单体后端）
+- [x] E2E：15 passed, 0 failed, 33 env-gated skipped（mock 支付、单体后端，2026-12-09 复跑）
 - [x] Android assembleRelease：成功，`android-native/app/build/outputs/apk/release/app-release.apk`（1.0.0 / code 1）
 
 ## 1. 客户经营
@@ -91,9 +91,9 @@
 - [x] 工序/工艺路线、排产（优先级/计划时间）
 - [x] 委外登记与状态流转
 - [x] 工单成本归集（材料/人工/制造费用）
-- [🟡] 批次关联：完工时按工单来源/成品批次自动写 mfg_batch_link；仍未直接写库存 inv_batch_link
+- [x] 完工按来源/成品批次自动写 `mfg_batch_link` 与库存 `inv_batch_link`（V152）
 - [x] BOM 多级递归展开（最多 5 层，工单下达使用展开清单）
-- [🟡] 生产仍无单体/前端页面，默认生产路径不包含 manufacturing 服务
+- [x] 单体生产模块与前端“生产管理 → 生产工单”页面（V152）
 - 测试 `ManufacturingApiTest` 4/4
 
 ## 11. 库存成本
@@ -156,7 +156,7 @@
 - [x] 本轮新增后端功能均有集成/单元测试
 - [x] 前端 typecheck/build 通过
 - [x] 关键流程 E2E：`E2E_API_URL=http://localhost:8080/api/v1 PW_CHANNEL=chrome pnpm test` → 15 passed, 0 failed, 33 skipped（按环境开关跳过），需 `PAYMENT_CHANNEL=mock` 启动后端
-- [x] 后端全量：260 tests, 0 failures（2026-12-09）
+- [x] 后端全量：262 tests, 0 failures（2026-12-09）
 - [🟡] README/roadmap/模块文档已更新；backlog/migration-status 仍部分滞后
 - [ ] Android 真机测试（留给用户）
 

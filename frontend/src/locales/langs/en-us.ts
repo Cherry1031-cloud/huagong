@@ -309,6 +309,8 @@ const local: App.I18n.Schema = {
     approval: 'Approvals',
     approval_center: 'Approval Inbox',
     approval_flow: 'Approval Flows',
+    manufacturing: 'Manufacturing',
+    'manufacturing_work-order': 'Work orders',
     performance: 'Performance',
     performance_commission_rule: 'Commission Rules',
     performance_commission: 'Commissions',

@@ -80,6 +80,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   manage_session: () => import("@/views/manage/session/index.vue"),
   "manage_user-detail": () => import("@/views/manage/user-detail/[id].vue"),
   manage_user: () => import("@/views/manage/user/index.vue"),
+  "manufacturing_work-order": () => import("@/views/manufacturing/work-order/index.vue"),
   mobile_approvals: () => import("@/views/mobile/approvals/index.vue"),
   mobile_attendance: () => import("@/views/mobile/attendance/index.vue"),
   mobile_contracts: () => import("@/views/mobile/contracts/index.vue"),

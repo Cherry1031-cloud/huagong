@@ -788,6 +788,26 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'manufacturing',
+    path: '/manufacturing',
+    component: 'layout.base',
+    meta: {
+      title: 'manufacturing',
+      i18nKey: 'route.manufacturing'
+    },
+    children: [
+      {
+        name: 'manufacturing_work-order',
+        path: '/manufacturing/work-order',
+        component: 'view.manufacturing_work-order',
+        meta: {
+          title: 'manufacturing_work-order',
+          i18nKey: 'route.manufacturing_work-order'
+        }
+      }
+    ]
+  },
+  {
     name: 'mobile',
     path: '/mobile',
     component: 'layout.base',

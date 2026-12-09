@@ -305,6 +305,8 @@ const local: App.I18n.Schema = {
     approval: '审批中心',
     approval_center: '待办审批',
     approval_flow: '审批流程',
+    manufacturing: '生产管理',
+    'manufacturing_work-order': '生产工单',
     performance: '绩效工资',
     performance_commission_rule: '提成规则',
     performance_commission: '提成明细',

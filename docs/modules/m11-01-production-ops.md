@@ -86,3 +86,12 @@
 - `GET /api/v1/manufacturing/boms/{id}/exploded?quantity=` 递归展开子 BOM（最多 5 层）
 - 工单下达使用展开后的物料清单，子 BOM 用量按父级数量折算
 - 测试：`ManufacturingApiTest#explodedBomIncludesSubBomComponents`
+
+## 单体生产模块（V152，2026-12-09）
+
+- 单体新增 `mfg_*` 表与 `/api/v1/manufacturing` 接口：BOM（多级展开/启用）、
+  工单（下达/开始/领料/完工/取消）、排产、成本归集、委外、工艺路线
+- 完工填写来源/成品批次后同时写 `mfg_batch_link` 与库存 `inv_batch_link`
+- 前端“生产管理 → 生产工单”页面：工单与 BOM 页签、新建工单、下达/开始/完工/
+  排产/成本、BOM 新建/启用
+- 测试：`ManufacturingWorkOrderTest` 2/2（含库存批次直连与多级 BOM）
