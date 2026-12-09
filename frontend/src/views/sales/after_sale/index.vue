@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { h, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import {
@@ -9,9 +9,11 @@ import {
   fetchAfterSalePage,
   fetchContractPage,
   fetchCustomerPage,
+  fetchProductPage,
+  fetchWarehousePage,
   updateAfterSale
 } from '@/service/api';
-import type { AfterSale, AfterSalePayload, ContractView, CustomerView } from '@/service/api';
+import type { AfterSale, AfterSaleItemPayload, AfterSalePayload, ContractView, CustomerView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 
 defineOptions({ name: 'SalesAfterSale' });
@@ -32,6 +34,8 @@ const customers = ref<CustomerView[]>([]);
 const contracts = ref<ContractView[]>([]);
 const customerOptions = ref<SelectOption[]>([]);
 const contractOptions = ref<SelectOption[]>([]);
+const productOptions = ref<SelectOption[]>([]);
+const warehouseOptions = ref<SelectOption[]>([]);
 
 const typeOptions: SelectOption[] = [
   { label: '维修', value: 'REPAIR' },
@@ -116,6 +120,35 @@ const columns: DataTableColumns<AfterSale> = [
   }
 ];
 
+interface ItemRow {
+  productId: string | null;
+  quantity: number | null;
+  warehouseId: string | null;
+  replacementProductId: string | null;
+  replacementQuantity: number | null;
+  batchNo: string;
+}
+function emptyItem(): ItemRow {
+  return {
+    productId: null,
+    quantity: null,
+    warehouseId: null,
+    replacementProductId: null,
+    replacementQuantity: null,
+    batchNo: ''
+  };
+}
+function isBlankItem(item: ItemRow): boolean {
+  return (
+    !item.productId &&
+    !item.warehouseId &&
+    !item.replacementProductId &&
+    !item.batchNo.trim() &&
+    item.quantity === null &&
+    item.replacementQuantity === null
+  );
+}
+
 interface Form {
   id: string;
   companyId: string | null;
@@ -126,7 +159,7 @@ interface Form {
   status: string;
   description: string;
   resolution: string;
-  itemsText: string;
+  items: ItemRow[];
 }
 function emptyForm(): Form {
   return {
@@ -139,14 +172,28 @@ function emptyForm(): Form {
     status: 'OPEN',
     description: '',
     resolution: '',
-    itemsText: ''
+    items: []
   };
 }
 const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<Form>(emptyForm());
-const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
+const { companyOptions, showCompany, defaultCompanyId } = useCompanyOptions();
+
+watch(
+  () => form.type,
+  value => {
+    if (value === 'EXCHANGE' && form.items.length === 0) form.items.push(emptyItem());
+  }
+);
+
+function addItem() {
+  form.items.push(emptyItem());
+}
+function removeItem(index: number) {
+  form.items.splice(index, 1);
+}
 
 async function load() {
   loading.value = true;
@@ -171,6 +218,15 @@ function openCreate() {
   showModal.value = true;
 }
 function openEdit(row: AfterSale) {
+  const items: ItemRow[] = (row.items ?? []).map(item => ({
+    productId: item.productId,
+    quantity: item.quantity,
+    warehouseId: item.warehouseId,
+    replacementProductId: item.replacementProductId,
+    replacementQuantity: item.replacementQuantity,
+    batchNo: item.batchNo || ''
+  }));
+  if (row.type === 'EXCHANGE' && items.length === 0) items.push(emptyItem());
   Object.assign(form, {
     id: row.id,
     ticketNo: row.ticketNo,
@@ -179,7 +235,8 @@ function openEdit(row: AfterSale) {
     type: row.type,
     status: row.status,
     description: row.description || '',
-    resolution: row.resolution || ''
+    resolution: row.resolution || '',
+    items
   });
   editing.value = true;
   showModal.value = true;
@@ -189,16 +246,26 @@ async function submit() {
     message.error('售后单号必填');
     return;
   }
-  saving.value = true;
-  let items: AfterSalePayload['items'] = null;
-  if (form.itemsText.trim()) {
-    try {
-      items = JSON.parse(form.itemsText);
-    } catch {
-      message.error('换货明细 JSON 格式不正确');
-      return;
+  let items: AfterSaleItemPayload[] | null = null;
+  if (form.type === 'EXCHANGE') {
+    items = [];
+    for (const row of form.items) {
+      if (isBlankItem(row)) continue;
+      if (!row.productId || !row.warehouseId || row.quantity === null || row.quantity <= 0) {
+        message.error('换货明细需填写产品、数量（大于 0）和仓库');
+        return;
+      }
+      items.push({
+        productId: row.productId,
+        quantity: row.quantity,
+        warehouseId: row.warehouseId,
+        batchNo: row.batchNo.trim() || null,
+        replacementProductId: row.replacementProductId || null,
+        replacementQuantity: row.replacementQuantity
+      });
     }
   }
+  saving.value = true;
   const payload: AfterSalePayload = { ...form, items };
   const res = editing.value ? await updateAfterSale(form.id, payload) : await createAfterSale(payload);
   saving.value = false;
@@ -223,9 +290,11 @@ async function remove(row: AfterSale) {
 }
 
 onMounted(async () => {
-  const [customerRes, contractRes] = await Promise.all([
+  const [customerRes, contractRes, productRes, warehouseRes] = await Promise.all([
     fetchCustomerPage({ current: 1, size: 200 }),
-    fetchContractPage({ current: 1, size: 200 })
+    fetchContractPage({ current: 1, size: 200 }),
+    fetchProductPage({ current: 1, size: 500, status: 1 }),
+    fetchWarehousePage({ current: 1, size: 200 })
   ]);
   if (!customerRes.error && customerRes.data) {
     customers.value = customerRes.data.records;
@@ -235,6 +304,18 @@ onMounted(async () => {
     contracts.value = contractRes.data.records;
     contractOptions.value = contractRes.data.records.map(item => ({
       label: `${item.code} / ${item.title}`,
+      value: item.id
+    }));
+  }
+  if (!productRes.error && productRes.data) {
+    productOptions.value = productRes.data.records.map(item => ({
+      label: `${item.name}（${item.code}）`,
+      value: item.id
+    }));
+  }
+  if (!warehouseRes.error && warehouseRes.data) {
+    warehouseOptions.value = warehouseRes.data.records.map(item => ({
+      label: `${item.name}（${item.code}）`,
       value: item.id
     }));
   }
@@ -323,14 +404,58 @@ onMounted(async () => {
         </NGrid>
         <NFormItem label="问题描述"><NInput v-model:value="form.description" type="textarea" :rows="3" /></NFormItem>
         <NFormItem label="处理结果"><NInput v-model:value="form.resolution" type="textarea" :rows="3" /></NFormItem>
-        <NFormItem v-if="form.type === 'EXCHANGE'" label="换货明细 JSON">
-          <NInput
-            v-model:value="form.itemsText"
-            type="textarea"
-            :rows="5"
-            placeholder='[{"productId":"...","quantity":1,"warehouseId":"...","replacementProductId":"...","replacementQuantity":1}]'
-          />
-        </NFormItem>
+        <template v-if="form.type === 'EXCHANGE'">
+          <div class="mb-10px flex items-center justify-between">
+            <span class="text-15px font-500">换货明细</span>
+            <NButton size="small" type="primary" ghost @click="addItem">添加明细</NButton>
+          </div>
+          <div
+            v-for="(item, index) in form.items"
+            :key="index"
+            class="mb-12px rounded-6px border border-gray-200 p-10px"
+          >
+            <div class="mb-8px flex items-center justify-between">
+              <span class="text-13px text-gray-500">明细 {{ index + 1 }}</span>
+              <NButton text type="error" @click="removeItem(index)">删除</NButton>
+            </div>
+            <div class="mb-8px flex items-center gap-8px">
+              <div class="min-w-200px flex-1">
+                <NSelect v-model:value="item.productId" :options="productOptions" placeholder="退回产品" filterable />
+              </div>
+              <NInputNumber
+                v-model:value="item.quantity"
+                class="w-120px flex-none"
+                :min="0"
+                :precision="4"
+                placeholder="退回数量"
+              />
+              <div class="w-180px flex-none">
+                <NSelect v-model:value="item.warehouseId" :options="warehouseOptions" placeholder="仓库" filterable />
+              </div>
+            </div>
+            <div class="flex items-center gap-8px">
+              <div class="min-w-200px flex-1">
+                <NSelect
+                  v-model:value="item.replacementProductId"
+                  :options="productOptions"
+                  placeholder="换出产品（可选）"
+                  filterable
+                  clearable
+                />
+              </div>
+              <NInputNumber
+                v-model:value="item.replacementQuantity"
+                class="w-120px flex-none"
+                :min="0"
+                :precision="4"
+                placeholder="换出数量（可选）"
+              />
+              <div class="w-180px flex-none">
+                <NInput v-model:value="item.batchNo" placeholder="批次号（可选）" />
+              </div>
+            </div>
+          </div>
+        </template>
       </NForm>
       <template #footer>
         <div class="flex justify-end gap-12px">
