@@ -26,6 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Testcontainers(disabledWithoutDocker = true)
@@ -200,6 +201,72 @@ class ManufacturingApiTest {
             }
         }
         throw new AssertionError("material not found: " + componentId);
+    }
+
+
+    @Test
+    void routingSchedulingOutsourcingCostAndBatchLink() throws Exception {
+        String routingId = data(auth(post("/api/v1/manufacturing/routings"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("code", "RT-1", "name", "成品 A 工艺",
+                        "productId", 4001, "version", "V1",
+                        "steps", List.of(
+                                Map.of("stepNo", 1, "name", "下料", "workCenter", "WC1",
+                                        "runMinutesUnit", 2),
+                                Map.of("stepNo", 2, "name", "包装", "workCenter", "WC2",
+                                        "runMinutesUnit", 1)))))).asText();
+        JsonNode routings = data(auth(get("/api/v1/manufacturing/routings?keyword=RT-1")));
+        assertThat(routings.size()).isEqualTo(1);
+        assertThat(routings.get(0).path("steps").size()).isEqualTo(2);
+
+        String bomId = data(auth(post("/api/v1/manufacturing/boms"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("code", "BOM-EXT", "productName", "成品 A",
+                        "version", "1.0", "items", List.of(Map.of(
+                                "componentName", "原料", "quantity", 1)))))).asText();
+        data(auth(post("/api/v1/manufacturing/boms/" + bomId + "/activate")));
+        String orderId = data(auth(post("/api/v1/manufacturing/work-orders"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("bomId", bomId, "plannedQuantity", 10)))).asText();
+
+        data(auth(put("/api/v1/manufacturing/work-orders/" + orderId + "/schedule"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("plannedStart", "2026-12-15",
+                        "plannedEnd", "2026-12-20", "priority", 2))));
+        String outsourcingId = data(auth(
+                post("/api/v1/manufacturing/work-orders/" + orderId + "/outsourcing"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("operation", "电镀", "supplierName", "外协厂",
+                        "quantity", 10, "price", 5)))).asText();
+        data(auth(put("/api/v1/manufacturing/outsourcing/" + outsourcingId
+                + "/status?status=SENT")));
+        data(auth(put("/api/v1/manufacturing/work-orders/" + orderId + "/costs"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("materialCost", 100, "laborCost", 50,
+                        "overheadCost", 20))));
+        data(auth(post("/api/v1/manufacturing/work-orders/" + orderId + "/batch-link"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("sourceBatchNo", "RAW-01",
+                        "finishedBatchNo", "FIN-01", "quantity", 10))));
+
+        JdbcTemplate shared = new JdbcTemplate(new DriverManagerDataSource(
+                jdbcUrl("control"), MYSQL.getUsername(), MYSQL.getPassword()));
+        Integer priority = shared.queryForObject("SELECT priority FROM mfg_work_order"
+                + " WHERE id = ?", Integer.class, Long.valueOf(orderId));
+        assertThat(priority).isEqualTo(2);
+        BigDecimal total = shared.queryForObject("SELECT total_cost FROM mfg_work_order"
+                + " WHERE id = ?", BigDecimal.class, Long.valueOf(orderId));
+        assertThat(total).isEqualByComparingTo("170");
+        String source = shared.queryForObject("SELECT source_batch_no FROM mfg_work_order"
+                + " WHERE id = ?", String.class, Long.valueOf(orderId));
+        assertThat(source).isEqualTo("RAW-01");
+        Long links = shared.queryForObject("SELECT COUNT(*) FROM mfg_batch_link"
+                + " WHERE work_order_id = ?", Long.class, Long.valueOf(orderId));
+        assertThat(links).isEqualTo(1);
+        String status = shared.queryForObject("SELECT status FROM mfg_outsourcing"
+                + " WHERE id = ?", String.class, Long.valueOf(outsourcingId));
+        assertThat(status).isEqualTo("SENT");
+        assertThat(routingId).isNotBlank();
     }
 
     private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder builder) {

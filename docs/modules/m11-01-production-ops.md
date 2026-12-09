@@ -70,3 +70,13 @@
 - 无数据库迁移自动回滚，回滚依赖备份恢复
 - 未集成镜像漏洞扫描、SBOM、签名与镜像仓库
 - Kubernetes/多副本编排未实现
+
+## 工艺路线、排产、委外、成本与批次（V2 服务迁移，2026-12-09）
+
+- 工艺路线：`mfg_routing` + `mfg_routing_step`，支持工序号/工作中心/准备与单件工时
+- 排产：`PUT /api/v1/manufacturing/work-orders/{id}/schedule` 设置计划起止与优先级
+- 委外：`mfg_outsourcing`，按工单登记工序、供应商、数量、单价与状态流转
+- 成本归集：工单材料/人工/制造费用与合计成本，手工归集接口
+- 批次：`mfg_batch_link` 记录来源批次→成品批次，工单保存来源/成品批次
+- BOM 明细新增 `sub_bom_id` 以支持多级 BOM（当前仅存储，未递归展开）
+- 测试：`ManufacturingApiTest` 4/4
