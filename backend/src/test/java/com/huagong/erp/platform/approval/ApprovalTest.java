@@ -360,6 +360,31 @@ class ApprovalTest {
     }
 
     @Test
+    void conditionTesterEvaluatesBooleanExpressions() throws Exception {
+        mvc.perform(post("/api/v1/approval-flows/condition-test")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "expression", "(amount > 1000 OR payload.urgent = true)"
+                                        + " AND bizType = PURCHASE_ORDER",
+                                "bizType", "PURCHASE_ORDER",
+                                "bizNo", "CG-TEST",
+                                "amount", new BigDecimal("1500"),
+                                "payload", Map.of("urgent", "true")))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data").value(true));
+
+        mvc.perform(post("/api/v1/approval-flows/condition-test")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "expression", "amount > 1000 AND (bizType = PURCHASE_ORDER",
+                                "bizType", "PURCHASE_ORDER",
+                                "amount", new BigDecimal("1500")))))
+                .andExpect(jsonPath("$.code").value("A0400"));
+    }
+
+    @Test
     void batchApprovalDecidesAllSelectedInstances() throws Exception {
         createFlow("PURCHASE_ORDER", List.of("R_ADMIN"));
         String productId = postForId("/api/v1/inventory/products", Map.of(
