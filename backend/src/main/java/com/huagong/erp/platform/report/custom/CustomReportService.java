@@ -158,10 +158,11 @@ public class CustomReportService {
         if (source == null) {
             throw BizException.badRequest("报表数据源不存在：" + definition.sourceKey());
         }
-        CustomReportSourceRegistry.Join join = sources.join(
-                definition.sourceKey(), definition.joinKey());
-        if (StringUtils.hasText(definition.joinKey()) && join == null) {
-            throw BizException.badRequest("报表关联数据源不存在：" + definition.joinKey());
+        List<CustomReportSourceRegistry.Join> joinList;
+        try {
+            joinList = sources.joins(definition.sourceKey(), definition.joinKey());
+        } catch (IllegalArgumentException ex) {
+            throw BizException.badRequest(ex.getMessage());
         }
         Map<String, CustomReportSourceRegistry.Column> available =
                 sources.columns(definition.sourceKey(), definition.joinKey());
@@ -207,7 +208,8 @@ public class CustomReportService {
             args.add(filterValue(column, filter.operator(), value.trim()));
         }
         String from = " FROM " + source.from()
-                + (join == null ? "" : "\n" + join.from());
+                + joinList.stream().map(item -> "\n" + item.from())
+                        .collect(java.util.stream.Collectors.joining());
         return new QueryPlan(select, from, where.toString(),
                 source.orderBy(), columns, computed, args);
     }
@@ -225,8 +227,12 @@ public class CustomReportService {
         }
         String joinKey = StringUtils.hasText(request.joinKey())
                 ? request.joinKey().trim() : null;
-        if (joinKey != null && sources.join(source.key(), joinKey) == null) {
-            throw BizException.badRequest("报表关联数据源不存在");
+        if (joinKey != null) {
+            try {
+                sources.joins(source.key(), joinKey);
+            } catch (IllegalArgumentException ex) {
+                throw BizException.badRequest(ex.getMessage());
+            }
         }
         Map<String, CustomReportSourceRegistry.Column> availableColumns =
                 sources.columns(source.key(), joinKey);
@@ -416,7 +422,7 @@ public class CustomReportService {
 
     private CustomReportDtos.DefinitionView view(DefinitionRow row) {
         CustomReportSourceRegistry.Source source = sources.get(row.sourceKey());
-        CustomReportSourceRegistry.Join join = sources.join(row.sourceKey(), row.joinKey());
+        List<CustomReportSourceRegistry.Join> joinList = sources.joins(row.sourceKey(), row.joinKey());
         Map<String, CustomReportSourceRegistry.Column> columns =
                 sources.columns(row.sourceKey(), row.joinKey());
         List<CustomReportDtos.SourceColumnView> fields = new ArrayList<>();
@@ -430,7 +436,9 @@ public class CustomReportService {
         }
         return new CustomReportDtos.DefinitionView(row.id(), row.name(), row.sourceKey(),
                 source == null ? row.sourceKey() : source.label(),
-                row.joinKey(), join == null ? null : join.label(), fields,
+                row.joinKey(), joinList.isEmpty() ? null
+                        : joinList.stream().map(CustomReportSourceRegistry.Join::label)
+                                .collect(java.util.stream.Collectors.joining(" + ")), fields,
                 filters(row.filtersJson()), computedFields(row.computedJson()),
                 row.ownerId(), row.shared(), row.status(), row.updatedAt());
     }

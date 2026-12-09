@@ -185,3 +185,10 @@ pnpm exec playwright test tests/reports.spec.ts
   - 前端报表中心“订阅”按钮：新增、立即运行、删除；不发送外部邮件
 - 主要主题报表（客户销售、月度趋势、供应商采购、仓库库存）已使用 SQL GROUP BY；
   明细报表仍是分页明细查询
+
+## 多关联（2026-12-09）
+
+- 自定义报表 `joinKey` 支持逗号分隔的多个受控关联，例如 `RECEIVABLE,ITEMS`
+- 服务端按白名单依次追加 LEFT JOIN，字段合并后统一校验
+- 前端关联数据源改为多选；`joinLabel` 展示为 `收款计划 + 合同明细`
+- 测试：`CustomReportTest#multipleJoinsReturnCombinedColumns`

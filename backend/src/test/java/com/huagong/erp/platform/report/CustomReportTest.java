@@ -121,6 +121,51 @@ class CustomReportTest {
         assertThat(outstanding).containsExactlyInAnyOrder(60.0, 0.0);
     }
 
+
+    @Test
+    void multipleJoinsReturnCombinedColumns() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String code = "MJOIN-" + suffix;
+        long contractId = 8_850_000_000L + Math.abs(code.hashCode());
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, 1, '多关联合同', 'SIGNED', '2033-01-01', 160)
+                """, contractId, code);
+        jdbc.update("""
+                INSERT INTO sal_payment_plan (id, tenant_id, contract_id, seq, plan_date,
+                    ratio, amount, received_amount, status)
+                VALUES (?, 1, ?, 1, '2033-02-01', 0.5, 100, 40, 'PARTIAL')
+                """, contractId + 1, contractId);
+        jdbc.update("""
+                INSERT INTO sal_contract_item (id, tenant_id, contract_id, line_no,
+                    product_name, quantity, unit_price, amount_incl_tax, amount_excl_tax)
+                VALUES (?, 1, ?, 1, '多关联产品', 2, 80, 160, 160)
+                """, contractId + 2, contractId);
+
+        String created = mvc.perform(post("/api/v1/reports/custom")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "多关联报表 " + suffix,
+                                "sourceKey", "SALES_CONTRACT",
+                                "joinKey", "RECEIVABLE,ITEMS",
+                                "fields", List.of("code", "planAmount", "itemAmount"),
+                                "filters", List.of(Map.of(
+                                        "field", "code", "operator", "EQ", "value", code))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(created).path("data").asLong();
+        mvc.perform(post("/api/v1/reports/custom/" + id + "/query")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.rows[0][2]").value(160));
+    }
+
     @Test
     void customReportLifecycleAndTenantIsolation() throws Exception {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);

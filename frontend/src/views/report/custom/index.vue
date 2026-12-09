@@ -91,11 +91,21 @@ const joinOptions = computed(() =>
   (selectedSource.value?.joins || []).map(join => ({ label: join.label, value: join.key }))
 );
 
-const selectedJoin = computed(() => selectedSource.value?.joins.find(join => join.key === form.value.joinKey));
+const joinKeys = computed<string[]>({
+  get: () => (form.value.joinKey ? form.value.joinKey.split(',').filter(Boolean) : ['']),
+  set: value => {
+    form.value.joinKey = value && value.length ? value.join(',') : null;
+  }
+});
+
+const selectedJoins = computed(() => {
+  const keys = joinKeys.value.filter(Boolean);
+  return (selectedSource.value?.joins || []).filter(join => keys.includes(join.key));
+});
 
 const availableColumns = computed(() => [
   ...(selectedSource.value?.columns || []),
-  ...(selectedJoin.value?.columns || [])
+  ...selectedJoins.value.flatMap(join => join.columns || [])
 ]);
 
 const fieldOptions = computed(() => availableColumns.value.map(column => ({ label: column.label, value: column.key })));
@@ -483,8 +493,9 @@ onMounted(() => {
           <NFormItem v-if="selectedSource?.joins.length" label="关联数据源">
             <div class="w-full">
               <NSelect
-                v-model:value="form.joinKey"
+                v-model:value="joinKeys"
                 :options="joinOptions"
+                multiple
                 clearable
                 placeholder="不关联"
                 :disabled="!!editingId"

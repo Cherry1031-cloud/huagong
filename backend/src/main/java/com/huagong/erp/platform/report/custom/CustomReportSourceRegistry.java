@@ -174,9 +174,29 @@ public class CustomReportSourceRegistry {
             return Map.of();
         }
         Map<String, Column> result = new LinkedHashMap<>(source.columns());
-        Join join = join(sourceKey, joinKey);
-        if (join != null) {
+        for (Join join : joins(sourceKey, joinKey)) {
             result.putAll(join.columns());
+        }
+        return result;
+    }
+
+    /** Multiple joins are stored as a comma-separated key list. */
+    public List<Join> joins(String sourceKey, String joinKeys) {
+        Source source = sources.get(sourceKey);
+        if (source == null || joinKeys == null || joinKeys.isBlank()) {
+            return List.of();
+        }
+        List<Join> result = new java.util.ArrayList<>();
+        for (String raw : joinKeys.split(",")) {
+            String key = raw.trim();
+            if (key.isEmpty()) {
+                continue;
+            }
+            Join join = source.joins().get(key);
+            if (join == null) {
+                throw new IllegalArgumentException("未知的关联数据源：" + key);
+            }
+            result.add(join);
         }
         return result;
     }
