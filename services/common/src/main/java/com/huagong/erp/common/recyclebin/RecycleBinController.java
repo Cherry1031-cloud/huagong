@@ -45,6 +45,13 @@ public class RecycleBinController {
         return ApiResult.success(service.restoreBatch(entity, request.ids()));
     }
 
+    @PostMapping("/{entity}/batch-purge")
+    public ApiResult<Integer> purgeBatch(@PathVariable String entity,
+                                         @org.springframework.web.bind.annotation.RequestBody
+                                         RecycleBinDtos.BatchRequest request) {
+        return ApiResult.success(service.purgeBatch(entity, request.ids()));
+    }
+
     @DeleteMapping("/{entity}/{id}")
     public ApiResult<Void> purge(@PathVariable String entity, @PathVariable long id) {
         service.purge(entity, id);
