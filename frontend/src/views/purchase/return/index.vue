@@ -16,6 +16,7 @@ import {
   updateReturn
 } from '@/service/api';
 import type { OrderView, Product, ReturnItemView, ReturnPayload, ReturnView, Supplier, Warehouse } from '@/service/api';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({
   name: 'PurchaseReturn'
@@ -518,6 +519,9 @@ onMounted(async () => {
               :row-key="row => row.id"
               :pagination="false"
             />
+            <div class="mt-20px">
+              <AttachmentPanel biz-type="PURCHASE_RETURN" :biz-id="detail.id" />
+            </div>
           </template>
         </NSpin>
       </NDrawerContent>

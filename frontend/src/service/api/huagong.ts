@@ -4485,3 +4485,69 @@ export interface ArReconciliationView {
 export function fetchArReconciliation(params: { asOf?: string }) {
   return request<ArReconciliationView>({ url: '/finance/ledger/ar-reconciliation', method: 'get', params });
 }
+
+export interface QualityInspection {
+  id: string;
+  companyId: string | null;
+  code: string;
+  inspectionType: string;
+  productId: string | null;
+  productName: string;
+  batchNo: string | null;
+  supplierId: string | null;
+  purchaseOrderId: string | null;
+  quantity: number;
+  sampleSize: number;
+  aql: number;
+  acceptanceNumber: number;
+  status: string;
+  inspectorId: string | null;
+  inspectorName: string | null;
+  inspectedAt: string | null;
+  conclusion: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface QualityInspectionPayload {
+  code?: string | null;
+  inspectionType: string;
+  productId?: string | null;
+  productName: string;
+  batchNo?: string | null;
+  supplierId?: string | null;
+  purchaseOrderId?: string | null;
+  quantity: number;
+  sampleSize?: number | null;
+  aql?: number | null;
+  status?: string | null;
+  conclusion?: string | null;
+  remark?: string | null;
+  companyId?: string | null;
+}
+
+export function fetchQualityInspectionPage(params: {
+  current: number;
+  size: number;
+  keyword?: string;
+  inspectionType?: string;
+  status?: string;
+}) {
+  return request<PageResult<QualityInspection>>({
+    url: '/quality/inspections',
+    method: 'get',
+    params
+  });
+}
+
+export function createQualityInspection(data: QualityInspectionPayload) {
+  return request<string>({ url: '/quality/inspections', method: 'post', data });
+}
+
+export function updateQualityInspection(id: string, data: QualityInspectionPayload) {
+  return request<void>({ url: `/quality/inspections/${id}`, method: 'put', data });
+}
+
+export function deleteQualityInspection(id: string) {
+  return request<void>({ url: `/quality/inspections/${id}`, method: 'delete' });
+}

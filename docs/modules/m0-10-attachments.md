@@ -28,11 +28,24 @@ V110 补齐 `updated_at` / `version`，与 `BaseEntity` 对齐。
 ## 前端
 
 - 通用组件 `components/custom/attachment-panel.vue`：上传、列表、下载、删除
-- 已嵌入：客户详情抽屉、销售合同详情抽屉、电子发票详情抽屉
+- 已嵌入：客户详情、销售合同、电子发票、费用报销、采购订单、供应商编辑、
+  售后编辑、采购退货详情、质检单编辑
 - 下载走 `downloadFile`，带 `Authorization` 头
+
+## 权限与审计（2026-12-09）
+
+- 通用上传需 `system:file:upload`（V130），未绑定业务文件的下载需
+  `system:file:download`，或上传人本人/超管
+- 业务附件按业务类型校验所属模块权限：
+  - CUSTOMER → `crm:customer:*`，SUPPLIER → `pur:supplier:*`
+  - PRODUCT → `inv:product:*`，CONTRACT → `sal:contract:*`
+  - QUOTATION → `sal:quotation:*`，PURCHASE_ORDER → `pur:order:*`
+  - SALES_RETURN → `sal:return:*`，PURCHASE_RETURN → `pur:return:*`
+  - INVOICE → `fin:invoice:*`，EXPENSE → `fin:expense:*`，AFTER_SALE → `sal:aftersale:*`
+  - 上传接受 create/update，删除接受 delete/update 或上传人/超管
+- 上传、删除、下载写审计日志；导出/下载/打印由 `AccessAuditAspect` 统一记录
 
 ## 限制
 
-- 接口按登录用户开放，未细分业务权限；业务归属只做租户隔离
 - 删除附件只删绑定，`sys_file` 物理文件保留
-- 质量、采购、费用等页面尚未嵌入附件面板（接口已支持）
+- 质检单目前由单体最小模块承载，COA/MSDS 联动仍只在 quality 微服务

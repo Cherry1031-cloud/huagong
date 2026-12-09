@@ -19,6 +19,7 @@ import {
 } from '@/service/api';
 import type { CustomerView, Product, QuotationItemView, QuotationPayload, QuotationView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
   name: 'SalesQuotation'
@@ -267,6 +268,22 @@ const previewAmount = computed(() => {
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<QuotationView | null>(null);
+const printVisible = ref(false);
+
+const printData = computed((): Record<string, string> => {
+  const row = detail.value;
+  if (!row) return {};
+  return {
+    code: row.code,
+    customerName: row.customerName || '',
+    quoteDate: row.createdAt ? row.createdAt.slice(0, 10) : '',
+    validUntil: row.validUntil || '',
+    title: row.title || '',
+    totalAmount: money(row.totalAmount),
+    status: statusLabels[row.status] || row.status || '',
+    remark: row.remark || ''
+  };
+});
 
 async function load() {
   loading.value = true;
@@ -630,6 +647,9 @@ onMounted(async () => {
       <NDrawerContent :title="detail?.code || '报价单详情'" closable>
         <NSpin :show="detailLoading">
           <template v-if="detail">
+            <div class="mb-12px flex justify-end">
+              <NButton size="small" @click="printVisible = true">打印 / PDF</NButton>
+            </div>
             <NDescriptions :column="2" label-placement="left" bordered>
               <NDescriptionsItem label="客户">{{ detail.customerName || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="主题">{{ detail.title }}</NDescriptionsItem>
@@ -654,5 +674,7 @@ onMounted(async () => {
         </NSpin>
       </NDrawerContent>
     </NDrawer>
+
+    <PrintTemplateModal v-model:show="printVisible" biz-type="QUOTATION" title="打印报价单" :data="printData" />
   </div>
 </template>

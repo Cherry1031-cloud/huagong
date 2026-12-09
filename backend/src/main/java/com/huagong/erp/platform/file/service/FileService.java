@@ -4,6 +4,7 @@ import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.exception.ErrorCode;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.LoginUser;
+import com.huagong.erp.platform.auth.security.PermissionChecker;
 import com.huagong.erp.platform.file.config.FileProperties;
 import com.huagong.erp.platform.file.dto.FileView;
 import com.huagong.erp.platform.file.entity.SysFile;
@@ -42,7 +43,21 @@ public class FileService {
     private static final Set<String> BIZ_TYPES = Set.of(
             "CUSTOMER", "SUPPLIER", "PRODUCT", "CONTRACT", "QUOTATION",
             "PURCHASE_ORDER", "SALES_RETURN", "PURCHASE_RETURN", "INVOICE",
-            "EXPENSE", "QUALITY", "PAYMENT", "OTHER");
+            "EXPENSE", "QUALITY", "AFTER_SALE", "PAYMENT", "OTHER");
+
+    /** Permission prefix guarding each attachment business type. */
+    private static final java.util.Map<String, String> BIZ_PERMISSIONS = java.util.Map.ofEntries(
+            java.util.Map.entry("CUSTOMER", "crm:customer"),
+            java.util.Map.entry("SUPPLIER", "pur:supplier"),
+            java.util.Map.entry("PRODUCT", "inv:product"),
+            java.util.Map.entry("CONTRACT", "sal:contract"),
+            java.util.Map.entry("QUOTATION", "sal:quotation"),
+            java.util.Map.entry("PURCHASE_ORDER", "pur:order"),
+            java.util.Map.entry("SALES_RETURN", "sal:return"),
+            java.util.Map.entry("PURCHASE_RETURN", "pur:return"),
+            java.util.Map.entry("INVOICE", "fin:invoice"),
+            java.util.Map.entry("EXPENSE", "fin:expense"),
+            java.util.Map.entry("AFTER_SALE", "sal:aftersale"));
 
     private final SysFileMapper fileMapper;
     private final SysAttachmentMapper attachmentMapper;
@@ -99,6 +114,7 @@ public class FileService {
         if (bizId == null) {
             throw BizException.badRequest("业务单据不能为空");
         }
+        assertBizPermission(type, "write");
         FileView uploaded = upload(file);
         SysAttachment attachment = new SysAttachment();
         attachment.setBizType(type);
@@ -115,6 +131,7 @@ public class FileService {
         if (bizId == null) {
             throw BizException.badRequest("业务单据不能为空");
         }
+        assertBizPermission(type, "query");
         List<SysAttachment> links = attachmentMapper.selectList(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
                         .eq(SysAttachment::getBizType, type)
@@ -138,10 +155,31 @@ public class FileService {
             throw BizException.notFound("附件不存在");
         }
         LoginUser current = CurrentUser.require();
-        if (!current.id().equals(attachment.getCreatedBy()) && !current.roles().contains("R_SUPER")) {
+        boolean own = current.id().equals(attachment.getCreatedBy());
+        if (!own && !current.roles().contains("R_SUPER")
+                && !canAccess(attachment.getBizType(), "delete")) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权删除该附件");
         }
         attachmentMapper.deleteById(id);
+    }
+
+    private boolean canAccess(String bizType, String action) {
+        String prefix = BIZ_PERMISSIONS.get(bizType);
+        if (prefix == null) {
+            return true;
+        }
+        return switch (action) {
+            case "write" -> PermissionChecker.hasAny(prefix + ":create", prefix + ":update");
+            case "delete" -> PermissionChecker.hasAny(prefix + ":delete", prefix + ":update");
+            default -> PermissionChecker.has(prefix + ":query");
+        };
+    }
+
+    private void assertBizPermission(String bizType, String action) {
+        if (!canAccess(bizType, action)) {
+            throw new BizException(ErrorCode.FORBIDDEN,
+                    "无权" + ("write".equals(action) ? "上传" : "访问") + "该业务附件");
+        }
     }
 
     private static String normalizeBizType(String bizType) {
@@ -164,6 +202,20 @@ public class FileService {
 
     public FileDownload download(Long id) {
         SysFile entity = requireFile(id);
+        List<SysAttachment> links = attachmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
+                        .eq(SysAttachment::getFileId, id));
+        LoginUser current = CurrentUser.require();
+        if (!links.isEmpty()) {
+            boolean allowed = links.stream().anyMatch(link -> canAccess(link.getBizType(), "query"));
+            if (!allowed) {
+                throw new BizException(ErrorCode.FORBIDDEN, "无权下载该业务附件");
+            }
+        } else if (!current.id().equals(entity.getUploaderId())
+                && !current.roles().contains("R_SUPER")
+                && !PermissionChecker.has("system:file:download")) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权下载该文件");
+        }
         Resource resource = fileStorage.load(entity.getObjectKey());
         if (!resource.exists()) {
             throw BizException.notFound("文件已丢失");

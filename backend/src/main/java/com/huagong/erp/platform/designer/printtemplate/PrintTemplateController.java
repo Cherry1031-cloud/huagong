@@ -74,8 +74,16 @@ public class PrintTemplateController {
     /** Server-side PDF for archiving or clients without a print dialog. */
     @PostMapping("/{id}/pdf")
     public void pdf(@PathVariable long id,
+                    @RequestParam(required = false) String watermark,
                     @Valid @RequestBody PrintTemplateDtos.RenderRequest request,
                     HttpServletResponse response) throws IOException {
-        service.renderPdf(id, request.data(), response);
+        service.renderPdf(id, request.data(), watermark, response);
+    }
+
+    /** Batch PDF archive: one ZIP with one PDF per record, optional watermark. */
+    @PostMapping("/pdf/batch")
+    public void pdfBatch(@Valid @RequestBody PrintTemplateDtos.BatchPdfRequest request,
+                         HttpServletResponse response) throws IOException {
+        service.renderPdfBatch(request, response);
     }
 }

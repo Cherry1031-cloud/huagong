@@ -87,6 +87,54 @@ class DesignerTest {
     }
 
     @Test
+    void rendersPdfWithWatermarkAndBatchArchive() throws Exception {
+        String code = "BATCH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String created = mvc.perform(post("/api/v1/system/print-templates")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bizType", "QUOTATION",
+                                "code", code,
+                                "name", "批量模板",
+                                "content", "<h1>QUOTE {{no}}</h1>"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String id = objectMapper.readTree(created).path("data").asText();
+
+        byte[] watermarked = mvc.perform(post("/api/v1/system/print-templates/" + id + "/pdf")
+                        .param("watermark", "样例")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "data", Map.of("no", "Q-001")))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(watermarked, 0, 5)).isEqualTo("%PDF-");
+
+        byte[] zip = mvc.perform(post("/api/v1/system/print-templates/pdf/batch")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "templateId", id,
+                                "records", java.util.List.of(
+                                        Map.of("no", "Q-001"),
+                                        Map.of("no", "Q-002")),
+                                "watermark", "批量",
+                                "filenamePrefix", "报价单"))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Content-Type",
+                                org.hamcrest.Matchers.containsString("application/zip")))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(zip.length).isGreaterThan(1000);
+        assertThat(new String(zip, 0, 2)).isEqualTo("PK");
+
+        mvc.perform(delete("/api/v1/system/print-templates/" + id)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void customFieldDefinitionsAndValuesRoundTrip() throws Exception {
         String fieldKey = "designer_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         String created = mvc.perform(post("/api/v1/system/custom-fields")

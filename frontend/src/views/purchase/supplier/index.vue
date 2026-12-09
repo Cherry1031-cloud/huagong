@@ -5,6 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { createSupplier, deleteSupplier, fetchSupplierPage, supplierExportUrl, updateSupplier } from '@/service/api';
 import type { Supplier, SupplierPayload } from '@/service/api';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
@@ -254,6 +255,9 @@ onMounted(load);
         </NGrid>
         <NFormItem label="地址"><NInput v-model:value="form.address" /></NFormItem>
         <NFormItem label="备注"><NInput v-model:value="form.remark" type="textarea" :rows="2" /></NFormItem>
+        <div v-if="editing && form.id">
+          <AttachmentPanel biz-type="SUPPLIER" :biz-id="form.id" />
+        </div>
       </NForm>
       <template #footer>
         <div class="flex justify-end gap-12px">

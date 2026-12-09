@@ -15,6 +15,8 @@ import {
 } from '@/service/api';
 import type { AfterSale, AfterSaleItemPayload, AfterSalePayload, ContractView, CustomerView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import AttachmentPanel from '@/components/custom/attachment-panel.vue';
+import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({ name: 'SalesAfterSale' });
 
@@ -52,6 +54,22 @@ const statusOptions: SelectOption[] = [
 function labelOf(options: SelectOption[], value: string): string {
   const label = options.find(item => item.value === value)?.label;
   return typeof label === 'string' ? label : value;
+}
+
+const printVisible = ref(false);
+const printData = ref<Record<string, string>>({});
+
+function openPrint(row: AfterSale) {
+  printData.value = {
+    ticketNo: row.ticketNo,
+    type: labelOf(typeOptions, row.type),
+    customerName: row.customerName || '',
+    status: labelOf(statusOptions, row.status),
+    description: row.description || '',
+    resolution: row.resolution || '',
+    createdAt: row.createdAt ? row.createdAt.replace('T', ' ').slice(0, 19) : ''
+  };
+  printVisible.value = true;
 }
 
 const columns: DataTableColumns<AfterSale> = [
@@ -100,7 +118,7 @@ const columns: DataTableColumns<AfterSale> = [
   {
     title: '操作',
     key: 'actions',
-    width: 160,
+    width: 220,
     fixed: 'right',
     render: row =>
       h(
@@ -119,6 +137,11 @@ const columns: DataTableColumns<AfterSale> = [
                   }
                 )
               : null,
+            h(
+              NButton,
+              { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+              { default: () => '打印' }
+            ),
             h(
               NButton,
               { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
@@ -474,6 +497,9 @@ onMounted(async () => {
             </div>
           </div>
         </template>
+        <div v-if="editing && form.id" class="mt-16px">
+          <AttachmentPanel biz-type="AFTER_SALE" :biz-id="form.id" />
+        </div>
       </NForm>
       <template #footer>
         <div class="flex justify-end gap-12px">
@@ -482,5 +508,7 @@ onMounted(async () => {
         </div>
       </template>
     </NModal>
+
+    <PrintTemplateModal v-model:show="printVisible" biz-type="AFTER_SALE" title="打印售后单" :data="printData" />
   </div>
 </template>

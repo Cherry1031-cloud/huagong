@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -132,11 +134,39 @@ public class PrintTemplateService {
                 List.copyOf(missing));
     }
 
-    public void renderPdf(long id, Map<String, String> data, HttpServletResponse response)
-            throws IOException {
+    public void renderPdf(long id, Map<String, String> data, String watermark,
+                          HttpServletResponse response) throws IOException {
         PrintTemplateDtos.TemplateView template = requireTemplate(id);
         PrintTemplateDtos.RenderResult rendered = render(id, data);
-        pdf.render(rendered.html(), template.name() + ".pdf", response);
+        pdf.render(rendered.html(), template.name() + ".pdf", watermark, response);
+    }
+
+    public void renderPdfBatch(PrintTemplateDtos.BatchPdfRequest request,
+                               HttpServletResponse response) throws IOException {
+        PrintTemplateDtos.TemplateView template = requireTemplate(request.templateId());
+        String prefix = StringUtils.hasText(request.filenamePrefix())
+                ? request.filenamePrefix().replaceAll("[\\\\/:*?\"<>|\\s]", "_")
+                : template.code();
+        response.setContentType("application/zip");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String encoded = URLEncoder.encode(prefix + ".zip", StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=UTF-8''" + encoded);
+        try (java.util.zip.ZipOutputStream zip =
+                     new java.util.zip.ZipOutputStream(response.getOutputStream())) {
+            int index = 1;
+            for (Map<String, String> record : request.records()) {
+                PrintTemplateDtos.RenderResult rendered = render(request.templateId(), record);
+                byte[] bytes = pdf.renderBytes(rendered.html(), request.watermark());
+                String name = prefix + "-" + index + ".pdf";
+                zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                zip.write(bytes);
+                zip.closeEntry();
+                index++;
+            }
+            zip.finish();
+        }
+        response.flushBuffer();
     }
 
     private PrintTemplateDtos.TemplateView requireTemplate(long id) {

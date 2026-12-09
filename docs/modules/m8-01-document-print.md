@@ -32,9 +32,19 @@
   - 入库单打印弹窗展示批次、数量、金额与签章栏
 - 截图：`shots/print-contract.png`、`shots/print-stock-in.png`
 
+## 服务端 PDF、批量归档与水印（2026-12-09）
+
+- `POST /api/v1/system/print-templates/{id}/pdf` 可带 `?watermark=文字`，生成带水印 A4 PDF
+- `POST /api/v1/system/print-templates/pdf/batch` 接收
+  `{ templateId, records[], watermark, filenamePrefix }`，返回一个 ZIP，
+  每条记录一个 PDF（最多 200 条）
+- V131 预置四类默认模板：报价单 `QUOTATION`、售后单 `AFTER_SALE`、
+  质检单 `QUALITY`、供应商对账单 `SUPPLIER_STATEMENT`
+- 报价单详情、售后单列表、质检单列表已接入“模板打印 / 下载 PDF”
+
 ## 已知限制
 
 - 公司名称/地址/电话/Logo 为固定抬头，尚未接入企业信息配置
 - 合同打印未包含收款计划表
-- 无后端 PDF 文件归档、打印次数记录与水印
-- 暂未支持工资条、对账单打印（M8-02）
+- 批量归档返回 ZIP 下载，不写入附件库（避免重复归档）
+- 供应商对账单仍以浏览器打印为主，服务端模板已提供但页面未替换

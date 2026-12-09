@@ -168,6 +168,8 @@ declare module "@elegant-router/types" {
     "purchase_order": "/purchase/order";
     "purchase_return": "/purchase/return";
     "purchase_supplier": "/purchase/supplier";
+    "quality": "/quality";
+    "quality_inspection": "/quality/inspection";
     "report": "/report";
     "report_center": "/report/center";
     "report_custom": "/report/custom";
@@ -256,6 +258,7 @@ declare module "@elegant-router/types" {
     | "plugin"
     | "pro-naive"
     | "purchase"
+    | "quality"
     | "report"
     | "sales"
     | "system"
@@ -387,6 +390,7 @@ declare module "@elegant-router/types" {
     | "purchase_order"
     | "purchase_return"
     | "purchase_supplier"
+    | "quality_inspection"
     | "report_center"
     | "report_custom"
     | "report_price"

@@ -350,6 +350,8 @@ const local: App.I18n.Schema = {
     finance_trial: 'General Ledger',
     purchase: 'Purchase',
     purchase_supplier: 'Suppliers',
+    quality: 'Quality',
+    quality_inspection: 'Inspections',
     purchase_order: 'Purchase Orders',
     purchase_return: 'Purchase Returns',
     inventory: 'Inventory',

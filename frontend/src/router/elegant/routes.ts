@@ -1371,6 +1371,26 @@ export const generatedRoutes: GeneratedRoute[] = [
     ]
   },
   {
+    name: 'quality',
+    path: '/quality',
+    component: 'layout.base',
+    meta: {
+      title: 'quality',
+      i18nKey: 'route.quality'
+    },
+    children: [
+      {
+        name: 'quality_inspection',
+        path: '/quality/inspection',
+        component: 'view.quality_inspection',
+        meta: {
+          title: 'quality_inspection',
+          i18nKey: 'route.quality_inspection'
+        }
+      }
+    ]
+  },
+  {
     name: 'report',
     path: '/report',
     component: 'layout.base',

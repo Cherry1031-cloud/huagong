@@ -75,6 +75,43 @@ class AttachmentTest {
         assertThat(after.path("data").size()).isZero();
     }
 
+    @Test
+    void enforcesOwningModulePermissionForAttachments() throws Exception {
+        String salesToken = loginAs("sales01");
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "quote.txt", "text/plain", "报价附件".getBytes());
+
+        mvc.perform(multipart("/api/v1/files/attachments")
+                        .file(file)
+                        .param("bizType", "CUSTOMER")
+                        .param("bizId", "1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + salesToken))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(objectMapper.readTree(
+                        result.getResponse().getContentAsString()).path("code").asText())
+                        .isEqualTo("0000"));
+
+        mvc.perform(multipart("/api/v1/files/attachments")
+                        .file(new MockMultipartFile("file", "invoice.txt", "text/plain", "x".getBytes()))
+                        .param("bizType", "INVOICE")
+                        .param("bizId", "1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + salesToken))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(objectMapper.readTree(
+                        result.getResponse().getContentAsString()).path("code").asText())
+                        .isNotEqualTo("0000"));
+    }
+
+    private String loginAs(String username) throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", "Admin@123"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
     private JsonNode getJson(String url) throws Exception {
         String response = mvc.perform(get(url)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))

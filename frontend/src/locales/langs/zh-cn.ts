@@ -346,6 +346,8 @@ const local: App.I18n.Schema = {
     finance_trial: '总账',
     purchase: '采购管理',
     purchase_supplier: '供应商',
+    quality: '质量管理',
+    quality_inspection: '质检单',
     purchase_order: '采购订单',
     purchase_return: '采购退货',
     inventory: '库存管理',

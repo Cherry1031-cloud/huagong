@@ -31,6 +31,23 @@ public class PdfRenderService {
 
     public void render(String html, String filename, HttpServletResponse response)
             throws IOException {
+        render(html, filename, null, response);
+    }
+
+    public void render(String html, String filename, String watermark, HttpServletResponse response)
+            throws IOException {
+        byte[] pdf = renderBytes(html, watermark);
+        response.setContentType("application/pdf");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=UTF-8''" + encoded);
+        response.setContentLength(pdf.length);
+        response.getOutputStream().write(pdf);
+        response.flushBuffer();
+    }
+
+    public byte[] renderBytes(String html, String watermark) {
         File font = resolveFont();
         if (font == null && NON_ASCII.matcher(html).find()) {
             throw BizException.badRequest("未配置中文字体，无法生成中文 PDF：app.print.pdf.font-path");
@@ -38,7 +55,7 @@ public class PdfRenderService {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         PdfRendererBuilder builder = new PdfRendererBuilder();
         builder.useFastMode();
-        builder.withHtmlContent(wrap(html, font != null), "template://print");
+        builder.withHtmlContent(wrap(html, font != null, watermark), "template://print");
         if (font != null) {
             try {
                 builder.useFont(font, "PrintCJK");
@@ -52,19 +69,22 @@ public class PdfRenderService {
         } catch (Exception ex) {
             throw BizException.badRequest("PDF 渲染失败：" + ex.getMessage());
         }
-
-        response.setContentType("application/pdf");
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8)
-                .replace("+", "%20");
-        response.setHeader("Content-Disposition", "attachment;filename*=UTF-8''" + encoded);
-        response.setContentLength(output.size());
-        response.getOutputStream().write(output.toByteArray());
-        response.flushBuffer();
+        return output.toByteArray();
     }
 
-    private String wrap(String html, boolean hasFont) {
+    private String wrap(String html, boolean hasFont, String watermark) {
         String family = hasFont ? "'PrintCJK', sans-serif" : "sans-serif";
+        String watermarkStyle = !StringUtils.hasText(watermark) ? ""
+                : """
+                  .watermark {
+                    position: fixed; top: 42%%; left: 8%%; right: 8%%;
+                    text-align: center; transform: rotate(-24deg);
+                    font-size: 52pt; font-weight: 700; color: rgba(0,0,0,0.08);
+                    letter-spacing: 6pt;
+                  }
+                  """;
+        String watermarkTag = !StringUtils.hasText(watermark) ? ""
+                : "<div class=\"watermark\">" + escape(watermark) + "</div>";
         return """
                 <!DOCTYPE html>
                 <html><head><meta charset="UTF-8"/>
@@ -74,8 +94,14 @@ public class PdfRenderService {
                   table { border-collapse: collapse; width: 100%%; }
                   th, td { border: 1px solid #444; padding: 4px 6px; }
                   h1, h2, h3 { font-weight: 600; }
-                </style></head><body>%s</body></html>
-                """.formatted(family, html);
+                  %s
+                </style></head><body>%s%s</body></html>
+                """.formatted(family, watermarkStyle, watermarkTag, html);
+    }
+
+    private static String escape(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 
     private File resolveFont() {

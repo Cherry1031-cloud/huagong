@@ -32,4 +32,12 @@ public final class PrintTemplateDtos {
 
     public record RenderResult(String html, List<String> missing) {
     }
+
+    public record BatchPdfRequest(
+            @NotNull Long templateId,
+            @NotNull @Size(min = 1, max = 200) List<Map<String, String>> records,
+            @Size(max = 100) String watermark,
+            @Size(max = 100) String filenamePrefix
+    ) {
+    }
 }

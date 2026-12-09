@@ -124,6 +124,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   purchase_order: () => import("@/views/purchase/order/index.vue"),
   purchase_return: () => import("@/views/purchase/return/index.vue"),
   purchase_supplier: () => import("@/views/purchase/supplier/index.vue"),
+  quality_inspection: () => import("@/views/quality/inspection/index.vue"),
   report_center: () => import("@/views/report/center/index.vue"),
   report_custom: () => import("@/views/report/custom/index.vue"),
   report_price: () => import("@/views/report/price/index.vue"),

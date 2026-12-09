@@ -1,6 +1,8 @@
 package com.huagong.erp.platform.file.controller;
 
 import com.huagong.erp.common.api.Result;
+import com.huagong.erp.platform.audit.AuditLog;
+import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.file.dto.AttachmentView;
 import com.huagong.erp.platform.file.dto.FileView;
 import com.huagong.erp.platform.file.service.FileService;
@@ -30,11 +32,14 @@ public class FileController {
     private final FileService fileService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @AuditLog(module = "file", action = "upload")
+    @RequiresPermission("system:file:upload")
     public Result<FileView> upload(@RequestPart("file") MultipartFile file) {
         return Result.success(fileService.upload(file));
     }
 
     @PostMapping(value = "/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @AuditLog(module = "file", action = "upload-attachment")
     public Result<AttachmentView> uploadAttachment(@RequestPart("file") MultipartFile file,
                                                    @RequestParam String bizType,
                                                    @RequestParam Long bizId) {
@@ -48,12 +53,14 @@ public class FileController {
     }
 
     @DeleteMapping("/attachments/{id}")
+    @AuditLog(module = "file", action = "delete-attachment")
     public Result<Void> deleteAttachment(@PathVariable Long id) {
         fileService.deleteAttachment(id);
         return Result.success();
     }
 
     @GetMapping("/{id}")
+    @AuditLog(module = "file", action = "download")
     public ResponseEntity<Resource> download(@PathVariable Long id) {
         FileService.FileDownload download = fileService.download(id);
         ContentDisposition disposition = ContentDisposition.attachment()
