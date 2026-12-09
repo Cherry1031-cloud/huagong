@@ -4551,3 +4551,21 @@ export function updateQualityInspection(id: string, data: QualityInspectionPaylo
 export function deleteQualityInspection(id: string) {
   return request<void>({ url: `/quality/inspections/${id}`, method: 'delete' });
 }
+
+export interface UserPermissionView {
+  effective: string[];
+  grants: string[];
+  denies: string[];
+}
+
+export function fetchPermissionCatalog() {
+  return request<string[]>({ url: '/system/users/permission-catalog' });
+}
+
+export function fetchUserPermissions(id: string) {
+  return request<UserPermissionView>({ url: `/system/users/${id}/permissions` });
+}
+
+export function updateUserPermissions(id: string, data: { grants: string[]; denies: string[] }) {
+  return request<void>({ url: `/system/users/${id}/permissions`, method: 'put', data });
+}

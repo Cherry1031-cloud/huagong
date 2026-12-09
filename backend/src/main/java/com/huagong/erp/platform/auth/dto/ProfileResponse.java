@@ -17,6 +17,7 @@ public record ProfileResponse(
         String deptName,
         String postName,
         List<RoleRef> roles,
+        List<String> permissions,
         LocalDateTime createdAt
 ) {
     public record RoleRef(

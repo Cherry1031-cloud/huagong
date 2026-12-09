@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NButton, NPopconfirm, NSelect, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeSelectOption } from 'naive-ui';
 import {
   assignUserRoles,
@@ -10,10 +10,13 @@ import {
   fetchDeptTree,
   fetchMyCompanies,
   fetchPosts,
+  fetchPermissionCatalog,
   fetchUserPage,
+  fetchUserPermissions,
   resetUserMfa,
   resetUserPassword,
   updateUser,
+  updateUserPermissions,
   updateUserStatus
 } from '@/service/api';
 import type { Company, DeptNode, Post, Role, UserPayload, UserView } from '@/service/api';
@@ -104,7 +107,7 @@ const columns: DataTableColumns<UserView> = [
   {
     title: '操作',
     key: 'actions',
-    width: 420,
+    width: 470,
     render: row =>
       h(
         NSpace,
@@ -117,6 +120,11 @@ const columns: DataTableColumns<UserView> = [
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openPassword(row) }, { default: () => '重置密码' }),
+            h(
+              NButton,
+              { size: 'small', type: 'info', ghost: true, onClick: () => openPermissions(row) },
+              { default: () => '单独授权' }
+            ),
             h(
               NPopconfirm,
               { onPositiveClick: () => resetMfa(row) },
@@ -149,6 +157,78 @@ const columns: DataTableColumns<UserView> = [
       )
   }
 ];
+
+type PermissionEffect = 'DEFAULT' | 'GRANT' | 'DENY';
+
+const permissionModal = ref(false);
+const permissionSaving = ref(false);
+const permissionTarget = ref<UserView | null>(null);
+const permissionCatalog = ref<string[]>([]);
+const permissionOverrides = reactive<Record<string, PermissionEffect>>({});
+const permissionSearch = ref('');
+const permissionEffectOptions = [
+  { label: '跟随角色', value: 'DEFAULT' },
+  { label: '额外授予', value: 'GRANT' },
+  { label: '拒绝', value: 'DENY' }
+];
+
+const permissionRows = computed(() =>
+  permissionCatalog.value
+    .filter(code => !permissionSearch.value || code.includes(permissionSearch.value.trim()))
+    .map(code => ({ code, effect: permissionOverrides[code] || ('DEFAULT' as PermissionEffect) }))
+);
+
+const permissionColumns: DataTableColumns<{ code: string; effect: PermissionEffect }> = [
+  { title: '权限编码', key: 'code', minWidth: 280 },
+  {
+    title: '设置',
+    key: 'effect',
+    width: 160,
+    render: row =>
+      h(NSelect, {
+        value: row.effect,
+        options: permissionEffectOptions,
+        size: 'small',
+        onUpdateValue: (value: string) => {
+          permissionOverrides[row.code] = value as PermissionEffect;
+        }
+      })
+  }
+];
+
+async function openPermissions(row: UserView) {
+  permissionTarget.value = row;
+  permissionSearch.value = '';
+  Object.keys(permissionOverrides).forEach(key => delete permissionOverrides[key]);
+  const [{ data: catalog }, { data: current }] = await Promise.all([
+    fetchPermissionCatalog(),
+    fetchUserPermissions(row.id)
+  ]);
+  permissionCatalog.value = catalog || [];
+  (current?.grants || []).forEach(code => {
+    permissionOverrides[code] = 'GRANT';
+  });
+  (current?.denies || []).forEach(code => {
+    permissionOverrides[code] = 'DENY';
+  });
+  permissionModal.value = true;
+}
+
+async function savePermissions() {
+  if (!permissionTarget.value) return;
+  const grants: string[] = [];
+  const denies: string[] = [];
+  Object.entries(permissionOverrides).forEach(([code, effect]) => {
+    if (effect === 'GRANT') grants.push(code);
+    if (effect === 'DENY') denies.push(code);
+  });
+  permissionSaving.value = true;
+  const res = await updateUserPermissions(permissionTarget.value.id, { grants, denies });
+  permissionSaving.value = false;
+  if (res.error) return;
+  message.success('权限已更新，用户下次请求即生效');
+  permissionModal.value = false;
+}
 
 interface UserForm {
   id: string;
@@ -462,6 +542,32 @@ onMounted(async () => {
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal
+      v-model:show="permissionModal"
+      preset="card"
+      :title="`单独授权 - ${permissionTarget?.username || ''}`"
+      style="width: 760px"
+    >
+      <NAlert type="info" :bordered="false" class="mb-12px">
+        角色权限来自角色模板；“额外授予/拒绝”只影响该用户，拒绝优先。
+      </NAlert>
+      <NInput v-model:value="permissionSearch" class="mb-12px" placeholder="搜索权限编码" clearable />
+      <NDataTable
+        :columns="permissionColumns"
+        :data="permissionRows"
+        :row-key="row => row.code"
+        :pagination="false"
+        :max-height="420"
+        virtual-scroll
+      />
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="permissionModal = false">取消</NButton>
+          <NButton type="primary" :loading="permissionSaving" @click="savePermissions">保存</NButton>
         </div>
       </template>
     </NModal>

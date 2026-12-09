@@ -79,3 +79,28 @@ String condition = DataScopeCondition.build(
 | `AuthControllerTest` | 不同角色返回不同角色/按钮 |
 
 当前后端共 **28 个测试**通过。
+
+## 用户级权限覆盖（V133，2026-12-09）
+
+- 表 `sys_user_permission`：`user_id + permission + effect(GRANT|DENY)`
+- 生效集合 = 角色菜单权限 ∪ 用户 GRANT − 用户 DENY；DENY 优先
+- 每次请求由 `JwtAuthenticationFilter` 重新查询，修改后立即生效
+- 菜单树同样排除被 DENY 的权限，并补入被 GRANT 的菜单
+- 接口：
+  - `GET /api/v1/system/users/permission-catalog` 全部权限编码
+  - `GET /api/v1/system/users/{id}/permissions` 生效/授予/拒绝
+  - `PUT /api/v1/system/users/{id}/permissions` 替换用户覆盖
+  - 权限码 `system:user:permission`
+- 前端：用户管理 → 单独授权，按权限编码选择“跟随角色/额外授予/拒绝”
+
+## 字段与个人信息脱敏
+
+- `crm:contact:sensitive` 控制联系人手机/邮箱/微信与客户电话/邮箱/税号明文
+- 无该权限且非客户负责人时，列表与详情返回脱敏值（`139****5678`、`p***@example.com`）
+- 默认授予超管、管理员、集团身份、销售经理；销售本人负责的客户仍可见明文
+- 按钮级权限：后端注解强制；前端 `usePermission()` 读取 `/auth/getUserInfo`
+  的 `buttons`，客户与质检页面已按权限隐藏新增/编辑/删除/转移/合并等按钮
+
+## 测试
+
+`UserPermissionTest`：用户 DENY 覆盖角色权限并返回 A0403；联系人敏感字段脱敏。

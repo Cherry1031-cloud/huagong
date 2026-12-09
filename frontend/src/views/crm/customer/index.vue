@@ -49,6 +49,7 @@ import type {
   UserView
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
@@ -57,6 +58,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<CustomerView[]>([]);
@@ -189,51 +191,63 @@ const columns: DataTableColumns<CustomerView> = [
         NSpace,
         { size: 4 },
         {
-          default: () => [
-            h(
-              NButton,
-              { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
-              { default: () => '详情' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
-              { default: () => '打印' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'warning', ghost: true, onClick: () => openCredit(row) },
-              { default: () => '信用' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'warning', ghost: true, onClick: () => openTransfer(row) },
-              { default: () => '转移' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'default', ghost: true, onClick: () => openMerge(row) },
-              { default: () => '合并' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'default', ghost: true, onClick: () => openRelease(row, 'pool') },
-              { default: () => '放公海' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
-              { default: () => '编辑' }
-            ),
-            h(
-              NPopconfirm,
-              { onPositiveClick: () => remove(row) },
-              {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
-                default: () => '确认删除该客户？'
-              }
-            )
-          ]
+          default: () =>
+            [
+              h(
+                NButton,
+                { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
+                { default: () => '详情' }
+              ),
+              h(
+                NButton,
+                { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+                { default: () => '打印' }
+              ),
+              h(
+                NButton,
+                { size: 'small', type: 'warning', ghost: true, onClick: () => openCredit(row) },
+                { default: () => '信用' }
+              ),
+              has('crm:customer:update')
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'warning', ghost: true, onClick: () => openTransfer(row) },
+                    { default: () => '转移' }
+                  )
+                : null,
+              has('crm:customer:update')
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'default', ghost: true, onClick: () => openMerge(row) },
+                    { default: () => '合并' }
+                  )
+                : null,
+              has('crm:customer:update')
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'default', ghost: true, onClick: () => openRelease(row, 'pool') },
+                    { default: () => '放公海' }
+                  )
+                : null,
+              has('crm:customer:update')
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    { default: () => '编辑' }
+                  )
+                : null,
+              has('crm:customer:delete')
+                ? h(
+                    NPopconfirm,
+                    { onPositiveClick: () => remove(row) },
+                    {
+                      trigger: () =>
+                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                      default: () => '确认删除该客户？'
+                    }
+                  )
+                : null
+            ].filter(Boolean)
         }
       )
   }
@@ -1115,8 +1129,8 @@ onMounted(async () => {
         <div class="flex-1"></div>
         <NButton @click="exportCustomers">导出</NButton>
         <NButton @click="openPool">客户公海</NButton>
-        <ExcelImport type="customers" title="客户" @success="load" />
-        <NButton type="primary" @click="openCreate">新增客户</NButton>
+        <ExcelImport v-if="has('crm:customer:create')" type="customers" title="客户" @success="load" />
+        <NButton v-if="has('crm:customer:create')" type="primary" @click="openCreate">新增客户</NButton>
       </div>
 
       <NDataTable

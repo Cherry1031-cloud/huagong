@@ -11,9 +11,12 @@ import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.user.dto.ResetPasswordRequest;
 import com.huagong.erp.platform.user.dto.StatusRequest;
 import com.huagong.erp.platform.user.dto.UserCreateRequest;
+import com.huagong.erp.platform.user.dto.UserPermissionRequest;
+import com.huagong.erp.platform.user.dto.UserPermissionView;
 import com.huagong.erp.platform.user.dto.UserQuery;
 import com.huagong.erp.platform.user.dto.UserUpdateRequest;
 import com.huagong.erp.platform.user.dto.UserView;
+import com.huagong.erp.platform.user.service.UserPermissionService;
 import com.huagong.erp.platform.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final UserPermissionService userPermissionService;
     private final MfaService mfaService;
     private final LegacyRbacWriteGuard rbacWriteGuard;
 
@@ -109,5 +113,26 @@ public class UserController {
     @RequiresPermission("system:user:query")
     public Result<List<Long>> roleIds(@PathVariable Long id) {
         return Result.success(userService.roleIds(id));
+    }
+
+    @GetMapping("/permission-catalog")
+    @RequiresPermission("system:user:permission")
+    public Result<List<String>> permissionCatalog() {
+        return Result.success(userPermissionService.catalog());
+    }
+
+    @GetMapping("/{id}/permissions")
+    @RequiresPermission("system:user:permission")
+    public Result<UserPermissionView> permissions(@PathVariable Long id) {
+        return Result.success(userPermissionService.view(id));
+    }
+
+    @PutMapping("/{id}/permissions")
+    @AuditLog(module = "user", action = "permissions")
+    @RequiresPermission("system:user:permission")
+    public Result<Void> updatePermissions(@PathVariable Long id,
+                                          @RequestBody UserPermissionRequest request) {
+        userPermissionService.update(id, request);
+        return Result.success();
     }
 }

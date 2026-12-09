@@ -408,11 +408,55 @@ public class CustomerService {
     }
 
     public List<CrmContact> contacts(Long customerId) {
-        requireVisible(customerId);
-        return contactMapper.selectList(Wrappers.<CrmContact>lambdaQuery()
+        CrmCustomer customer = requireVisible(customerId);
+        List<CrmContact> contacts = contactMapper.selectList(Wrappers.<CrmContact>lambdaQuery()
                 .eq(CrmContact::getCustomerId, customerId)
                 .orderByDesc(CrmContact::getIsPrimary)
                 .orderByAsc(CrmContact::getId));
+        if (!canSeeSensitive(customer)) {
+            contacts.forEach(contact -> {
+                contact.setPhone(maskPhone(contact.getPhone()));
+                contact.setMobile(maskPhone(contact.getMobile()));
+                contact.setEmail(maskEmail(contact.getEmail()));
+                contact.setWechat(maskPhone(contact.getWechat()));
+            });
+        }
+        return contacts;
+    }
+
+    private boolean canSeeSensitive(CrmCustomer customer) {
+        LoginUser current = CurrentUser.get();
+        if (current == null) {
+            return false;
+        }
+        return current.roles().contains("R_SUPER")
+                || current.id().equals(customer.getOwnerId())
+                || com.huagong.erp.platform.auth.security.PermissionChecker
+                        .has("crm:contact:sensitive");
+    }
+
+    private static String maskPhone(String value) {
+        if (!StringUtils.hasText(value) || value.length() < 7) {
+            return value;
+        }
+        return value.substring(0, 3) + "****" + value.substring(value.length() - 4);
+    }
+
+    private static String maskTaxNo(String value) {
+        if (!StringUtils.hasText(value) || value.length() < 8) {
+            return value;
+        }
+        return value.substring(0, 4) + "********" + value.substring(value.length() - 4);
+    }
+
+    private static String maskEmail(String value) {
+        if (!StringUtils.hasText(value) || !value.contains("@")) {
+            return value;
+        }
+        int at = value.indexOf('@');
+        String name = value.substring(0, at);
+        String prefix = name.isEmpty() ? "*" : name.substring(0, 1);
+        return prefix + "***" + value.substring(at);
     }
 
     @Transactional
@@ -543,6 +587,7 @@ public class CustomerService {
 
         return customers.stream().map(customer -> {
             CrmFollowUp last = lastFollowUps.get(customer.getId());
+            boolean sensitive = canSeeSensitive(customer);
             return new CustomerView(
                 customer.getId(),
                 customer.getCode(),
@@ -563,9 +608,9 @@ public class CustomerService {
                 last == null || last.getOwnerId() == null ? null
                         : followUpOwnerNames.get(last.getOwnerId()),
                 last == null ? null : last.getCreatedAt(),
-                customer.getPhone(),
-                customer.getEmail(),
-                customer.getTaxNo(),
+                sensitive ? customer.getPhone() : maskPhone(customer.getPhone()),
+                sensitive ? customer.getEmail() : maskEmail(customer.getEmail()),
+                sensitive ? customer.getTaxNo() : maskTaxNo(customer.getTaxNo()),
                 customer.getAddress(),
                 customer.getCreditLimit(),
                 customer.getStatus(),

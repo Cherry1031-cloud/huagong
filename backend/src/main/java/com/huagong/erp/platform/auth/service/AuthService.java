@@ -266,6 +266,7 @@ public class AuthService {
                 dept == null ? null : dept.getName(),
                 post == null ? null : post.getName(),
                 roles,
+                menuMapper.selectPermissionsByUserId(userId),
                 user.getCreatedAt());
     }
 

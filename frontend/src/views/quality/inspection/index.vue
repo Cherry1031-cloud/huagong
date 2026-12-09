@@ -9,12 +9,14 @@ import {
   updateQualityInspection
 } from '@/service/api';
 import type { QualityInspection, QualityInspectionPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({ name: 'QualityInspection' });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const rows = ref<QualityInspection[]>([]);
 const total = ref(0);
@@ -87,26 +89,32 @@ const columns: DataTableColumns<QualityInspection> = [
         NSpace,
         { size: 4 },
         {
-          default: () => [
-            h(
-              NButton,
-              { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
-              { default: () => '打印' }
-            ),
-            h(
-              NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
-              { default: () => '编辑' }
-            ),
-            h(
-              NPopconfirm,
-              { onPositiveClick: () => remove(row) },
-              {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
-                default: () => '确认删除该质检单？'
-              }
-            )
-          ]
+          default: () =>
+            [
+              h(
+                NButton,
+                { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+                { default: () => '打印' }
+              ),
+              has('qua:inspection:update')
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    { default: () => '编辑' }
+                  )
+                : null,
+              has('qua:inspection:delete')
+                ? h(
+                    NPopconfirm,
+                    { onPositiveClick: () => remove(row) },
+                    {
+                      trigger: () =>
+                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                      default: () => '确认删除该质检单？'
+                    }
+                  )
+                : null
+            ].filter(Boolean)
         }
       )
   }
@@ -287,7 +295,7 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增质检单</NButton>
+        <NButton v-if="has('qua:inspection:create')" type="primary" @click="openCreate">新增质检单</NButton>
       </div>
 
       <NDataTable
