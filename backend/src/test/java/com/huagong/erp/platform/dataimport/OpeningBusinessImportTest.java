@@ -119,6 +119,57 @@ class OpeningBusinessImportTest {
     }
 
     @Test
+    void openingReceivablesSkipOrUpdateBySourceNo() throws Exception {
+        OpeningReceivableImportRow row = new OpeningReceivableImportRow();
+        row.setCustomerName(customerName);
+        row.setSourceNo("OPEN-AR-DUP");
+        row.setAmount("100");
+        row.setReceivedAmount("10");
+        row.setDueDate(LocalDate.now().plusDays(5).toString());
+        byte[] content = excel(OpeningReceivableImportRow.class, List.of(row));
+
+        assertThat(importFile("opening-receivables", content).path("data").path("success").asInt())
+                .isEqualTo(1);
+        JsonNode skip = importFile("opening-receivables", content);
+        assertThat(skip.path("data").path("success").asInt()).isZero();
+        assertThat(skip.path("data").path("skipped").asInt()).isEqualTo(1);
+
+        row.setAmount("120");
+        content = excel(OpeningReceivableImportRow.class, List.of(row));
+        JsonNode update = importFile("opening-receivables", content, "UPDATE");
+        assertThat(update.path("data").path("success").asInt()).isEqualTo(1);
+        JsonNode page = getJson("/api/v1/finance/receivables",
+                "keyword", customerName, "size", "50").path("data");
+        assertThat(page.path("records").get(0).path("amount").decimalValue())
+                .isEqualByComparingTo("120");
+    }
+
+    @Test
+    void openingPayablesSkipOrUpdateBySourceNo() throws Exception {
+        OpeningPayableImportRow row = new OpeningPayableImportRow();
+        row.setSupplierName(supplierName);
+        row.setSourceNo("OPEN-AP-DUP");
+        row.setAmount("200");
+        row.setPaidAmount("0");
+        row.setDueDate(LocalDate.now().plusDays(5).toString());
+        byte[] content = excel(OpeningPayableImportRow.class, List.of(row));
+
+        assertThat(importFile("opening-payables", content).path("data").path("success").asInt())
+                .isEqualTo(1);
+        JsonNode skip = importFile("opening-payables", content);
+        assertThat(skip.path("data").path("skipped").asInt()).isEqualTo(1);
+
+        row.setAmount("260");
+        content = excel(OpeningPayableImportRow.class, List.of(row));
+        JsonNode update = importFile("opening-payables", content, "UPDATE");
+        assertThat(update.path("data").path("success").asInt()).isEqualTo(1);
+        JsonNode page = getJson("/api/v1/finance/payables",
+                "keyword", "OPEN-AP-DUP", "size", "50").path("data");
+        assertThat(page.path("records").get(0).path("totalAmount").decimalValue())
+                .isEqualByComparingTo("260");
+    }
+
+    @Test
     void importsOpeningPayablesAndPays() throws Exception {
         OpeningPayableImportRow row = new OpeningPayableImportRow();
         row.setSupplierName(supplierName);
@@ -161,8 +212,12 @@ class OpeningBusinessImportTest {
     }
 
     private JsonNode importFile(String type, byte[] content) throws Exception {
+        return importFile(type, content, "SKIP");
+    }
+
+    private JsonNode importFile(String type, byte[] content, String onDuplicate) throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", type + ".xlsx", XLSX, content);
-        String response = mvc.perform(multipart("/api/v1/import/" + type)
+        String response = mvc.perform(multipart("/api/v1/import/" + type + "?onDuplicate=" + onDuplicate)
                         .file(file)
                         .header(AUTH, "Bearer " + token))
                 .andExpect(status().isOk())

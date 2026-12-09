@@ -106,15 +106,17 @@ public class ImportController {
     @PostMapping("/opening-receivables")
     @AuditLog(module = "import", action = "opening_receivables")
     @RequiresPermission("fin:receivable:receive")
-    public Result<ImportResult> importOpeningReceivables(@RequestParam("file") MultipartFile file) {
-        return Result.success(importService.importOpeningReceivables(file));
+    public Result<ImportResult> importOpeningReceivables(@RequestParam("file") MultipartFile file,
+                                                         @RequestParam(defaultValue = "SKIP") String onDuplicate) {
+        return Result.success(importService.importOpeningReceivables(file, onDuplicate));
     }
 
     @PostMapping("/opening-payables")
     @AuditLog(module = "import", action = "opening_payables")
     @RequiresPermission("fin:payable:pay")
-    public Result<ImportResult> importOpeningPayables(@RequestParam("file") MultipartFile file) {
-        return Result.success(importService.importOpeningPayables(file));
+    public Result<ImportResult> importOpeningPayables(@RequestParam("file") MultipartFile file,
+                                                       @RequestParam(defaultValue = "SKIP") String onDuplicate) {
+        return Result.success(importService.importOpeningPayables(file, onDuplicate));
     }
 
     private void writeTemplate(HttpServletResponse response, Class<?> head, String filename) throws IOException {

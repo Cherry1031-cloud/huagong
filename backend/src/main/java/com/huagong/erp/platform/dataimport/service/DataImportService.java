@@ -430,10 +430,13 @@ public class DataImportService {
     }
 
     @Transactional
-    public ImportResult importOpeningReceivables(MultipartFile file) {
+    public ImportResult importOpeningReceivables(MultipartFile file, String onDuplicate) {
+        boolean update = isUpdateMode(onDuplicate);
         List<OpeningReceivableImportRow> rows = read(file, OpeningReceivableImportRow.class);
         List<ImportError> errors = new ArrayList<>();
         List<SalPaymentPlan> plans = new ArrayList<>();
+        List<SalPaymentPlan> updates = new ArrayList<>();
+        int skipped = 0;
         List<CrmCustomer> customers = customerMapper.selectList(null);
         Map<String, CrmCustomer> byCode = customers.stream()
                 .filter(item -> item.getCode() != null)
@@ -481,21 +484,51 @@ public class DataImportService {
                 plan.setStatus(settled.compareTo(amount) >= 0 ? "PAID"
                         : settled.signum() > 0 ? "PARTIAL" : "PENDING");
                 plan.setRemark(remark == null ? "期初应收导入" : "期初应收导入：" + remark);
-                plans.add(plan);
+
+                var existingQuery = com.baomidou.mybatisplus.core.toolkit.Wrappers
+                        .<SalPaymentPlan>lambdaQuery()
+                        .eq(SalPaymentPlan::getSourceType, "OPENING")
+                        .eq(SalPaymentPlan::getCustomerId, customer.getId());
+                if (sourceNo != null) {
+                    existingQuery.eq(SalPaymentPlan::getSourceNo, sourceNo);
+                } else {
+                    existingQuery.eq(SalPaymentPlan::getAmount, amount)
+                            .eq(SalPaymentPlan::getPlanDate, plan.getPlanDate());
+                }
+                SalPaymentPlan existing = paymentPlanMapper.selectOne(existingQuery.last("limit 1"));
+                if (existing != null) {
+                    if (!update) {
+                        skipped++;
+                        continue;
+                    }
+                    existing.setSourceNo(sourceNo);
+                    existing.setPlanDate(plan.getPlanDate());
+                    existing.setAmount(amount);
+                    existing.setReceivedAmount(settled);
+                    existing.setStatus(plan.getStatus());
+                    existing.setRemark(plan.getRemark());
+                    updates.add(existing);
+                } else {
+                    plans.add(plan);
+                }
             }
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors);
+            return new ImportResult(total, 0, errors, 0);
         }
         plans.forEach(paymentPlanMapper::insert);
-        return new ImportResult(total, plans.size(), List.of());
+        updates.forEach(paymentPlanMapper::updateById);
+        return new ImportResult(total, plans.size() + updates.size(), List.of(), skipped);
     }
 
     @Transactional
-    public ImportResult importOpeningPayables(MultipartFile file) {
+    public ImportResult importOpeningPayables(MultipartFile file, String onDuplicate) {
+        boolean update = isUpdateMode(onDuplicate);
         List<OpeningPayableImportRow> rows = read(file, OpeningPayableImportRow.class);
         List<ImportError> errors = new ArrayList<>();
         List<FinPayable> payables = new ArrayList<>();
+        List<FinPayable> updates = new ArrayList<>();
+        int skipped = 0;
         List<PurSupplier> suppliers = supplierLookupMapper.selectList(null);
         Map<String, PurSupplier> byCode = suppliers.stream()
                 .filter(item -> item.getCode() != null)
@@ -543,14 +576,41 @@ public class DataImportService {
                 payable.setStatus(settled.compareTo(amount) >= 0 ? "PAID"
                         : settled.signum() > 0 ? "PARTIAL" : "UNPAID");
                 payable.setRemark(remark == null ? "期初应付导入" : "期初应付导入：" + remark);
-                payables.add(payable);
+
+                var existingQuery = com.baomidou.mybatisplus.core.toolkit.Wrappers
+                        .<FinPayable>lambdaQuery()
+                        .eq(FinPayable::getSourceType, "OPENING")
+                        .eq(FinPayable::getSupplierId, supplier.getId());
+                if (sourceNo != null) {
+                    existingQuery.eq(FinPayable::getOrderCode, sourceNo);
+                } else {
+                    existingQuery.eq(FinPayable::getTotalAmount, amount)
+                            .eq(FinPayable::getDueDate, payable.getDueDate());
+                }
+                FinPayable existing = payableMapper.selectOne(existingQuery.last("limit 1"));
+                if (existing != null) {
+                    if (!update) {
+                        skipped++;
+                        continue;
+                    }
+                    existing.setOrderCode(payable.getOrderCode());
+                    existing.setTotalAmount(amount);
+                    existing.setPaidAmount(settled);
+                    existing.setDueDate(payable.getDueDate());
+                    existing.setStatus(payable.getStatus());
+                    existing.setRemark(payable.getRemark());
+                    updates.add(existing);
+                } else {
+                    payables.add(payable);
+                }
             }
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors);
+            return new ImportResult(total, 0, errors, 0);
         }
         payables.forEach(payableMapper::insert);
-        return new ImportResult(total, payables.size(), List.of());
+        updates.forEach(payableMapper::updateById);
+        return new ImportResult(total, payables.size() + updates.size(), List.of(), skipped);
     }
 
     private CrmCustomer resolveCustomer(String code, String name, Map<String, CrmCustomer> byCode,
