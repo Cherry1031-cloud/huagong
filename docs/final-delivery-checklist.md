@@ -52,7 +52,8 @@
 
 - [x] 客户/供应商/产品按编号查重，SKIP/UPDATE，错误行报告
 - [x] 期初库存按仓库+产品+批次查重（SKIP/UPDATE）
-- 测试 `DataImportTest` 5/5；期初应收/应付查重未做
+- [x] 期初应收/应付按合同号/采购单号查重（SKIP/UPDATE，`1e1fb91`）
+- 测试 `DataImportTest` 5/5、`OpeningBusinessImportTest` 4/4
 
 ## 6. 报价
 
