@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NCard, NDataTable, NFormItem, NInputNumber, NModal, NSelect, NSpace, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import {
@@ -207,6 +207,10 @@ async function submitAction() {
   actionVisible.value = false;
   await load();
 }
+
+onActivated(() => {
+  void loadOptions();
+});
 
 onMounted(async () => {
   await loadOptions();

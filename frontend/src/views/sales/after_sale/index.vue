@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref, watch } from 'vue';
+import { h, onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import {
@@ -279,6 +279,7 @@ async function load() {
   }
 }
 function openCreate() {
+  void loadOptions();
   Object.assign(form, emptyForm());
   form.companyId = defaultCompanyId.value;
   editing.value = false;
@@ -356,7 +357,7 @@ async function remove(row: AfterSale) {
   }
 }
 
-onMounted(async () => {
+async function loadOptions() {
   const [customerRes, contractRes, productRes, warehouseRes] = await Promise.all([
     fetchCustomerPage({ current: 1, size: 200 }),
     fetchContractPage({ current: 1, size: 200 }),
@@ -386,7 +387,15 @@ onMounted(async () => {
       value: item.id
     }));
   }
+}
+
+onMounted(async () => {
+  await loadOptions();
   await load();
+});
+
+onActivated(() => {
+  void loadOptions();
 });
 </script>
 
@@ -424,7 +433,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1350"
+        :scroll-x="1760"
       />
       <div class="mt-16px flex justify-end">
         <NPagination

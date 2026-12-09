@@ -245,7 +245,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1150"
+        :scroll-x="1230"
       />
       <div class="mt-16px flex justify-end">
         <NPagination

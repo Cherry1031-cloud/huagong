@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { h, onActivated, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createLocation, deleteLocation, fetchLocationPage, fetchWarehousePage, updateLocation } from '@/service/api';
@@ -187,13 +187,21 @@ async function remove(row: InventoryLocation) {
   }
 }
 
-onMounted(async () => {
+async function loadWarehouses() {
   const { data } = await fetchWarehousePage({ current: 1, size: 200 });
   if (data) {
     warehouses.value = data.records;
     warehouseOptions.value = data.records.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }));
   }
+}
+
+onMounted(async () => {
+  await loadWarehouses();
   await load();
+});
+
+onActivated(() => {
+  void loadWarehouses();
 });
 </script>
 
@@ -236,7 +244,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="900"
+        :scroll-x="1160"
       />
       <div class="mt-16px flex justify-end">
         <NPagination

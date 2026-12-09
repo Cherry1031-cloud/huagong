@@ -259,7 +259,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1000"
+        :scroll-x="1120"
       />
     </NCard>
 

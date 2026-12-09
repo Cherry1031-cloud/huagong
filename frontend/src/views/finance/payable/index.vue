@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -231,6 +231,10 @@ async function openPayments(row: PayableView) {
   paymentRows.value = data;
 }
 
+onActivated(() => {
+  void loadSuppliers();
+});
+
 onMounted(async () => {
   await Promise.all([load(), loadSuppliers()]);
 });
@@ -267,7 +271,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1400"
+        :scroll-x="1560"
       />
 
       <div class="mt-16px flex justify-end">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, onActivated } from 'vue';
 import {
   NButton,
   NCard,
@@ -256,6 +256,10 @@ async function searchSerial() {
   }
   serial.value = data;
 }
+
+onActivated(() => {
+  void loadOptions();
+});
 
 onMounted(loadOptions);
 </script>

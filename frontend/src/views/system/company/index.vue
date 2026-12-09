@@ -15,6 +15,7 @@ import {
   useMessage
 } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
+import { notifyDataChanged } from '@/utils/data-refresh';
 import { createTenantCompany, deleteTenantCompany, fetchCurrentCompanies, updateTenantCompany } from '@/service/api';
 import type { Company, CompanyPayload } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
@@ -154,6 +155,7 @@ async function submit() {
   message.success(editingId.value ? '公司已更新' : '公司已新增');
   showModal.value = false;
   await load();
+  notifyDataChanged('company');
 }
 
 async function remove(row: Company) {
@@ -161,6 +163,7 @@ async function remove(row: Company) {
   if (res.error) return;
   message.success('公司已删除');
   await load();
+  notifyDataChanged('company');
 }
 
 onMounted(load);

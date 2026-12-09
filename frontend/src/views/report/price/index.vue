@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NCard, NDataTable, NSelect, NStatistic, NTag } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -80,6 +80,10 @@ async function loadProducts() {
     value: product.id
   }));
 }
+
+onActivated(() => {
+  void loadProducts();
+});
 
 onMounted(async () => {
   await Promise.all([loadProducts(), load()]);

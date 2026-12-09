@@ -11,7 +11,7 @@
 - [x] backend 全量测试：228 tests, 0 failures（2026-12-09 基线）
 - [x] frontend typecheck：通过（2026-12-09 全量）
 - [x] frontend build：`pnpm build` 成功
-- [x] E2E：15 passed, 0 failed, 33 env-gated skipped（mock 支付、单体后端，2026-12-09 复跑）
+- [x] E2E：15 passed, 0 failed, 33 env-gated skipped（历史基线；最终组合环境 48/48 见第 18 项）
 - [x] Android assembleRelease：成功，`android-native/app/build/outputs/apk/release/app-release.apk`（1.0.0 / code 1）
 
 ## 1. 客户经营
@@ -156,10 +156,24 @@
 
 - [x] 本轮新增后端功能均有集成/单元测试
 - [x] 前端 typecheck/build 通过
-- [x] 关键流程 E2E：`E2E_API_URL=http://localhost:8080/api/v1 PW_CHANNEL=chrome pnpm test` → 15 passed, 0 failed, 33 skipped（按环境开关跳过），需 `PAYMENT_CHANNEL=mock` 启动后端
-- [x] 后端全量：262 tests, 0 failures（2026-12-09）
+- [x] 关键流程 E2E：组合环境 **48 passed / 48**（2026-12-09，干净数据库 + mock 支付 + localhost WebAuthn）
+- [x] 后端全量：264 tests, 0 failures（2026-12-09）
 - [x] README/backlog/roadmap/migration-status/模块文档已同步本轮能力
 - [🟡] Android 真机测试（由用户执行；APK 1.4.0 / code 104 已构建）
+
+## 19. 界面可用性修复（2026-12-09）
+
+- [x] 租户管理列表压缩列宽，租户编码/名称合并，次要操作收进“更多”，操作列不再被右侧裁切
+- [x] 合同列表调整列宽与 `scroll-x`，草稿行的编辑/删除/打印按钮完整可见
+- [x] 全站 29 张表格按列宽总和修正 `scroll-x`，避免操作列被裁切
+- [x] 在线用户、权限模板、审批回调：仅 identity/approval 服务提供接口，单体后端无对应控制器，
+      点击返回 A0404 “资源不存在”；V154 隐藏菜单，保留代码供组合部署启用
+- [x] 银企直连：后端通用网关能力已存在，但需外部银行网关且不在本期范围；V154 隐藏菜单
+- [x] 主数据变更后下拉即时/重新激活刷新：公司抬头监听公司变更事件；合同、报价、
+      价格策略、销售退货、售后、采购订单/退货、财务发票/应付、库存、报表等页签
+      在 `onActivated` 时重新拉取客户/供应商/产品/仓库/公司选项
+- [x] 合同新增/编辑时强制刷新客户、公司、币种选项，避免依赖页面缓存
+- [x] 前端 typecheck/build 通过；后端 264/264 通过
 
 ## 明确不做（外部依赖/部署/暂缓）
 

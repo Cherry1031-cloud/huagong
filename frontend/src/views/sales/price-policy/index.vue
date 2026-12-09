@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -261,6 +261,10 @@ async function remove(row: PricePolicyView) {
   message.success('已删除');
   await load();
 }
+
+onActivated(() => {
+  void loadOptions();
+});
 
 onMounted(async () => {
   await Promise.all([load(), loadOptions()]);

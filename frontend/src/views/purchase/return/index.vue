@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -381,6 +381,10 @@ async function openDetail(row: ReturnView) {
   detail.value = data;
 }
 
+onActivated(() => {
+  void loadOptions();
+});
+
 onMounted(async () => {
   await Promise.all([load(), loadOptions()]);
 });
@@ -417,7 +421,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1400"
+        :scroll-x="1540"
       />
 
       <div class="mt-16px flex justify-end">

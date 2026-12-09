@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -214,6 +214,10 @@ function onTransactionPageSizeChange(size: number) {
   loadTransactions();
 }
 
+onActivated(() => {
+  void loadWarehouses();
+});
+
 onMounted(async () => {
   await Promise.all([load(), loadWarehouses()]);
 });
@@ -259,7 +263,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1280"
+        :scroll-x="1340"
       />
 
       <div class="mt-16px flex justify-end">

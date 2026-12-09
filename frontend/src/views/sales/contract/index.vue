@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onActivated, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -134,13 +134,13 @@ function money(value: number | null | undefined) {
 }
 
 const columns: DataTableColumns<ContractView> = [
-  { title: '合同编号', key: 'code', width: 150 },
-  { title: '合同主题', key: 'title', minWidth: 200 },
-  { title: '客户', key: 'customerName', minWidth: 160 },
+  { title: '合同编号', key: 'code', width: 140 },
+  { title: '合同主题', key: 'title', minWidth: 180 },
+  { title: '客户', key: 'customerName', minWidth: 150 },
   {
     title: '状态',
     key: 'status',
-    width: 100,
+    width: 90,
     render: row =>
       h(
         NTag,
@@ -148,17 +148,17 @@ const columns: DataTableColumns<ContractView> = [
         { default: () => statusLabels[row.status] || row.status }
       )
   },
-  { title: '合同总额', key: 'totalAmount', width: 130, render: row => money(row.totalAmount) },
-  { title: '币种', key: 'currency', width: 80, render: row => row.currency || 'CNY' },
+  { title: '合同总额', key: 'totalAmount', width: 110, render: row => money(row.totalAmount) },
+  { title: '币种', key: 'currency', width: 70, render: row => row.currency || 'CNY' },
   {
     title: '本位币总额',
     key: 'baseTotalAmount',
-    width: 130,
+    width: 110,
     render: row => money(row.baseTotalAmount || row.totalAmount)
   },
-  { title: '毛利', key: 'grossProfit', width: 120, render: row => money(row.grossProfit) },
-  { title: '负责人', key: 'ownerName', width: 110 },
-  { title: '签订日期', key: 'signDate', width: 120, render: row => row.signDate || '-' },
+  { title: '毛利', key: 'grossProfit', width: 100, render: row => money(row.grossProfit) },
+  { title: '负责人', key: 'ownerName', width: 90 },
+  { title: '签订日期', key: 'signDate', width: 110, render: row => row.signDate || '-' },
   {
     title: '操作',
     key: 'actions',
@@ -166,7 +166,7 @@ const columns: DataTableColumns<ContractView> = [
     render: row =>
       h(
         NSpace,
-        { size: 4 },
+        { size: 4, wrap: false },
         {
           default: () =>
             [
@@ -404,6 +404,7 @@ function onPageSizeChange(size: number) {
 }
 
 function openCreate() {
+  void loadOptions();
   Object.assign(form, emptyForm());
   customFields.clearValues();
   editing.value = false;
@@ -412,6 +413,7 @@ function openCreate() {
 }
 
 async function openEdit(row: ContractView) {
+  void loadOptions();
   const { data, error } = await fetchContract(row.id);
   if (error || !data) return;
   Object.assign(form, {
@@ -656,23 +658,31 @@ const planColumns: DataTableColumns<PaymentPlanView> = [
   }
 ];
 
-onMounted(async () => {
-  const companyRes = await fetchMyCompanies();
+async function loadOptions() {
+  const [companyRes, customerRes, currencyRes] = await Promise.all([
+    fetchMyCompanies(),
+    fetchCustomerPage({ current: 1, size: 200 }),
+    fetchCurrencyOptions()
+  ]);
   if (!companyRes.error && companyRes.data) {
     companies.value = companyRes.data;
     if (!form.companyId && companies.value.length) {
       form.companyId = companies.value.find(item => item.isDefault)?.id || companies.value[0].id;
     }
   }
-  const [customerRes, currencyRes] = await Promise.all([
-    fetchCustomerPage({ current: 1, size: 200 }),
-    fetchCurrencyOptions()
-  ]);
   if (!customerRes.error && customerRes.data) {
     customers.value = customerRes.data.records.map(item => ({ id: item.id, name: item.name }));
   }
   if (!currencyRes.error && currencyRes.data) currencies.value = currencyRes.data;
+}
+
+onMounted(async () => {
+  await loadOptions();
   await load();
+});
+
+onActivated(() => {
+  void loadOptions();
 });
 </script>
 
@@ -701,7 +711,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1350"
+        :scroll-x="1540"
       />
 
       <div class="mt-16px flex justify-end">

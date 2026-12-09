@@ -171,7 +171,7 @@ onMounted(load);
         :data="rows"
         :loading="loading"
         :row-key="(row: InvoiceReconRow) => row.contractId"
-        :scroll-x="1380"
+        :scroll-x="1510"
         :pagination="false"
       />
     </NCard>

@@ -476,3 +476,10 @@ Phase 10 仍有未实现功能，部署清单只覆盖已完成的服务拆分�
 - Android：离线队列、崩溃上报、单据草稿、发票/审批附件、深色模式
 - 验证：后端 260 tests 通过；前端 typecheck/build；Android release；
   E2E 15 passed/0 failed/33 env-gated skipped
+
+## 2026-12-09 后续修复
+
+- V152 单体生产工单；V153 字段权限菜单组件；V154 隐藏单体不可用的在线用户、
+  权限模板、审批回调、银企直连菜单
+- 前端 29 张表格按列宽修正 `scroll-x`，租户/合同操作列完整显示
+- 验证：后端 264 tests 通过；前端 typecheck/build 通过；组合环境 E2E 48/48

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onActivated, onMounted, reactive, ref } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -80,7 +80,7 @@ const columns: DataTableColumns<StatementLine> = [
   }
 ];
 
-async function loadPartners() {
+async function loadPartners(reset = true) {
   if (type.value === 'customer') {
     const { data, error } = await fetchCustomerPage({ current: 1, size: 200 });
     if (!error && data) partners.value = data.records.map(item => ({ id: item.id, name: item.name }));
@@ -88,8 +88,10 @@ async function loadPartners() {
     const { data, error } = await fetchSupplierPage({ current: 1, size: 200 });
     if (!error && data) partners.value = data.records.map(item => ({ id: item.id, name: item.name }));
   }
-  partnerId.value = null;
-  statement.value = null;
+  if (reset || (partnerId.value && !partners.value.some(item => item.id === partnerId.value))) {
+    partnerId.value = null;
+    statement.value = null;
+  }
 }
 
 function onTypeChange() {
@@ -176,7 +178,13 @@ function printStatement() {
   setTimeout(() => win.print(), 400);
 }
 
-onMounted(loadPartners);
+onMounted(() => {
+  void loadPartners();
+});
+
+onActivated(() => {
+  void loadPartners(false);
+});
 </script>
 
 <template>

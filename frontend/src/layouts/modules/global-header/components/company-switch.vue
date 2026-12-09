@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onDataChanged } from '@/utils/data-refresh';
 import { localStg } from '@/utils/storage';
 import { fetchMyCompanies } from '@/service/api';
 import type { Company } from '@/service/api';
@@ -22,10 +23,10 @@ async function load() {
   loading.value = true;
   const { data, error } = await fetchMyCompanies();
   loading.value = false;
-  if (error || !data?.length) return;
-  companies.value = data;
+  if (error) return;
+  companies.value = data || [];
   if (currentId.value === 'ALL') return;
-  const exists = data.some(item => item.id === currentId.value);
+  const exists = companies.value.some(item => item.id === currentId.value);
   if (!exists) {
     currentId.value = 'ALL';
     localStg.set('companyId', 'ALL');
@@ -38,7 +39,19 @@ function change(value: string) {
   window.location.reload();
 }
 
-onMounted(load);
+let offDataChanged: (() => void) | null = null;
+
+onMounted(() => {
+  void load();
+  offDataChanged = onDataChanged('company', () => {
+    void load();
+  });
+});
+
+onBeforeUnmount(() => {
+  offDataChanged?.();
+  offDataChanged = null;
+});
 </script>
 
 <template>

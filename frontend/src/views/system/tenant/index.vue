@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NButton, NDropdown, NPopconfirm, NSpace, NTag, useDialog, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { notifyDataChanged } from '@/utils/data-refresh';
 import {
   createTenant,
   createTenantBill,
@@ -42,6 +43,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const dialog = useDialog();
 const { has } = usePermission();
 const statusOptions = [
   { label: '启用', value: 1 },
@@ -57,16 +59,68 @@ function time(value: string | null | undefined) {
   return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-';
 }
 
+const tenantMoreOptions = [
+  { label: '重置密码', key: 'reset' },
+  { label: '同步平台配置', key: 'sync' },
+  { label: '全量同步', key: 'syncFull' },
+  { type: 'divider' as const, key: 'divider' },
+  { label: '删除租户', key: 'delete' }
+];
+
+function onTenantMore(key: string, row: TenantView) {
+  if (key === 'reset') {
+    openResetPassword(row);
+    return;
+  }
+  if (key === 'sync') {
+    syncOne(row);
+    return;
+  }
+  if (key === 'syncFull') {
+    dialog.warning({
+      title: '全量同步',
+      content: '全量同步会用平台配置覆盖该租户的平台菜单，并停用平台已删除的菜单。确认继续？',
+      positiveText: '确认同步',
+      negativeText: '取消',
+      onPositiveClick: () => syncOneFull(row)
+    });
+    return;
+  }
+  if (key === 'delete') {
+    dialog.warning({
+      title: '删除租户',
+      content: '删除后该租户无法登录，数据保留但列表不再显示。确认删除？',
+      positiveText: '确认删除',
+      negativeText: '取消',
+      onPositiveClick: () => removeTenant(row)
+    });
+  }
+}
+
 const columns: DataTableColumns<TenantView> = [
-  { title: '租户编码', key: 'code', width: 140 },
-  { title: '租户名称', key: 'name', minWidth: 160 },
-  { title: '套餐', key: 'plan', width: 110 },
-  { title: '用户上限', key: 'maxUsers', width: 100, render: row => row.maxUsers ?? '-' },
-  { title: '独立域名', key: 'domain', width: 180, render: row => row.domain || '-' },
+  {
+    title: '租户',
+    key: 'code',
+    minWidth: 190,
+    render: row =>
+      h('div', { class: 'leading-tight' }, [
+        h('div', { class: 'font-500' }, row.name),
+        h('div', { class: 'text-12px text-#999' }, row.code)
+      ])
+  },
+  { title: '套餐', key: 'plan', width: 90, render: row => row.plan || '-' },
+  { title: '用户上限', key: 'maxUsers', width: 85, render: row => row.maxUsers ?? '-' },
+  {
+    title: '独立域名',
+    key: 'domain',
+    width: 150,
+    ellipsis: { tooltip: true },
+    render: row => row.domain || '-'
+  },
   {
     title: '自动续费',
     key: 'autoRenew',
-    width: 90,
+    width: 85,
     render: row =>
       h(
         NTag,
@@ -77,7 +131,7 @@ const columns: DataTableColumns<TenantView> = [
   {
     title: '自动扣款',
     key: 'autoCharge',
-    width: 100,
+    width: 85,
     render: row =>
       h(
         NTag,
@@ -86,9 +140,9 @@ const columns: DataTableColumns<TenantView> = [
       )
   },
   {
-    title: '强制2FA',
+    title: '2FA',
     key: 'requireMfa',
-    width: 90,
+    width: 70,
     render: row =>
       h(
         NTag,
@@ -99,7 +153,7 @@ const columns: DataTableColumns<TenantView> = [
   {
     title: '状态',
     key: 'status',
-    width: 90,
+    width: 75,
     render: row =>
       h(
         NTag,
@@ -107,18 +161,17 @@ const columns: DataTableColumns<TenantView> = [
         { default: () => (row.status === 1 ? '启用' : '停用') }
       )
   },
-  { title: '到期日', key: 'expireAt', width: 120, render: row => row.expireAt || '长期' },
-  { title: '备注', key: 'remark', minWidth: 180, render: row => row.remark || '-' },
-  { title: '创建时间', key: 'createdAt', width: 160, render: row => time(row.createdAt) },
+  { title: '到期日', key: 'expireAt', width: 110, render: row => row.expireAt || '长期' },
+  { title: '备注', key: 'remark', minWidth: 120, ellipsis: { tooltip: true }, render: row => row.remark || '-' },
+  { title: '创建时间', key: 'createdAt', width: 145, render: row => time(row.createdAt) },
   {
     title: '操作',
     key: 'actions',
-    width: 500,
-    fixed: 'right',
+    width: 250,
     render: row =>
       h(
         NSpace,
-        { size: 4 },
+        { size: 4, wrap: false },
         {
           default: () => [
             h(
@@ -133,46 +186,15 @@ const columns: DataTableColumns<TenantView> = [
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openBills(row) }, { default: () => '账单' }),
-            h(NButton, { size: 'small', onClick: () => openResetPassword(row) }, { default: () => '重置密码' }),
             h(NButton, { size: 'small', onClick: () => openCompanies(row) }, { default: () => '公司' }),
             h(
-              NPopconfirm,
-              { onPositiveClick: () => removeTenant(row) },
+              NDropdown,
               {
-                trigger: () =>
-                  h(
-                    NButton,
-                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:delete') },
-                    { default: () => '删除' }
-                  ),
-                default: () => '删除后该租户无法登录，数据保留但列表不再显示。确认删除？'
-              }
-            ),
-            h(
-              NPopconfirm,
-              { onPositiveClick: () => syncOne(row) },
-              {
-                trigger: () =>
-                  h(
-                    NButton,
-                    { size: 'small', type: 'warning', ghost: true, disabled: !has('system:tenant:update') },
-                    { default: () => '同步' }
-                  ),
-                default: () => '将平台新增的菜单、科目、字典、参数与编号规则同步到该租户？'
-              }
-            ),
-            h(
-              NPopconfirm,
-              { onPositiveClick: () => syncOneFull(row) },
-              {
-                trigger: () =>
-                  h(
-                    NButton,
-                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:delete') },
-                    { default: () => '全量' }
-                  ),
-                default: () => '全量同步会用平台配置覆盖该租户的平台菜单，并停用平台已删除的菜单。确认继续？'
-              }
+                trigger: 'click',
+                options: tenantMoreOptions,
+                onSelect: (key: string) => onTenantMore(key, row)
+              },
+              { default: () => h(NButton, { size: 'small' }, { default: () => '更多' }) }
             )
           ]
         }
@@ -406,6 +428,7 @@ async function saveCompany() {
   message.success(companyForm.id ? '公司已更新' : '公司已新增');
   resetCompanyForm();
   await loadCompanies();
+  notifyDataChanged('company');
 }
 
 async function removeCompany(row: Company) {
@@ -414,6 +437,7 @@ async function removeCompany(row: Company) {
   message.success('公司已删除');
   if (companyForm.id === row.id) resetCompanyForm();
   await loadCompanies();
+  notifyDataChanged('company');
 }
 
 const syncing = ref(false);
@@ -777,7 +801,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1900"
+        :scroll-x="1520"
       />
 
       <div class="mt-16px flex justify-end">

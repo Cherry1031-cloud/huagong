@@ -234,7 +234,7 @@ onMounted(() => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1200"
+        :scroll-x="1260"
       />
 
       <div class="mt-16px flex justify-end">

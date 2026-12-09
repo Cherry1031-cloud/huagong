@@ -1,5 +1,6 @@
-import { computed, ref } from 'vue';
+import { computed, onActivated, onBeforeUnmount, ref } from 'vue';
 import type { SelectOption } from 'naive-ui';
+import { onDataChanged } from '@/utils/data-refresh';
 import { fetchMyCompanies } from '@/service/api';
 import type { Company } from '@/service/api';
 
@@ -27,6 +28,16 @@ export function useCompanyOptions() {
     loading.value = false;
     if (!error && data) companies.value = data;
   }
+
+  const offDataChanged = onDataChanged('company', () => {
+    void loadCompanies();
+  });
+
+  onActivated(() => {
+    void loadCompanies();
+  });
+
+  onBeforeUnmount(offDataChanged);
 
   return { companies, companyOptions, showCompany, defaultCompanyId, loading, loadCompanies };
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NTag } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { fetchBatchPage, fetchWarehousePage } from '@/service/api';
@@ -131,6 +131,10 @@ function onPageSizeChange(size: number) {
   load();
 }
 
+onActivated(() => {
+  void loadWarehouses();
+});
+
 onMounted(async () => {
   await Promise.all([load(), loadWarehouses()]);
 });
@@ -171,7 +175,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1200"
+        :scroll-x="1440"
       />
 
       <div class="mt-16px flex justify-end">
