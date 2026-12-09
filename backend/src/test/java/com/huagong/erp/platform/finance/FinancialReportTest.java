@@ -1,5 +1,7 @@
 package com.huagong.erp.platform.finance;
 
+import com.huagong.erp.platform.sales.payment.entity.SalPaymentPlan;
+import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,8 +40,12 @@ class FinancialReportTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private SalPaymentPlanMapper paymentPlanMapper;
+
     private String token;
     private String customerId;
+    private String customerName;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -52,8 +59,9 @@ class FinancialReportTest {
                 .getResponse()
                 .getContentAsString();
         token = objectMapper.readTree(response).path("data").path("token").asText();
+        customerName = "报表客户_" + suffix();
         customerId = postForId("/api/v1/crm/customers", Map.of(
-                "name", "报表客户_" + suffix(), "status", 1));
+                "name", customerName, "status", 1));
     }
 
     @Test
@@ -166,6 +174,50 @@ class FinancialReportTest {
         assertThat(afterBalance.path("totalAssets").decimalValue())
                 .isEqualByComparingTo(afterBalance.path("totalLiabilities").decimalValue()
                         .add(afterBalance.path("totalEquity").decimalValue()));
+    }
+
+    @Test
+    void arReconciliationMatchesGlAndReceivableSubledger() throws Exception {
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "SALES",
+                "invoiceType", "SPECIAL",
+                "invoiceNo", "AR-" + suffix(),
+                "partnerId", customerId,
+                "invoiceDate", DATE,
+                "totalAmount", new BigDecimal("300"),
+                "taxRate", new BigDecimal("0.13")));
+
+        SalPaymentPlan plan = new SalPaymentPlan();
+        plan.setSourceType("OPENING");
+        plan.setCustomerId(Long.valueOf(customerId));
+        plan.setSourceNo("OPENING-" + suffix());
+        plan.setSeq(1);
+        plan.setPlanDate(LocalDate.parse(DATE));
+        plan.setAmount(new BigDecimal("500"));
+        plan.setReceivedAmount(new BigDecimal("200"));
+        plan.setStatus("PARTIAL");
+        paymentPlanMapper.insert(plan);
+
+        JsonNode data = getJson("/api/v1/finance/ledger/ar-reconciliation",
+                "asOf", DATE).path("data");
+        assertThat(data.path("asOf").asText()).isEqualTo(DATE);
+        BigDecimal glBalance = data.path("glBalance").decimalValue();
+        BigDecimal subledgerBalance = data.path("subledgerBalance").decimalValue();
+        BigDecimal difference = data.path("difference").decimalValue();
+        assertThat(difference).isEqualByComparingTo(glBalance.subtract(subledgerBalance));
+        assertThat(data.path("matched").asBoolean())
+                .isEqualTo(difference.abs().compareTo(new BigDecimal("0.005")) < 0);
+        assertThat(subledgerBalance).isGreaterThanOrEqualTo(new BigDecimal("300"));
+
+        JsonNode row = null;
+        for (JsonNode candidate : data.path("rows")) {
+            if (customerId.equals(candidate.path("customerId").asText())) {
+                row = candidate;
+            }
+        }
+        assertThat(row).isNotNull();
+        assertThat(row.path("customerName").asText()).isEqualTo(customerName);
+        assertThat(row.path("subledgerOutstanding").decimalValue()).isEqualByComparingTo("300");
     }
 
     private JsonNode incomeStatement() throws Exception {

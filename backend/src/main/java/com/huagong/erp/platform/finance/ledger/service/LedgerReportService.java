@@ -2,6 +2,7 @@ package com.huagong.erp.platform.finance.ledger.service;
 
 import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.finance.ledger.dto.ArReconciliationView;
 import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
 import com.huagong.erp.platform.finance.ledger.dto.CashFlowView;
 import com.huagong.erp.platform.finance.ledger.dto.EquityStatementView;
@@ -30,6 +31,7 @@ import java.util.Map;
 public class LedgerReportService {
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
+    private static final BigDecimal RECONCILIATION_TOLERANCE = new BigDecimal("0.005");
 
     private final JdbcTemplate jdbc;
 
@@ -296,6 +298,55 @@ public class LedgerReportService {
         }
         rows.sort(Comparator.comparing(FinancialReportRow::category).thenComparing(FinancialReportRow::code));
         return new BalanceSheetView(end, scale2(assets), scale2(liabilities), scale2(equity), rows);
+    }
+
+    /**
+     * 应收账款辅助账（收款计划未收余额）与总账 1122 科目的期末余额对账。
+     */
+    public ArReconciliationView arReconciliation(LocalDate asOf) {
+        LocalDate end = asOf == null ? LocalDate.now() : asOf;
+        long tenant = TenantContext.getOrDefault();
+        Long company = CompanyContext.get();
+        BigDecimal glBalance = scale2(decimal(jdbc.queryForObject("""
+                SELECT COALESCE(SUM(e.debit - e.credit), 0)
+                FROM fin_voucher_entry e
+                JOIN fin_voucher v ON v.id = e.voucher_id
+                WHERE e.tenant_id = ? AND v.tenant_id = ? AND v.status = 'POSTED'
+                  AND v.deleted_at IS NULL AND e.deleted_at IS NULL
+                  AND (? IS NULL OR v.company_id = ?)
+                  AND v.voucher_date <= ?
+                  AND e.account_code = '1122'
+                """, BigDecimal.class, tenant, tenant, company, company, end)));
+
+        List<Map<String, Object>> records = jdbc.queryForList("""
+                SELECT COALESCE(p.customer_id, c.customer_id) AS customer_id,
+                       cu.name AS customer_name,
+                       SUM(p.amount - p.received_amount) AS outstanding
+                FROM sal_payment_plan p
+                LEFT JOIN sal_contract c ON c.id = p.contract_id
+                  AND c.tenant_id = p.tenant_id AND c.deleted_at IS NULL
+                LEFT JOIN crm_customer cu ON cu.id = COALESCE(p.customer_id, c.customer_id)
+                  AND cu.tenant_id = p.tenant_id AND cu.deleted_at IS NULL
+                WHERE p.tenant_id = ? AND p.deleted_at IS NULL
+                  AND p.status <> 'PAID'
+                  AND p.amount > p.received_amount
+                  AND (? IS NULL OR COALESCE(c.company_id, cu.company_id) = ?)
+                GROUP BY COALESCE(p.customer_id, c.customer_id), cu.name
+                HAVING SUM(p.amount - p.received_amount) <> 0
+                ORDER BY outstanding DESC
+                """, tenant, company, company);
+        List<ArReconciliationView.ArReconciliationRow> rows = new ArrayList<>(records.size());
+        BigDecimal subledgerBalance = ZERO;
+        for (Map<String, Object> record : records) {
+            BigDecimal outstanding = scale2(decimal(record.get("outstanding")));
+            subledgerBalance = subledgerBalance.add(outstanding);
+            rows.add(new ArReconciliationView.ArReconciliationRow(number(record.get("customer_id")),
+                    string(record.get("customer_name")), outstanding));
+        }
+        BigDecimal subledger = scale2(subledgerBalance);
+        BigDecimal difference = scale2(glBalance.subtract(subledger));
+        boolean matched = difference.abs().compareTo(RECONCILIATION_TOLERANCE) < 0;
+        return new ArReconciliationView(end, glBalance, subledger, difference, matched, rows);
     }
 
     private BigDecimal decimal(Object value) {

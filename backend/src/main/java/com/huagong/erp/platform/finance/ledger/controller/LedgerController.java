@@ -2,6 +2,7 @@ package com.huagong.erp.platform.finance.ledger.controller;
 
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.finance.ledger.dto.ArReconciliationView;
 import com.huagong.erp.platform.finance.ledger.dto.BalanceSheetView;
 import com.huagong.erp.platform.finance.ledger.dto.CashFlowView;
 import com.huagong.erp.platform.finance.ledger.dto.EquityStatementView;
@@ -69,5 +70,12 @@ public class LedgerController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return Result.success(ledgerReportService.trialBalance(from, to));
+    }
+
+    @GetMapping("/ar-reconciliation")
+    @RequiresPermission("fin:report:query")
+    public Result<ArReconciliationView> arReconciliation(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return Result.success(ledgerReportService.arReconciliation(asOf));
     }
 }
