@@ -21,6 +21,7 @@ import {
 import type { OrderItemView, OrderPayload, OrderView, Product, Supplier, Warehouse } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
@@ -30,6 +31,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const printVisible = ref(false);
 const printId = ref('');
@@ -559,7 +561,7 @@ onMounted(async () => {
         <NButton @click="resetQuery">重置</NButton>
         <NButton @click="exportData">导出</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增采购订单</NButton>
+        <NButton v-if="has('pur:order:create')" type="primary" @click="openCreate">新增采购订单</NButton>
       </div>
 
       <NDataTable

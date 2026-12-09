@@ -16,6 +16,7 @@ import {
   updateReturn
 } from '@/service/api';
 import type { OrderView, Product, ReturnItemView, ReturnPayload, ReturnView, Supplier, Warehouse } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({
@@ -23,6 +24,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -392,7 +394,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增退货单</NButton>
+        <NButton v-if="has('pur:return:create')" type="primary" @click="openCreate">新增退货单</NButton>
       </div>
 
       <NDataTable

@@ -44,7 +44,7 @@
 
 - [x] 用户级权限覆盖（GRANT/DENY，V133，用户管理“单独授权”）
 - [x] 字段级权限：`sys_field_permission` 按角色/用户配置 VISIBLE/MASK/HIDE（V145）
-- [🟡] 按钮级权限：后端注解全覆盖；前端 `usePermission` 已接入客户/质检，其余页面逐步接入
+- [🟡] 按钮级权限：后端注解全覆盖；前端新增按钮已接入客户/质检/采购/销售/财务/库存/人资列表，行内操作仍以后端强制为主
 - [x] 联系人等个人信息脱敏
 - 测试 `UserPermissionTest` 2/2；文档 `docs/modules/m0-05-rbac.md`
 
@@ -149,7 +149,7 @@
 
 - [x] 财务期初余额按公司隔离（V151）；批量导入按当前公司写入
 - [x] DATABASE 租户隔离：TenantContext、DataSource 路由、开通/迁移/备份/恢复/升级
-- [x] Testcontainers MySQL 独立库开通与查询测试（`TenantSchemaProvisioningTest` 7/7）
+- [x] Testcontainers MySQL 独立库开通、查询、备份恢复测试（`TenantSchemaProvisioningTest` 8/8）
 
 ## 18. 质量保障
 

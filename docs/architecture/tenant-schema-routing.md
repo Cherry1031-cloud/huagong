@@ -270,3 +270,6 @@ sales                  tenant_<id>_sales
 - 集成测试：`TenantSchemaProvisioningTest#provisionsDatabaseIsolationTenantAndRoutesToItsDatabase`
   使用 Testcontainers MySQL 开通 DATABASE 租户并查询其独立库数据
 - 说明：业务服务仍通过 `X-Tenant-Id`/`X-Tenant-Isolation` 头切库，未新增外部依赖
+
+- 备份/恢复：DATABASE 租户使用同一 backup/restore 接口，测试
+  `TenantSchemaProvisioningTest#backsUpAndRestoresDatabaseIsolationTenant`

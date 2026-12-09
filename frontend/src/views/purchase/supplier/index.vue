@@ -5,6 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { createSupplier, deleteSupplier, fetchSupplierPage, supplierExportUrl, updateSupplier } from '@/service/api';
 import type { Supplier, SupplierPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
@@ -13,6 +14,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<Supplier[]>([]);
@@ -209,7 +211,7 @@ onMounted(load);
         <NButton @click="exportData">导出</NButton>
         <div class="flex-1"></div>
         <ExcelImport type="suppliers" title="供应商" @success="load" />
-        <NButton type="primary" @click="openCreate">新增供应商</NButton>
+        <NButton v-if="has('pur:supplier:create')" type="primary" @click="openCreate">新增供应商</NButton>
       </div>
 
       <NDataTable

@@ -26,12 +26,14 @@ import type {
   SalesReturnView,
   Warehouse
 } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SalesReturn'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -435,7 +437,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增退货单</NButton>
+        <NButton v-if="has('sal:return:create')" type="primary" @click="openCreate">新增退货单</NButton>
       </div>
 
       <NDataTable

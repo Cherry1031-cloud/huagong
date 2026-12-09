@@ -33,6 +33,7 @@ import type {
   PaymentPlanView
 } from '@/service/api';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
@@ -42,6 +43,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const printVisible = ref(false);
 const printId = ref('');
@@ -674,7 +676,7 @@ onMounted(async () => {
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
         <NButton @click="exportContracts">导出</NButton>
-        <NButton type="primary" @click="openCreate">新增合同</NButton>
+        <NButton v-if="has('sal:contract:create')" type="primary" @click="openCreate">新增合同</NButton>
       </div>
 
       <NDataTable

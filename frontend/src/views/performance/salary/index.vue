@@ -11,12 +11,14 @@ import {
   updateSalary
 } from '@/service/api';
 import type { SalaryAdjustment, SalaryPayload, SalaryView, UserView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'PerformanceSalary'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<SalaryView[]>([]);
@@ -282,7 +284,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增薪资</NButton>
+        <NButton v-if="has('hr:salary:create')" type="primary" @click="openCreate">新增薪资</NButton>
       </div>
 
       <NDataTable

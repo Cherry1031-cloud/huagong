@@ -4,6 +4,7 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createProduct, deleteProduct, fetchProductPage, updateProduct } from '@/service/api';
 import type { Product, ProductPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
@@ -11,6 +12,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<Product[]>([]);
@@ -236,7 +238,7 @@ onMounted(load);
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
         <ExcelImport type="products" title="产品" @success="load" />
-        <NButton type="primary" @click="openCreate">新增产品</NButton>
+        <NButton v-if="has('inv:product:create')" type="primary" @click="openCreate">新增产品</NButton>
       </div>
 
       <NDataTable

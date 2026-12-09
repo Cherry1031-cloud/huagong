@@ -282,6 +282,28 @@ class TenantSchemaProvisioningTest {
                 .hasMessageContaining("不属于该租户");
     }
 
+
+    @Test
+    void backsUpAndRestoresDatabaseIsolationTenant() {
+        provisioningService.provision(new ProvisionTenantRequest(
+                "dbbak", "独立库备份租户", "dbbak_admin", "Dbbak@12345", null, null, "DATABASE"));
+        TenantDescriptor tenant = tenants.findByCode("dbbak").orElseThrow();
+        JdbcTemplate db = registry.jdbcFor(tenant);
+        db.update("UPDATE sys_user SET real_name = 'db-before' WHERE tenant_id = ?", tenant.id());
+
+        TenantBackupView backup = backupService.backup("dbbak");
+        assertThat(backup.schema()).startsWith(tenant.dbName() + "__bak_");
+        assertThat(backup.tables()).isGreaterThan(50);
+        db.update("UPDATE sys_user SET real_name = 'db-mutated' WHERE tenant_id = ?", tenant.id());
+        backupService.restore("dbbak", backup.schema());
+
+        TenantDescriptor restored = tenants.findByCode("dbbak").orElseThrow();
+        JdbcTemplate restoredDb = registry.jdbcFor(restored);
+        assertThat(restoredDb.queryForObject(
+                "SELECT real_name FROM sys_user WHERE tenant_id = ?", String.class,
+                restored.id())).isEqualTo("db-before");
+    }
+
     @Test
     void rollsBackSchemaAndControlRowWhenMigrationFails() {
         List<String> before = schemas();

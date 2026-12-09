@@ -26,11 +26,13 @@ import type {
   EmployeePayload,
   Post
 } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({ name: 'PerformanceEmployee' });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const rows = ref<Employee[]>([]);
 const total = ref(0);
@@ -343,7 +345,7 @@ onMounted(async () => {
           查询
         </NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增员工</NButton>
+        <NButton v-if="has('hr:employee:create')" type="primary" @click="openCreate">新增员工</NButton>
       </div>
       <NDataTable
         :columns="columns"

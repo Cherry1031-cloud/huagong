@@ -33,12 +33,14 @@ import type {
   Supplier
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceInvoice'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const directionLabels: Record<string, string> = { SALES: '销售发票', PURCHASE: '采购发票' };
 const typeLabels: Record<string, string> = { SPECIAL: '专用发票', NORMAL: '普通发票', OTHER: '其他' };
@@ -489,7 +491,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">登记发票</NButton>
+        <NButton v-if="has('fin:invoice:create')" type="primary" @click="openCreate">登记发票</NButton>
       </div>
 
       <NDataTable
