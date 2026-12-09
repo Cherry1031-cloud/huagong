@@ -122,8 +122,8 @@
 ## 14. 质量
 
 - [x] 单体最小质检模块：来料/过程/出货检、AQL 抽样建议、打印/附件（V132）
-- [🟡] COA/MSDS 仍只在 quality 微服务，单体未接入
-- 测试 `InspectionControllerTest` 2/2；文档 `docs/modules/m22-01-quality-inspection.md`
+- [x] COA/MSDS 单体接入（V146）：从质检单生成 COA、签发、MSDS 维护
+- 测试 `InspectionControllerTest` 3/3；文档 `docs/modules/m22-01-quality-inspection.md`
 
 ## 15. 报表
 

@@ -45,3 +45,12 @@
 
 `InspectionControllerTest`：自动编号、抽样建议、AQL 允收数、完成检验、
 抽样超量校验、删除。
+
+## COA / MSDS（V146）
+
+- 表 `qc_coa`、`qc_msds`；编号规则 `COA`
+- `POST /api/v1/quality/coa` 从质检单生成 COA（未填内容时按产品/批次/抽样/结论生成模板）
+- `POST /api/v1/quality/coa/{id}/issue` 签发；`GET /quality/coa` 分页查询
+- `GET/POST/PUT/DELETE /api/v1/quality/msds` 维护产品 MSDS 与版本
+- 权限 `qua:coa:query/manage`、`qua:msds:query/manage`
+- 测试：`InspectionControllerTest` COA 生成/签发、MSDS 新增/更新/查询

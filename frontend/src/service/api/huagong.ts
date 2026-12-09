@@ -4709,3 +4709,67 @@ export interface SalaryAdjustment {
 export function fetchSalaryAdjustments(configId: string) {
   return request<SalaryAdjustment[]>({ url: `/performance/salary-configs/${configId}/adjustments` });
 }
+
+export interface CoaDocument {
+  id: string;
+  code: string;
+  lot_id: string | null;
+  product_name: string;
+  batch_no: string | null;
+  status: string;
+  issued_at: string | null;
+  created_at: string;
+}
+
+export function fetchCoaPage(params: { keyword?: string; current?: number; size?: number }) {
+  return request<PageResult<CoaDocument>>({ url: '/quality/coa', params });
+}
+
+export function createCoa(data: { lotId: string; content?: string | null }) {
+  return request<string>({ url: '/quality/coa', method: 'post', data });
+}
+
+export function issueCoa(id: string) {
+  return request<void>({ url: `/quality/coa/${id}/issue`, method: 'post' });
+}
+
+export interface MsdsDocument {
+  id: string;
+  product_id: string | null;
+  product_name: string;
+  doc_version: string;
+  content: string;
+  status: string;
+  created_at: string;
+}
+
+export function fetchMsdsList(params: { keyword?: string }) {
+  return request<MsdsDocument[]>({ url: '/quality/msds', params });
+}
+
+export function createMsds(data: {
+  productId?: string | null;
+  productName: string;
+  docVersion: string;
+  content: string;
+  status?: string;
+}) {
+  return request<string>({ url: '/quality/msds', method: 'post', data });
+}
+
+export function updateMsds(
+  id: string,
+  data: {
+    productId?: string | null;
+    productName: string;
+    docVersion: string;
+    content: string;
+    status?: string;
+  }
+) {
+  return request<void>({ url: `/quality/msds/${id}`, method: 'put', data });
+}
+
+export function deleteMsds(id: string) {
+  return request<void>({ url: `/quality/msds/${id}`, method: 'delete' });
+}

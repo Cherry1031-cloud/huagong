@@ -116,6 +116,62 @@ class InspectionControllerTest {
                 .andExpect(jsonPath("$.code").value("A0400"));
     }
 
+
+    @Test
+    void createsAndIssuesCoaAndMaintainsMsds() throws Exception {
+        String created = mvc.perform(post("/api/v1/quality/inspections")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "inspectionType", "INCOMING",
+                                "productName", "COA产品_" + suffix(),
+                                "batchNo", "COA-B1",
+                                "quantity", new BigDecimal("100"),
+                                "status", "PASSED"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String lotId = objectMapper.readTree(created).path("data").asText();
+
+        String coaCreated = mvc.perform(post("/api/v1/quality/coa")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("lotId", lotId))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String coaId = objectMapper.readTree(coaCreated).path("data").asText();
+        JsonNode coa = getJson("/api/v1/quality/coa/" + coaId).path("data");
+        assertThat(coa.path("code").asText()).startsWith("COA");
+        assertThat(coa.path("content").asText()).contains("COA");
+
+        mvc.perform(post("/api/v1/quality/coa/" + coaId + "/issue")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(getJson("/api/v1/quality/coa/" + coaId).path("data")
+                .path("status").asText()).isEqualTo("ISSUED");
+
+        String msdsCreated = mvc.perform(post("/api/v1/quality/msds")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "productName", "MSDS产品_" + suffix(),
+                                "docVersion", "V1.0",
+                                "content", "危险品安全技术说明书"))))
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String msdsId = objectMapper.readTree(msdsCreated).path("data").asText();
+        mvc.perform(put("/api/v1/quality/msds/" + msdsId)
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "productName", "MSDS产品更新",
+                                "docVersion", "V2.0",
+                                "content", "更新后的说明书"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode list = getJson("/api/v1/quality/msds?keyword=MSDS产品更新").path("data");
+        assertThat(list.size()).isEqualTo(1);
+        assertThat(list.get(0).path("doc_version").asText()).isEqualTo("V2.0");
+    }
+
     private JsonNode getJson(String url) throws Exception {
         String response = mvc.perform(get(url).header(AUTH, "Bearer " + token))
                 .andExpect(status().isOk())
