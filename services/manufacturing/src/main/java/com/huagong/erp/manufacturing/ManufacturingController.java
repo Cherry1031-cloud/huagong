@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -30,6 +31,13 @@ public class ManufacturingController {
     @GetMapping("/boms/{id}")
     public ApiResult<ManufacturingDtos.BomView> bom(@PathVariable long id) {
         return ApiResult.success(service.bom(id));
+    }
+
+    @GetMapping("/boms/{id}/exploded")
+    public ApiResult<java.util.List<ManufacturingDtos.ExplodedItemView>> exploded(
+            @PathVariable long id,
+            @RequestParam(required = false) java.math.BigDecimal quantity) {
+        return ApiResult.success(service.explodedBom(id, quantity));
     }
 
     @PostMapping("/boms")

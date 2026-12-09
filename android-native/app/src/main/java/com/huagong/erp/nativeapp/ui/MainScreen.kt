@@ -64,6 +64,7 @@ private fun titleFor(route: String): String = when (route) {
     "notifications" -> "通知"
     "insights" -> "经营分析"
     "documents" -> "单据草稿"
+    "invoices" -> "发票"
     else -> "山东宇硕化工有限公司"
 }
 
@@ -169,6 +170,7 @@ fun MainScreen() {
                 "notifications" -> NotificationsScreen()
                 "insights" -> InsightsScreen()
                 "documents" -> DocumentDraftScreen()
+                "invoices" -> InvoicesScreen()
             }
         }
     }

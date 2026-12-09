@@ -3,12 +3,18 @@ import { h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import {
+  createCoa,
+  createMsds,
   createQualityInspection,
+  deleteMsds,
   deleteQualityInspection,
+  fetchCoaPage,
+  fetchMsdsList,
   fetchQualityInspectionPage,
+  issueCoa,
   updateQualityInspection
 } from '@/service/api';
-import type { QualityInspection, QualityInspectionPayload } from '@/service/api';
+import type { CoaDocument, MsdsDocument, QualityInspection, QualityInspectionPayload } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
@@ -270,6 +276,127 @@ function onPageChange(page: number) {
   load();
 }
 
+const coaVisible = ref(false);
+const coaLoading = ref(false);
+const coaRows = ref<CoaDocument[]>([]);
+const coaLotId = ref<string | null>(null);
+const coaColumns: DataTableColumns<CoaDocument> = [
+  { title: 'COA 编号', key: 'code', width: 170 },
+  { title: '产品', key: 'product_name', minWidth: 160 },
+  { title: '批次', key: 'batch_no', width: 120, render: row => row.batch_no || '-' },
+  { title: '状态', key: 'status', width: 90 },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 140,
+    render: row =>
+      h(
+        NSpace,
+        { size: 4 },
+        {
+          default: () =>
+            [
+              row.status === 'DRAFT'
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'primary', ghost: true, onClick: () => runIssueCoa(row) },
+                    { default: () => '签发' }
+                  )
+                : null
+            ].filter(Boolean)
+        }
+      )
+  }
+];
+
+async function openCoa() {
+  coaVisible.value = true;
+  await loadCoa();
+}
+
+async function loadCoa() {
+  coaLoading.value = true;
+  const { data } = await fetchCoaPage({ current: 1, size: 50 });
+  coaLoading.value = false;
+  coaRows.value = data?.records || [];
+}
+
+async function generateCoa() {
+  if (!coaLotId.value) {
+    message.warning('请选择质检单');
+    return;
+  }
+  const res = await createCoa({ lotId: coaLotId.value });
+  if (res.error) return;
+  message.success('COA 已生成');
+  await loadCoa();
+}
+
+async function runIssueCoa(row: CoaDocument) {
+  const res = await issueCoa(row.id);
+  if (!res.error) {
+    message.success('已签发');
+    await loadCoa();
+  }
+}
+
+const msdsVisible = ref(false);
+const msdsLoading = ref(false);
+const msdsRows = ref<MsdsDocument[]>([]);
+const msdsForm = reactive({ productName: '', docVersion: 'V1.0', content: '', status: 'ACTIVE' });
+const msdsColumns: DataTableColumns<MsdsDocument> = [
+  { title: '产品', key: 'product_name', minWidth: 160 },
+  { title: '版本', key: 'doc_version', width: 100 },
+  { title: '状态', key: 'status', width: 90 },
+  { title: '更新时间', key: 'created_at', width: 170 },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 100,
+    render: row =>
+      h(
+        NButton,
+        { size: 'small', type: 'error', ghost: true, onClick: () => runDeleteMsds(row) },
+        { default: () => '删除' }
+      )
+  }
+];
+
+async function openMsds() {
+  msdsVisible.value = true;
+  await loadMsds();
+}
+
+async function loadMsds() {
+  msdsLoading.value = true;
+  const { data } = await fetchMsdsList({});
+  msdsLoading.value = false;
+  msdsRows.value = data || [];
+}
+
+async function saveMsds() {
+  if (!msdsForm.productName || !msdsForm.docVersion || !msdsForm.content) {
+    message.warning('产品、版本、内容必填');
+    return;
+  }
+  const res = await createMsds({
+    productName: msdsForm.productName,
+    docVersion: msdsForm.docVersion,
+    content: msdsForm.content,
+    status: msdsForm.status
+  });
+  if (res.error) return;
+  message.success('MSDS 已保存');
+  msdsForm.productName = '';
+  msdsForm.content = '';
+  await loadMsds();
+}
+
+async function runDeleteMsds(row: MsdsDocument) {
+  const res = await deleteMsds(row.id);
+  if (!res.error) await loadMsds();
+}
+
 onMounted(load);
 </script>
 
@@ -295,6 +422,8 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
+        <NButton @click="openCoa">COA</NButton>
+        <NButton @click="openMsds">MSDS</NButton>
         <NButton v-if="has('qua:inspection:create')" type="primary" @click="openCreate">新增质检单</NButton>
       </div>
 
@@ -357,6 +486,51 @@ onMounted(load);
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
         </div>
       </template>
+    </NModal>
+
+    <NModal v-model:show="coaVisible" preset="card" title="COA 管理" style="width: 900px">
+      <div class="mb-12px flex items-end gap-8px">
+        <NSelect
+          v-model:value="coaLotId"
+          class="w-320px"
+          :options="rows.map(row => ({ label: `${row.code} · ${row.productName}`, value: row.id }))"
+          filterable
+          placeholder="选择质检单生成 COA"
+        />
+        <NButton type="primary" @click="generateCoa">生成 COA</NButton>
+      </div>
+      <NDataTable
+        :columns="coaColumns"
+        :data="coaRows"
+        :loading="coaLoading"
+        :row-key="row => row.id"
+        :pagination="false"
+      />
+    </NModal>
+
+    <NModal v-model:show="msdsVisible" preset="card" title="MSDS 管理" style="width: 900px">
+      <NForm label-placement="left" label-width="80" class="mb-12px">
+        <NGrid :cols="3" :x-gap="12">
+          <NGi>
+            <NFormItem label="产品"><NInput v-model:value="msdsForm.productName" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="版本"><NInput v-model:value="msdsForm.docVersion" /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="状态"><NInput v-model:value="msdsForm.status" /></NFormItem>
+          </NGi>
+        </NGrid>
+        <NFormItem label="内容"><NInput v-model:value="msdsForm.content" type="textarea" :rows="3" /></NFormItem>
+        <div class="flex justify-end"><NButton type="primary" @click="saveMsds">新增/保存</NButton></div>
+      </NForm>
+      <NDataTable
+        :columns="msdsColumns"
+        :data="msdsRows"
+        :loading="msdsLoading"
+        :row-key="row => row.id"
+        :pagination="false"
+      />
     </NModal>
 
     <PrintTemplateModal v-model:show="printVisible" biz-type="QUALITY" title="打印质检单" :data="printData" />

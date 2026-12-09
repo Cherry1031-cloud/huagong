@@ -343,3 +343,15 @@ data class IdName(
     val name: String? = null,
     val code: String? = null
 )
+
+
+@kotlinx.serialization.Serializable
+data class InvoiceSummary(
+    val id: String,
+    val invoiceNo: String? = null,
+    val partnerName: String? = null,
+    val totalAmount: Double? = null,
+    val currency: String? = null,
+    val status: String? = null,
+    val direction: String? = null
+)

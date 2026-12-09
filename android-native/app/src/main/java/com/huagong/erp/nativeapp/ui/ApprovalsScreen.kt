@@ -34,6 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import android.content.Intent
+import com.huagong.erp.nativeapp.data.Attachment
+import java.io.File
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Approval
 import kotlinx.coroutines.launch
@@ -55,6 +60,39 @@ fun ApprovalsScreen() {
     var comment by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var approvalAttachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    fun openDetail(item: Approval) {
+        detail = item
+        approvalAttachments = emptyList()
+        attachmentError = null
+        scope.launch {
+            runCatching { approvalAttachments = api.attachments("APPROVAL", item.id) }
+                .onFailure { attachmentError = it.message ?: "加载附件失败" }
+        }
+    }
+
+    fun downloadAttachment(attachment: Attachment) {
+        val fileId = attachment.fileId ?: return
+        scope.launch {
+            runCatching {
+                val bytes = api.downloadAttachment(fileId)
+                val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
+                val file = File(dir, attachment.name ?: "attachment")
+                file.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(
+                    context, "${context.packageName}.files", file
+                )
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, attachment.contentType ?: "*/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(intent)
+            }.onFailure { attachmentError = it.message ?: "下载失败" }
+        }
+    }
 
     LaunchedEffect(status, reload) {
         loading = true
@@ -96,7 +134,7 @@ fun ApprovalsScreen() {
                 items(items, key = { it.id }) { item ->
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { detail = item }
+                        onClick = { openDetail(item) }
                     ) {
                         Column(Modifier.padding(14.dp)) {
                             Row(
@@ -164,6 +202,21 @@ fun ApprovalsScreen() {
                     val totalSteps = viewed.totalSteps ?: 0
                     if (totalSteps > 0) {
                         Text("进度：${viewed.currentStep ?: 0}/$totalSteps")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("附件", fontWeight = FontWeight.SemiBold)
+                    attachmentError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (approvalAttachments.isEmpty()) {
+                        Text("暂无附件", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    approvalAttachments.forEach { attachment ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(attachment.name ?: "附件", modifier = Modifier.weight(1f))
+                            TextButton(onClick = { downloadAttachment(attachment) }) { Text("下载") }
+                        }
                     }
                     if (viewed.tasks.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))

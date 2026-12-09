@@ -49,6 +49,12 @@ public final class ManufacturingDtos {
     ) {
     }
 
+    public record ExplodedItemView(
+            String componentId, String componentName, BigDecimal quantity,
+            int level, String bomId
+    ) {
+    }
+
     public record WorkOrderRequest(
             @NotNull Long bomId,
             @NotNull BigDecimal plannedQuantity,

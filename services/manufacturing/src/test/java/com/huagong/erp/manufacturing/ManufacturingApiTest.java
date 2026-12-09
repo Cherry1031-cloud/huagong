@@ -269,6 +269,33 @@ class ManufacturingApiTest {
         assertThat(routingId).isNotBlank();
     }
 
+
+    @Test
+    void explodedBomIncludesSubBomComponents() throws Exception {
+        String subBomId = data(auth(post("/api/v1/manufacturing/boms"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("code", "SUB-BOM", "productName", "半成品",
+                        "version", "1.0", "items", List.of(Map.of(
+                                "componentName", "原料 Z", "quantity", 2)))))).asText();
+        data(auth(post("/api/v1/manufacturing/boms/" + subBomId + "/activate")));
+        String parentBomId = data(auth(post("/api/v1/manufacturing/boms"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("code", "PARENT-BOM", "productName", "成品 B",
+                        "version", "1.0", "items", List.of(Map.of(
+                                "componentName", "半成品", "quantity", 3,
+                                "subBomId", Long.valueOf(subBomId))))))).asText();
+        data(auth(post("/api/v1/manufacturing/boms/" + parentBomId + "/activate")));
+
+        JsonNode exploded = data(auth(get("/api/v1/manufacturing/boms/" + parentBomId
+                + "/exploded?quantity=2")));
+        assertThat(exploded.size()).isEqualTo(2);
+        assertThat(new BigDecimal(exploded.get(0).path("quantity").asText()))
+                .isEqualByComparingTo("6");
+        assertThat(new BigDecimal(exploded.get(1).path("quantity").asText()))
+                .isEqualByComparingTo("12");
+        assertThat(exploded.get(1).path("level").asInt()).isEqualTo(1);
+    }
+
     private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder builder) {
         return auth(builder, TENANT, "SHARED", USER);
     }

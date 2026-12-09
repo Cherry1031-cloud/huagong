@@ -80,3 +80,9 @@
 - 批次：`mfg_batch_link` 记录来源批次→成品批次，工单保存来源/成品批次
 - BOM 明细新增 `sub_bom_id` 以支持多级 BOM（当前仅存储，未递归展开）
 - 测试：`ManufacturingApiTest` 4/4
+
+## 多级 BOM（2026-12-09）
+
+- `GET /api/v1/manufacturing/boms/{id}/exploded?quantity=` 递归展开子 BOM（最多 5 层）
+- 工单下达使用展开后的物料清单，子 BOM 用量按父级数量折算
+- 测试：`ManufacturingApiTest#explodedBomIncludesSubBomComponents`

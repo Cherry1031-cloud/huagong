@@ -231,14 +231,7 @@ public class ManufacturingService {
         if (!"DRAFT".equals(order.status())) {
             throw BizException.conflict("只有草稿工单可以下达");
         }
-        List<BomItemRecord> items = jdbc.query(
-                "SELECT * FROM mfg_bom_item WHERE tenant_id = ? AND bom_id = ? ORDER BY id",
-                (rs, rowNum) -> new BomItemRecord(rs.getLong("id"),
-                        rs.getObject("component_id") == null ? null
-                                : rs.getLong("component_id"),
-                        rs.getString("component_name"), rs.getBigDecimal("quantity"),
-                        rs.getBigDecimal("loss_rate")),
-                TenantContext.tenantId(), order.bomId());
+        List<BomItemRecord> items = explode(order.bomId(), BigDecimal.ONE, 0);
         if (items.isEmpty()) {
             throw BizException.conflict("BOM 没有物料，无法下达工单");
         }
@@ -247,7 +240,6 @@ public class ManufacturingService {
                 TenantContext.tenantId(), id);
         for (BomItemRecord item : items) {
             BigDecimal required = order.plannedQuantity().multiply(item.quantity())
-                    .multiply(BigDecimal.ONE.add(nz(item.lossRate())))
                     .setScale(4, RoundingMode.HALF_UP);
             jdbc.update("""
                     INSERT INTO mfg_work_order_material
@@ -259,6 +251,16 @@ public class ManufacturingService {
         }
         transitionWorkOrder(id, "DRAFT", "RELEASED");
         event("WORK_ORDER", id, "work_order.released", Map.of("id", String.valueOf(id)));
+    }
+
+    public List<ManufacturingDtos.ExplodedItemView> explodedBom(long bomId, BigDecimal quantity) {
+        BigDecimal multiplier = quantity == null || quantity.signum() <= 0
+                ? BigDecimal.ONE : quantity;
+        return explode(bomId, multiplier, 0).stream()
+                .map(item -> new ManufacturingDtos.ExplodedItemView(
+                        item.componentId() == null ? null : String.valueOf(item.componentId()),
+                        item.componentName(), item.quantity(), item.level(), null))
+                .toList();
     }
 
     @Transactional
@@ -418,6 +420,35 @@ public class ManufacturingService {
         return rows.get(0);
     }
 
+    private List<BomItemRecord> explode(long bomId, BigDecimal factor, int level) {
+        if (level > 5) {
+            throw BizException.badRequest("BOM 层级超过 5 层，可能存在循环引用");
+        }
+        List<BomItemRecord> rows = jdbc.query(
+                "SELECT * FROM mfg_bom_item WHERE tenant_id = ? AND bom_id = ? ORDER BY id",
+                (rs, rowNum) -> {
+                    BigDecimal quantity = rs.getBigDecimal("quantity")
+                            .multiply(BigDecimal.ONE.add(nz(rs.getBigDecimal("loss_rate"))))
+                            .multiply(factor)
+                            .setScale(4, RoundingMode.HALF_UP);
+                    return new BomItemRecord(rs.getLong("id"),
+                            rs.getObject("component_id") == null ? null
+                                    : rs.getLong("component_id"),
+                            rs.getString("component_name"), quantity,
+                            rs.getBigDecimal("loss_rate"),
+                            rs.getObject("sub_bom_id") == null ? null
+                                    : rs.getLong("sub_bom_id"), level);
+                }, TenantContext.tenantId(), bomId);
+        List<BomItemRecord> result = new java.util.ArrayList<>();
+        for (BomItemRecord row : rows) {
+            result.add(row);
+            if (row.subBomId() != null) {
+                result.addAll(explode(row.subBomId(), row.quantity(), level + 1));
+            }
+        }
+        return result;
+    }
+
     private ManufacturingDtos.BomView bomRow(java.sql.ResultSet rs,
                                              List<ManufacturingDtos.BomItemView> items)
             throws java.sql.SQLException {
@@ -465,7 +496,8 @@ public class ManufacturingService {
     }
 
     private record BomItemRecord(long id, Long componentId, String componentName,
-                                 BigDecimal quantity, BigDecimal lossRate) {
+                                 BigDecimal quantity, BigDecimal lossRate,
+                                 Long subBomId, int level) {
     }
 
     private record WorkOrderRecord(long id, long bomId, BigDecimal plannedQuantity,

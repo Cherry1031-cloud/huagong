@@ -282,6 +282,15 @@ class ApiClient(private val session: SessionStore) {
         ensureOk(execute("POST", "notifications/read-all"))
     }
 
+    suspend fun invoices(keyword: String? = null): PageData<InvoiceSummary> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+        }
+        return decode(execute("GET", "finance/invoices", params = params))
+    }
+
     suspend fun attachments(bizType: String, bizId: String): List<Attachment> {
         val params = listOf("bizType" to bizType, "bizId" to bizId)
         return decode(execute("GET", "files/attachments", params = params))

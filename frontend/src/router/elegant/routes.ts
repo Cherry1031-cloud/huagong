@@ -1541,6 +1541,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'system_field-permission',
+        path: '/system/field-permission',
+        component: 'view.system_field-permission',
+        meta: {
+          title: 'system_field-permission',
+          i18nKey: 'route.system_field-permission'
+        }
+      },
+      {
         name: 'system_open',
         path: '/system/open',
         meta: {

@@ -193,6 +193,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 QuickAction("通知", Icons.Outlined.Notifications, Modifier.weight(1f)) { onOpen("notifications") }
                 QuickAction("分析", Icons.Outlined.Analytics, Modifier.weight(1f)) { onOpen("insights") }
                 QuickAction("单据", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("documents") }
+                QuickAction("发票", Icons.Outlined.ReceiptLong, Modifier.weight(1f)) { onOpen("invoices") }
             }
         }
 

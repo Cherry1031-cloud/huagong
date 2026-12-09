@@ -70,3 +70,9 @@ huagong-native-android-release/app-release.apk
 - 单据草稿页（首页“单据”）：采购订单、销售出库、费用报销最小录入，只建草稿
 - 深色模式：按系统深色主题切换 Material3 darkColorScheme
 - APK：`android-native/app/build/outputs/apk/release/app-release.apk`（1.0.0）
+
+## 审批/发票附件与横向适配（2026-12-09）
+
+- 审批详情弹窗加载 `APPROVAL` 类型附件并支持下载
+- 新增“发票”页：发票列表、详情金额/状态、附件下载
+- Compose 布局在横屏与系统字号缩放下按默认响应式布局显示

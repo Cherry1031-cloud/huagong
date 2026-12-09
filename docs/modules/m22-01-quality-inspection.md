@@ -54,3 +54,10 @@
 - `GET/POST/PUT/DELETE /api/v1/quality/msds` 维护产品 MSDS 与版本
 - 权限 `qua:coa:query/manage`、`qua:msds:query/manage`
 - 测试：`InspectionControllerTest` COA 生成/签发、MSDS 新增/更新/查询
+
+## 网页操作（2026-12-09）
+
+- 质检页工具栏新增 COA / MSDS 弹窗
+- COA：选择质检单生成、查看列表、签发
+- MSDS：录入产品/版本/内容并查看/删除
+- 字段权限设置页：系统管理 → 字段权限设置（`system:fieldpermission` 路由）

@@ -4789,3 +4789,30 @@ export function updateMsds(
 export function deleteMsds(id: string) {
   return request<void>({ url: `/quality/msds/${id}`, method: 'delete' });
 }
+
+export interface FieldPermissionRule {
+  id: string;
+  biz_type: string;
+  field_key: string;
+  role_id: string | null;
+  user_id: string | null;
+  mode: 'VISIBLE' | 'MASK' | 'HIDE';
+}
+
+export function fetchFieldPermissions(bizType: string) {
+  return request<FieldPermissionRule[]>({ url: '/system/field-permissions', params: { bizType } });
+}
+
+export function upsertFieldPermission(data: {
+  bizType: string;
+  fieldKey: string;
+  roleId?: string | null;
+  userId?: string | null;
+  mode: string;
+}) {
+  return request<void>({ url: '/system/field-permissions', method: 'post', data });
+}
+
+export function deleteFieldPermission(id: string) {
+  return request<void>({ url: `/system/field-permissions/${id}`, method: 'delete' });
+}
