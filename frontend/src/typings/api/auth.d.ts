@@ -31,6 +31,7 @@ declare namespace Api {
       userName: string;
       roles: string[];
       buttons: string[];
+      mustChangePassword: boolean;
       tenantId: string;
       tenantCode: string | null;
     }

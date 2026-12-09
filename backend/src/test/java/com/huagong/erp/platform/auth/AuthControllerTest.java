@@ -35,6 +35,52 @@ class AuthControllerTest {
     private com.huagong.erp.platform.auth.security.JwtService jwtService;
 
     @Test
+    void newUserMustChangePasswordBeforeUsingBusinessApis() throws Exception {
+        String adminToken = loginToken("admin", "Admin@123");
+        String username = "force_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+
+        mvc.perform(post("/api/v1/system/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "username", username,
+                                "password", "Init@12345",
+                                "realName", "首次登录用户",
+                                "roleIds", java.util.List.of(4),
+                                "status", 1))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String token = loginToken(username, "Init@12345");
+        mvc.perform(get("/api/v1/crm/customers")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0412"));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/auth/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "oldPassword", "Init@12345",
+                                "newPassword", "Changed@12345"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        String changed = loginToken(username, "Changed@12345");
+        mvc.perform(get("/api/v1/crm/customers")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + changed))
+                .andExpect(jsonPath("$.code").value("0000"));
+    }
+
+    private String loginToken(String username, String password) throws Exception {
+        String response = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userName", username, "password", password))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).path("data").path("token").asText();
+    }
+
+    @Test
     void loginThenLoadUserInfoAndRefresh() throws Exception {
         String loginBody = mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

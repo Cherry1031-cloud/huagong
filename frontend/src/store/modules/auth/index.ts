@@ -30,6 +30,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     userName: '',
     roles: [],
     buttons: [],
+    mustChangePassword: false,
     tenantId: '',
     tenantCode: null
   });
@@ -220,6 +221,13 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     if (!error) {
       // update store
       Object.assign(userInfo, info);
+      if (info.mustChangePassword) {
+        window.$notification?.warning({
+          title: '需要修改密码',
+          content: '首次登录或密码被重置，请先到个人中心修改密码后再使用其他功能。',
+          duration: 10000
+        });
+      }
 
       return true;
     }

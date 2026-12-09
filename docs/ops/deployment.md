@@ -130,3 +130,17 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f frontend
 - 无自动备份校验与异地容灾
 - 未内置接口限流/WAF；如需公网暴露建议前置网关
 - 数据库为单实例，未做主从/读写分离
+
+## 安全加固（2026-12-09）
+
+- Webhook SSRF：创建/更新与发送前校验主机解析结果，拒绝回环、私网、
+  链路本地（含 169.254.169.254 云元数据）、组播与 IPv6 ULA；
+  测试环境可用 `app.webhook.allow-private=true` 放行本地 mock（生产禁止）
+- 密码策略：8-64 位、字母+数字、拒绝常见弱口令（`PasswordPolicy`）
+- 首次登录/管理员重置密码：`sys_user.must_change_password=1`，
+  除 `/api/v1/auth/**`、`/api/v1/public/**` 外的接口返回 `A0412`，
+  修改密码后自动清除；登录后个人中心提示
+- 前端错误上报：`POST /api/v1/system/frontend-errors`（登录用户），
+  Vue 错误、window error、unhandledrejection 均上报，前端限流 10 条/分钟；
+  管理端 `GET /api/v1/system/frontend-errors` 需 `system:error:query`
+- 迁移：V141（强制改密）、V142（前端错误日志）

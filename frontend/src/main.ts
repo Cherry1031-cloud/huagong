@@ -1,5 +1,6 @@
 import { setupVueRootValidator } from 'vite-plugin-vue-transition-root-validator/client';
 import { createApp } from 'vue';
+import { setupErrorReporter } from './utils/error-reporter';
 import {
   setupAppVersionNotification,
   setupDayjs,
@@ -32,6 +33,8 @@ async function setupApp() {
   setupProNaiveComponents(app);
 
   setupI18n(app);
+
+  setupErrorReporter(app);
 
   setupAppVersionNotification();
 

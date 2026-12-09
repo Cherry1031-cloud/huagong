@@ -18,6 +18,8 @@ public class SysUser extends BaseEntity {
     @JsonIgnore
     private String passwordHash;
 
+    private Integer mustChangePassword;
+
     private String realName;
 
     private String nickname;

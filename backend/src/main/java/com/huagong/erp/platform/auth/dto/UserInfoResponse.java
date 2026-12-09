@@ -7,6 +7,7 @@ public record UserInfoResponse(
         String userName,
         List<String> roles,
         List<String> buttons,
+        boolean mustChangePassword,
         String tenantId,
         String tenantCode
 ) {

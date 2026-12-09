@@ -101,6 +101,7 @@ public class UserService {
         SysUser user = new SysUser();
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setMustChangePassword(1);
         user.setRealName(request.realName());
         user.setNickname(request.nickname());
         user.setPhone(request.phone());
@@ -167,6 +168,7 @@ public class UserService {
         PasswordPolicy.validate(request.password());
         SysUser user = requireUser(id);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setMustChangePassword(1);
         userMapper.updateById(user);
     }
 

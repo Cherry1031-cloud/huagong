@@ -241,6 +241,7 @@ public class AuthService {
                 user.getUsername(),
                 roles,
                 buttons,
+                Integer.valueOf(1).equals(user.getMustChangePassword()),
                 String.valueOf(user.getTenantId()),
                 tenant == null ? null : tenant.getCode());
     }
@@ -302,6 +303,7 @@ public class AuthService {
         }
         PasswordPolicy.validate(request.newPassword());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setMustChangePassword(0);
         userMapper.updateById(user);
         blacklist(accessToken);
     }

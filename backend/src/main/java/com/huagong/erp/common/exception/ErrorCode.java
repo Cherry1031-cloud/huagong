@@ -19,6 +19,7 @@ public enum ErrorCode {
     METHOD_NOT_ALLOWED("A0405", "请求方法不支持", 405),
     CONFLICT("A0409", "数据冲突，请刷新后重试", 409),
     MFA_REQUIRED("A0411", "当前租户要求启用两步验证，请先在个人中心完成绑定", 403),
+    MUST_CHANGE_PASSWORD("A0412", "首次登录或密码被重置，请先修改密码", 403),
     INTERNAL_ERROR("B0500", "系统繁忙，请稍后重试", 500);
 
     private final String code;

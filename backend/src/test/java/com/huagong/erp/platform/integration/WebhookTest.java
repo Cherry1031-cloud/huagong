@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.approval.enabled=true")
+@SpringBootTest(properties = {"app.approval.enabled=true", "app.webhook.allow-private=true"})
 @AutoConfigureMockMvc
 @Transactional
 class WebhookTest {

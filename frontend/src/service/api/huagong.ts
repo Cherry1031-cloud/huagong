@@ -4626,3 +4626,11 @@ export function fetchUserPermissions(id: string) {
 export function updateUserPermissions(id: string, data: { grants: string[]; denies: string[] }) {
   return request<void>({ url: `/system/users/${id}/permissions`, method: 'put', data });
 }
+
+export function reportFrontendError(data: { message: string; stack?: string; pageUrl?: string; userAgent?: string }) {
+  return request<void>({ url: '/system/frontend-errors', method: 'post', data });
+}
+
+export function fetchFrontendErrors(limit = 50) {
+  return request<Record<string, unknown>[]>({ url: '/system/frontend-errors', params: { limit } });
+}

@@ -45,6 +45,10 @@ public class WebhookService {
     private final SysWebhookMapper webhookMapper;
     private final ObjectMapper objectMapper;
 
+    /** Test-only escape hatch; production must leave this false. */
+    @org.springframework.beans.factory.annotation.Value("${app.webhook.allow-private:false}")
+    private boolean allowPrivate;
+
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
@@ -155,6 +159,7 @@ public class WebhookService {
         }
         String json = objectMapper.writeValueAsString(body);
         String url = signedUrl(webhook);
+        assertSafeUrl(url);
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(5))
@@ -189,6 +194,49 @@ public class WebhookService {
         String url = request.webhookUrl().trim();
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             throw BizException.badRequest("Webhook 地址必须以 http:// 或 https:// 开头");
+        }
+        assertSafeUrl(url);
+    }
+
+    /**
+     * SSRF guard: reject loopback, link-local (cloud metadata), private and
+     * unique-local addresses, including hostnames resolving to them.
+     */
+    private void assertSafeUrl(String url) {
+        if (allowPrivate) {
+            return;
+        }
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException ex) {
+            throw BizException.badRequest("Webhook 地址不合法");
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw BizException.badRequest("Webhook 地址缺少主机名");
+        }
+        String lower = host.toLowerCase(java.util.Locale.ROOT);
+        if (lower.equals("localhost") || lower.endsWith(".localhost")
+                || lower.endsWith(".local") || lower.endsWith(".internal")) {
+            throw BizException.badRequest("Webhook 不允许指向内网地址");
+        }
+        java.net.InetAddress[] addresses;
+        try {
+            addresses = java.net.InetAddress.getAllByName(host);
+        } catch (java.net.UnknownHostException ex) {
+            throw BizException.badRequest("Webhook 主机无法解析");
+        }
+        for (java.net.InetAddress address : addresses) {
+            if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                    || address.isLinkLocalAddress() || address.isSiteLocalAddress()
+                    || address.isMulticastAddress()) {
+                throw BizException.badRequest("Webhook 不允许指向内网或云元数据地址");
+            }
+            byte[] bytes = address.getAddress();
+            if (bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC) {
+                throw BizException.badRequest("Webhook 不允许指向内网地址");
+            }
         }
     }
 

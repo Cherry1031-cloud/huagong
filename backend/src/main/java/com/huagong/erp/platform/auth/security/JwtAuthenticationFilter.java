@@ -96,6 +96,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (Integer.valueOf(1).equals(user.getMustChangePassword())
+                && !isMfaEnrollmentPath(request.getRequestURI())) {
+            writeJson(response, Result.fail(ErrorCode.MUST_CHANGE_PASSWORD));
+            return;
+        }
+
         List<SimpleGrantedAuthority> authorities = menuMapper.selectPermissionsByUserId(userId).stream()
                 .map(SimpleGrantedAuthority::new)
                 .toList();
