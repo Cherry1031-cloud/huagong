@@ -272,6 +272,7 @@ const local: App.I18n.Schema = {
     manage: '系统管理',
     manage_user: '用户管理',
     'manage_user-detail': '用户详情',
+    manage_recycle: '回收站',
     manage_role: '角色管理',
     manage_menu: '菜单管理',
     manage_dept: '部门管理',

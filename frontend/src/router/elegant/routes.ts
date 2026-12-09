@@ -731,6 +731,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'manage_recycle',
+        path: '/manage/recycle',
+        component: 'view.manage_recycle',
+        meta: {
+          title: 'manage_recycle',
+          i18nKey: 'route.manage_recycle'
+        }
+      },
+      {
         name: 'manage_role',
         path: '/manage/role',
         component: 'view.manage_role',

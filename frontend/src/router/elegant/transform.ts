@@ -250,6 +250,7 @@ const routeMap: RouteMap = {
   "manage_menu": "/manage/menu",
   "manage_permission-template": "/manage/permission-template",
   "manage_print-template": "/manage/print-template",
+  "manage_recycle": "/manage/recycle",
   "manage_role": "/manage/role",
   "manage_session": "/manage/session",
   "manage_user": "/manage/user",
