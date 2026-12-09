@@ -12,12 +12,14 @@ import {
   updateBankChannel
 } from '@/service/api';
 import type { BankAccountView, BankChannelPayload, BankChannelView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceBankChannels'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const enabledOptions = [
   { label: '启用', value: 1 },
   { label: '停用', value: 0 }
@@ -75,14 +77,25 @@ const columns: DataTableColumns<BankChannelView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('fin:bank:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => runSync(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'info', ghost: true }, { default: () => '同步' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'info', ghost: true, disabled: !has('fin:bank:update') },
+                    { default: () => '同步' }
+                  ),
                 default: () => '将拉取最近 7 天流水并去重导入，是否继续？'
               }
             ),
@@ -90,7 +103,12 @@ const columns: DataTableColumns<BankChannelView> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('fin:bank:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该渠道配置？'
               }
             )

@@ -10,10 +10,12 @@ import {
   upsertFieldPermission
 } from '@/service/api';
 import type { FieldPermissionRule, Role, UserView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({ name: 'SystemFieldPermission' });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const saving = ref(false);
 const rows = ref<FieldPermissionRule[]>([]);
@@ -93,7 +95,12 @@ const columns: DataTableColumns<FieldPermissionRule> = [
         NPopconfirm,
         { onPositiveClick: () => remove(row) },
         {
-          trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+          trigger: () =>
+            h(
+              NButton,
+              { size: 'small', type: 'error', ghost: true, disabled: !has('system:field:permission:delete') },
+              { default: () => '删除' }
+            ),
           default: () => '确认删除该字段权限规则？'
         }
       )

@@ -13,12 +13,14 @@ import {
   importChannelOrders
 } from '@/service/api';
 import type { ChannelOrderItemView, ChannelOrderView, ImportResult } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SalesChannelOrders'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const channelLabels: Record<string, string> = {
   TAOBAO: '淘宝',
@@ -91,7 +93,11 @@ const columns: DataTableColumns<ChannelOrderView> = [
                     { onPositiveClick: () => runConvert(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'primary', ghost: true }, { default: () => '转合同' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'primary', ghost: true, disabled: !has('sal:channel:update') },
+                          { default: () => '转合同' }
+                        ),
                       default: () => '将生成一张草稿销售合同，是否继续？'
                     }
                   )
@@ -102,7 +108,11 @@ const columns: DataTableColumns<ChannelOrderView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('sal:channel:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该渠道订单？'
                     }
                   )

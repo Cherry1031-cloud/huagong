@@ -105,7 +105,13 @@ const columns: DataTableColumns<QualityInspection> = [
               has('qua:inspection:update')
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('qua:inspection:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
@@ -115,7 +121,11 @@ const columns: DataTableColumns<QualityInspection> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('qua:inspection:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该质检单？'
                     }
                   )
@@ -299,7 +309,13 @@ const coaColumns: DataTableColumns<CoaDocument> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => runIssueCoa(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => runIssueCoa(row),
+                      disabled: !has('qua:inspection:update')
+                    },
                     { default: () => '签发' }
                   )
                 : null
@@ -356,7 +372,13 @@ const msdsColumns: DataTableColumns<MsdsDocument> = [
     render: row =>
       h(
         NButton,
-        { size: 'small', type: 'error', ghost: true, onClick: () => runDeleteMsds(row) },
+        {
+          size: 'small',
+          type: 'error',
+          ghost: true,
+          onClick: () => runDeleteMsds(row),
+          disabled: !has('qua:inspection:update')
+        },
         { default: () => '删除' }
       )
   }

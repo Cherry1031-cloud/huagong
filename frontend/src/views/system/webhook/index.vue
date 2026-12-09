@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { createWebhook, deleteWebhook, fetchWebhookPage, testWebhook, updateWebhook } from '@/service/api';
 import type { WebhookPayload, WebhookView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemWebhook'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const channelLabels: Record<string, string> = {
   GENERIC: '通用 Webhook',
@@ -61,19 +63,36 @@ const columns: DataTableColumns<WebhookView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'info', ghost: true, onClick: () => runTest(row) },
+              {
+                size: 'small',
+                type: 'info',
+                ghost: true,
+                onClick: () => runTest(row),
+                disabled: !has('system:webhook:update')
+              },
               { default: () => '测试' }
             ),
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:webhook:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:webhook:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该 Webhook 配置？'
               }
             )

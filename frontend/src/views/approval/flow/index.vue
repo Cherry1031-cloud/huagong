@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createFlow, deleteFlow, fetchAllRoles, fetchFlowPage, testApprovalCondition, updateFlow } from '@/service/api';
 import type { FlowPayload, FlowView, Role } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'ApprovalFlow'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const testPayload = ref('');
 
 const bizLabels: Record<string, string> = {
@@ -115,14 +117,25 @@ const columns: DataTableColumns<FlowView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('approval:flow:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('approval:flow:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该审批流程？'
               }
             )

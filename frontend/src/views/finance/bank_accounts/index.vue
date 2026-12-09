@@ -5,12 +5,14 @@ import type { DataTableColumns } from 'naive-ui';
 import { createBankAccount, deleteBankAccount, fetchBankAccountPage, updateBankAccount } from '@/service/api';
 import type { BankAccountPayload, BankAccountView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceBankAccounts'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const statusOptions = [
   { label: '启用', value: 1 },
   { label: '停用', value: 0 }
@@ -56,14 +58,25 @@ const columns: DataTableColumns<BankAccountView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('fin:bank:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('fin:bank:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '已有流水的账户不能删除，是否继续？'
               }
             )

@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createPrintTemplate, deletePrintTemplate, fetchPrintTemplates, updatePrintTemplate } from '@/service/api';
 import type { PrintTemplate } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'ManagePrintTemplate'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const bizLabels: Record<string, string> = {
   CONTRACT: '销售合同',
@@ -97,7 +99,13 @@ const columns: DataTableColumns<PrintTemplate> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:print-template:update')
+              },
               { default: () => '编辑' }
             ),
             h(
@@ -109,7 +117,12 @@ const columns: DataTableColumns<PrintTemplate> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:print-template:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该打印模板？'
               }
             )

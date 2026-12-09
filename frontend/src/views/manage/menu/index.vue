@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui';
 import { createMenu, deleteMenu, fetchMenuTree, updateMenu } from '@/service/api';
 import type { MenuNode, MenuPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemMenu'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const rbacWritable = import.meta.env.VITE_LEGACY_RBAC_WRITE_ENABLED !== 'N';
 
 const loading = ref(false);
@@ -91,7 +93,7 @@ const columns: DataTableColumns<MenuNode> = [
                 size: 'small',
                 type: 'primary',
                 ghost: true,
-                disabled: !rbacWritable,
+                disabled: !rbacWritable || !has('system:menu:update'),
                 onClick: () => openEdit(row)
               },
               { default: () => '编辑' }

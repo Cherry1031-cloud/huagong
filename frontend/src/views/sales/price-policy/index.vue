@@ -12,12 +12,14 @@ import {
   updatePricePolicy
 } from '@/service/api';
 import type { CustomerView, PricePolicyPayload, PricePolicyView, Product } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SalesPricePolicy'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<PricePolicyView[]>([]);
@@ -87,14 +89,25 @@ const columns: DataTableColumns<PricePolicyView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('sal:price:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('sal:price:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该价格策略？'
               }
             )

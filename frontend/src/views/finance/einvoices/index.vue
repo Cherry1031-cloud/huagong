@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { fetchEinvoice, fetchEinvoicePage, fetchInvoicePage, issueEinvoice, voidEinvoice } from '@/service/api';
 import type { EinvoicePayload, EinvoiceView, InvoiceView } from '@/service/api';
 import { useBrandingStore } from '@/store/modules/branding';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 
 defineOptions({
@@ -13,6 +14,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const branding = useBrandingStore();
 
 const statusLabels: Record<string, string> = { ISSUED: '已开具', VOID: '已作废' };
@@ -72,7 +74,11 @@ const columns: DataTableColumns<EinvoiceView> = [
                     { onPositiveClick: () => runVoid(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '作废' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:einvoice:update') },
+                          { default: () => '作废' }
+                        ),
                       default: () => '确认作废该电子发票？'
                     }
                   )

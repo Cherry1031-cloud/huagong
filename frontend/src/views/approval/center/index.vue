@@ -5,12 +5,14 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { approveApproval, batchDecideApprovals, fetchApproval, fetchApprovalPage, rejectApproval } from '@/service/api';
 import type { ApprovalInstanceView, ApprovalTaskView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'ApprovalCenter'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const bizLabels: Record<string, string> = {
   PURCHASE_ORDER: '采购订单',
@@ -106,14 +108,26 @@ const columns: DataTableColumns<ApprovalInstanceView> = [
               row.canApprove
                 ? h(
                     NButton,
-                    { size: 'small', type: 'success', ghost: true, onClick: () => openDecide(row, true) },
+                    {
+                      size: 'small',
+                      type: 'success',
+                      ghost: true,
+                      onClick: () => openDecide(row, true),
+                      disabled: !has('approval:act')
+                    },
                     { default: () => '通过' }
                   )
                 : null,
               row.canApprove
                 ? h(
                     NButton,
-                    { size: 'small', type: 'error', ghost: true, onClick: () => openDecide(row, false) },
+                    {
+                      size: 'small',
+                      type: 'error',
+                      ghost: true,
+                      onClick: () => openDecide(row, false),
+                      disabled: !has('approval:act')
+                    },
                     { default: () => '驳回' }
                   )
                 : null

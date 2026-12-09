@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, TreeSelectOption } from 'naive-ui';
 import { createDept, deleteDept, fetchDeptTree, updateDept } from '@/service/api';
 import type { DeptNode, DeptPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemDept'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<DeptNode[]>([]);
@@ -56,14 +58,25 @@ const columns: DataTableColumns<DeptNode> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:dept:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:dept:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该部门？'
               }
             )

@@ -15,12 +15,14 @@ import {
 } from '@/service/api';
 import type { AfterSale, AfterSaleItemPayload, AfterSalePayload, ContractView, CustomerView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({ name: 'SalesAfterSale' });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const rows = ref<AfterSale[]>([]);
 const total = ref(0);
@@ -133,7 +135,11 @@ const columns: DataTableColumns<AfterSale> = [
                   { onPositiveClick: () => confirmExchange(row) },
                   {
                     trigger: () =>
-                      h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '确认换货' }),
+                      h(
+                        NButton,
+                        { size: 'small', type: 'success', ghost: true, disabled: !has('sal:contract:update') },
+                        { default: () => '确认换货' }
+                      ),
                     default: () => '确认生成退回入库和换出出库单？'
                   }
                 )
@@ -145,14 +151,25 @@ const columns: DataTableColumns<AfterSale> = [
             ),
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('sal:contract:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('sal:contract:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该售后单？'
               }
             )

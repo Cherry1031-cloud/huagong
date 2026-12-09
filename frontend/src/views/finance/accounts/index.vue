@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createAccount, deleteAccount, fetchAccountPage, updateAccount } from '@/service/api';
 import type { AccountPayload, AccountView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceAccounts'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const categoryLabels: Record<string, string> = {
   ASSET: '资产',
@@ -72,14 +74,25 @@ const columns: DataTableColumns<AccountView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('fin:account:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('fin:account:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该科目？已被凭证使用或存在下级时不能删除。'
               }
             )

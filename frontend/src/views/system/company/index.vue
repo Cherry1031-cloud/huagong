@@ -17,12 +17,14 @@ import {
 import type { DataTableColumns } from 'naive-ui';
 import { createTenantCompany, deleteTenantCompany, fetchCurrentCompanies, updateTenantCompany } from '@/service/api';
 import type { Company, CompanyPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemCompany'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const saving = ref(false);
 const rows = ref<Company[]>([]);
@@ -75,7 +77,13 @@ const columns: DataTableColumns<Company> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:company:update')
+              },
               { default: () => '编辑' }
             ),
             h(

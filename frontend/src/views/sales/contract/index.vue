@@ -188,7 +188,13 @@ const columns: DataTableColumns<ContractView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('sal:contract:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
@@ -198,7 +204,11 @@ const columns: DataTableColumns<ContractView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('sal:contract:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该合同？'
                     }
                   )
@@ -634,7 +644,13 @@ const planColumns: DataTableColumns<PaymentPlanView> = [
         ? '-'
         : h(
             NButton,
-            { size: 'small', type: 'primary', ghost: true, onClick: () => openReceive(row) },
+            {
+              size: 'small',
+              type: 'primary',
+              ghost: true,
+              onClick: () => openReceive(row),
+              disabled: !has('sal:payment:receive')
+            },
             { default: () => '收款' }
           )
   }

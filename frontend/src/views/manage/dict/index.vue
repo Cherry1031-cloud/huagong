@@ -13,10 +13,12 @@ import {
   updateDictType
 } from '@/service/api';
 import type { DictItem, DictType } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemDict'
 });
+const { has } = usePermission();
 
 const message = useMessage();
 
@@ -66,14 +68,25 @@ const typeColumns: DataTableColumns<DictType> = [
             ),
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEditType(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEditType(row),
+                disabled: !has('system:dict:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => removeType(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:dict:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该字典类型？'
               }
             )
@@ -111,14 +124,25 @@ const itemColumns: DataTableColumns<DictItem> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEditItem(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEditItem(row),
+                disabled: !has('system:dict:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => removeItem(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:dict:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该字典项？'
               }
             )

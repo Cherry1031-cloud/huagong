@@ -27,12 +27,14 @@ import type {
   TenantView
 } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemPermissionTemplate'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const authStore = useAuthStore();
 
 const isPlatformAdmin = () => authStore.userInfo.tenantId === '1' && authStore.userInfo.roles.includes('R_SUPER');
@@ -188,7 +190,13 @@ const columns: DataTableColumns<PermissionTemplate> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:role:update')
+              },
               { default: () => '编辑' }
             ),
             h(
@@ -205,7 +213,12 @@ const columns: DataTableColumns<PermissionTemplate> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:role:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该权限模板？'
               }
             )

@@ -5,12 +5,14 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { deleteFollowUp, fetchFollowUpReminders, updateFollowUp } from '@/service/api';
 import type { FollowUpPayload, FollowUpView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'CrmFollowUp'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const activeTab = ref<'TODAY' | 'OVERDUE'>('TODAY');
 const loading = ref(false);
@@ -58,14 +60,25 @@ const columns: DataTableColumns<FollowUpView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('crm:followup:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('crm:followup:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该跟进记录？'
               }
             )

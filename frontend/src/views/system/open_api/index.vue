@@ -5,12 +5,14 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { createApiKey, deleteApiKey, fetchApiKeyPage, rotateApiKey, updateApiKey } from '@/service/api';
 import type { ApiKeyCreatedView, ApiKeyPayload, ApiKeyView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemOpenApi'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const scopeLabels: Record<string, string> = {
   READ_CUSTOMERS: '读取客户',
@@ -69,7 +71,13 @@ const columns: DataTableColumns<ApiKeyView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:openapi:update')
+              },
               { default: () => '编辑' }
             ),
             h(
@@ -77,7 +85,11 @@ const columns: DataTableColumns<ApiKeyView> = [
               { onPositiveClick: () => runRotate(row) },
               {
                 trigger: () =>
-                  h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '重置密钥' }),
+                  h(
+                    NButton,
+                    { size: 'small', type: 'warning', ghost: true, disabled: !has('system:openapi:update') },
+                    { default: () => '重置密钥' }
+                  ),
                 default: () => '重置后旧 Secret 立即失效，是否继续？'
               }
             ),
@@ -85,7 +97,12 @@ const columns: DataTableColumns<ApiKeyView> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:openapi:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该 API Key？'
               }
             )

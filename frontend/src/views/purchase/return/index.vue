@@ -126,7 +126,13 @@ const columns: DataTableColumns<ReturnView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('pur:return:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
@@ -136,7 +142,11 @@ const columns: DataTableColumns<ReturnView> = [
                     { onPositiveClick: () => runConfirm(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '确认' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'success', ghost: true, disabled: !has('pur:return:update') },
+                          { default: () => '确认' }
+                        ),
                       default: () => '确认退货后将扣减库存并冲减应付，是否继续？'
                     }
                   )
@@ -147,7 +157,11 @@ const columns: DataTableColumns<ReturnView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('pur:return:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该退货单？'
                     }
                   )

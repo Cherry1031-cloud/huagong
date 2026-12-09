@@ -9,12 +9,14 @@ import {
   updateCommissionRule
 } from '@/service/api';
 import type { CommissionRule, CommissionRulePayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'PerformanceCommissionRule'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<CommissionRule[]>([]);
@@ -68,14 +70,25 @@ const columns: DataTableColumns<CommissionRule> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('hr:salary:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('hr:salary:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该提成规则？'
               }
             )

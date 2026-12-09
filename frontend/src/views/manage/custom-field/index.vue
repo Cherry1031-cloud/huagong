@@ -9,12 +9,14 @@ import {
   updateCustomFieldDefinition
 } from '@/service/api';
 import type { CustomFieldDefinition, CustomFieldType } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'ManageCustomField'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const entityLabels: Record<string, string> = {
   CUSTOMER: '客户',
@@ -98,14 +100,25 @@ const columns: DataTableColumns<CustomFieldDefinition> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:dict:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:dict:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '删除后该字段及其已填写内容将一并移除，确认？'
               }
             )

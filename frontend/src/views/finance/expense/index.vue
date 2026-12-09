@@ -107,14 +107,26 @@ const columns: DataTableColumns<ExpenseView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('fin:expense:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
               row.status === 'DRAFT' || row.status === 'REJECTED'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'success', ghost: true, onClick: () => runSubmit(row) },
+                    {
+                      size: 'small',
+                      type: 'success',
+                      ghost: true,
+                      onClick: () => runSubmit(row),
+                      disabled: !has('fin:expense:update')
+                    },
                     { default: () => '提交' }
                   )
                 : null,
@@ -124,7 +136,11 @@ const columns: DataTableColumns<ExpenseView> = [
                     { onPositiveClick: () => runPay(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '付款' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:expense:update') },
+                          { default: () => '付款' }
+                        ),
                       default: () => '确认已完成付款？'
                     }
                   )
@@ -135,7 +151,11 @@ const columns: DataTableColumns<ExpenseView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('fin:expense:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该报销单？'
                     }
                   )

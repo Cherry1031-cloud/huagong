@@ -5,6 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { fetchReceivablePage, receivableExportUrl, receiveReceivable } from '@/service/api';
 import type { ReceivableView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
@@ -12,6 +13,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const statusLabels: Record<string, string> = {
   PENDING: '待收款',
@@ -67,7 +69,13 @@ const columns: DataTableColumns<ReceivableView> = [
         ? '-'
         : h(
             NButton,
-            { size: 'small', type: 'primary', ghost: true, onClick: () => openReceive(row) },
+            {
+              size: 'small',
+              type: 'primary',
+              ghost: true,
+              onClick: () => openReceive(row),
+              disabled: !has('fin:receivable:receive')
+            },
             { default: () => '收款' }
           )
   }

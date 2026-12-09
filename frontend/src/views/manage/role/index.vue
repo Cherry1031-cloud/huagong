@@ -16,12 +16,14 @@ import {
   updateRole
 } from '@/service/api';
 import type { Company, DeptNode, MenuNode, Role, RolePayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemRole'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const rbacWritable =
   import.meta.env.VITE_IDENTITY_ROLE_ASSIGNMENT === 'Y' || import.meta.env.VITE_LEGACY_RBAC_WRITE_ENABLED !== 'N';
 
@@ -126,7 +128,7 @@ const columns: DataTableColumns<Role> = [
                 size: 'small',
                 type: 'primary',
                 ghost: true,
-                disabled: !rbacWritable,
+                disabled: !rbacWritable || !has('system:role:update'),
                 onClick: () => openEdit(row)
               },
               { default: () => '编辑' }

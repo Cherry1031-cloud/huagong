@@ -175,7 +175,13 @@ const columns: DataTableColumns<OrderView> = [
             row.status === 'DRAFT' && has('pur:order:update')
               ? h(
                   NButton,
-                  { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                  {
+                    size: 'small',
+                    type: 'primary',
+                    ghost: true,
+                    onClick: () => openEdit(row),
+                    disabled: !has('pur:order:update')
+                  },
                   { default: () => '编辑' }
                 )
               : null,
@@ -185,7 +191,11 @@ const columns: DataTableColumns<OrderView> = [
                   { onPositiveClick: () => runConfirm(row) },
                   {
                     trigger: () =>
-                      h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '确认' }),
+                      h(
+                        NButton,
+                        { size: 'small', type: 'warning', ghost: true, disabled: !has('pur:order:update') },
+                        { default: () => '确认' }
+                      ),
                     default: () => '确认采购订单？'
                   }
                 )
@@ -193,7 +203,13 @@ const columns: DataTableColumns<OrderView> = [
             row.status === 'CONFIRMED'
               ? h(
                   NButton,
-                  { size: 'small', type: 'success', ghost: true, onClick: () => openReceive(row) },
+                  {
+                    size: 'small',
+                    type: 'success',
+                    ghost: true,
+                    onClick: () => openReceive(row),
+                    disabled: !has('pur:order:receive')
+                  },
                   { default: () => '入库' }
                 )
               : null,
@@ -203,7 +219,11 @@ const columns: DataTableColumns<OrderView> = [
                   { onPositiveClick: () => runCancel(row) },
                   {
                     trigger: () =>
-                      h(NButton, { size: 'small', type: 'default', ghost: true }, { default: () => '取消' }),
+                      h(
+                        NButton,
+                        { size: 'small', type: 'default', ghost: true, disabled: !has('pur:order:update') },
+                        { default: () => '取消' }
+                      ),
                     default: () => '确认取消该采购订单？'
                   }
                 )
@@ -213,7 +233,12 @@ const columns: DataTableColumns<OrderView> = [
                   NPopconfirm,
                   { onPositiveClick: () => remove(row) },
                   {
-                    trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                    trigger: () =>
+                      h(
+                        NButton,
+                        { size: 'small', type: 'error', ghost: true, disabled: !has('pur:order:delete') },
+                        { default: () => '删除' }
+                      ),
                     default: () => '确认删除该采购订单？'
                   }
                 )

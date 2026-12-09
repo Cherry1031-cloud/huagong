@@ -4,12 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { createCurrency, deleteCurrency, fetchCurrencyPage, updateCurrency } from '@/service/api';
 import type { CurrencyPayload, CurrencyView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceCurrencies'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const statusOptions = [
   { label: '启用', value: 1 },
   { label: '停用', value: 0 }
@@ -53,14 +55,25 @@ const columns: DataTableColumns<CurrencyView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('fin:currency:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('fin:currency:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '本位币不能删除，确认删除该币种？'
               }
             )

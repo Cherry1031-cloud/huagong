@@ -4,10 +4,12 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { convertLead, createLead, deleteLead, fetchLeadPage, fetchMyCompanies, updateLead } from '@/service/api';
 import type { Company, Lead, LeadPayload } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({ name: 'CrmLead' });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const rows = ref<Lead[]>([]);
 const total = ref(0);
@@ -63,7 +65,13 @@ const columns: DataTableColumns<Lead> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('crm:lead:update')
+              },
               { default: () => '编辑' }
             ),
             row.status !== 'CONVERTED'
@@ -72,7 +80,11 @@ const columns: DataTableColumns<Lead> = [
                   { onPositiveClick: () => convert(row) },
                   {
                     trigger: () =>
-                      h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '转客户' }),
+                      h(
+                        NButton,
+                        { size: 'small', type: 'success', ghost: true, disabled: !has('crm:lead:update') },
+                        { default: () => '转客户' }
+                      ),
                     default: () => '确认把该线索转为客户？'
                   }
                 )
@@ -81,7 +93,12 @@ const columns: DataTableColumns<Lead> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('crm:lead:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该线索？'
               }
             )

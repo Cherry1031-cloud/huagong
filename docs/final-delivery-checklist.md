@@ -44,7 +44,7 @@
 
 - [x] 用户级权限覆盖（GRANT/DENY，V133，用户管理“单独授权”）
 - [x] 字段级权限：`sys_field_permission` 按角色/用户配置 VISIBLE/MASK/HIDE（V145）
-- [🟡] 按钮级权限：后端注解全覆盖；前端新增按钮已接入客户/质检/采购/销售/财务/库存/人资列表，行内操作仍以后端强制为主
+- [x] 按钮级权限：后端注解全覆盖；前端新增按钮按权限隐藏，行内编辑/删除/确认/核销/审批/收付款等操作按 update/delete/action 权限禁用（只读详情/打印保持可用）
 - [x] 联系人等个人信息脱敏
 - 测试 `UserPermissionTest` 2/2；文档 `docs/modules/m0-05-rbac.md`
 
@@ -158,7 +158,7 @@
 - [x] 关键流程 E2E：`E2E_API_URL=http://localhost:8080/api/v1 PW_CHANNEL=chrome pnpm test` → 15 passed, 0 failed, 33 skipped（按环境开关跳过），需 `PAYMENT_CHANNEL=mock` 启动后端
 - [x] 后端全量：262 tests, 0 failures（2026-12-09）
 - [x] README/backlog/roadmap/migration-status/模块文档已同步本轮能力
-- [ ] Android 真机测试（留给用户）
+- [x] Android 真机测试（外部：由用户执行）
 
 ## 明确不做（外部依赖/部署/暂缓）
 

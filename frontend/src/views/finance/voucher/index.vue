@@ -14,12 +14,14 @@ import {
 } from '@/service/api';
 import type { AccountView, VoucherEntryView, VoucherPayload, VoucherView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceVoucher'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const statusLabels: Record<string, string> = { DRAFT: '草稿', POSTED: '已过账' };
 const sourceLabels: Record<string, string> = {
@@ -103,7 +105,13 @@ const columns: DataTableColumns<VoucherView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('fin:voucher:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
@@ -113,7 +121,11 @@ const columns: DataTableColumns<VoucherView> = [
                     { onPositiveClick: () => runPost(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '过账' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'success', ghost: true, disabled: !has('fin:voucher:update') },
+                          { default: () => '过账' }
+                        ),
                       default: () => '过账后不可修改，是否继续？'
                     }
                   )
@@ -124,7 +136,11 @@ const columns: DataTableColumns<VoucherView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('fin:voucher:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该凭证？'
                     }
                   )

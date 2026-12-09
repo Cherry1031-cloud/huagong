@@ -20,12 +20,14 @@ import {
   updateUserStatus
 } from '@/service/api';
 import type { Company, DeptNode, Post, Role, UserPayload, UserView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemUser'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const identityRoleAssignment = import.meta.env.VITE_IDENTITY_ROLE_ASSIGNMENT === 'Y';
 
 const loading = ref(false);
@@ -116,7 +118,13 @@ const columns: DataTableColumns<UserView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:user:update')
+              },
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openPassword(row) }, { default: () => '重置密码' }),
@@ -130,7 +138,11 @@ const columns: DataTableColumns<UserView> = [
               { onPositiveClick: () => resetMfa(row) },
               {
                 trigger: () =>
-                  h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '重置2FA' }),
+                  h(
+                    NButton,
+                    { size: 'small', type: 'warning', ghost: true, disabled: !has('system:user:update') },
+                    { default: () => '重置2FA' }
+                  ),
                 default: () => '确认重置该用户的两步验证？用户下次登录后可重新绑定。'
               }
             ),
@@ -140,7 +152,8 @@ const columns: DataTableColumns<UserView> = [
                 size: 'small',
                 type: row.status === 1 ? 'warning' : 'success',
                 ghost: true,
-                onClick: () => toggleStatus(row)
+                onClick: () => toggleStatus(row),
+                disabled: !has('system:user:update')
               },
               { default: () => (row.status === 1 ? '停用' : '启用') }
             ),
@@ -148,7 +161,12 @@ const columns: DataTableColumns<UserView> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:user:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该用户？'
               }
             )

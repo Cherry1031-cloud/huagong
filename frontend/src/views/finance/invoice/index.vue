@@ -142,12 +142,22 @@ const columns: DataTableColumns<InvoiceView> = [
               row.status === 'NORMAL'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('fin:invoice:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
               row.status === 'NORMAL' && row.direction === 'SALES'
-                ? h(NButton, { size: 'small', onClick: () => openMatching(row) }, { default: () => '核销' })
+                ? h(
+                    NButton,
+                    { size: 'small', onClick: () => openMatching(row), disabled: !has('fin:invoice:update') },
+                    { default: () => '核销' }
+                  )
                 : null,
               row.status === 'NORMAL'
                 ? h(
@@ -155,7 +165,11 @@ const columns: DataTableColumns<InvoiceView> = [
                     { onPositiveClick: () => runRed(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '红冲' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('fin:invoice:delete') },
+                          { default: () => '红冲' }
+                        ),
                       default: () => '将生成一张负数红字发票，是否继续？'
                     }
                   )
@@ -166,7 +180,11 @@ const columns: DataTableColumns<InvoiceView> = [
                     { onPositiveClick: () => runVoid(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '作废' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:invoice:update') },
+                          { default: () => '作废' }
+                        ),
                       default: () => '确认作废该发票？'
                     }
                   )
@@ -175,7 +193,12 @@ const columns: DataTableColumns<InvoiceView> = [
                 NPopconfirm,
                 { onPositiveClick: () => remove(row) },
                 {
-                  trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                  trigger: () =>
+                    h(
+                      NButton,
+                      { size: 'small', type: 'error', ghost: true, disabled: !has('fin:invoice:delete') },
+                      { default: () => '删除' }
+                    ),
                   default: () => '确认删除该发票记录？'
                 }
               )

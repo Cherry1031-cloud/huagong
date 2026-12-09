@@ -4,10 +4,12 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { createLocation, deleteLocation, fetchLocationPage, fetchWarehousePage, updateLocation } from '@/service/api';
 import type { InventoryLocation, Warehouse } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({ name: 'InventoryLocation' });
 
 const message = useMessage();
+const { has } = usePermission();
 const loading = ref(false);
 const rows = ref<InventoryLocation[]>([]);
 const total = ref(0);
@@ -65,14 +67,25 @@ const columns: DataTableColumns<InventoryLocation> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('inv:warehouse:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('inv:warehouse:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该库位？'
               }
             )

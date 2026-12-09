@@ -17,12 +17,14 @@ import {
   updateDelivery
 } from '@/service/api';
 import type { ContractView, DeliveryItemView, DeliveryPayload, DeliveryView, Warehouse } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SalesDelivery'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const statusLabels: Record<string, string> = { DRAFT: '草稿', CONFIRMED: '已出库' };
 const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, label]) => ({ label, value }));
 
@@ -109,7 +111,13 @@ const columns: DataTableColumns<DeliveryView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('sal:delivery:update')
+                    },
                     {
                       default: () => '编辑'
                     }
@@ -121,7 +129,11 @@ const columns: DataTableColumns<DeliveryView> = [
                     { onPositiveClick: () => runConfirm(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '确认出库' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'success', ghost: true, disabled: !has('sal:delivery:update') },
+                          { default: () => '确认出库' }
+                        ),
                       default: () => '确认后将扣减库存并归集实际成本，是否继续？'
                     }
                   )
@@ -136,7 +148,13 @@ const columns: DataTableColumns<DeliveryView> = [
               row.status === 'CONFIRMED' && row.logisticsStatus === 'SHIPPED'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'success', ghost: true, onClick: () => receiveRow(row) },
+                    {
+                      size: 'small',
+                      type: 'success',
+                      ghost: true,
+                      onClick: () => receiveRow(row),
+                      disabled: !has('sal:delivery:update')
+                    },
                     { default: () => '签收' }
                   )
                 : null,
@@ -146,7 +164,11 @@ const columns: DataTableColumns<DeliveryView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('sal:delivery:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该出库单？'
                     }
                   )

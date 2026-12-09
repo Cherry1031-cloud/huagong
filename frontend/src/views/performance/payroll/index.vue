@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
 import { fetchPayrollPage, generatePayroll, payPayroll, payrollExportUrl, updatePayroll } from '@/service/api';
 import type { PayrollView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 import DocumentPrint from '@/components/custom/document-print.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
@@ -14,6 +15,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const statusLabels: Record<string, string> = {
   DRAFT: '待发放',
@@ -97,7 +99,13 @@ const columns: DataTableColumns<PayrollView> = [
             row.status === 'DRAFT'
               ? h(
                   NButton,
-                  { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                  {
+                    size: 'small',
+                    type: 'primary',
+                    ghost: true,
+                    onClick: () => openEdit(row),
+                    disabled: !has('hr:payroll:update')
+                  },
                   { default: () => '调整' }
                 )
               : null,
@@ -107,7 +115,11 @@ const columns: DataTableColumns<PayrollView> = [
                   { onPositiveClick: () => runPay(row) },
                   {
                     trigger: () =>
-                      h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '发放' }),
+                      h(
+                        NButton,
+                        { size: 'small', type: 'success', ghost: true, disabled: !has('hr:payroll:update') },
+                        { default: () => '发放' }
+                      ),
                     default: () => '确认发放该工资单？'
                   }
                 )

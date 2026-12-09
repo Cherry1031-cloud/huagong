@@ -20,6 +20,7 @@ import {
 } from '@/service/api';
 import type { CustomerView, Product, QuotationItemView, QuotationPayload, QuotationView } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { usePermission } from '@/composables/use-permission';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
@@ -27,6 +28,7 @@ defineOptions({
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -125,14 +127,26 @@ const columns: DataTableColumns<QuotationView> = [
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      ghost: true,
+                      onClick: () => openEdit(row),
+                      disabled: !has('sal:quotation:update')
+                    },
                     { default: () => '编辑' }
                   )
                 : null,
               row.status === 'DRAFT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'info', ghost: true, onClick: () => runAction(row, 'submit') },
+                    {
+                      size: 'small',
+                      type: 'info',
+                      ghost: true,
+                      onClick: () => runAction(row, 'submit'),
+                      disabled: !has('sal:quotation:update')
+                    },
                     { default: () => '提交审批' }
                   )
                 : null,
@@ -142,7 +156,11 @@ const columns: DataTableColumns<QuotationView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('sal:quotation:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该报价单？'
                     }
                   )
@@ -150,14 +168,26 @@ const columns: DataTableColumns<QuotationView> = [
               row.status === 'SENT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'success', ghost: true, onClick: () => runAction(row, 'accept') },
+                    {
+                      size: 'small',
+                      type: 'success',
+                      ghost: true,
+                      onClick: () => runAction(row, 'accept'),
+                      disabled: !has('sal:quotation:update')
+                    },
                     { default: () => '接受' }
                   )
                 : null,
               row.status === 'SENT'
                 ? h(
                     NButton,
-                    { size: 'small', type: 'error', ghost: true, onClick: () => runAction(row, 'reject') },
+                    {
+                      size: 'small',
+                      type: 'error',
+                      ghost: true,
+                      onClick: () => runAction(row, 'reject'),
+                      disabled: !has('sal:quotation:update')
+                    },
                     { default: () => '拒绝' }
                   )
                 : null,
@@ -167,7 +197,11 @@ const columns: DataTableColumns<QuotationView> = [
                     { onPositiveClick: () => runAction(row, 'convert') },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '转合同' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('sal:quotation:update') },
+                          { default: () => '转合同' }
+                        ),
                       default: () => '将生成一张草稿销售合同，是否继续？'
                     }
                   )

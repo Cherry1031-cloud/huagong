@@ -35,12 +35,14 @@ import type {
   TenantPlan,
   TenantView
 } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'SystemTenant'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 const statusOptions = [
   { label: '启用', value: 1 },
   { label: '停用', value: 0 }
@@ -121,7 +123,13 @@ const columns: DataTableColumns<TenantView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('system:tenant:update')
+              },
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openBills(row) }, { default: () => '账单' }),
@@ -131,7 +139,12 @@ const columns: DataTableColumns<TenantView> = [
               NPopconfirm,
               { onPositiveClick: () => removeTenant(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '删除后该租户无法登录，数据保留但列表不再显示。确认删除？'
               }
             ),
@@ -139,7 +152,12 @@ const columns: DataTableColumns<TenantView> = [
               NPopconfirm,
               { onPositiveClick: () => syncOne(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '同步' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'warning', ghost: true, disabled: !has('system:tenant:update') },
+                    { default: () => '同步' }
+                  ),
                 default: () => '将平台新增的菜单、科目、字典、参数与编号规则同步到该租户？'
               }
             ),
@@ -147,7 +165,12 @@ const columns: DataTableColumns<TenantView> = [
               NPopconfirm,
               { onPositiveClick: () => syncOneFull(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '全量' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:delete') },
+                    { default: () => '全量' }
+                  ),
                 default: () => '全量同步会用平台配置覆盖该租户的平台菜单，并停用平台已删除的菜单。确认继续？'
               }
             )
@@ -612,7 +635,11 @@ const billColumns: DataTableColumns<TenantBill> = [
                   { onPositiveClick: () => payBill(row) },
                   {
                     trigger: () =>
-                      h(NButton, { size: 'small', type: 'primary', ghost: true }, { default: () => '收款' }),
+                      h(
+                        NButton,
+                        { size: 'small', type: 'primary', ghost: true, disabled: !has('system:tenant:update') },
+                        { default: () => '收款' }
+                      ),
                     default: () => '确认收款？租户到期日将顺延至账期结束。'
                   }
                 ),
@@ -620,7 +647,12 @@ const billColumns: DataTableColumns<TenantBill> = [
                   NPopconfirm,
                   { onPositiveClick: () => voidBill(row) },
                   {
-                    trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '作废' }),
+                    trigger: () =>
+                      h(
+                        NButton,
+                        { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:delete') },
+                        { default: () => '作废' }
+                      ),
                     default: () => '确认作废该账单？'
                   }
                 )

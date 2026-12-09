@@ -83,7 +83,13 @@ const columns: DataTableColumns<SalaryView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('hr:salary:update')
+              },
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openHistory(row) }, { default: () => '调整记录' }),
@@ -91,7 +97,12 @@ const columns: DataTableColumns<SalaryView> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('hr:salary:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该薪资配置？'
               }
             )

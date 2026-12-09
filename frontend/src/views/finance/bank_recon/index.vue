@@ -25,12 +25,14 @@ import type {
   BankSummaryView,
   ImportResult
 } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinanceBankRecon'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const accounts = ref<BankAccountView[]>([]);
 const accountId = ref<string | null>(null);
@@ -100,7 +102,13 @@ const columns: DataTableColumns<BankStatementView> = [
                   )
                 : h(
                     NButton,
-                    { size: 'small', type: 'warning', ghost: true, onClick: () => runUnmatch(row) },
+                    {
+                      size: 'small',
+                      type: 'warning',
+                      ghost: true,
+                      onClick: () => runUnmatch(row),
+                      disabled: !has('fin:recon:update')
+                    },
                     { default: () => '取消匹配' }
                   ),
               row.status === 'UNMATCHED'
@@ -109,7 +117,11 @@ const columns: DataTableColumns<BankStatementView> = [
                     { onPositiveClick: () => remove(row) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'error', ghost: true, disabled: !has('fin:recon:delete') },
+                          { default: () => '删除' }
+                        ),
                       default: () => '确认删除该银行流水？'
                     }
                   )
@@ -514,7 +526,11 @@ onMounted(async () => {
               key: 'actions',
               width: 90,
               render: (row: BankMatchCandidate) =>
-                h(NButton, { size: 'small', type: 'primary', onClick: () => runMatch(row) }, { default: () => '匹配' })
+                h(
+                  NButton,
+                  { size: 'small', type: 'primary', onClick: () => runMatch(row), disabled: !has('fin:recon:update') },
+                  { default: () => '匹配' }
+                )
             }
           ]"
           :data="candidates"

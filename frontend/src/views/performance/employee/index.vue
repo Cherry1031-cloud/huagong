@@ -98,7 +98,13 @@ const columns: DataTableColumns<Employee> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('hr:employee:update')
+              },
               { default: () => '编辑' }
             ),
             h(NButton, { size: 'small', onClick: () => openContracts(row) }, { default: () => '劳动合同' }),
@@ -121,7 +127,12 @@ const columns: DataTableColumns<Employee> = [
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('hr:employee:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该员工档案？'
               }
             )

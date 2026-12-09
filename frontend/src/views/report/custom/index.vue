@@ -38,6 +38,7 @@ import type {
   CustomReportSource,
   CustomReportSourceColumn
 } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'ReportCustom'
@@ -56,6 +57,7 @@ interface ComputedForm {
 }
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const saving = ref(false);
@@ -193,7 +195,11 @@ const listColumns: DataTableColumns<CustomReportDefinition> = [
         {
           default: () => [
             h(NButton, { size: 'small', type: 'primary', onClick: () => openRun(row) }, { default: () => '运行' }),
-            h(NButton, { size: 'small', onClick: () => openEdit(row) }, { default: () => '编辑' }),
+            h(
+              NButton,
+              { size: 'small', onClick: () => openEdit(row), disabled: !has('report:custom:update') },
+              { default: () => '编辑' }
+            ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },

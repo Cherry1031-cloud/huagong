@@ -5,12 +5,14 @@ import type { DataTableColumns } from 'naive-ui';
 import dayjs from 'dayjs';
 import { closePeriod, fetchPeriodPage, reopenPeriod } from '@/service/api';
 import type { PeriodView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'FinancePeriod'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const closing = ref(false);
@@ -62,7 +64,11 @@ const columns: DataTableColumns<PeriodView> = [
                     { onPositiveClick: () => runReopen(row.period) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'warning', ghost: true }, { default: () => '反月结' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:period:update') },
+                          { default: () => '反月结' }
+                        ),
                       default: () => '反月结后该期间单据可再次修改，是否继续？'
                     }
                   )
@@ -73,7 +79,11 @@ const columns: DataTableColumns<PeriodView> = [
                     { onPositiveClick: () => runClose(row.period) },
                     {
                       trigger: () =>
-                        h(NButton, { size: 'small', type: 'primary', ghost: true }, { default: () => '月结' }),
+                        h(
+                          NButton,
+                          { size: 'small', type: 'primary', ghost: true, disabled: !has('fin:period:update') },
+                          { default: () => '月结' }
+                        ),
                       default: () => '月结后该期间库存单据将被锁定，是否继续？'
                     }
                   )

@@ -17,12 +17,14 @@ import {
   updateAttendanceSetting
 } from '@/service/api';
 import type { AttendancePayload, AttendanceSetting, AttendanceView, HolidayView, UserView } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'PerformanceAttendance'
 });
 
 const message = useMessage();
+const { has } = usePermission();
 
 const loading = ref(false);
 const rows = ref<AttendanceView[]>([]);
@@ -72,14 +74,25 @@ const columns: DataTableColumns<AttendanceView> = [
           default: () => [
             h(
               NButton,
-              { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
+              {
+                size: 'small',
+                type: 'primary',
+                ghost: true,
+                onClick: () => openEdit(row),
+                disabled: !has('hr:attendance:update')
+              },
               { default: () => '编辑' }
             ),
             h(
               NPopconfirm,
               { onPositiveClick: () => remove(row) },
               {
-                trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                trigger: () =>
+                  h(
+                    NButton,
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('hr:attendance:delete') },
+                    { default: () => '删除' }
+                  ),
                 default: () => '确认删除该考勤记录？'
               }
             )
@@ -397,7 +410,12 @@ onMounted(async () => {
                 NPopconfirm,
                 { onPositiveClick: () => removeHoliday(row.id) },
                 {
-                  trigger: () => h(NButton, { size: 'small', type: 'error', ghost: true }, { default: () => '删除' }),
+                  trigger: () =>
+                    h(
+                      NButton,
+                      { size: 'small', type: 'error', ghost: true, disabled: !has('hr:attendance:delete') },
+                      { default: () => '删除' }
+                    ),
                   default: () => '删除该日期配置？'
                 }
               )
