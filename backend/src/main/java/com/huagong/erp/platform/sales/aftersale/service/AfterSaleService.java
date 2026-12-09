@@ -33,6 +33,7 @@ import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -55,6 +56,7 @@ public class AfterSaleService {
     private final StockInService stockInService;
     private final StockOutService stockOutService;
     private final InvProductMapper productMapper;
+    private final JdbcTemplate jdbc;
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final SysUserMapper userMapper;
@@ -236,7 +238,19 @@ public class AfterSaleService {
         return new AfterSaleItemView(item.getId(), item.getProductId(), item.getProductName(),
                 item.getQuantity(), item.getWarehouseId(), item.getLocationId(),
                 item.getBatchNo(), item.getReplacementProductId(),
-                item.getReplacementQuantity(), item.getStockInId(), item.getStockOutId());
+                item.getReplacementQuantity(), item.getStockInId(), item.getStockOutId(),
+                docCode("inv_stock_in", item.getStockInId()),
+                docCode("inv_stock_out", item.getStockOutId()));
+    }
+
+    private String docCode(String table, Long id) {
+        if (id == null) {
+            return null;
+        }
+        List<String> codes = jdbc.queryForList(
+                "SELECT code FROM " + table + " WHERE id = ? AND tenant_id = ?",
+                String.class, id, com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+        return codes.isEmpty() ? null : codes.get(0);
     }
 
     private SalAfterSale require(Long id) {

@@ -4174,6 +4174,8 @@ export interface AfterSaleItem {
   replacementQuantity: number | null;
   stockInId: string | null;
   stockOutId: string | null;
+  stockInCode: string | null;
+  stockOutCode: string | null;
 }
 
 export interface AfterSaleItemPayload {

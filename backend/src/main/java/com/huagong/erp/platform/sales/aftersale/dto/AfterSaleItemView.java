@@ -16,6 +16,8 @@ public record AfterSaleItemView(
         @JsonSerialize(using = ToStringSerializer.class) Long replacementProductId,
         BigDecimal replacementQuantity,
         @JsonSerialize(using = ToStringSerializer.class) Long stockInId,
-        @JsonSerialize(using = ToStringSerializer.class) Long stockOutId
+        @JsonSerialize(using = ToStringSerializer.class) Long stockOutId,
+        String stockInCode,
+        String stockOutCode
 ) {
 }

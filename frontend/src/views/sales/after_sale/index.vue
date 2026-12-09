@@ -82,10 +82,10 @@ const columns: DataTableColumns<AfterSale> = [
     width: 110,
     render: row => {
       if (row.type !== 'EXCHANGE' || !row.items?.length) return '-';
-      const inbound = new Set(row.items.map(item => item.stockInId).filter(Boolean));
-      const outbound = new Set(row.items.map(item => item.stockOutId).filter(Boolean));
+      const inbound = new Set(row.items.map(item => item.stockInCode).filter(Boolean));
+      const outbound = new Set(row.items.map(item => item.stockOutCode).filter(Boolean));
       if (!inbound.size && !outbound.size) return '-';
-      return `入 ${inbound.size} / 出 ${outbound.size}`;
+      return [...inbound, ...outbound].join(' / ');
     }
   },
   {
