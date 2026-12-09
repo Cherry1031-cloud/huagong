@@ -159,7 +159,7 @@
 - [x] 关键流程 E2E：`E2E_API_URL=http://localhost:8080/api/v1 PW_CHANNEL=chrome pnpm test` → 15 passed, 0 failed, 33 skipped（按环境开关跳过），需 `PAYMENT_CHANNEL=mock` 启动后端
 - [x] 后端全量：262 tests, 0 failures（2026-12-09）
 - [x] README/backlog/roadmap/migration-status/模块文档已同步本轮能力
-- [x] Android 真机测试（外部：由用户执行）
+- [🟡] Android 真机测试（由用户执行；APK 1.4.0 / code 104 已构建）
 
 ## 明确不做（外部依赖/部署/暂缓）
 

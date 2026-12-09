@@ -130,9 +130,9 @@
 
 1. ~~生产单体/前端页面与库存批次直连~~ 已完成（V152，`ManufacturingWorkOrderTest` 2/2）。
 2. ~~行内按钮权限全量接入~~ 已完成：所有列表行内写操作按 update/delete/action 权限禁用。
-3. 组合环境 E2E：启动 approval-service/gateway/identity 与种子后重跑跳过项。
+3. ~~组合环境 E2E~~ 已完成：approval-service/gateway/identity + 种子全量 **48/48 通过**。
    期初应收/应付导入查重已完成（`1e1fb91`，OpeningBusinessImportTest 4/4）。
-4. Android 真机/横屏/字号验证（真机由用户完成；代码依赖 Compose 响应式）。
+4. Android 真机/横屏/字号验证（真机由用户完成；APK 1.4.0 已构建）。
 
 ## 明确不做（外部/部署/暂缓）
 

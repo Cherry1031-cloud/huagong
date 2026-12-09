@@ -141,6 +141,9 @@
 | 价格台账与多公司 | V111 产品价格台账、各公司概览、已发货未收款、按单 companyId | `327bb55` |
 | 收款与考勤 | V112 收款人/时间；工作日志收款与考勤异常 | `327bb55` |
 | 自动化测试 | NewReportsTest 3/3；new-pages E2E 4/4；E2E 初始化脚本 | `08ea22c`、`9c6698b`、`94cce84` |
+| 期初导入查重 | 期初应收/应付按合同号/采购单号 SKIP/UPDATE | `1e1fb91` |
+| 组合环境 E2E | 全部环境开关 + 干净数据库 48/48 通过；字段权限菜单 V153 | `7461e5b`、`31d90ad`、`886b86f` |
+| APK 1.4.0 | 最终安装包，versionCode 104 | `7864de2` |
 
 公共能力：`services/common`（租户头解析、SHARED/SCHEMA 路由 DataSource、
 每租户事务、服务级 Schema 迁移/备份/恢复、Outbox 写入/中继、API envelope）。
