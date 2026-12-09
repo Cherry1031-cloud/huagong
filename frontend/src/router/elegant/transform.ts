@@ -232,6 +232,7 @@ const routeMap: RouteMap = {
   "inventory": "/inventory",
   "inventory_batch": "/inventory/batch",
   "inventory_location": "/inventory/location",
+  "inventory_location_stock": "/inventory/location/stock",
   "inventory_product": "/inventory/product",
   "inventory_stock": "/inventory/stock",
   "inventory_stockin": "/inventory/stockin",

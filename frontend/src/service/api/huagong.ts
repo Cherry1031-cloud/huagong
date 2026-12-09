@@ -4219,3 +4219,19 @@ export interface BatchTraceView {
 export function fetchBatchTrace(params: { batchNo: string; productId?: string; warehouseId?: string }) {
   return request<BatchTraceView>({ url: '/inventory/trace/batch', method: 'get', params });
 }
+
+export interface LocationStockRow {
+  productId: string;
+  productCode: string;
+  productName: string;
+  warehouseId: string;
+  warehouseName: string;
+  locationId: string;
+  locationCode: string;
+  locationName: string;
+  quantity: number;
+}
+
+export function fetchLocationStock(params: { warehouseId?: string; locationId?: string }) {
+  return request<LocationStockRow[]>({ url: '/inventory/location-stock', method: 'get', params });
+}
