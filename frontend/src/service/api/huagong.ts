@@ -4153,11 +4153,37 @@ export interface AfterSale {
   contractCode: string | null;
   type: string;
   status: string;
+  inventoryStatus: string | null;
   description: string | null;
   resolution: string | null;
   ownerId: string | null;
   ownerName: string | null;
   createdAt: string;
+  items: AfterSaleItem[];
+}
+
+export interface AfterSaleItem {
+  id: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  warehouseId: string;
+  locationId: string | null;
+  batchNo: string | null;
+  replacementProductId: string | null;
+  replacementQuantity: number | null;
+  stockInId: string | null;
+  stockOutId: string | null;
+}
+
+export interface AfterSaleItemPayload {
+  productId: string;
+  quantity: number;
+  warehouseId: string;
+  locationId?: string | null;
+  batchNo?: string | null;
+  replacementProductId?: string | null;
+  replacementQuantity?: number | null;
 }
 
 export interface AfterSalePayload {
@@ -4169,6 +4195,7 @@ export interface AfterSalePayload {
   description?: string | null;
   resolution?: string | null;
   companyId?: string | null;
+  items?: AfterSaleItemPayload[] | null;
 }
 
 export function fetchAfterSalePage(params: {
@@ -4188,6 +4215,9 @@ export function updateAfterSale(id: string, data: AfterSalePayload) {
 }
 export function deleteAfterSale(id: string) {
   return request<void>({ url: `/sales/after-sales/${id}`, method: 'delete' });
+}
+export function confirmAfterSaleExchange(id: string) {
+  return request<void>({ url: `/sales/after-sales/${id}/confirm-exchange`, method: 'post' });
 }
 
 export interface InventoryLocation {

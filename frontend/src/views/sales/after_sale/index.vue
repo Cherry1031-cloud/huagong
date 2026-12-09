@@ -3,6 +3,7 @@ import { h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import {
+  confirmAfterSaleExchange,
   createAfterSale,
   deleteAfterSale,
   fetchAfterSalePage,
@@ -79,6 +80,17 @@ const columns: DataTableColumns<AfterSale> = [
         { size: 4 },
         {
           default: () => [
+            row.type === 'EXCHANGE' && row.inventoryStatus !== 'DONE'
+              ? h(
+                  NPopconfirm,
+                  { onPositiveClick: () => confirmExchange(row) },
+                  {
+                    trigger: () =>
+                      h(NButton, { size: 'small', type: 'success', ghost: true }, { default: () => '确认换货' }),
+                    default: () => '确认生成退回入库和换出出库单？'
+                  }
+                )
+              : null,
             h(
               NButton,
               { size: 'small', type: 'primary', ghost: true, onClick: () => openEdit(row) },
@@ -178,6 +190,13 @@ async function submit() {
   showModal.value = false;
   await load();
 }
+async function confirmExchange(row: AfterSale) {
+  const res = await confirmAfterSaleExchange(row.id);
+  if (res.error) return;
+  message.success('换货库存已处理');
+  await load();
+}
+
 async function remove(row: AfterSale) {
   const res = await deleteAfterSale(row.id);
   if (!res.error) {
