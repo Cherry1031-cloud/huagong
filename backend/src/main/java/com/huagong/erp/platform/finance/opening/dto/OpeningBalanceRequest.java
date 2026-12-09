@@ -12,6 +12,7 @@ public record OpeningBalanceRequest(
         @Min(value = 2000, message = "年度不合法")
         @Max(value = 2100, message = "年度不合法")
         Integer year,
+        Long companyId,
         @Valid List<OpeningBalanceEntryRequest> entries
 ) {
 }

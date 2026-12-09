@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 @TableName("fin_opening_balance")
 public class FinOpeningBalance extends BaseEntity {
 
+    private Long companyId;
+
     private Integer fiscalYear;
 
     private Long accountId;

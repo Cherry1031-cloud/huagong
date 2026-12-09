@@ -10,6 +10,8 @@ import com.huagong.erp.platform.finance.opening.dto.OpeningBalanceRow;
 import com.huagong.erp.platform.finance.opening.dto.OpeningBalanceView;
 import com.huagong.erp.platform.finance.opening.entity.FinOpeningBalance;
 import com.huagong.erp.platform.finance.opening.mapper.FinOpeningBalanceMapper;
+import com.huagong.erp.platform.company.CompanyContext;
+import com.huagong.erp.platform.company.service.CompanyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,16 +34,20 @@ public class OpeningBalanceService {
 
     private final FinOpeningBalanceMapper openingMapper;
     private final FinAccountMapper accountMapper;
+    private final CompanyService companyService;
 
     public OpeningBalanceView view(Integer year) {
         int fiscalYear = year == null ? java.time.LocalDate.now().getYear() : year;
+        Long companyId = currentCompany();
         List<FinAccount> accounts = accountMapper.selectList(Wrappers.<FinAccount>lambdaQuery()
                 .in(FinAccount::getCategory, BALANCE_CATEGORIES)
                 .eq(FinAccount::getStatus, 1)
                 .orderByAsc(FinAccount::getCode));
         Map<Long, FinOpeningBalance> saved = openingMapper.selectList(
                         Wrappers.<FinOpeningBalance>lambdaQuery()
-                                .eq(FinOpeningBalance::getFiscalYear, fiscalYear))
+                                .eq(FinOpeningBalance::getFiscalYear, fiscalYear)
+                                .and(w -> w.eq(FinOpeningBalance::getCompanyId, companyId)
+                                        .or().isNull(FinOpeningBalance::getCompanyId)))
                 .stream().collect(Collectors.toMap(FinOpeningBalance::getAccountId, item -> item));
         BigDecimal totalDebit = ZERO;
         BigDecimal totalCredit = ZERO;
@@ -61,6 +67,8 @@ public class OpeningBalanceService {
     @Transactional
     public void save(OpeningBalanceRequest request) {
         Integer year = request.year();
+        Long companyId = request.companyId() == null ? currentCompany() : request.companyId();
+        companyService.assertAccess(companyId);
         List<OpeningBalanceEntryRequest> entries = request.entries() == null
                 ? List.of() : request.entries();
         Set<Long> accountIds = entries.stream().map(OpeningBalanceEntryRequest::accountId)
@@ -93,6 +101,7 @@ public class OpeningBalanceService {
             totalDebit = totalDebit.add(debit);
             totalCredit = totalCredit.add(credit);
             FinOpeningBalance balance = new FinOpeningBalance();
+            balance.setCompanyId(companyId);
             balance.setFiscalYear(year);
             balance.setAccountId(account.getId());
             balance.setDebitAmount(debit);
@@ -103,10 +112,15 @@ public class OpeningBalanceService {
             throw BizException.badRequest("期初借贷不平衡：借方 " + totalDebit.toPlainString()
                     + "，贷方 " + totalCredit.toPlainString());
         }
-        openingMapper.hardDeleteByYear(year);
+        openingMapper.hardDeleteByYear(year, companyId);
         for (FinOpeningBalance balance : valid) {
             openingMapper.insert(balance);
         }
+    }
+
+    private Long currentCompany() {
+        Long companyId = CompanyContext.get();
+        return companyId == null ? companyService.resolveForCreate() : companyId;
     }
 
     private static BigDecimal scale(BigDecimal value) {

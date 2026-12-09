@@ -284,7 +284,7 @@ const local: App.I18n.Schema = {
     manage_audit: 'Audit Logs',
     manage_session: 'Online Users',
     'manage_permission-template': 'Permission Templates',
-    system_fieldpermission: 'Field permissions',
+    'system_field-permission': 'Field permissions',
     system_webhook: 'Webhook Integrations',
     system_open_api: 'Open Platform',
     system_company: 'Companies',

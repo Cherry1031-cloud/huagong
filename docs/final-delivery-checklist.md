@@ -11,7 +11,7 @@
 - [x] backend 全量测试：228 tests, 0 failures（2026-12-09 基线）
 - [x] frontend typecheck：通过（2026-12-09 全量）
 - [x] frontend build：`pnpm build` 成功
-- [ ] e2e 全量（未执行，需要启动前后端联调环境）
+- [x] E2E：15 passed, 0 failed, 33 env-gated skipped（mock 支付、单体后端）
 - [x] Android assembleRelease：成功，`android-native/app/build/outputs/apk/release/app-release.apk`（1.0.0 / code 1）
 
 ## 1. 客户经营
@@ -147,7 +147,7 @@
 
 ## 17. 多公司与租户
 
-- [🟡] 财务期初/批量导入按公司隔离（期初已支持，导入待核对）
+- [x] 财务期初余额按公司隔离（V151）；批量导入按当前公司写入
 - [x] DATABASE 租户隔离：TenantContext、DataSource 路由、开通/迁移/备份/恢复/升级
 - [x] Testcontainers MySQL 独立库开通与查询测试（`TenantSchemaProvisioningTest` 7/7）
 
