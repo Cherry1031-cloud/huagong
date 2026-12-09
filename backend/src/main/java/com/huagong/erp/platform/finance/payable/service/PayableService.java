@@ -75,7 +75,11 @@ public class PayableService {
             payable.setOrderCode(order.getCode());
             payable.setSupplierId(order.getSupplierId());
             payable.setTotalAmount(receiptAmount);
+            payable.setCurrency("CNY");
+            payable.setExchangeRate(BigDecimal.ONE);
+            payable.setBaseTotalAmount(receiptAmount);
             payable.setPaidAmount(ZERO);
+            payable.setBasePaidAmount(ZERO);
             LocalDate due = order.getExpectedDate();
             if (due == null) {
                 LocalDate base = order.getOrderDate() == null ? LocalDate.now() : order.getOrderDate();
@@ -117,10 +121,48 @@ public class PayableService {
         payable.setSourceType("EXPENSE");
         payable.setOrderCode(expense.getCode());
         payable.setTotalAmount(expense.getTotalAmount());
+        payable.setCurrency("CNY");
+        payable.setExchangeRate(BigDecimal.ONE);
+        payable.setBaseTotalAmount(expense.getTotalAmount());
         payable.setPaidAmount(ZERO);
+        payable.setBasePaidAmount(ZERO);
         payable.setDueDate(LocalDate.now().plusDays(30));
         payable.setStatus(UNPAID);
         payable.setRemark("费用报销审批通过自动生成");
+        payableMapper.insert(payable);
+    }
+
+    @Transactional
+    public void addForPurchaseInvoice(com.huagong.erp.platform.finance.invoice.entity.FinInvoice invoice) {
+        if (invoice == null || invoice.getTotalAmount() == null
+                || invoice.getTotalAmount().signum() <= 0) {
+            return;
+        }
+        FinPayable payable = payableMapper.selectOne(Wrappers.<FinPayable>lambdaQuery()
+                .eq(FinPayable::getInvoiceId, invoice.getId())
+                .last("limit 1"));
+        if (payable != null) {
+            return;
+        }
+        payable = new FinPayable();
+        payable.setCompanyId(invoice.getCompanyId());
+        payable.setInvoiceId(invoice.getId());
+        payable.setPurchaseOrderId(invoice.getPurchaseOrderId());
+        payable.setSourceType("PURCHASE_INVOICE");
+        payable.setOrderCode(invoice.getInvoiceNo());
+        payable.setSupplierId(invoice.getPartnerId());
+        payable.setTotalAmount(invoice.getTotalAmount());
+        payable.setCurrency(invoice.getCurrency() == null ? "CNY" : invoice.getCurrency());
+        payable.setExchangeRate(invoice.getExchangeRate() == null
+                ? BigDecimal.ONE : invoice.getExchangeRate());
+        payable.setBaseTotalAmount(invoice.getBaseTotalAmount() == null
+                ? invoice.getTotalAmount() : invoice.getBaseTotalAmount());
+        payable.setPaidAmount(ZERO);
+        payable.setBasePaidAmount(ZERO);
+        payable.setDueDate((invoice.getInvoiceDate() == null
+                ? LocalDate.now() : invoice.getInvoiceDate()).plusDays(30));
+        payable.setStatus(UNPAID);
+        payable.setRemark("采购发票自动生成");
         payableMapper.insert(payable);
     }
 
@@ -233,9 +275,25 @@ public class PayableService {
         record.setPayDate(request.payDate() == null ? LocalDate.now() : request.payDate());
         record.setMethod(StringUtils.hasText(request.method()) ? request.method() : "BANK");
         record.setRemark(request.remark());
+        BigDecimal payableRate = payable.getExchangeRate() == null
+                ? BigDecimal.ONE : payable.getExchangeRate();
+        BigDecimal paymentRate = request.exchangeRate() == null
+                ? payableRate : request.exchangeRate();
+        record.setCurrency(payable.getCurrency() == null ? "CNY" : payable.getCurrency());
+        record.setExchangeRate(paymentRate);
+        BigDecimal apAmount = request.amount().multiply(payableRate)
+                .setScale(4, java.math.RoundingMode.HALF_UP);
+        BigDecimal baseAmount = request.amount().multiply(paymentRate)
+                .setScale(4, java.math.RoundingMode.HALF_UP);
+        record.setApAmount(apAmount);
+        record.setBaseAmount(baseAmount);
+        record.setFxGainLoss(baseAmount.subtract(apAmount));
         recordMapper.insert(record);
 
         BigDecimal newPaid = paid.add(request.amount());
+        BigDecimal paidBase = (payable.getBasePaidAmount() == null
+                ? ZERO : payable.getBasePaidAmount()).add(record.getBaseAmount());
+        payable.setBasePaidAmount(paidBase);
         payable.setPaidAmount(newPaid);
         payable.setStatus(newPaid.compareTo(total) >= 0 ? PAID : PARTIAL);
         payableMapper.updateById(payable);
@@ -284,7 +342,9 @@ public class PayableService {
             return new PayableView(payable.getId(), payable.getPurchaseOrderId(), payable.getOrderCode(),
                     payable.getSourceType(),
                     payable.getSupplierId(), supplier == null ? null : supplier.getName(),
-                    total, paid, total.subtract(paid), payable.getDueDate(), status,
+                    total, payable.getCurrency(), payable.getExchangeRate(),
+                    payable.getBaseTotalAmount(), payable.getBasePaidAmount(),
+                    paid, total.subtract(paid), payable.getDueDate(), status,
                     payable.getRemark(), payable.getCreatedAt());
         }).toList();
     }

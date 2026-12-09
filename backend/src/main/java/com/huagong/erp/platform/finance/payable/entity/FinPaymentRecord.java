@@ -17,6 +17,16 @@ public class FinPaymentRecord extends BaseEntity {
 
     private BigDecimal amount;
 
+    private String currency;
+
+    private BigDecimal exchangeRate;
+
+    private BigDecimal baseAmount;
+
+    private BigDecimal apAmount;
+
+    private BigDecimal fxGainLoss;
+
     private LocalDate payDate;
 
     private String method;

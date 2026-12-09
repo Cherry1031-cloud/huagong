@@ -12,6 +12,8 @@ public record PaymentRequest(
         @DecimalMin(value = "0.0001", message = "付款金额必须大于 0")
         BigDecimal amount,
         LocalDate payDate,
+        @jakarta.validation.constraints.DecimalMin(value = "0.0001", message = "汇率必须大于 0")
+        BigDecimal exchangeRate,
         @Size(max = 20) String method,
         @Size(max = 500) String remark
 ) {

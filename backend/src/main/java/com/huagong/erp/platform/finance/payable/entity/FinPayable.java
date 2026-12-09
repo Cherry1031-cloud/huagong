@@ -19,6 +19,8 @@ public class FinPayable extends BaseEntity {
 
     private Long expenseId;
 
+    private Long invoiceId;
+
     private String sourceType;
 
     private String orderCode;
@@ -27,7 +29,15 @@ public class FinPayable extends BaseEntity {
 
     private BigDecimal totalAmount;
 
+    private String currency;
+
+    private BigDecimal exchangeRate;
+
+    private BigDecimal baseTotalAmount;
+
     private BigDecimal paidAmount;
+
+    private BigDecimal basePaidAmount;
 
     private LocalDate dueDate;
 

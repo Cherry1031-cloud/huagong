@@ -65,6 +65,8 @@ const columns: DataTableColumns<PayableView> = [
   { title: '采购订单', key: 'orderCode', width: 150 },
   { title: '供应商', key: 'supplierName', minWidth: 200, render: row => row.supplierName || '-' },
   { title: '应付金额', key: 'totalAmount', width: 130, render: row => money(row.totalAmount) },
+  { title: '币种', key: 'currency', width: 80, render: row => row.currency || 'CNY' },
+  { title: '本位币金额', key: 'baseTotalAmount', width: 130, render: row => money(row.baseTotalAmount) },
   { title: '已付金额', key: 'paidAmount', width: 130, render: row => money(row.paidAmount) },
   { title: '未付金额', key: 'outstandingAmount', width: 130, render: row => money(row.outstandingAmount) },
   { title: '到期日', key: 'dueDate', width: 120, render: row => row.dueDate || '-' },
@@ -118,7 +120,13 @@ const paymentColumns: DataTableColumns<PaymentRecordView> = [
 const showPay = ref(false);
 const paying = ref(false);
 const payTarget = ref<PayableView | null>(null);
-const payForm = reactive({ amount: 0, payDate: Date.now() as number | null, method: 'BANK', remark: '' });
+const payForm = reactive({
+  amount: 0,
+  payDate: Date.now() as number | null,
+  method: 'BANK',
+  exchangeRate: null as number | null,
+  remark: ''
+});
 
 const paymentsVisible = ref(false);
 const paymentsLoading = ref(false);
@@ -187,6 +195,7 @@ function openPay(row: PayableView) {
   payForm.amount = Number(row.outstandingAmount || 0);
   payForm.payDate = Date.now();
   payForm.method = 'BANK';
+  payForm.exchangeRate = Number(row.exchangeRate || 1);
   payForm.remark = '';
   showPay.value = true;
 }
@@ -202,6 +211,7 @@ async function submitPay() {
     amount: payForm.amount,
     payDate: payForm.payDate ? dayjs(payForm.payDate).format('YYYY-MM-DD') : null,
     method: payForm.method,
+    exchangeRate: payForm.exchangeRate,
     remark: payForm.remark || null
   });
   paying.value = false;
@@ -283,6 +293,9 @@ onMounted(async () => {
         </NFormItem>
         <NFormItem label="付款金额" required>
           <NInputNumber v-model:value="payForm.amount" class="w-full" :min="0" :precision="2" />
+        </NFormItem>
+        <NFormItem label="付款汇率">
+          <NInputNumber v-model:value="payForm.exchangeRate" class="w-full" :min="0.000001" :precision="6" />
         </NFormItem>
         <NFormItem label="付款日期">
           <NDatePicker v-model:value="payForm.payDate" type="date" class="w-full" />

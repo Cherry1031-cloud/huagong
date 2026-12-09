@@ -1633,6 +1633,10 @@ export interface PayableView {
   supplierId: string;
   supplierName: string | null;
   totalAmount: number;
+  currency?: string;
+  exchangeRate?: number;
+  baseTotalAmount?: number;
+  basePaidAmount?: number;
   paidAmount: number;
   outstandingAmount: number;
   dueDate: string | null;
@@ -1661,6 +1665,7 @@ export interface PayableQueryParams {
 export interface PayablePaymentPayload {
   amount: number;
   payDate?: string | null;
+  exchangeRate?: number | null;
   method?: string | null;
   remark?: string | null;
 }

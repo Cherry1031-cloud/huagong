@@ -137,6 +137,46 @@ class MultiCurrencyTest {
                 .andExpect(jsonPath("$.code").value(code));
     }
 
+
+    @Test
+    void foreignPurchaseInvoiceCreatesPayableAndRecordsFxLoss() throws Exception {
+        String supplierId = postForId("/api/v1/purchase/suppliers", Map.of(
+                "name", "外币供应商_" + suffix(), "status", 1));
+        String invoiceNo = "USD-PAY-" + suffix();
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE",
+                "invoiceType", "NORMAL",
+                "invoiceNo", invoiceNo,
+                "partnerId", supplierId,
+                "invoiceDate", "2026-12-01",
+                "currency", "USD",
+                "exchangeRate", new BigDecimal("7"),
+                "totalAmount", new BigDecimal("100"),
+                "taxRate", BigDecimal.ZERO));
+
+        JsonNode payables = getJson("/api/v1/finance/payables?keyword=" + invoiceNo)
+                .path("data");
+        assertThat(payables.path("total").asInt()).isEqualTo(1);
+        JsonNode payable = payables.path("records").get(0);
+        assertThat(payable.path("currency").asText()).isEqualTo("USD");
+        assertThat(payable.path("exchangeRate").decimalValue()).isEqualByComparingTo("7");
+        assertThat(payable.path("baseTotalAmount").decimalValue()).isEqualByComparingTo("700");
+
+        mvc.perform(post("/api/v1/finance/payables/" + payable.path("id").asText() + "/payments")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "amount", new BigDecimal("100"),
+                                "exchangeRate", new BigDecimal("7.2"),
+                                "method", "BANK"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        JsonNode paid = getJson("/api/v1/finance/payables?keyword=" + invoiceNo)
+                .path("data").path("records").get(0);
+        assertThat(paid.path("status").asText()).isEqualTo("PAID");
+        assertThat(paid.path("basePaidAmount").decimalValue()).isEqualByComparingTo("720");
+    }
+
     private String postForId(String url, Map<String, Object> body) throws Exception {
         String response = mvc.perform(post(url)
                         .header(AUTH, "Bearer " + token)

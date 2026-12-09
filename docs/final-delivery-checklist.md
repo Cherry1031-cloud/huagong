@@ -108,9 +108,9 @@
 - [x] 红字发票（V139，负数金额 + 冲销凭证）
 - [x] 个税年度累计预扣与专项附加扣除（V140）
 - [x] 发票核销手工指定收款（可用收款列表 + 校验）
-- [ ] 采购/应付外币与汇兑损益（多币种已有，应付未建外币/汇兑）
+- [x] 采购/应付外币与汇兑损益（V149：采购发票生成外币应付，付款差额入财务费用）
 - [✅] 所有者权益变动表
-- 测试：`ExpenseTest` 3/3、`InvoiceTest` 4/4、`InvoiceMatchTest` 3/3、`IncomeTaxServiceTest` 2/2
+- 测试：`ExpenseTest` 3/3、`InvoiceTest` 4/4、`InvoiceMatchTest` 3/3、`IncomeTaxServiceTest` 2/2、`MultiCurrencyTest` 3/3
 
 ## 13. 人资
 

@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 public class InvoiceService {
 
     private final CompanyService companyService;
+    private final com.huagong.erp.platform.finance.payable.service.PayableService payableService;
 
     public static final String SALES = "SALES";
     public static final String PURCHASE = "PURCHASE";
@@ -109,6 +110,9 @@ public class InvoiceService {
         invoice.setStatus(NORMAL);
         invoiceMapper.insert(invoice);
         voucherService.autoPostInvoice(invoice);
+        if (PURCHASE.equals(invoice.getDirection())) {
+            payableService.addForPurchaseInvoice(invoice);
+        }
         return invoice.getId();
     }
 

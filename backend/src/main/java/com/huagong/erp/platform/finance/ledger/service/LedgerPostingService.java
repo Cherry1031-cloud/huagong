@@ -34,6 +34,7 @@ public class LedgerPostingService {
     private static final String REVENUE = "6001";
     private static final String COST = "6401";
     private static final String MANAGEMENT_EXPENSE = "6602";
+    private static final String FINANCE_EXPENSE = "6603";
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private final VoucherService voucherService;
@@ -54,10 +55,21 @@ public class LedgerPostingService {
         if (amount.signum() <= 0) {
             return;
         }
+        BigDecimal apAmount = nz(record.getApAmount()).signum() > 0
+                ? record.getApAmount() : amount;
+        BigDecimal bankAmount = nz(record.getBaseAmount()).signum() > 0
+                ? record.getBaseAmount() : amount;
+        BigDecimal fx = bankAmount.subtract(apAmount);
+        List<SystemVoucherLine> lines = new java.util.ArrayList<>();
+        lines.add(new SystemVoucherLine(AP, "采购付款", apAmount, ZERO));
+        lines.add(new SystemVoucherLine(BANK, "采购付款", ZERO, bankAmount));
+        if (fx.signum() > 0) {
+            lines.add(new SystemVoucherLine(FINANCE_EXPENSE, "汇兑损失", fx, ZERO));
+        } else if (fx.signum() < 0) {
+            lines.add(new SystemVoucherLine(FINANCE_EXPENSE, "汇兑收益", ZERO, fx.abs()));
+        }
         voucherService.postSystemVoucher(date(record.getPayDate()), "PURCHASE_PAYMENT", record.getId(),
-                payable.getOrderCode(), "采购付款",
-                List.of(new SystemVoucherLine(AP, "采购付款", amount, ZERO),
-                        new SystemVoucherLine(BANK, "采购付款", ZERO, amount)));
+                payable.getOrderCode(), "采购付款", lines);
     }
 
     public void postExpensePayment(FinExpense expense) {
