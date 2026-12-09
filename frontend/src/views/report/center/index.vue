@@ -21,7 +21,7 @@ import {
 import type { DataTableColumns, MenuOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
-import { fetchReportCatalog, queryReport, reportExportUrl } from '@/service/api';
+import { aggregateReport, fetchReportCatalog, queryReport, reportExportUrl } from '@/service/api';
 import type { ReportCatalogGroup, ReportColumn, ReportDefinition } from '@/service/api';
 import ReportChart from './components/report-chart.vue';
 
@@ -51,10 +51,8 @@ const metricKey = ref<string | null>(null);
 const chartLoading = ref(false);
 const chartRows = ref<unknown[][]>([]);
 const chartTotal = ref(0);
+const chartScanned = ref(0);
 let chartRequestId = 0;
-
-const CHART_ROW_LIMIT = 5000;
-const CHART_PAGE_SIZE = 200;
 
 const chartTypeOptions = [
   { label: '折线图', value: 'line' },
@@ -78,12 +76,14 @@ const metricOptions = computed(() =>
     .map(column => ({ label: column.label, value: column.key }))
 );
 
-const chartTruncated = computed(() => chartTotal.value > chartRows.value.length);
+const chartTruncated = ref(false);
 
 const chartSummary = computed(() => {
-  if (chartLoading.value) return '正在加载全部数据…';
-  if (chartTruncated.value) return `已汇总前 ${chartRows.value.length} / 共 ${chartTotal.value} 条`;
-  return `图表汇总全部 ${chartTotal.value} 条`;
+  if (chartLoading.value) return '正在汇总…';
+  if (chartTruncated.value) {
+    return `已汇总 ${chartScanned.value} / 共 ${chartTotal.value} 行（超出服务端扫描上限）`;
+  }
+  return `服务端汇总 ${chartTotal.value} 行，共 ${chartRows.value.length} 个分组`;
 });
 
 const menuOptions = computed<MenuOption[]>(() =>
@@ -231,38 +231,34 @@ async function load() {
 
 async function loadChartRows() {
   const report = selected.value;
-  if (!report) return;
+  if (!report || !dimensionKey.value || !metricKey.value) return;
   const code = report.code;
   const queryParams = collectParams();
+  const dimension = dimensionKey.value;
+  const metric = metricKey.value;
   const requestId = ++chartRequestId;
   chartLoading.value = true;
   chartRows.value = [];
   chartTotal.value = 0;
+  chartScanned.value = 0;
+  chartTruncated.value = false;
 
-  const collected: unknown[][] = [];
-  let responseColumns: ReportColumn[] = [];
-  let nextPage = 1;
   try {
-    while (collected.length < CHART_ROW_LIMIT) {
-      const { data, error } = await queryReport(code, {
-        params: queryParams,
-        page: nextPage,
-        size: CHART_PAGE_SIZE
-      });
-      if (requestId !== chartRequestId || selected.value?.code !== code) return;
-      if (error) {
-        message.error('图表数据加载失败，请检查参数');
-        return;
-      }
-      responseColumns = data.columns || [];
-      chartTotal.value = data.total || 0;
-      const batch = data.rows || [];
-      collected.push(...batch);
-      if (!batch.length || collected.length >= chartTotal.value || batch.length < CHART_PAGE_SIZE) break;
-      nextPage += 1;
+    const { data, error } = await aggregateReport(code, {
+      params: queryParams,
+      dimension,
+      metric
+    });
+    if (requestId !== chartRequestId || selected.value?.code !== code) return;
+    if (error) {
+      message.error('图表聚合失败，请检查参数');
+      return;
     }
-    columns.value = responseColumns;
-    chartRows.value = collected.slice(0, CHART_ROW_LIMIT);
+    columns.value = data.columns || [];
+    chartRows.value = data.rows || [];
+    chartTotal.value = data.sourceTotal || 0;
+    chartScanned.value = data.scannedRows || 0;
+    chartTruncated.value = Boolean(data.truncated);
     prepareChartSelectors();
   } finally {
     if (requestId === chartRequestId) chartLoading.value = false;
@@ -277,6 +273,10 @@ function search() {
 watch(viewMode, mode => {
   if (mode === 'chart') loadChartRows();
   else load();
+});
+
+watch([dimensionKey, metricKey], () => {
+  if (viewMode.value === 'chart') loadChartRows();
 });
 
 async function exportExcel() {
@@ -400,7 +400,7 @@ onMounted(loadCatalog);
               </template>
               <template v-else>
                 <NAlert v-if="chartTruncated" class="chart-truncated mb-12px" type="warning" :show-icon="true">
-                  数据超过 5000 行，图表仅汇总前 5000 行；请缩小筛选范围或导出 Excel 查看完整数据。
+                  数据量超过服务端单次扫描上限，图表仅汇总已扫描部分；请缩小筛选范围或导出 Excel。
                 </NAlert>
                 <NSpin v-if="metricKey" :show="chartLoading" class="w-full">
                   <ReportChart

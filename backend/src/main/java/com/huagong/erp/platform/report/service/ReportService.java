@@ -70,6 +70,17 @@ public class ReportService {
                 page, size);
     }
 
+    public ReportDtos.AggregateResult aggregate(String code, ReportDtos.AggregateRequest request) {
+        Definition definition = definition(code);
+        Map<String, String> params = request.params() == null ? Map.of() : request.params();
+        validate(definition.parameters(), params);
+        ReportHandler handler = handler(definition.handlerKey());
+        if (request.dimension() == null || request.metric() == null) {
+            throw BizException.badRequest("聚合维度和指标不能为空");
+        }
+        return handler.aggregate(params, request.dimension(), request.metric());
+    }
+
     public void export(String code, Map<String, String> params,
                        HttpServletResponse response) throws IOException {
         Definition definition = definition(code);

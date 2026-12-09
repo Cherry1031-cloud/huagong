@@ -232,7 +232,7 @@ permission-templates 5、roles-users 5、session-admin 8
 - [x] 原生 Android 审批远程开关（构建参数，真机/模拟器尚未执行）
 - [x] Playwright E2E：标准 27 + approval-service 3 + remote 1，新增模板打印
   与图表超限用例
-- [ ] 自定义报表多关联/跨数据源组合；图表超过 5000 行的聚合
+- [ ] 自定义报表多关联/跨数据源组合
 - [ ] 审批回调真实通知渠道
 - [ ] 移动端推送、iOS/鸿蒙
 - [ ] Phase 11：ACK/ALB/RDS/Redis/OSS/ACR、域名/ICP/TLS、Argo CD、

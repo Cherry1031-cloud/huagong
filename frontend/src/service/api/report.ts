@@ -47,6 +47,22 @@ export function queryReport(code: string, data: ReportQueryPayload) {
   return request<ReportQueryResult>({ url: `/reports/${code}/query`, method: 'post', data });
 }
 
+export interface ReportAggregateResult {
+  columns: ReportColumn[];
+  rows: unknown[][];
+  groups: number;
+  sourceTotal: number;
+  scannedRows: number;
+  truncated: boolean;
+}
+
+export function aggregateReport(
+  code: string,
+  data: { params: Record<string, string>; dimension: string; metric: string }
+) {
+  return request<ReportAggregateResult>({ url: `/reports/${code}/aggregate`, method: 'post', data });
+}
+
 export function reportExportUrl(code: string, params: Record<string, string>) {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {

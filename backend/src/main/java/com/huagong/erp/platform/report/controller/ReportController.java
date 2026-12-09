@@ -42,6 +42,14 @@ public class ReportController {
         return Result.success(service.query(code, request));
     }
 
+    @PostMapping("/{code}/aggregate")
+    @RequiresPermission("report:query")
+    public Result<ReportDtos.AggregateResult> aggregate(
+            @PathVariable String code,
+            @RequestBody @Valid ReportDtos.AggregateRequest request) {
+        return Result.success(service.aggregate(code, request));
+    }
+
     @GetMapping("/{code}/export")
     @RequiresPermission("report:query")
     public void export(@PathVariable String code,

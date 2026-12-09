@@ -27,4 +27,12 @@ public final class ReportDtos {
     public record ReportResult(List<ReportColumn> columns, List<List<Object>> rows,
                                long total, int page, int size) {
     }
+
+    public record AggregateRequest(Map<String, String> params, String dimension, String metric) {
+    }
+
+    public record AggregateResult(List<ReportColumn> columns, List<List<Object>> rows,
+                                  long groups, long sourceTotal, long scannedRows,
+                                  boolean truncated) {
+    }
 }

@@ -115,6 +115,40 @@ class ReportTest {
     }
 
     @Test
+    void aggregateEndpointGroupsAndSumsWithoutRowCap() throws Exception {
+        String code = "AGG-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, 1, '聚合合同一', 'DRAFT', '2032-01-10', 100)
+                """, 8_820_000_000L + Math.abs(code.hashCode()), code + "-1");
+        jdbc.update("""
+                INSERT INTO sal_contract (id, tenant_id, code, customer_id, title,
+                    status, sign_date, total_amount)
+                VALUES (?, 1, ?, 1, '聚合合同二', 'DRAFT', '2032-01-11', 200)
+                """, 8_821_000_000L + Math.abs(code.hashCode()), code + "-2");
+
+        MvcResult result = mvc.perform(post("/api/v1/reports/SALES_CONTRACT_LIST/aggregate")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "params", Map.of("keyword", code),
+                                "dimension", "status",
+                                "metric", "totalAmount"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn();
+
+        JsonNode data = objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data");
+        assertThat(data.path("rows")).hasSize(1);
+        assertThat(data.path("sourceTotal").asLong()).isEqualTo(2);
+        assertThat(data.path("scannedRows").asLong()).isEqualTo(2);
+        assertThat(data.path("rows").get(0).get(3).asText()).isEqualTo("DRAFT");
+        assertThat(data.path("rows").get(0).get(5).decimalValue()).isEqualByComparingTo("300");
+    }
+
+    @Test
     void themeReportsAggregateByCustomerAndMonth() throws Exception {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         String customerName = "汇总客户_" + suffix;
