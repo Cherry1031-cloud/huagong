@@ -16,11 +16,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +60,7 @@ private fun titleFor(route: String): String = when (route) {
     "performance_report" -> "业绩上报"
     "me" -> "我的"
     "contracts" -> "合同"
+    "leave" -> "请假"
     "stock" -> "库存"
     "payroll" -> "工资条"
     "receivables" -> "应收"
@@ -99,7 +102,10 @@ fun MainScreen() {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(titleFor(route)) },
+                title = { Text(titleFor(route), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
                 navigationIcon = {
                     if (!isTab) {
                         IconButton(onClick = { route = "home" }) {
@@ -141,7 +147,7 @@ fun MainScreen() {
         },
         bottomBar = {
             if (isTab) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     visibleTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
@@ -162,8 +168,12 @@ fun MainScreen() {
                 "customers" -> CustomersScreen()
                 "followups" -> FollowUpsScreen()
                 "performance_report" -> PerformanceReportScreen(onDone = { route = "home" })
-                "me" -> MeScreen(onOpenPayroll = { route = "payroll" })
+                "me" -> MeScreen(
+                    onOpenPayroll = { route = "payroll" },
+                    onOpenLeave = { route = "leave" }
+                )
                 "contracts" -> ContractsScreen()
+                "leave" -> LeaveScreen()
                 "stock" -> StockScreen()
                 "payroll" -> PayrollScreen()
                 "receivables" -> ReceivablesScreen()

@@ -79,3 +79,6 @@ services/**/target/
 
 # Kotlin build caches
 android-native/.kotlin/
+
+# Frontend hot-update bundle
+frontend/frontend-dist.tgz

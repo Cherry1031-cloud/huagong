@@ -25,6 +25,8 @@ import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeContractMapper;
 import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeMapper;
 import com.huagong.erp.platform.post.entity.SysPost;
 import com.huagong.erp.platform.post.mapper.SysPostMapper;
+import com.huagong.erp.platform.user.entity.SysUser;
+import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,7 @@ public class EmployeeService {
     private final SysDeptMapper deptMapper;
     private final SysPostMapper postMapper;
     private final SysCompanyMapper companyMapper;
+    private final SysUserMapper userMapper;
     private final CompanyService companyService;
 
     public PageResult<EmployeeView> page(EmployeeQuery query) {
@@ -231,6 +234,25 @@ public class EmployeeService {
         return employee;
     }
 
+    private void validateUserLink(HrEmployee employee, Long userId) {
+        if (userId == null) {
+            return;
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.badRequest("关联的系统用户不存在");
+        }
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
+            throw BizException.badRequest("关联的系统用户已停用");
+        }
+        Long linked = employeeMapper.selectCount(Wrappers.<HrEmployee>lambdaQuery()
+                .eq(HrEmployee::getUserId, userId)
+                .ne(employee.getId() != null, HrEmployee::getId, employee.getId()));
+        if (linked != null && linked > 0) {
+            throw BizException.conflict("该用户已关联其他员工");
+        }
+    }
+
     private void ensureNoUnique(String employeeNo, Long excludeId) {
         Long count = employeeMapper.selectCount(Wrappers.<HrEmployee>lambdaQuery()
                 .eq(HrEmployee::getEmployeeNo, employeeNo)
@@ -259,7 +281,11 @@ public class EmployeeService {
         employee.setCompanyId(companyId);
         employee.setDeptId(request.deptId());
         employee.setPostId(request.postId());
-        employee.setUserId(request.userId());
+        Long userId = request.userId();
+        if (!Objects.equals(employee.getUserId(), userId)) {
+            validateUserLink(employee, userId);
+        }
+        employee.setUserId(userId);
         employee.setHireDate(request.hireDate());
         employee.setStatus(StringUtils.hasText(request.status()) ? request.status() : "ACTIVE");
         employee.setAddress(request.address());
@@ -296,6 +322,11 @@ public class EmployeeService {
         Map<Long, String> companyNames = companyIds.isEmpty() ? Map.of()
                 : companyMapper.selectBatchIds(companyIds).stream()
                 .collect(Collectors.toMap(SysCompany::getId, SysCompany::getName));
+        Set<Long> userIds = employees.stream().map(HrEmployee::getUserId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> userNames = userIds.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, SysUser::getUsername));
 
         return employees.stream().map(employee -> new EmployeeView(
                 employee.getId(), employee.getEmployeeNo(), employee.getName(),
@@ -306,7 +337,9 @@ public class EmployeeService {
                 employee.getDeptId() == null ? null : deptNames.get(employee.getDeptId()),
                 employee.getPostId(),
                 employee.getPostId() == null ? null : postNames.get(employee.getPostId()),
-                employee.getUserId(), employee.getHireDate(), employee.getStatus(),
+                employee.getUserId(),
+                employee.getUserId() == null ? null : userNames.get(employee.getUserId()),
+                employee.getHireDate(), employee.getStatus(),
                 employee.getAddress(), employee.getEmergencyContact(), employee.getEmergencyPhone(),
                 employee.getRemark(), employee.getCreatedAt())).toList();
     }

@@ -131,6 +131,27 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("GET", "crm/customers", params = params))
     }
 
+    suspend fun createCustomer(body: CustomerBody): String {
+        val jsonBody = json.encodeToString(CustomerBody.serializer(), body)
+        return decode(execute("POST", "crm/customers", jsonBody))
+    }
+
+    suspend fun leaveTypes(): List<LeaveType> = decode(execute("GET", "hr/leave/types"))
+
+    suspend fun myLeaveRequests(): PageData<LeaveRequestView> {
+        val params = listOf("current" to "1", "size" to "50")
+        return decode(execute("GET", "hr/leave/requests/my", params = params))
+    }
+
+    suspend fun submitLeave(body: LeaveBody): LeaveRequestView {
+        val jsonBody = json.encodeToString(LeaveBody.serializer(), body)
+        return decode(execute("POST", "hr/leave/requests", jsonBody))
+    }
+
+    suspend fun cancelLeave(id: String) {
+        ensureOk(execute("POST", "hr/leave/requests/$id/cancel"))
+    }
+
     suspend fun followUpReminders(scope: String = "TODAY"): PageData<FollowUp> {
         val params = buildList {
             add("scope" to scope)

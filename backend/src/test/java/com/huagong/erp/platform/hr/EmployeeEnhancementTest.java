@@ -144,6 +144,39 @@ class EmployeeEnhancementTest {
         assertThat(detail.path("snapshot").size()).isGreaterThan(0);
     }
 
+    @Test
+    void employeeLinksToOneUserAndDuplicateLinkIsRejected() throws Exception {
+        String username = "link_" + suffix();
+        String userId = postForId("/api/v1/system/users", Map.of(
+                "username", username,
+                "password", "Link@12345",
+                "realName", "关联员工",
+                "status", 1));
+        String employeeId = postForId("/api/v1/hr/employees", Map.of(
+                "employeeNo", "EMP-LINK-" + suffix(),
+                "name", "关联员工",
+                "status", "ACTIVE",
+                "userId", userId));
+
+        JsonNode employee = getJson("/api/v1/hr/employees/" + employeeId).path("data");
+        assertThat(employee.path("userId").asText()).isEqualTo(userId);
+        assertThat(employee.path("userName").asText()).isEqualTo(username);
+
+        JsonNode user = getJson("/api/v1/system/users/" + userId).path("data");
+        assertThat(user.path("employeeId").asText()).isEqualTo(employeeId);
+        assertThat(user.path("employeeName").asText()).isEqualTo("关联员工");
+
+        mvc.perform(post("/api/v1/hr/employees")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "employeeNo", "EMP-DUP-" + suffix(),
+                                "name", "重复关联",
+                                "status", "ACTIVE",
+                                "userId", userId))))
+                .andExpect(jsonPath("$.code").value("A0409"));
+    }
+
     private String createEmployee(String status) throws Exception {
         return postForId("/api/v1/hr/employees", Map.of(
                 "employeeNo", "EMP-" + suffix(),

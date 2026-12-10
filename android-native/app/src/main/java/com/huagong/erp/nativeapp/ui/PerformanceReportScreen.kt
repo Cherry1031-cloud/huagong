@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -73,7 +72,7 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        ElevatedCard(Modifier.fillMaxWidth()) {
+        AppCard() {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SelectRow("客户", customer?.name ?: "请选择") { picker = "customer" }
                 SelectRow("产品", product?.name ?: "请选择") { picker = "product" }

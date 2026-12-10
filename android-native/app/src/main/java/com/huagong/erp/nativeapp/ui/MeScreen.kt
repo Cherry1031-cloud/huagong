@@ -15,11 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +45,7 @@ import com.huagong.erp.nativeapp.data.Profile
 import kotlinx.coroutines.launch
 
 @Composable
-fun MeScreen(onOpenPayroll: () -> Unit) {
+fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
     val api = AppGraph.api
     val session = AppGraph.session
     val scope = rememberCoroutineScope()
@@ -74,7 +75,7 @@ fun MeScreen(onOpenPayroll: () -> Unit) {
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ElevatedCard(Modifier.fillMaxWidth()) {
+        AppCard {
             Column(Modifier.padding(18.dp)) {
                 Text(
                     profile?.realName?.takeIf { it.isNotBlank() }
@@ -104,19 +105,20 @@ fun MeScreen(onOpenPayroll: () -> Unit) {
             }
         }
 
-        ElevatedCard(onClick = onOpenPayroll, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.Payments, contentDescription = null)
-                Spacer(Modifier.width(12.dp))
-                Text("我的工资条", modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+        AppCard {
+            SettingsRow(Icons.Outlined.EventBusy, "请假申请", "提交请假、查看审批进度") {
+                onOpenLeave()
+            }
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+            )
+            SettingsRow(Icons.Outlined.Payments, "我的工资条", "查看历史工资与个税") {
+                onOpenPayroll()
             }
         }
 
-        ElevatedCard(Modifier.fillMaxWidth()) {
+        AppCard() {
             Column(Modifier.padding(18.dp)) {
                 Text("应用更新", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
@@ -152,7 +154,7 @@ fun MeScreen(onOpenPayroll: () -> Unit) {
             }
         }
 
-        ElevatedCard(Modifier.fillMaxWidth()) {
+        AppCard() {
             Column(Modifier.padding(18.dp)) {
                 Text("服务器", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))

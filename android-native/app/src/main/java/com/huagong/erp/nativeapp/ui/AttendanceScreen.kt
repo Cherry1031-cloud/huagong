@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -124,7 +123,7 @@ fun AttendanceScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            ElevatedCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            AppCard(Modifier.padding(top = 12.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -294,7 +293,7 @@ fun AttendanceScreen() {
 
 @Composable
 private fun ClockRecordRow(record: ClockRecord) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
+    AppCard() {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeSelectOption } from 'naive-ui';
 import {
@@ -13,6 +13,7 @@ import {
   fetchEmployeePage,
   fetchMyCompanies,
   fetchPosts,
+  fetchUserPage,
   onboardEmployee,
   regularizeEmployee,
   updateEmployee
@@ -24,7 +25,8 @@ import type {
   EmployeeChange,
   EmployeeContract,
   EmployeePayload,
-  Post
+  Post,
+  UserView
 } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
@@ -41,6 +43,7 @@ const query = reactive({ current: 1, size: 10, keyword: '', status: null as stri
 const companies = ref<Company[]>([]);
 const depts = ref<DeptNode[]>([]);
 const posts = ref<Post[]>([]);
+const users = ref<UserView[]>([]);
 
 const statusOptions: SelectOption[] = [
   { label: '在职', value: 'ACTIVE' },
@@ -54,6 +57,14 @@ const genderOptions: SelectOption[] = [
 const companyOptions = ref<SelectOption[]>([]);
 const deptOptions = ref<TreeSelectOption[]>([]);
 const postOptions = ref<SelectOption[]>([]);
+const userOptions = computed<SelectOption[]>(() =>
+  users.value
+    .filter(item => item.status === 1 && (!item.employeeId || item.employeeId === form.id))
+    .map(item => ({
+      label: `${item.realName || item.username}（${item.username}）`,
+      value: item.id
+    }))
+);
 
 function toDeptOptions(nodes: DeptNode[]): TreeSelectOption[] {
   return nodes.map(node => ({
@@ -69,6 +80,7 @@ function statusText(status: string) {
 const columns: DataTableColumns<Employee> = [
   { title: '员工编号', key: 'employeeNo', width: 120 },
   { title: '姓名', key: 'name', width: 100 },
+  { title: '登录账号', key: 'userName', width: 120, render: row => row.userName || '未关联' },
   { title: '公司', key: 'companyName', width: 120, render: row => row.companyName || '-' },
   { title: '部门', key: 'deptName', width: 110, render: row => row.deptName || '-' },
   { title: '岗位', key: 'postName', width: 100, render: row => row.postName || '-' },
@@ -153,6 +165,7 @@ interface EmployeeForm {
   companyId: string | null;
   deptId: string | null;
   postId: string | null;
+  userId: string | null;
   hireDate: string | null;
   status: string;
   address: string;
@@ -172,6 +185,7 @@ function emptyForm(): EmployeeForm {
     companyId: null,
     deptId: null,
     postId: null,
+    userId: null,
     hireDate: null,
     status: 'ACTIVE',
     address: '',
@@ -314,7 +328,12 @@ async function saveChange() {
 }
 
 onMounted(async () => {
-  const [companyRes, deptRes, postRes] = await Promise.all([fetchMyCompanies(), fetchDeptTree(), fetchPosts()]);
+  const [companyRes, deptRes, postRes, userRes] = await Promise.all([
+    fetchMyCompanies(),
+    fetchDeptTree(),
+    fetchPosts(),
+    fetchUserPage({ current: 1, size: 200 })
+  ]);
   if (!companyRes.error && companyRes.data) {
     companies.value = companyRes.data;
     companyOptions.value = companyRes.data.map(item => ({ label: item.name, value: item.id }));
@@ -326,6 +345,9 @@ onMounted(async () => {
   if (!postRes.error && postRes.data) {
     posts.value = postRes.data;
     postOptions.value = postRes.data.map(item => ({ label: item.name, value: item.id }));
+  }
+  if (!userRes.error && userRes.data) {
+    users.value = userRes.data.records;
   }
   await load();
 });
@@ -364,7 +386,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1210"
+        :scroll-x="1330"
       />
       <div class="mt-16px flex justify-end">
         <NPagination
@@ -410,6 +432,17 @@ onMounted(async () => {
           </NGi>
           <NGi>
             <NFormItem label="岗位"><NSelect v-model:value="form.postId" :options="postOptions" clearable /></NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="登录账号">
+              <NSelect
+                v-model:value="form.userId"
+                :options="userOptions"
+                placeholder="选择已创建的系统用户"
+                filterable
+                clearable
+              />
+            </NFormItem>
           </NGi>
           <NGi>
             <NFormItem label="入职日期">

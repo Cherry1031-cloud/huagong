@@ -2,6 +2,7 @@
 
 package com.huagong.erp.nativeapp.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,7 +85,7 @@ fun ReceivablesScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { item ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    AppCard() {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -195,17 +195,14 @@ fun NotificationsScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { item ->
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            if (item.readFlag == 0) {
-                                scope.launch {
-                                    runCatching { api.markNotificationRead(item.id) }
-                                    reload++
-                                }
+                    AppCard(Modifier.clickable {
+                        if (item.readFlag == 0) {
+                            scope.launch {
+                                runCatching { api.markNotificationRead(item.id) }
+                                reload++
                             }
                         }
-                    ) {
+                    }) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(

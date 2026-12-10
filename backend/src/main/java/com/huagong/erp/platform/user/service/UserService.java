@@ -11,6 +11,8 @@ import com.huagong.erp.platform.auth.security.PasswordPolicy;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.dept.service.DeptScopeService;
+import com.huagong.erp.platform.hr.employee.entity.HrEmployee;
+import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeMapper;
 import com.huagong.erp.platform.post.entity.SysPost;
 import com.huagong.erp.platform.post.mapper.SysPostMapper;
 import com.huagong.erp.platform.role.entity.SysRole;
@@ -49,6 +51,7 @@ public class UserService {
     private final SysRoleMapper roleMapper;
     private final SysDeptMapper deptMapper;
     private final SysPostMapper postMapper;
+    private final HrEmployeeMapper employeeMapper;
     private final DeptScopeService deptScopeService;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbc;
@@ -256,6 +259,11 @@ public class UserService {
                         Collectors.mapping(row -> ((Number) row.get("company_id")).longValue(),
                                 Collectors.toList())));
 
+        Map<Long, HrEmployee> employeesByUser = employeeMapper.selectList(
+                        Wrappers.<HrEmployee>lambdaQuery().in(HrEmployee::getUserId, userIds))
+                .stream()
+                .collect(Collectors.toMap(HrEmployee::getUserId, employee -> employee, (a, b) -> a));
+
         return users.stream().map(user -> new UserView(
                 user.getId(),
                 user.getUsername(),
@@ -275,6 +283,9 @@ public class UserService {
                         .map(role -> new UserView.RoleRef(role.getId(), role.getCode(), role.getName()))
                         .toList(),
                 companyIdsByUser.getOrDefault(user.getId(), List.of()),
+                employeesByUser.get(user.getId()) == null ? null : employeesByUser.get(user.getId()).getId(),
+                employeesByUser.get(user.getId()) == null ? null : employeesByUser.get(user.getId()).getEmployeeNo(),
+                employeesByUser.get(user.getId()) == null ? null : employeesByUser.get(user.getId()).getName(),
                 user.getCreatedAt())).toList();
     }
 

@@ -74,6 +74,12 @@ const columns: DataTableColumns<UserView> = [
   { title: '部门', key: 'deptName', minWidth: 100 },
   { title: '岗位', key: 'postName', minWidth: 90 },
   {
+    title: '员工档案',
+    key: 'employeeName',
+    minWidth: 120,
+    render: row => (row.employeeName ? `${row.employeeName}（${row.employeeNo || '-'}）` : '未关联')
+  },
+  {
     title: '角色',
     key: 'roles',
     minWidth: 140,
@@ -494,7 +500,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1430"
+        :scroll-x="1550"
       />
 
       <div class="mt-16px flex justify-end">

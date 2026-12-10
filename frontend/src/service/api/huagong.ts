@@ -28,6 +28,9 @@ export interface UserView {
   status: number;
   roles: RoleRef[];
   companyIds: string[];
+  employeeId: string | null;
+  employeeNo: string | null;
+  employeeName: string | null;
   createdAt: string;
 }
 
@@ -4127,6 +4130,7 @@ export interface Employee {
   postId: string | null;
   postName: string | null;
   userId: string | null;
+  userName: string | null;
   hireDate: string | null;
   status: string;
   address: string | null;

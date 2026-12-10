@@ -11,22 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Card
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Text
@@ -79,6 +81,22 @@ fun HomeScreen(onOpen: (String) -> Unit) {
     }
 
     val data = summary ?: DashboardSummary()
+    val entries = buildList {
+        if (session.can("approval:query")) add(WorkbenchEntry("审批", Icons.Outlined.CheckCircle, "approvals"))
+        add(WorkbenchEntry("考勤", Icons.Outlined.AccessTime, "attendance"))
+        add(WorkbenchEntry("请假", Icons.Outlined.EventBusy, "leave"))
+        if (session.can("sal:contract:query")) add(WorkbenchEntry("合同", Icons.Outlined.Description, "contracts"))
+        if (session.can("crm:customer:query")) add(WorkbenchEntry("客户", Icons.Outlined.People, "customers"))
+        if (session.can("crm:followup:query")) add(WorkbenchEntry("跟进", Icons.Outlined.Person, "followups"))
+        if (session.can("fin:receivable:query")) add(WorkbenchEntry("应收", Icons.Outlined.ReceiptLong, "receivables"))
+        if (session.can("inv:stock:query")) add(WorkbenchEntry("库存", Icons.Outlined.Inventory2, "stock"))
+        if (session.can("sal:contract:create")) add(WorkbenchEntry("报业绩", Icons.Outlined.Description, "performance_report"))
+        add(WorkbenchEntry("工资条", Icons.Outlined.Payments, "payroll"))
+        add(WorkbenchEntry("通知", Icons.Outlined.Notifications, "notifications"))
+        add(WorkbenchEntry("分析", Icons.Outlined.Analytics, "insights"))
+        add(WorkbenchEntry("单据", Icons.Outlined.Description, "documents"))
+        add(WorkbenchEntry("发票", Icons.Outlined.ReceiptLong, "invoices"))
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -127,75 +145,18 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigNumber(
-                    value = data.customerCount.toString(),
-                    label = "客户总数",
-                    modifier = Modifier.weight(1f)
+            StatsCard(
+                listOf(
+                    "客户总数" to data.customerCount.toString(),
+                    "合同总数" to data.contractCount.toString(),
+                    "应收余额" to money(data.receivableAmount),
+                    "逾期应收" to money(data.overdueAmount)
                 )
-                BigNumber(
-                    value = data.contractCount.toString(),
-                    label = "合同总数",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigNumber(
-                    value = money(data.receivableAmount),
-                    label = "应收余额",
-                    modifier = Modifier.weight(1f)
-                )
-                BigNumber(
-                    value = money(data.overdueAmount),
-                    label = "逾期应收",
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            )
         }
 
-        item { SectionTitle("快捷入口") }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (session.can("approval:query")) {
-                    QuickAction("审批", Icons.Outlined.CheckCircle, Modifier.weight(1f)) { onOpen("approvals") }
-                }
-                QuickAction("考勤", Icons.Outlined.AccessTime, Modifier.weight(1f)) { onOpen("attendance") }
-                if (session.can("sal:contract:query")) {
-                    QuickAction("合同", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("contracts") }
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (session.can("crm:customer:query")) {
-                    QuickAction("客户", Icons.Outlined.People, Modifier.weight(1f)) { onOpen("customers") }
-                }
-                if (session.can("crm:followup:query")) {
-                    QuickAction("跟进", Icons.Outlined.Person, Modifier.weight(1f)) { onOpen("followups") }
-                }
-                if (session.can("fin:receivable:query")) {
-                    QuickAction("应收", Icons.Outlined.ReceiptLong, Modifier.weight(1f)) { onOpen("receivables") }
-                }
-                if (session.can("inv:stock:query")) {
-                    QuickAction("库存", Icons.Outlined.Inventory2, Modifier.weight(1f)) { onOpen("stock") }
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (session.can("sal:contract:create")) {
-                    QuickAction("报业绩", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("performance_report") }
-                }
-                QuickAction("工资条", Icons.Outlined.Payments, Modifier.weight(1f)) { onOpen("payroll") }
-                QuickAction("通知", Icons.Outlined.Notifications, Modifier.weight(1f)) { onOpen("notifications") }
-                QuickAction("分析", Icons.Outlined.Analytics, Modifier.weight(1f)) { onOpen("insights") }
-                QuickAction("单据", Icons.Outlined.Description, Modifier.weight(1f)) { onOpen("documents") }
-                QuickAction("发票", Icons.Outlined.ReceiptLong, Modifier.weight(1f)) { onOpen("invoices") }
-            }
-        }
+        item { SectionTitle("工作台") }
+        item { WorkbenchCard(entries) { onOpen(it) } }
 
         item {
             Spacer(Modifier.height(8.dp))
@@ -205,25 +166,6 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun QuickAction(
-    label: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    ElevatedCard(onClick = onClick, modifier = modifier) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

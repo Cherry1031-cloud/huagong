@@ -164,6 +164,53 @@ data class Customer(
 )
 
 @Serializable
+data class CustomerBody(
+    val name: String,
+    val shortName: String? = null,
+    val type: String = "COMPANY",
+    val level: String? = null,
+    val phone: String? = null,
+    val address: String? = null,
+    val companyId: String? = null,
+    val status: Int = 1,
+    val remark: String? = null
+)
+
+@Serializable
+data class LeaveType(
+    val id: String,
+    val code: String? = null,
+    val name: String? = null,
+    val annualQuotaDays: Double? = null,
+    val usedDays: Double? = null,
+    val remainingDays: Double? = null
+)
+
+@Serializable
+data class LeaveRequestView(
+    val id: String,
+    val code: String? = null,
+    val typeId: String? = null,
+    val typeName: String? = null,
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val days: Double? = null,
+    val halfDay: String? = null,
+    val reason: String? = null,
+    val status: String? = null,
+    val createdAt: String? = null
+)
+
+@Serializable
+data class LeaveBody(
+    val typeId: Long,
+    val startDate: String,
+    val endDate: String,
+    val halfDay: String? = null,
+    val reason: String
+)
+
+@Serializable
 data class Contract(
     val id: String,
     val code: String? = null,

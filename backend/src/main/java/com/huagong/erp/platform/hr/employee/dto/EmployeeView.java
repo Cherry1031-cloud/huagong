@@ -21,6 +21,7 @@ public record EmployeeView(
         @JsonSerialize(using = ToStringSerializer.class) Long postId,
         String postName,
         @JsonSerialize(using = ToStringSerializer.class) Long userId,
+        String userName,
         LocalDate hireDate,
         String status,
         String address,

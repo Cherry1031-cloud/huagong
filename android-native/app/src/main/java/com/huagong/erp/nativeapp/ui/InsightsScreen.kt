@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,7 +80,7 @@ fun InsightsScreen() {
         if (insight.receivableAging.isNotEmpty()) {
             item { SectionTitle("应收账龄") }
             items(insight.receivableAging, key = { it.label ?: it.toString() }) { bucket ->
-                ElevatedCard(Modifier.fillMaxWidth()) {
+                AppCard() {
                     Row(Modifier.padding(14.dp)) {
                         Text(bucket.label ?: "-", modifier = Modifier.weight(1f))
                         Text(money(bucket.amount), fontWeight = FontWeight.SemiBold)
@@ -93,7 +92,7 @@ fun InsightsScreen() {
         if (insight.lowStock.isNotEmpty()) {
             item { SectionTitle("低库存预警") }
             items(insight.lowStock, key = { it.id ?: "${it.code}-${it.name}" }) { item ->
-                ElevatedCard(Modifier.fillMaxWidth()) {
+                AppCard() {
                     Column(Modifier.padding(14.dp)) {
                         Text(
                             item.name ?: item.code ?: "-",

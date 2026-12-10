@@ -14,14 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +68,8 @@ fun CustomersScreen() {
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentBusy by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    val session = AppGraph.session
 
     suspend fun loadAttachments(customer: Customer) {
         attachmentBusy = true
@@ -143,6 +147,17 @@ fun CustomersScreen() {
 
     Column(Modifier.fillMaxSize()) {
         SearchBar(keyword, { keyword = it }, { reload++ })
+        if (session.can("crm:customer:create")) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Button(onClick = { creating = true }) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text("新增客户")
+                }
+            }
+        }
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
@@ -152,13 +167,10 @@ fun CustomersScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { customer ->
-                    ElevatedCard(
-                        onClick = {
-                            selected = customer
-                            scope.launch { loadAttachments(customer) }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AppCard(Modifier.clickable {
+                        selected = customer
+                        scope.launch { loadAttachments(customer) }
+                    }) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -199,6 +211,13 @@ fun CustomersScreen() {
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
+    }
+
+    if (creating) {
+        CustomerCreateDialog(
+            onDismiss = { creating = false },
+            onCreated = { reload++ }
+        )
     }
 
     selected?.let { customer ->
@@ -253,6 +272,8 @@ fun ContractsScreen() {
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentBusy by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    val session = AppGraph.session
 
     suspend fun loadAttachments(contract: Contract) {
         attachmentBusy = true
@@ -330,6 +351,17 @@ fun ContractsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         SearchBar(keyword, { keyword = it }, { reload++ })
+        if (session.can("sal:contract:create")) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Button(onClick = { creating = true }) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text("新增合同")
+                }
+            }
+        }
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
@@ -339,13 +371,10 @@ fun ContractsScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { contract ->
-                    ElevatedCard(
-                        onClick = {
-                            selected = contract
-                            scope.launch { loadAttachments(contract) }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AppCard(Modifier.clickable {
+                        selected = contract
+                        scope.launch { loadAttachments(contract) }
+                    }) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -384,6 +413,13 @@ fun ContractsScreen() {
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
+    }
+
+    if (creating) {
+        ContractCreateDialog(
+            onDismiss = { creating = false },
+            onCreated = { reload++ }
+        )
     }
 
     selected?.let { contract ->
@@ -456,7 +492,7 @@ fun StockScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { it.id }) { stock ->
-                    ElevatedCard(Modifier.fillMaxWidth()) {
+                    AppCard() {
                         Column(Modifier.padding(14.dp)) {
                             Text(
                                 stock.productName ?: "-",
@@ -516,7 +552,7 @@ fun PayrollScreen() {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(items, key = { it.id }) { payroll ->
-                ElevatedCard(Modifier.fillMaxWidth()) {
+                AppCard() {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -550,18 +586,5 @@ fun PayrollScreen() {
 
 @Composable
 private fun SearchBar(value: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = { Text("搜索") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        trailingIcon = {
-            IconButton(onClick = onSearch) {
-                Icon(Icons.Default.Search, contentDescription = "搜索")
-            }
-        }
-    )
+    AppSearchField(value, onChange, onSearch)
 }

@@ -1,9 +1,15 @@
-import carbon from '@iconify/json/json/carbon.json';
 import { addAPIProvider, addCollection } from '@iconify/vue';
+import usedCollections from './iconify-used.json';
 
-/** Setup local icon collections so menu icons work without public CDN access. */
+/**
+ * Bundle every icon referenced by the seeded menus and the UI. In mainland
+ * China the public Iconify API is often unreachable, and a missing icon
+ * otherwise blocks the page on three sequential CDN timeouts.
+ */
 export function setupIconifyOffline() {
-  addCollection(carbon as unknown as Parameters<typeof addCollection>[0]);
+  usedCollections.forEach(collection => {
+    addCollection(collection as unknown as Parameters<typeof addCollection>[0]);
+  });
 
   const { VITE_ICONIFY_URL } = import.meta.env;
 

@@ -20,6 +20,9 @@ public record UserView(
         Integer status,
         List<RoleRef> roles,
         @JsonSerialize(contentUsing = ToStringSerializer.class) List<Long> companyIds,
+        @JsonSerialize(using = ToStringSerializer.class) Long employeeId,
+        String employeeNo,
+        String employeeName,
         LocalDateTime createdAt
 ) {
     public record RoleRef(@JsonSerialize(using = ToStringSerializer.class) Long id, String code, String name) {
