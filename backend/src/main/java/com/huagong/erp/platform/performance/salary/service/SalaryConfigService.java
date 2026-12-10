@@ -163,6 +163,7 @@ public class SalaryConfigService {
         config.setSocialRate(nz(request.socialRate()));
         config.setFundBase(nz(request.fundBase()));
         config.setFundRate(nz(request.fundRate()));
+        config.setPerformanceBase(nz(request.performanceBase()));
         config.setStatus(request.status() == null ? 1 : request.status());
         config.setRemark(request.remark());
     }
@@ -183,8 +184,8 @@ public class SalaryConfigService {
                     user == null ? null : user.getUsername(),
                     user == null ? null : user.getRealName(),
                     config.getBaseSalary(), config.getSocialBase(), config.getSocialRate(),
-                    config.getFundBase(), config.getFundRate(), config.getStatus(),
-                    config.getRemark(), config.getCreatedAt());
+                    config.getFundBase(), config.getFundRate(), config.getPerformanceBase(),
+                    config.getStatus(), config.getRemark(), config.getCreatedAt());
         }).toList();
     }
 

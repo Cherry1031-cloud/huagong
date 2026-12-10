@@ -57,6 +57,7 @@ const columns: DataTableColumns<PayrollView> = [
   { title: '基本工资', key: 'baseSalary', width: 110, render: row => money(row.baseSalary) },
   { title: '考勤扣款', key: 'attendanceDeduction', width: 110, render: row => money(row.attendanceDeduction) },
   { title: '提成', key: 'commissionAmount', width: 100, render: row => money(row.commissionAmount) },
+  { title: '绩效', key: 'performanceAmount', width: 100, render: row => money(row.performanceAmount) },
   { title: '社保', key: 'socialInsurance', width: 100, render: row => money(row.socialInsurance) },
   { title: '公积金', key: 'housingFund', width: 100, render: row => money(row.housingFund) },
   { title: '个税', key: 'incomeTax', width: 100, render: row => money(row.incomeTax) },
@@ -340,7 +341,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="2110"
+        :scroll-x="2220"
       />
 
       <div class="mt-16px flex justify-end">

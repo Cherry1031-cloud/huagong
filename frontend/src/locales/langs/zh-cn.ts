@@ -309,6 +309,7 @@ const local: App.I18n.Schema = {
     'manufacturing_work-order': '生产工单',
     performance: '绩效工资',
     performance_commission_rule: '提成规则',
+    performance_kpi: '绩效考核',
     performance_commission: '提成明细',
     performance_salary: '员工薪资',
     performance_payroll: '工资单',

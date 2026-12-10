@@ -313,6 +313,7 @@ const local: App.I18n.Schema = {
     'manufacturing_work-order': 'Work orders',
     performance: 'Performance',
     performance_commission_rule: 'Commission Rules',
+    performance_kpi: 'Performance KPI',
     performance_commission: 'Commissions',
     performance_salary: 'Employee Salaries',
     performance_payroll: 'Payroll',

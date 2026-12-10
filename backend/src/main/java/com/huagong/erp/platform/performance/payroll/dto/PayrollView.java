@@ -18,6 +18,8 @@ public record PayrollView(
         BigDecimal attendanceDays,
         BigDecimal attendanceDeduction,
         BigDecimal commissionAmount,
+        BigDecimal performanceCoefficient,
+        BigDecimal performanceAmount,
         BigDecimal socialInsurance,
         BigDecimal housingFund,
         BigDecimal specialDeduction,

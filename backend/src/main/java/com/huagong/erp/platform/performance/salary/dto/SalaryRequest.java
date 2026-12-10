@@ -19,6 +19,8 @@ public record SalaryRequest(
         BigDecimal fundBase,
         @DecimalMin(value = "0.0000", message = "公积金个人比例不能为负")
         BigDecimal fundRate,
+        @DecimalMin(value = "0.00", message = "绩效基数不能为负")
+        BigDecimal performanceBase,
         Integer status,
         @Size(max = 500) String remark
 ) {

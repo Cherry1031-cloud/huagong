@@ -206,6 +206,23 @@ class EmployeeEnhancementTest {
         assertThat(overview.path("customerCount").asLong()).isGreaterThanOrEqualTo(1);
         assertThat(overview.path("contractCount").asLong()).isGreaterThanOrEqualTo(1);
         assertThat(overview.path("contractAmount").decimalValue()).isPositive();
+
+        String period = LocalDate.now().toString().substring(0, 7);
+        mvc.perform(post("/api/v1/performance/kpi/generate")
+                        .param("period", period)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode summaries = getJson("/api/v1/performance/kpi/summaries?period=" + period).path("data");
+        JsonNode summary = null;
+        for (JsonNode row : summaries) {
+            if (employeeId.equals(row.path("employeeId").asText())) {
+                summary = row;
+                break;
+            }
+        }
+        assertThat(summary).isNotNull();
+        assertThat(summary.path("coefficient").decimalValue())
+                .isBetween(new BigDecimal("0.50"), new BigDecimal("1.50"));
     }
 
     private String createEmployee(String status) throws Exception {

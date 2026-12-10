@@ -16,6 +16,7 @@ public record SalaryView(
         BigDecimal socialRate,
         BigDecimal fundBase,
         BigDecimal fundRate,
+        BigDecimal performanceBase,
         Integer status,
         String remark,
         LocalDateTime createdAt

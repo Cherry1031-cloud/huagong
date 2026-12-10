@@ -1775,6 +1775,7 @@ export interface SalaryView {
   socialRate: number;
   fundBase: number;
   fundRate: number;
+  performanceBase: number;
   status: number;
   remark: string | null;
   createdAt: string;
@@ -1787,6 +1788,7 @@ export interface SalaryPayload {
   socialRate?: number;
   fundBase?: number;
   fundRate?: number;
+  performanceBase?: number;
   status?: number;
   remark?: string | null;
 }
@@ -1819,6 +1821,8 @@ export interface PayrollView {
   attendanceDays: number;
   attendanceDeduction: number;
   commissionAmount: number;
+  performanceCoefficient: number;
+  performanceAmount: number;
   socialInsurance: number;
   housingFund: number;
   specialDeduction?: number;
@@ -4947,4 +4951,80 @@ export function workOrderCosts(
   }
 ) {
   return request<void>({ url: `/manufacturing/work-orders/${id}/costs`, method: 'put', data });
+}
+
+// ---- Performance KPI ----
+
+export interface PerformanceMetric {
+  id: string;
+  code: string;
+  name: string;
+  dataSource: string;
+  unit: string | null;
+  weight: number;
+  defaultTarget: number;
+  direction: string;
+  status: number;
+  remark: string | null;
+}
+
+export interface PerformanceMetricPayload {
+  weight: number;
+  defaultTarget: number;
+  direction: string;
+  status: number;
+  remark?: string | null;
+}
+
+export interface PerformanceScore {
+  metricCode: string;
+  metricName: string;
+  actualValue: number;
+  targetValue: number;
+  score: number;
+  weight: number;
+  weightedScore: number;
+}
+
+export interface PerformanceSummary {
+  employeeId: string;
+  employeeNo: string | null;
+  employeeName: string;
+  deptName: string | null;
+  period: string;
+  totalScore: number;
+  grade: string;
+  coefficient: number;
+  performanceBase: number;
+  performanceAmount: number;
+  status: string;
+  scores: PerformanceScore[];
+}
+
+export function fetchKpiMetrics() {
+  return request<PerformanceMetric[]>({ url: '/performance/kpi/metrics', method: 'get' });
+}
+
+export function updateKpiMetric(id: string, data: PerformanceMetricPayload) {
+  return request<void>({ url: `/performance/kpi/metrics/${id}`, method: 'put', data });
+}
+
+export function generateKpi(period: string) {
+  return request<number>({ url: '/performance/kpi/generate', method: 'post', params: { period } });
+}
+
+export function fetchKpiSummaries(period: string) {
+  return request<PerformanceSummary[]>({
+    url: '/performance/kpi/summaries',
+    method: 'get',
+    params: { period }
+  });
+}
+
+export function fetchKpiSummary(employeeId: string, period: string) {
+  return request<PerformanceSummary>({
+    url: `/performance/kpi/summary/${employeeId}`,
+    method: 'get',
+    params: { period }
+  });
 }

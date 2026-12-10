@@ -59,6 +59,7 @@ const columns: DataTableColumns<SalaryView> = [
     width: 160,
     render: row => `${money(row.fundBase)} × ${(Number(row.fundRate || 0) * 100).toFixed(2)}%`
   },
+  { title: '绩效基数', key: 'performanceBase', width: 120, render: row => money(row.performanceBase) },
   {
     title: '状态',
     key: 'status',
@@ -120,6 +121,7 @@ interface SalaryForm {
   socialRatePercent: number;
   fundBase: number;
   fundRatePercent: number;
+  performanceBase: number;
   status: number;
   remark: string;
 }
@@ -133,6 +135,7 @@ function emptyForm(): SalaryForm {
     socialRatePercent: 0,
     fundBase: 0,
     fundRatePercent: 0,
+    performanceBase: 0,
     status: 1,
     remark: ''
   };
@@ -237,6 +240,7 @@ function openEdit(row: SalaryView) {
     socialRatePercent: Number(row.socialRate || 0) * 100,
     fundBase: Number(row.fundBase || 0),
     fundRatePercent: Number(row.fundRate || 0) * 100,
+    performanceBase: Number(row.performanceBase || 0),
     status: row.status,
     remark: row.remark || ''
   });
@@ -256,6 +260,7 @@ async function submit() {
     socialRate: Number(form.socialRatePercent || 0) / 100,
     fundBase: Number(form.fundBase || 0),
     fundRate: Number(form.fundRatePercent || 0) / 100,
+    performanceBase: Number(form.performanceBase || 0),
     status: form.status,
     remark: form.remark || null
   };
@@ -347,6 +352,11 @@ onMounted(async () => {
           <NGi>
             <NFormItem label="公积金比例%">
               <NInputNumber v-model:value="form.fundRatePercent" class="w-full" :min="0" :max="100" :precision="2" />
+            </NFormItem>
+          </NGi>
+          <NGi>
+            <NFormItem label="绩效基数">
+              <NInputNumber v-model:value="form.performanceBase" class="w-full" :min="0" :precision="2" />
             </NFormItem>
           </NGi>
         </NGrid>

@@ -133,6 +133,7 @@ declare module "@elegant-router/types" {
     "performance_commission": "/performance/commission";
     "performance_commission_rule": "/performance/commission/rule";
     "performance_employee": "/performance/employee";
+    "performance_kpi": "/performance/kpi";
     "performance_leave": "/performance/leave";
     "performance_payroll": "/performance/payroll";
     "performance_salary": "/performance/salary";
@@ -367,6 +368,7 @@ declare module "@elegant-router/types" {
     | "performance_commission"
     | "performance_commission_rule"
     | "performance_employee"
+    | "performance_kpi"
     | "performance_leave"
     | "performance_payroll"
     | "performance_salary"

@@ -97,6 +97,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   performance_commission: () => import("@/views/performance/commission/index.vue"),
   performance_commission_rule: () => import("@/views/performance/commission_rule/index.vue"),
   performance_employee: () => import("@/views/performance/employee/index.vue"),
+  performance_kpi: () => import("@/views/performance/kpi/index.vue"),
   performance_leave: () => import("@/views/performance/leave/index.vue"),
   performance_payroll: () => import("@/views/performance/payroll/index.vue"),
   performance_salary: () => import("@/views/performance/salary/index.vue"),

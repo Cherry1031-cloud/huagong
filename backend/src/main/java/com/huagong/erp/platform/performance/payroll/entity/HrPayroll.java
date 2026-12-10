@@ -34,6 +34,10 @@ public class HrPayroll extends BaseEntity implements EmployeeSnapshot {
 
     private BigDecimal commissionAmount;
 
+    private BigDecimal performanceCoefficient;
+
+    private BigDecimal performanceAmount;
+
     private BigDecimal socialInsurance;
 
     private BigDecimal housingFund;

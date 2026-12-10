@@ -22,7 +22,9 @@ import com.huagong.erp.platform.performance.salary.service.SalaryConfigService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
+import com.huagong.erp.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -47,6 +49,7 @@ public class PayrollService {
 
     private final HrPayrollMapper payrollMapper;
     private final EmployeeDirectory employeeDirectory;
+    private final JdbcTemplate jdbc;
     private final SalaryConfigService salaryConfigService;
     private final CommissionService commissionService;
     private final AttendanceService attendanceService;
@@ -76,6 +79,7 @@ public class PayrollService {
                 payroll.setPeriod(period);
                 payroll.setUserId(config.getUserId());
                 employeeDirectory.fill(payroll, config.getUserId());
+                applyPerformance(payroll);
                 payroll.setBonusAmount(ZERO);
                 payroll.setDeductionAmount(ZERO);
                 payroll.setStatus(DRAFT);
@@ -83,6 +87,7 @@ public class PayrollService {
                 payrollMapper.insert(payroll);
             } else {
                 applyGenerated(payroll, config, attendance, base, commission);
+                applyPerformance(payroll);
                 payrollMapper.updateById(payroll);
             }
             changed++;
@@ -189,6 +194,24 @@ public class PayrollService {
         }
     }
 
+    private void applyPerformance(HrPayroll payroll) {
+        payroll.setPerformanceCoefficient(ZERO);
+        payroll.setPerformanceAmount(ZERO);
+        if (payroll.getEmployeeId() == null || payroll.getPeriod() == null) {
+            return;
+        }
+        java.util.List<java.math.BigDecimal[]> rows = jdbc.query("""
+                SELECT coefficient, performance_amount FROM hr_performance_summary
+                WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
+                """, (rs, rowNum) -> new java.math.BigDecimal[]{
+                        rs.getBigDecimal("coefficient"), rs.getBigDecimal("performance_amount")},
+                TenantContext.getOrDefault(), payroll.getEmployeeId(), payroll.getPeriod());
+        if (!rows.isEmpty()) {
+            payroll.setPerformanceCoefficient(rows.get(0)[0] == null ? ZERO : rows.get(0)[0]);
+            payroll.setPerformanceAmount(rows.get(0)[1] == null ? ZERO : rows.get(0)[1]);
+        }
+    }
+
     private void applyGenerated(HrPayroll payroll, HrSalaryConfig config, HrAttendance attendance,
                                 BigDecimal base, BigDecimal commission) {
         BigDecimal standard = attendance == null || attendance.getStandardDays() == null
@@ -218,13 +241,14 @@ public class PayrollService {
     private void recalculate(HrPayroll payroll) {
         BigDecimal base = money(payroll.getBaseSalary());
         BigDecimal commission = money(payroll.getCommissionAmount());
+        BigDecimal performance = money(payroll.getPerformanceAmount());
         BigDecimal bonus = money(payroll.getBonusAmount());
         BigDecimal attendanceDeduction = money(payroll.getAttendanceDeduction());
         BigDecimal social = money(payroll.getSocialInsurance());
         BigDecimal fund = money(payroll.getHousingFund());
         BigDecimal otherDeduction = money(payroll.getDeductionAmount());
 
-        BigDecimal gross = base.add(commission).add(bonus);
+        BigDecimal gross = base.add(commission).add(performance).add(bonus);
         BigDecimal special = money(payroll.getSpecialDeduction());
         BigDecimal currentTaxable = gross.subtract(attendanceDeduction).subtract(social)
                 .subtract(fund).subtract(special).subtract(new BigDecimal("5000")).max(BigDecimal.ZERO);
@@ -285,6 +309,7 @@ public class PayrollService {
                 payroll.getEmployeeNo(),
                 payroll.getBaseSalary(), payroll.getStandardDays(), payroll.getAttendanceDays(),
                 payroll.getAttendanceDeduction(), payroll.getCommissionAmount(),
+                payroll.getPerformanceCoefficient(), payroll.getPerformanceAmount(),
                 payroll.getSocialInsurance(), payroll.getHousingFund(),
                 payroll.getSpecialDeduction(), payroll.getIncomeTax(),
                 payroll.getGrossAmount(), payroll.getBonusAmount(), payroll.getDeductionAmount(),

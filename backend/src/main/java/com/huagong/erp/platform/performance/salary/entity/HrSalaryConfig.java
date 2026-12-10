@@ -24,6 +24,8 @@ public class HrSalaryConfig extends BaseEntity {
 
     private BigDecimal fundRate;
 
+    private BigDecimal performanceBase;
+
     private Integer status;
 
     private String remark;

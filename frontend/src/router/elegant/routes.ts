@@ -1018,6 +1018,15 @@ export const generatedRoutes: GeneratedRoute[] = [
         }
       },
       {
+        name: 'performance_kpi',
+        path: '/performance/kpi',
+        component: 'view.performance_kpi',
+        meta: {
+          title: 'performance_kpi',
+          i18nKey: 'route.performance_kpi'
+        }
+      },
+      {
         name: 'performance_leave',
         path: '/performance/leave',
         component: 'view.performance_leave',
