@@ -22,6 +22,8 @@ public record ReturnView(
         BigDecimal totalQuantity,
         BigDecimal totalAmount,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt,
         List<ReturnItemView> items
 ) {

@@ -6,6 +6,8 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.company.service.CompanyService;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.finance.payable.service.PayableService;
@@ -57,6 +59,7 @@ public class OrderService {
     private final PurOrderMapper orderMapper;
     private final PurOrderItemMapper itemMapper;
     private final PurSupplierMapper supplierMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final InvProductMapper productMapper;
     private final NumberRuleService numberRuleService;
     private final StockInService stockInService;
@@ -106,6 +109,9 @@ public class OrderService {
         order.setCode(numberRuleService.next("PURCHASE_ORDER"));
         order.setSupplierId(request.supplierId());
         order.setCompanyId(companyService.resolveForCreate(request.companyId()));
+        Long creatorId = CurrentUser.require().id();
+        order.setCreatedBy(creatorId);
+        employeeDirectory.fill(order, creatorId);
         order.setOrderDate(request.orderDate() == null ? LocalDate.now() : request.orderDate());
         order.setExpectedDate(request.expectedDate());
         order.setStatus(DRAFT);
@@ -331,6 +337,7 @@ public class OrderService {
                 order.getOrderDate(), order.getExpectedDate(), order.getStatus(),
                 order.getTotalQuantity(), order.getTotalAmount(),
                 order.getStockInId(), order.getStockInCode(), order.getRemark(),
+                order.getEmployeeName(), order.getEmployeeNo(),
                 order.getCreatedAt(), items);
     }
 

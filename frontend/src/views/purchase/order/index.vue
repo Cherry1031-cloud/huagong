@@ -131,6 +131,12 @@ function dateString(value: number | null) {
 const columns: DataTableColumns<OrderView> = [
   { title: '订单编号', key: 'code', width: 150 },
   { title: '供应商', key: 'supplierName', minWidth: 180 },
+  {
+    title: '经办员工',
+    key: 'employeeName',
+    width: 140,
+    render: row => (row.employeeName ? `${row.employeeName}（${row.employeeNo || '-'}）` : '-')
+  },
   { title: '下单日期', key: 'orderDate', width: 120, render: row => row.orderDate || '-' },
   {
     title: '状态',
@@ -599,7 +605,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1580"
+        :scroll-x="1740"
       />
 
       <div class="mt-16px flex justify-end">

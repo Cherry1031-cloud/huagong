@@ -1552,6 +1552,8 @@ export interface OrderView {
   stockInId: string | null;
   stockInCode: string | null;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: OrderItemView[];
 }
@@ -2293,6 +2295,8 @@ export interface ReturnView {
   totalQuantity: number;
   totalAmount: number;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: ReturnItemView[];
 }

@@ -21,6 +21,8 @@ public record OrderView(
         @JsonSerialize(using = ToStringSerializer.class) Long stockInId,
         String stockInCode,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt,
         List<OrderItemView> items
 ) {

@@ -6,6 +6,8 @@ import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.finance.payable.entity.FinPayable;
 import com.huagong.erp.platform.finance.payable.mapper.FinPayableMapper;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
@@ -55,6 +57,7 @@ public class PurReturnService {
     private final PurReturnMapper returnMapper;
     private final PurReturnItemMapper itemMapper;
     private final PurSupplierMapper supplierMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final PurOrderMapper orderMapper;
     private final InvProductMapper productMapper;
     private final InvWarehouseMapper warehouseMapper;
@@ -96,6 +99,9 @@ public class PurReturnService {
         doc.setCode(numberRuleService.next("PURCHASE_RETURN"));
         doc.setSupplierId(request.supplierId());
         doc.setPurchaseOrderId(request.purchaseOrderId());
+        Long creatorId = CurrentUser.require().id();
+        doc.setCreatedBy(creatorId);
+        employeeDirectory.fill(doc, creatorId);
         doc.setWarehouseId(request.warehouseId());
         doc.setReturnDate(request.returnDate() == null ? LocalDate.now() : request.returnDate());
         doc.setStatus(DRAFT);
@@ -349,7 +355,8 @@ public class PurReturnService {
                 supplier == null ? null : supplier.getName(), doc.getPurchaseOrderId(),
                 order == null ? null : order.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(), doc.getReturnDate(), doc.getStatus(),
-                doc.getTotalQuantity(), doc.getTotalAmount(), doc.getRemark(), doc.getCreatedAt(), items);
+                doc.getTotalQuantity(), doc.getTotalAmount(), doc.getRemark(),
+                doc.getEmployeeName(), doc.getEmployeeNo(), doc.getCreatedAt(), items);
     }
 
     private ReturnItemView toItemView(PurReturnItem item) {
