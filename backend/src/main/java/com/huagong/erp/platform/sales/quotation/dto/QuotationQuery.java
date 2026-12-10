@@ -13,4 +13,8 @@ public class QuotationQuery extends PageParam {
     private Long customerId;
 
     private Long ownerId;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

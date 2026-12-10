@@ -13,4 +13,8 @@ public class AfterSaleQuery extends PageParam {
     private String type;
 
     private Long companyId;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

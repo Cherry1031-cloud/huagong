@@ -61,6 +61,12 @@ public class LeadService {
         if (query.getOwnerId() != null) {
             wrapper.eq(CrmLead::getOwnerId, query.getOwnerId());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(CrmLead::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(CrmLead::getEmployeeDeptId, query.getDeptId());
+        }
         Long companyId = query.getCompanyId() != null ? query.getCompanyId() : CompanyContext.get();
         if (companyId != null) {
             companyService.assertAccess(companyId);

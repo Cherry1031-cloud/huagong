@@ -11,4 +11,8 @@ public class ExpenseQuery extends PageParam {
     private String status;
 
     private Long applicantId;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

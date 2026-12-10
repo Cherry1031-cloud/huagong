@@ -145,6 +145,12 @@ public class ApprovalService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(SysApprovalInstance::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(SysApprovalInstance::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SysApprovalInstance::getEmployeeDeptId, query.getDeptId());
+        }
         wrapper.orderByDesc(SysApprovalInstance::getCreatedAt).orderByDesc(SysApprovalInstance::getId);
         Page<SysApprovalInstance> page = instanceMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());

@@ -75,6 +75,12 @@ public class InvoiceService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(FinInvoice::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(FinInvoice::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(FinInvoice::getEmployeeDeptId, query.getDeptId());
+        }
         if (query.getPartnerId() != null) {
             wrapper.eq(FinInvoice::getPartnerId, query.getPartnerId());
         }

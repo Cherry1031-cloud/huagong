@@ -24,4 +24,8 @@ public class WorkLogQuery extends PageParam {
     private Long ownerId;
 
     private String type;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

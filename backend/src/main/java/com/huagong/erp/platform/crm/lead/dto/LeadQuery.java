@@ -13,4 +13,8 @@ public class LeadQuery extends PageParam {
     private Long ownerId;
 
     private Long companyId;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

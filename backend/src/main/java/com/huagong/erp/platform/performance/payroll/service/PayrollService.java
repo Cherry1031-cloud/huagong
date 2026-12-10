@@ -130,6 +130,12 @@ public class PayrollService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(HrPayroll::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(HrPayroll::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(HrPayroll::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             wrapper.eq(HrPayroll::getCompanyId, CompanyContext.get());
         } else if (!companyService.seesAllCompanies()) {

@@ -70,6 +70,12 @@ public class DeliveryService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(SalDelivery::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(SalDelivery::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SalDelivery::getEmployeeDeptId, query.getDeptId());
+        }
         wrapper.orderByDesc(SalDelivery::getCreatedAt).orderByDesc(SalDelivery::getId);
         Page<SalDelivery> page = deliveryMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords(), false), page.getTotal(),

@@ -77,6 +77,12 @@ public class AfterSaleService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(SalAfterSale::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(SalAfterSale::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SalAfterSale::getEmployeeDeptId, query.getDeptId());
+        }
         if (StringUtils.hasText(query.getType())) {
             wrapper.eq(SalAfterSale::getType, query.getType());
         }

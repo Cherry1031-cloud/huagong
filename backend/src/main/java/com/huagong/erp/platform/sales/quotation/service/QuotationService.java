@@ -91,6 +91,12 @@ public class QuotationService {
         if (query.getOwnerId() != null) {
             wrapper.eq(SalQuotation::getOwnerId, query.getOwnerId());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(SalQuotation::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SalQuotation::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalQuotation::getCompanyId, CompanyContext.get());

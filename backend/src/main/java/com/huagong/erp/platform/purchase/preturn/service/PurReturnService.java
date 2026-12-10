@@ -81,6 +81,12 @@ public class PurReturnService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(PurReturn::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(PurReturn::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(PurReturn::getEmployeeDeptId, query.getDeptId());
+        }
         wrapper.orderByDesc(PurReturn::getCreatedAt).orderByDesc(PurReturn::getId);
         Page<PurReturn> page = returnMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(page.getRecords().stream().map(doc -> toView(doc, false)).toList(),

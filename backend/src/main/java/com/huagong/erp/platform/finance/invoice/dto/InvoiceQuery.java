@@ -19,4 +19,8 @@ public class InvoiceQuery extends PageParam {
     private LocalDate from;
 
     private LocalDate to;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

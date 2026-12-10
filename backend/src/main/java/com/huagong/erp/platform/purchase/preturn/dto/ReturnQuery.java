@@ -11,4 +11,8 @@ public class ReturnQuery extends PageParam {
     private Long supplierId;
 
     private String status;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

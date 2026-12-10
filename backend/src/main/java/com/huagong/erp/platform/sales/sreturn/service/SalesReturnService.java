@@ -94,6 +94,12 @@ public class SalesReturnService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(SalReturn::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(SalReturn::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SalReturn::getEmployeeDeptId, query.getDeptId());
+        }
         wrapper.orderByDesc(SalReturn::getCreatedAt).orderByDesc(SalReturn::getId);
         Page<SalReturn> page = returnMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(page.getRecords().stream().map(doc -> toView(doc, false)).toList(),

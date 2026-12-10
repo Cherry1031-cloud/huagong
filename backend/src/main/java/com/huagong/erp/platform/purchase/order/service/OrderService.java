@@ -79,6 +79,12 @@ public class OrderService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(PurOrder::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(PurOrder::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(PurOrder::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(PurOrder::getCompanyId, CompanyContext.get());

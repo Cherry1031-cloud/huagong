@@ -11,4 +11,8 @@ public class PayrollQuery extends PageParam {
     private String period;
 
     private String status;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

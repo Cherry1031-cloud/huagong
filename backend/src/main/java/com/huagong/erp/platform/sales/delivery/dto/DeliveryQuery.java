@@ -11,4 +11,8 @@ public class DeliveryQuery extends PageParam {
     private Long contractId;
 
     private String status;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

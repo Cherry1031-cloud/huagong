@@ -11,4 +11,8 @@ public class ApprovalQuery extends PageParam {
     private String bizType;
 
     private String status;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

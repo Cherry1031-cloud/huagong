@@ -75,6 +75,12 @@ public class ExpenseService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(FinExpense::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(FinExpense::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(FinExpense::getEmployeeDeptId, query.getDeptId());
+        }
         if (query.getApplicantId() != null) {
             wrapper.eq(FinExpense::getApplicantId, query.getApplicantId());
         }

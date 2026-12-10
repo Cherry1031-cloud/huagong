@@ -11,4 +11,8 @@ public class SalesReturnQuery extends PageParam {
     private Long customerId;
 
     private String status;
+
+    private Long employeeId;
+
+    private Long deptId;
 }
