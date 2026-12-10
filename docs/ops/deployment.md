@@ -28,6 +28,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 - Caddy / Traefik / 云负载均衡 → `http://frontend:8080`
 - 若必须在同一台机器直接终止 TLS，使用独立的反向代理容器或宿主机 nginx 监听 80/443，再转发到 `127.0.0.1:${HTTP_PORT}`。
+- 后端已启用 `server.forward-headers-strategy=native`。反向代理必须传递
+  `X-Forwarded-Proto`、`X-Forwarded-For`；否则 HTTPS 下的登录等 POST 会因为
+  Spring 认为跨域而返回 `403 Invalid CORS request`。
 
 不再建议在应用镜像内直接监听 443。
 

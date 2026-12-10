@@ -45,6 +45,9 @@ legacy:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Caddy terminates TLS and forwards X-Forwarded-Proto=https. Without this,
+  # Spring sees http and rejects same-origin POSTs as "Invalid CORS request".
+  forward-headers-strategy: native
 
 management:
   endpoints:
