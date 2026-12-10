@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.huagong.erp.common.mybatis.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -11,7 +12,7 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @TableName("sys_approval_instance")
-public class SysApprovalInstance extends BaseEntity {
+public class SysApprovalInstance extends BaseEntity implements EmployeeSnapshot {
 
     private Long flowId;
 
@@ -26,6 +27,11 @@ public class SysApprovalInstance extends BaseEntity {
     private BigDecimal amount;
 
     private Long applicantId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private String payload;
 

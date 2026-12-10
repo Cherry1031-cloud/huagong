@@ -100,6 +100,12 @@ const columns: DataTableColumns<InvoiceView> = [
   { title: '币种', key: 'currency', width: 80, render: row => row.currency || 'CNY' },
   { title: '往来单位', key: 'partnerName', minWidth: 180 },
   { title: '开票日期', key: 'invoiceDate', width: 120, render: row => row.invoiceDate || '-' },
+  {
+    title: '经办员工',
+    key: 'employeeName',
+    width: 140,
+    render: row => (row.employeeName ? `${row.employeeName}（${row.employeeNo || '-'}）` : '-')
+  },
   { title: '不含税', key: 'amountExclTax', width: 120, render: row => money(row.amountExclTax) },
   { title: '税率', key: 'taxRate', width: 80, render: row => `${(Number(row.taxRate || 0) * 100).toFixed(1)}%` },
   { title: '税额', key: 'taxAmount', width: 110, render: row => money(row.taxAmount) },
@@ -527,7 +533,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1900"
+        :scroll-x="2040"
       />
 
       <div class="mt-16px flex justify-end">

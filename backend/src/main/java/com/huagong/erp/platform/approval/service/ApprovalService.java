@@ -24,6 +24,7 @@ import com.huagong.erp.platform.auth.security.LoginUser;
 import com.huagong.erp.platform.integration.webhook.service.WebhookService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,6 +59,7 @@ public class ApprovalService {
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;
     private final SysApprovalInstanceMapper instanceMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SysApprovalTaskMapper taskMapper;
     private final SysUserMapper userMapper;
     private final WebhookService webhookService;
@@ -118,6 +120,7 @@ public class ApprovalService {
         instance.setTitle(title);
         instance.setAmount(value);
         instance.setApplicantId(user == null ? null : user.id());
+        employeeDirectory.fill(instance, user == null ? null : user.id());
         instance.setPayload(payload);
         instance.setStatus(PENDING);
         instance.setCurrentStep(1);
@@ -487,7 +490,9 @@ public class ApprovalService {
                             || (superUser && task.getApproverId() != null));
             return new ApprovalInstanceView(instance.getId(), instance.getBizType(), instance.getBizId(),
                     instance.getBizNo(), instance.getTitle(), instance.getAmount(), instance.getApplicantId(),
-                    applicant == null ? null : displayName(applicant), instance.getStatus(),
+                    instance.getEmployeeName() != null ? instance.getEmployeeName()
+                            : (applicant == null ? null : displayName(applicant)),
+                    instance.getEmployeeNo(), instance.getStatus(),
                     instance.getCurrentStep(), instance.getTotalSteps(), instance.getCreatedAt(),
                     instance.getCompletedAt(), canApprove, taskViews);
         }).toList();

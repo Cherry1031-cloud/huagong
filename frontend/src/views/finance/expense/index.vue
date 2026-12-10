@@ -73,6 +73,7 @@ const columns: DataTableColumns<ExpenseView> = [
   { title: '报销单号', key: 'code', width: 150 },
   { title: '报销事由', key: 'title', minWidth: 200 },
   { title: '申请人', key: 'applicantName', width: 110, render: row => row.applicantName || '-' },
+  { title: '工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   { title: '费用日期', key: 'expenseDate', width: 120, render: row => row.expenseDate || '-' },
   { title: '报销金额', key: 'totalAmount', width: 120, render: row => money(row.totalAmount) },
   {
@@ -390,7 +391,7 @@ onMounted(() => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1400"
+        :scroll-x="1500"
       />
 
       <div class="mt-16px flex justify-end">

@@ -1175,6 +1175,8 @@ export interface StockDocumentView {
   totalQuantity: number;
   totalAmount: number;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: StockItemView[];
 }
@@ -1331,6 +1333,8 @@ export interface TransferView {
   totalQuantity: number;
   totalAmount: number;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: TransferItemView[];
 }
@@ -1406,6 +1410,8 @@ export interface StocktakeView {
   totalQuantity: number;
   diffQuantity: number;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: StocktakeItemView[];
 }
@@ -1763,6 +1769,7 @@ export interface SalaryView {
   userId: string;
   username: string | null;
   realName: string | null;
+  employeeNo: string | null;
   baseSalary: number;
   socialBase: number;
   socialRate: number;
@@ -1806,6 +1813,7 @@ export interface PayrollView {
   userId: string;
   username: string | null;
   realName: string | null;
+  employeeNo: string | null;
   baseSalary: number;
   standardDays: number;
   attendanceDays: number;
@@ -2156,6 +2164,7 @@ export interface ApprovalInstanceView {
   amount: number;
   applicantId: string | null;
   applicantName: string | null;
+  employeeNo: string | null;
   status: string;
   currentStep: number;
   totalSteps: number;
@@ -2677,6 +2686,8 @@ export interface InvoiceView {
   purchaseOrderCode: string | null;
   status: string;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
 }
 
@@ -2840,6 +2851,7 @@ export interface ExpenseView {
   code: string;
   applicantId: string;
   applicantName: string | null;
+  employeeNo: string | null;
   deptId: string | null;
   title: string;
   expenseDate: string | null;
@@ -4175,6 +4187,28 @@ export interface EmployeePayload {
   remark?: string | null;
 }
 
+export interface EmployeeOverview {
+  employeeNo: string;
+  employeeName: string;
+  deptName: string | null;
+  username: string | null;
+  customerCount: number;
+  leadCount: number;
+  contractCount: number;
+  contractAmount: number;
+  quotationCount: number;
+  deliveryCount: number;
+  salesReturnCount: number;
+  afterSaleCount: number;
+  receiptAmount: number;
+  commissionAmount: number;
+  purchaseOrderCount: number;
+  purchaseReturnCount: number;
+  expenseAmount: number;
+  approvalCount: number;
+  payrollCount: number;
+}
+
 export interface EmployeeContract {
   id: string;
   employeeId: string;
@@ -4203,6 +4237,10 @@ export interface EmployeeChange {
 
 export function fetchEmployeePage(params: { current: number; size: number; keyword?: string; status?: string }) {
   return request<PageResult<Employee>>({ url: '/hr/employees', method: 'get', params });
+}
+
+export function fetchEmployeeOverview(id: string) {
+  return request<EmployeeOverview>({ url: `/hr/employees/${id}/overview`, method: 'get' });
 }
 export function createEmployee(data: EmployeePayload) {
   return request<string>({ url: '/hr/employees', method: 'post', data });

@@ -22,6 +22,8 @@ public record StockDocumentView(
         BigDecimal totalQuantity,
         BigDecimal totalAmount,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt,
         List<StockItemView> items
 ) {

@@ -171,6 +171,12 @@ function dateString(value: number | null) {
 const columns: DataTableColumns<StockDocumentView> = [
   { title: '单据编号', key: 'code', width: 150 },
   { title: '仓库', key: 'warehouseName', minWidth: 150 },
+  {
+    title: '经办员工',
+    key: 'employeeName',
+    width: 140,
+    render: (row: StockDocumentView) => (row.employeeName ? `${row.employeeName}（${row.employeeNo || '-'}）` : '-')
+  },
   ...(!isIn.value
     ? [
         {
@@ -591,7 +597,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1280"
+        :scroll-x="1420"
       />
 
       <div class="mt-16px flex justify-end">

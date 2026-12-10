@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import {
+  NButton,
+  NDescriptions,
+  NDescriptionsItem,
+  NModal,
+  NPopconfirm,
+  NSpace,
+  NSpin,
+  NTag,
+  useMessage
+} from 'naive-ui';
 import type { DataTableColumns, SelectOption, TreeSelectOption } from 'naive-ui';
 import {
   createEmployee,
@@ -10,6 +20,7 @@ import {
   fetchDeptTree,
   fetchEmployeeChanges,
   fetchEmployeeContracts,
+  fetchEmployeeOverview,
   fetchEmployeePage,
   fetchMyCompanies,
   fetchPosts,
@@ -24,6 +35,7 @@ import type {
   Employee,
   EmployeeChange,
   EmployeeContract,
+  EmployeeOverview,
   EmployeePayload,
   Post,
   UserView
@@ -73,6 +85,10 @@ function toDeptOptions(nodes: DeptNode[]): TreeSelectOption[] {
     children: node.children?.length ? toDeptOptions(node.children) : undefined
   }));
 }
+function money(value: number | null | undefined) {
+  return Number(value || 0).toFixed(2);
+}
+
 function statusText(status: string) {
   return status === 'ACTIVE' ? '在职' : status === 'PROBATION' ? '试用' : status === 'RESIGNED' ? '离职' : status;
 }
@@ -100,7 +116,7 @@ const columns: DataTableColumns<Employee> = [
   {
     title: '操作',
     key: 'actions',
-    width: 300,
+    width: 380,
     fixed: 'right',
     render: row =>
       h(
@@ -119,6 +135,7 @@ const columns: DataTableColumns<Employee> = [
               },
               { default: () => '编辑' }
             ),
+            h(NButton, { size: 'small', onClick: () => openOverview(row) }, { default: () => '业务概览' }),
             h(NButton, { size: 'small', onClick: () => openContracts(row) }, { default: () => '劳动合同' }),
             h(NButton, { size: 'small', onClick: () => openChanges(row) }, { default: () => '调岗/离职' }),
             row.status === 'PROBATION'
@@ -198,6 +215,20 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<EmployeeForm>(emptyForm());
+const overviewVisible = ref(false);
+const overviewLoading = ref(false);
+const overview = ref<EmployeeOverview | null>(null);
+const overviewName = ref('');
+
+async function openOverview(row: Employee) {
+  overviewName.value = row.name;
+  overview.value = null;
+  overviewVisible.value = true;
+  overviewLoading.value = true;
+  const { data, error } = await fetchEmployeeOverview(row.id);
+  overviewLoading.value = false;
+  if (!error && data) overview.value = data;
+}
 
 async function load() {
   loading.value = true;
@@ -386,7 +417,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1330"
+        :scroll-x="1410"
       />
       <div class="mt-16px flex justify-end">
         <NPagination
@@ -483,6 +514,32 @@ onMounted(async () => {
           <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
         </div>
       </template>
+    </NModal>
+
+    <NModal v-model:show="overviewVisible" preset="card" :title="`业务概览 - ${overviewName}`" style="width: 760px">
+      <NSpin :show="overviewLoading">
+        <NDescriptions v-if="overview" :column="2" label-placement="left" bordered>
+          <NDescriptionsItem label="员工">{{ overview.employeeName }}（{{ overview.employeeNo }}）</NDescriptionsItem>
+          <NDescriptionsItem label="部门">{{ overview.deptName || '-' }}</NDescriptionsItem>
+          <NDescriptionsItem label="登录账号">{{ overview.username || '未关联' }}</NDescriptionsItem>
+          <NDescriptionsItem label="客户数">{{ overview.customerCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="线索数">{{ overview.leadCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="合同数">{{ overview.contractCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="合同金额">{{ money(overview.contractAmount) }}</NDescriptionsItem>
+          <NDescriptionsItem label="报价数">{{ overview.quotationCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="出库单">{{ overview.deliveryCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="销售退货">{{ overview.salesReturnCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="售后单">{{ overview.afterSaleCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="回款金额">{{ money(overview.receiptAmount) }}</NDescriptionsItem>
+          <NDescriptionsItem label="提成金额">{{ money(overview.commissionAmount) }}</NDescriptionsItem>
+          <NDescriptionsItem label="采购订单">{{ overview.purchaseOrderCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="采购退货">{{ overview.purchaseReturnCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="费用金额">{{ money(overview.expenseAmount) }}</NDescriptionsItem>
+          <NDescriptionsItem label="审批发起">{{ overview.approvalCount }}</NDescriptionsItem>
+          <NDescriptionsItem label="工资单">{{ overview.payrollCount }}</NDescriptionsItem>
+        </NDescriptions>
+        <div v-else-if="!overviewLoading" class="py-16px text-center text-13px text-#999">暂无数据</div>
+      </NSpin>
     </NModal>
 
     <NModal

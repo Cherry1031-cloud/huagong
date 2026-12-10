@@ -27,6 +27,8 @@ import com.huagong.erp.platform.inventory.transfer.mapper.InvTransferMapper;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
 import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,7 @@ public class TransferService {
     public static final String CONFIRMED = "CONFIRMED";
 
     private final InvTransferMapper transferMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final InvTransferItemMapper itemMapper;
     private final InvProductMapper productMapper;
     private final InvWarehouseMapper warehouseMapper;
@@ -113,6 +116,9 @@ public class TransferService {
         }
         doc.setFromWarehouseId(request.fromWarehouseId());
         doc.setToWarehouseId(request.toWarehouseId());
+        Long creatorId = CurrentUser.require().id();
+        doc.setCreatedBy(creatorId);
+        employeeDirectory.fill(doc, creatorId);
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
         doc.setTotalQuantity(built.totalQuantity());
@@ -304,7 +310,7 @@ public class TransferService {
                 doc.getFromWarehouseId(), from == null ? null : from.getName(),
                 doc.getToWarehouseId(), to == null ? null : to.getName(),
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
-                doc.getRemark(), doc.getCreatedAt(), items);
+                doc.getRemark(), doc.getEmployeeName(), doc.getEmployeeNo(), doc.getCreatedAt(), items);
     }
 
     private TransferItemView toItemView(InvTransferItem item) {

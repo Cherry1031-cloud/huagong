@@ -18,6 +18,8 @@ public record StocktakeView(
         BigDecimal totalQuantity,
         BigDecimal diffQuantity,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt,
         List<StocktakeItemView> items
 ) {

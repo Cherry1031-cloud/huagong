@@ -21,6 +21,8 @@ import com.huagong.erp.platform.purchase.supplier.entity.PurSupplier;
 import com.huagong.erp.platform.purchase.supplier.mapper.PurSupplierMapper;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +53,7 @@ public class InvoiceService {
     private static final BigDecimal ONE = BigDecimal.ONE;
 
     private final FinInvoiceMapper invoiceMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final CrmCustomerMapper customerMapper;
     private final PurSupplierMapper supplierMapper;
     private final SalContractMapper contractMapper;
@@ -105,6 +108,9 @@ public class InvoiceService {
         validate(request, null);
         FinInvoice invoice = new FinInvoice();
         invoice.setCompanyId(companyService.resolveForCreate(request.companyId()));
+        Long creatorId = CurrentUser.require().id();
+        invoice.setCreatedBy(creatorId);
+        employeeDirectory.fill(invoice, creatorId);
         apply(invoice, request);
         assertContractInvoicingLimit(invoice, null);
         invoice.setStatus(NORMAL);
@@ -371,6 +377,7 @@ public class InvoiceService {
                 invoice.getContractId() == null ? null : contractCodes.get(invoice.getContractId()),
                 invoice.getPurchaseOrderId(),
                 invoice.getPurchaseOrderId() == null ? null : orderCodes.get(invoice.getPurchaseOrderId()),
-                invoice.getStatus(), invoice.getRemark(), invoice.getCreatedAt())).toList();
+                invoice.getStatus(), invoice.getRemark(),
+                invoice.getEmployeeName(), invoice.getEmployeeNo(), invoice.getCreatedAt())).toList();
     }
 }

@@ -12,6 +12,7 @@ public record PayrollView(
         @JsonSerialize(using = ToStringSerializer.class) Long userId,
         String username,
         String realName,
+        String employeeNo,
         BigDecimal baseSalary,
         BigDecimal standardDays,
         BigDecimal attendanceDays,

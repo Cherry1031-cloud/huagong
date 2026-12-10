@@ -30,6 +30,8 @@ import com.huagong.erp.platform.inventory.stocktake.mapper.InvStocktakeMapper;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
 import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,7 @@ public class StocktakeService {
     public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
 
     private final InvStocktakeMapper stocktakeMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final InvStocktakeItemMapper itemMapper;
     private final InvInventoryMapper inventoryMapper;
     private final InvProductMapper productMapper;
@@ -113,6 +116,9 @@ public class StocktakeService {
         requireLocation(request.locationId(), warehouse.getId());
         doc.setLocationId(request.locationId());
         doc.setWarehouseId(warehouse.getId());
+        Long creatorId = CurrentUser.require().id();
+        doc.setCreatedBy(creatorId);
+        employeeDirectory.fill(doc, creatorId);
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
         doc.setTotalQuantity(built.totalQuantity());
@@ -358,7 +364,7 @@ public class StocktakeService {
                 doc.getId(), doc.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(),
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getDiffQuantity(),
-                doc.getRemark(), doc.getCreatedAt(), items);
+                doc.getRemark(), doc.getEmployeeName(), doc.getEmployeeNo(), doc.getCreatedAt(), items);
     }
 
     private StocktakeItemView toItemView(InvStocktakeItem item) {

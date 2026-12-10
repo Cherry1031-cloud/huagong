@@ -24,6 +24,7 @@ import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,7 @@ public class ExpenseService {
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private final FinExpenseMapper expenseMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final FinExpenseItemMapper itemMapper;
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
@@ -105,6 +107,7 @@ public class ExpenseService {
         expense.setCode(numberRuleService.next("EXPENSE"));
         expense.setApplicantId(applicant.id());
         expense.setDeptId(applicant.deptId());
+        employeeDirectory.fill(expense, applicant.id());
         expense.setTitle(request.title());
         expense.setExpenseDate(request.expenseDate() == null ? LocalDate.now() : request.expenseDate());
         expense.setTotalAmount(built.total());
@@ -252,7 +255,9 @@ public class ExpenseService {
                                 user -> StringUtils.hasText(user.getRealName())
                                         ? user.getRealName() : user.getUsername()));
         return expenses.stream().map(expense -> new ExpenseView(expense.getId(), expense.getCode(),
-                expense.getApplicantId(), names.get(expense.getApplicantId()), expense.getDeptId(),
+                expense.getApplicantId(),
+                expense.getEmployeeName() != null ? expense.getEmployeeName() : names.get(expense.getApplicantId()),
+                expense.getEmployeeNo(), expense.getDeptId(),
                 expense.getTitle(), expense.getExpenseDate(), expense.getTotalAmount(), expense.getStatus(),
                 expense.getPayee(), expense.getRemark(), expense.getSubmittedAt(), expense.getApprovedAt(),
                 expense.getPaidAt(), expense.getCreatedAt(),

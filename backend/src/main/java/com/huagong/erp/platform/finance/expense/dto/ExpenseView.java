@@ -13,6 +13,7 @@ public record ExpenseView(
         String code,
         @JsonSerialize(using = ToStringSerializer.class) Long applicantId,
         String applicantName,
+        String employeeNo,
         @JsonSerialize(using = ToStringSerializer.class) Long deptId,
         String title,
         LocalDate expenseDate,

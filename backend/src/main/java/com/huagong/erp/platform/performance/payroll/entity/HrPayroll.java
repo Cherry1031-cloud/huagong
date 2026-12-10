@@ -4,19 +4,25 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.huagong.erp.common.mybatis.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 
 import java.math.BigDecimal;
 
 @Getter
 @Setter
 @TableName("hr_payroll")
-public class HrPayroll extends BaseEntity {
+public class HrPayroll extends BaseEntity implements EmployeeSnapshot {
 
     private Long companyId;
 
     private String period;
 
     private Long userId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private BigDecimal baseSalary;
 

@@ -16,6 +16,7 @@ public record ApprovalInstanceView(
         BigDecimal amount,
         @JsonSerialize(using = ToStringSerializer.class) Long applicantId,
         String applicantName,
+        String employeeNo,
         String status,
         Integer currentStep,
         Integer totalSteps,

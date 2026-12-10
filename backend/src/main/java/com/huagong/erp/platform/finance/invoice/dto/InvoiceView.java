@@ -31,6 +31,8 @@ public record InvoiceView(
         String purchaseOrderCode,
         String status,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt
 ) {
 }

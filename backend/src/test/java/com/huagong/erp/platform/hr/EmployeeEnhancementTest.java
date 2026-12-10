@@ -201,6 +201,11 @@ class EmployeeEnhancementTest {
         JsonNode contract = getJson("/api/v1/sales/contracts/" + contractId).path("data");
         assertThat(contract.path("ownerName").asText()).isEqualTo(employeeName);
         assertThat(employeeId).isNotBlank();
+
+        JsonNode overview = getJson("/api/v1/hr/employees/" + employeeId + "/overview").path("data");
+        assertThat(overview.path("customerCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.path("contractCount").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.path("contractAmount").decimalValue()).isPositive();
     }
 
     private String createEmployee(String status) throws Exception {

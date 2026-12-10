@@ -71,6 +71,7 @@ const columns: DataTableColumns<ApprovalInstanceView> = [
   { title: '业务单号', key: 'bizNo', width: 150, render: row => row.bizNo || '-' },
   { title: '金额', key: 'amount', width: 120, render: row => money(row.amount) },
   { title: '申请人', key: 'applicantName', width: 110, render: row => row.applicantName || '-' },
+  { title: '工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   {
     title: '进度',
     key: 'step',
@@ -306,7 +307,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1340"
+        :scroll-x="1440"
       />
 
       <div class="mt-16px flex justify-end">

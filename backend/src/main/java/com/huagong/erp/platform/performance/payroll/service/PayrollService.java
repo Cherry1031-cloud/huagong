@@ -21,6 +21,7 @@ import com.huagong.erp.platform.performance.salary.entity.HrSalaryConfig;
 import com.huagong.erp.platform.performance.salary.service.SalaryConfigService;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,7 @@ public class PayrollService {
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
     private final HrPayrollMapper payrollMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SalaryConfigService salaryConfigService;
     private final CommissionService commissionService;
     private final AttendanceService attendanceService;
@@ -73,6 +75,7 @@ public class PayrollService {
                 payroll.setCompanyId(companyForUser(config.getUserId()));
                 payroll.setPeriod(period);
                 payroll.setUserId(config.getUserId());
+                employeeDirectory.fill(payroll, config.getUserId());
                 payroll.setBonusAmount(ZERO);
                 payroll.setDeductionAmount(ZERO);
                 payroll.setStatus(DRAFT);
@@ -277,7 +280,9 @@ public class PayrollService {
     private PayrollView toView(HrPayroll payroll, SysUser user) {
         return new PayrollView(payroll.getId(), payroll.getPeriod(), payroll.getUserId(),
                 user == null ? null : user.getUsername(),
-                user == null ? null : user.getRealName(),
+                payroll.getEmployeeName() != null ? payroll.getEmployeeName()
+                        : (user == null ? null : user.getRealName()),
+                payroll.getEmployeeNo(),
                 payroll.getBaseSalary(), payroll.getStandardDays(), payroll.getAttendanceDays(),
                 payroll.getAttendanceDeduction(), payroll.getCommissionAmount(),
                 payroll.getSocialInsurance(), payroll.getHousingFund(),

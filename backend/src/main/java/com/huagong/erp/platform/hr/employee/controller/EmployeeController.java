@@ -9,10 +9,12 @@ import com.huagong.erp.platform.hr.employee.dto.ChangeView;
 import com.huagong.erp.platform.hr.employee.dto.ContractRequest;
 import com.huagong.erp.platform.hr.employee.dto.ContractView;
 import com.huagong.erp.platform.hr.employee.dto.EmployeeQuery;
+import com.huagong.erp.platform.hr.employee.dto.EmployeeOverviewView;
 import com.huagong.erp.platform.hr.employee.dto.EmployeeRequest;
 import com.huagong.erp.platform.hr.employee.dto.EmployeeView;
 import com.huagong.erp.platform.hr.employee.dto.OnboardRequest;
 import com.huagong.erp.platform.hr.employee.dto.RegularizeRequest;
+import com.huagong.erp.platform.hr.employee.service.EmployeeOverviewService;
 import com.huagong.erp.platform.hr.employee.service.EmployeeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,7 @@ import java.util.List;
 public class EmployeeController {
 
     private final EmployeeService employeeService;
+    private final EmployeeOverviewService overviewService;
 
     @GetMapping
     @RequiresPermission("hr:employee:query")
@@ -83,6 +86,12 @@ public class EmployeeController {
     public Result<Void> delete(@PathVariable Long id) {
         employeeService.delete(id);
         return Result.success();
+    }
+
+    @GetMapping("/{id}/overview")
+    @RequiresPermission("hr:employee:query")
+    public Result<EmployeeOverviewView> overview(@PathVariable Long id) {
+        return Result.success(overviewService.overview(id));
     }
 
     @GetMapping("/{id}/contracts")

@@ -26,6 +26,8 @@ import com.huagong.erp.platform.inventory.stock.mapper.InvStockInMapper;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
 import com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +47,7 @@ public class StockInService {
     public static final String CONFIRMED = "CONFIRMED";
 
     private final InvStockInMapper stockInMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final InvStockInItemMapper itemMapper;
     private final InvProductMapper productMapper;
     private final InvWarehouseMapper warehouseMapper;
@@ -104,6 +107,9 @@ public class StockInService {
         requireLocation(request.locationId(), warehouse.getId());
         doc.setLocationId(request.locationId());
         doc.setWarehouseId(warehouse.getId());
+        Long creatorId = CurrentUser.require().id();
+        doc.setCreatedBy(creatorId);
+        employeeDirectory.fill(doc, creatorId);
         doc.setBizDate(request.bizDate() == null ? LocalDate.now() : request.bizDate());
         doc.setStatus(DRAFT);
         doc.setTotalQuantity(built.totalQuantity());
@@ -274,7 +280,7 @@ public class StockInService {
                 null, null,
                 doc.getLocationId(), location == null ? null : location.getName(),
                 doc.getBizDate(), doc.getStatus(), doc.getTotalQuantity(), doc.getTotalAmount(),
-                doc.getRemark(), doc.getCreatedAt(), items);
+                doc.getRemark(), doc.getEmployeeName(), doc.getEmployeeNo(), doc.getCreatedAt(), items);
     }
 
     private StockItemView toItemView(InvStockInItem item) {
