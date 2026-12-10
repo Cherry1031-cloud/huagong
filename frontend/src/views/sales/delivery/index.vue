@@ -62,6 +62,12 @@ function time(value: string | null | undefined) {
 const columns: DataTableColumns<DeliveryView> = [
   { title: '出库单号', key: 'code', width: 150 },
   { title: '合同', key: 'contractCode', width: 160, render: row => row.contractCode || '-' },
+  {
+    title: '经办员工',
+    key: 'employeeName',
+    width: 140,
+    render: row => (row.employeeName ? `${row.employeeName}（${row.employeeNo || '-'}）` : '-')
+  },
   { title: '仓库', key: 'warehouseName', width: 140, render: row => row.warehouseName || '-' },
   { title: '出库日期', key: 'deliveryDate', width: 120, render: row => row.deliveryDate || '-' },
   {
@@ -404,7 +410,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1620"
+        :scroll-x="1760"
       />
 
       <div class="mt-16px flex justify-end">

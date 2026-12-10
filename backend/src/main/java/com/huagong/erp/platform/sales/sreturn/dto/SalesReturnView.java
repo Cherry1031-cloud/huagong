@@ -23,6 +23,8 @@ public record SalesReturnView(
         BigDecimal totalAmount,
         String reason,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt,
         List<SalesReturnItemView> items
 ) {

@@ -101,6 +101,12 @@ function dateString(value: number | null) {
 const columns: DataTableColumns<SalesReturnView> = [
   { title: '退货单号', key: 'code', width: 150 },
   { title: '客户', key: 'customerName', minWidth: 180, render: row => row.customerName || '-' },
+  {
+    title: '经办员工',
+    key: 'employeeName',
+    width: 140,
+    render: row => (row.employeeName ? `${row.employeeName}（${row.employeeNo || '-'}）` : '-')
+  },
   { title: '合同', key: 'contractCode', width: 160, render: row => row.contractCode || '-' },
   { title: '仓库', key: 'warehouseName', width: 140, render: row => row.warehouseName || '-' },
   { title: '退货日期', key: 'returnDate', width: 120, render: row => row.returnDate || '-' },
@@ -464,7 +470,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1710"
+        :scroll-x="1850"
       />
 
       <div class="mt-16px flex justify-end">

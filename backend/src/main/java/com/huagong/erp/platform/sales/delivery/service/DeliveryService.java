@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.stock.service.StockLedgerService;
 import com.huagong.erp.platform.inventory.warehouse.entity.InvWarehouse;
@@ -47,6 +49,7 @@ public class DeliveryService {
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private final SalDeliveryMapper deliveryMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SalDeliveryItemMapper itemMapper;
     private final SalContractMapper contractMapper;
     private final SalContractItemMapper contractItemMapper;
@@ -84,6 +87,9 @@ public class DeliveryService {
         delivery.setCode(numberRuleService.next("DELIVERY"));
         delivery.setContractId(request.contractId());
         delivery.setWarehouseId(request.warehouseId());
+        Long creatorId = CurrentUser.require().id();
+        delivery.setCreatedBy(creatorId);
+        employeeDirectory.fill(delivery, creatorId);
         delivery.setDeliveryDate(request.deliveryDate() == null ? LocalDate.now() : request.deliveryDate());
         delivery.setLogisticsCompany(request.logisticsCompany());
         delivery.setTrackingNo(request.trackingNo());
@@ -291,7 +297,7 @@ public class DeliveryService {
                 delivery.getReceivedAt(), delivery.getReceiver(), delivery.getLogisticsStatus(),
                 delivery.getStatus(),
                 delivery.getTotalQuantity(), delivery.getTotalAmount(), delivery.getTotalCost(),
-                delivery.getRemark(), delivery.getCreatedAt(),
+                delivery.getRemark(), delivery.getEmployeeName(), delivery.getEmployeeNo(), delivery.getCreatedAt(),
                 includeItems ? loadItems(delivery.getId()).stream()
                         .map(item -> new DeliveryItemView(item.getId(), item.getContractItemId(),
                                 item.getProductId(), item.getProductName(), item.getUnit(), item.getQuantity(),

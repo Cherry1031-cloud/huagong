@@ -27,6 +27,8 @@ public record DeliveryView(
         BigDecimal totalAmount,
         BigDecimal totalCost,
         String remark,
+        String employeeName,
+        String employeeNo,
         LocalDateTime createdAt,
         List<DeliveryItemView> items
 ) {

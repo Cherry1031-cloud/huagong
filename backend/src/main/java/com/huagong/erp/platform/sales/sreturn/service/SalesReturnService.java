@@ -6,6 +6,8 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.crm.customer.entity.CrmCustomer;
 import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
@@ -65,6 +67,7 @@ public class SalesReturnService {
             Set.of("ACTIVE", "COMPLETED", "CLOSED");
 
     private final SalReturnMapper returnMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SalReturnItemMapper itemMapper;
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
@@ -131,6 +134,9 @@ public class SalesReturnService {
         doc.setCustomerId(request.customerId());
         doc.setContractId(request.contractId());
         doc.setWarehouseId(request.warehouseId());
+        Long creatorId = CurrentUser.require().id();
+        doc.setCreatedBy(creatorId);
+        employeeDirectory.fill(doc, creatorId);
         doc.setReturnDate(request.returnDate() == null ? LocalDate.now() : request.returnDate());
         doc.setStatus(DRAFT);
         doc.setTotalQuantity(built.totalQuantity());
@@ -453,7 +459,7 @@ public class SalesReturnService {
                 contract == null ? null : contract.getCode(), doc.getWarehouseId(),
                 warehouse == null ? null : warehouse.getName(), doc.getReturnDate(), doc.getStatus(),
                 doc.getTotalQuantity(), doc.getTotalAmount(), doc.getReason(), doc.getRemark(),
-                doc.getCreatedAt(), items);
+                doc.getEmployeeName(), doc.getEmployeeNo(), doc.getCreatedAt(), items);
     }
 
     private SalesReturnItemView toItemView(SalReturnItem item) {

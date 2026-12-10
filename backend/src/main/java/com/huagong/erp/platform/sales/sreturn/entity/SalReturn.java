@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.huagong.erp.common.mybatis.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -11,7 +12,7 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @TableName("sal_return")
-public class SalReturn extends BaseEntity {
+public class SalReturn extends BaseEntity implements EmployeeSnapshot {
 
     private String code;
 
@@ -20,6 +21,12 @@ public class SalReturn extends BaseEntity {
     private Long contractId;
 
     private Long warehouseId;
+
+    private Long createdBy;
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private LocalDate returnDate;
 

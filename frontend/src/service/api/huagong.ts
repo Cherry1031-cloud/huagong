@@ -2375,6 +2375,8 @@ export interface SalesReturnView {
   totalAmount: number;
   reason: string | null;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: SalesReturnItemView[];
 }
@@ -4038,6 +4040,8 @@ export interface DeliveryView {
   totalAmount: number;
   totalCost: number;
   remark: string | null;
+  employeeName: string | null;
+  employeeNo: string | null;
   createdAt: string;
   items: DeliveryItemView[];
 }
