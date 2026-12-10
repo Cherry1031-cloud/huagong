@@ -8,6 +8,9 @@ plugins {
 val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
 val appVersionName = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
+// 公司自用 App：生产服务器内置，首次打开直接登录。
+// 需要临时切测试服务器时，用 APP_SERVER_URL 环境变量重新打包，不要做在用户界面里。
+val appServerUrl = System.getenv("APP_SERVER_URL") ?: "https://59.110.41.207"
 
 android {
     namespace = "com.huagong.erp.nativeapp"
@@ -28,6 +31,11 @@ android {
             "String",
             "APPROVAL_REMOTE_BASE_URL",
             "\"${System.getenv("APPROVAL_REMOTE_BASE_URL") ?: ""}\""
+        )
+        buildConfigField(
+            "String",
+            "DEFAULT_SERVER_URL",
+            "\"$appServerUrl\""
         )
     }
 
@@ -75,6 +83,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.11.2")
 

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import android.content.Intent
@@ -50,7 +50,11 @@ fun ApprovalsScreen() {
 
     var status by rememberSaveable { mutableStateOf("PENDING") }
     var items by remember { mutableStateOf<List<Approval>>(emptyList()) }
+    var total by remember { mutableLongStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
@@ -94,11 +98,23 @@ fun ApprovalsScreen() {
         }
     }
 
+    suspend fun fetch(targetPage: Int, replace: Boolean) {
+        val data = api.approvals(status, page = targetPage)
+        if (replace) {
+            items = data.records
+            page = 1
+        } else {
+            items = items + data.records
+            page = targetPage
+        }
+        total = data.total
+    }
+
     LaunchedEffect(status, reload) {
         loading = true
         error = null
         try {
-            items = api.approvals(status).records
+            fetch(1, replace = true)
         } catch (e: Exception) {
             error = e.message ?: "加载失败"
         } finally {
@@ -108,8 +124,8 @@ fun ApprovalsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             FilterChip(
                 selected = status == "PENDING",
@@ -127,60 +143,89 @@ fun ApprovalsScreen() {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> EmptyBox(if (status == "PENDING") "暂无待审批事项" else "暂无审批记录")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            else -> AppPullToRefresh(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    scope.launch {
+                        refreshing = true
+                        error = null
+                        runCatching { fetch(1, replace = true) }
+                            .onFailure { error = it.message ?: "刷新失败" }
+                        refreshing = false
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
             ) {
-                items(items, key = { it.id }) { item ->
-                    AppCard(Modifier.clickable { openDetail(item) }) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                ) {
+                    items(items, key = { it.id }) { item ->
+                        AppCard(Modifier.clickable { openDetail(item) }) {
+                            Column(Modifier.padding(AppSpacing.lg)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        item.title ?: item.bizNo ?: "审批单",
+                                        modifier = Modifier.weight(1f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    StatusChip(approvalStatusText(item.status))
+                                }
+                                Spacer(Modifier.height(AppSpacing.sm))
                                 Text(
-                                    item.title ?: item.bizNo ?: "审批单",
-                                    modifier = Modifier.weight(1f),
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
+                                    listOfNotNull(
+                                        item.bizNo,
+                                        item.applicantName,
+                                        item.amount?.let { money(it) }
+                                    ).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                StatusChip(approvalStatusText(item.status))
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                listOfNotNull(
-                                    item.bizNo,
-                                    item.applicantName,
-                                    item.amount?.let { money(it) }
-                                ).joinToString("  ·  "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (item.canApprove && item.status == "PENDING") {
-                                Spacer(Modifier.height(10.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(
-                                        onClick = {
-                                            acting = item
-                                            approveAction = true
-                                            comment = ""
-                                            actionError = null
-                                        }
-                                    ) { Text("通过") }
-                                    OutlinedButton(
-                                        onClick = {
-                                            acting = item
-                                            approveAction = false
-                                            comment = ""
-                                            actionError = null
-                                        }
-                                    ) { Text("驳回") }
+                                if (item.canApprove && item.status == "PENDING") {
+                                    Spacer(Modifier.height(AppSpacing.md))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                                        Button(
+                                            onClick = {
+                                                acting = item
+                                                approveAction = true
+                                                comment = ""
+                                                actionError = null
+                                            }
+                                        ) { Text("通过") }
+                                        OutlinedButton(
+                                            onClick = {
+                                                acting = item
+                                                approveAction = false
+                                                comment = ""
+                                                actionError = null
+                                            }
+                                        ) { Text("驳回") }
+                                    }
                                 }
                             }
                         }
                     }
+                    item {
+                        LoadMoreFooter(
+                            loading = loadingMore,
+                            hasMore = items.size < total,
+                            onLoadMore = {
+                                if (!loadingMore) {
+                                    scope.launch {
+                                        loadingMore = true
+                                        runCatching { fetch(page + 1, replace = false) }
+                                            .onFailure { error = it.message ?: "加载更多失败" }
+                                        loadingMore = false
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -200,7 +245,7 @@ fun ApprovalsScreen() {
                     if (totalSteps > 0) {
                         Text("进度：${viewed.currentStep ?: 0}/$totalSteps")
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppSpacing.sm))
                     Text("附件", fontWeight = FontWeight.SemiBold)
                     attachmentError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -216,7 +261,7 @@ fun ApprovalsScreen() {
                         }
                     }
                     if (viewed.tasks.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppSpacing.sm))
                         Text("审批记录", fontWeight = FontWeight.SemiBold)
                         viewed.tasks.forEach { task ->
                             Text(
@@ -242,7 +287,7 @@ fun ApprovalsScreen() {
             text = {
                 Column {
                     Text(current.title ?: current.bizNo ?: "审批单")
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(AppSpacing.md))
                     OutlinedTextField(
                         value = comment,
                         onValueChange = { comment = it; actionError = null },
@@ -252,7 +297,7 @@ fun ApprovalsScreen() {
                         maxLines = 4
                     )
                     if (actionError != null) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppSpacing.sm))
                         Text(actionError!!, color = MaterialTheme.colorScheme.error)
                     }
                 }

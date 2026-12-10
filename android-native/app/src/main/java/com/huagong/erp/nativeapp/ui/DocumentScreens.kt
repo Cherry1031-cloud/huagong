@@ -24,8 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.IdName
 import com.huagong.erp.nativeapp.data.Product
@@ -61,14 +59,14 @@ fun DocumentDraftScreen() {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         item {
-            Text("单据草稿", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text("单据草稿", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 "移动端只创建草稿，确认与审批请在网页端完成。",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -132,7 +130,7 @@ fun DocumentDraftScreen() {
         }
         item {
             message?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -141,7 +139,7 @@ fun DocumentDraftScreen() {
 @Composable
 private fun SelectCard(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(AppSpacing.md), verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             content()
         }

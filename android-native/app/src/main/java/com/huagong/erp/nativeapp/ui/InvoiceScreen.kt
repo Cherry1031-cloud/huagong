@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,8 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Attachment
@@ -40,14 +39,18 @@ fun InvoicesScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<InvoiceSummary>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<InvoiceSummary?>(null) }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        loading = true
+        error = null
         runCatching { rows = api.invoices().records }
             .onFailure { error = it.message ?: "加载发票失败" }
+        loading = false
     }
 
     fun openInvoice(invoice: InvoiceSummary) {
@@ -80,26 +83,57 @@ fun InvoicesScreen() {
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Text("发票", style = MaterialTheme.typography.titleLarge)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-        }
-        items(rows) { invoice ->
-            Card(Modifier.fillMaxWidth().clickable { openInvoice(invoice) }) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(invoice.invoiceNo ?: "-", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                        Text(invoice.status ?: "-", fontSize = 12.sp)
-                    }
+    when {
+        loading -> LoadingBox()
+        error != null -> ErrorBox(error!!)
+        rows.isEmpty() -> EmptyBox("暂无发票")
+        else -> LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = AppSpacing.screen,
+                end = AppSpacing.screen,
+                top = AppSpacing.lg,
+                bottom = AppSpacing.xxl
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+        ) {
+            item {
+                Column {
                     Text(
-                        "${invoice.partnerName ?: "-"} · ${invoice.currency ?: "CNY"} ${invoice.totalAmount ?: 0}",
-                        fontSize = 13.sp,
+                        "发票",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "查看发票金额、状态和附件",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+            items(rows, key = { it.id }) { invoice ->
+                AppCard(Modifier.clickable { openInvoice(invoice) }) {
+                    Column(Modifier.padding(AppSpacing.lg)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                invoice.invoiceNo ?: "-",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            StatusChip(invoiceStatusText(invoice.status))
+                        }
+                        Text(
+                            "${invoice.partnerName ?: "-"} · ${invoice.currency ?: "CNY"} ${invoice.totalAmount ?: 0}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -110,19 +144,35 @@ fun InvoicesScreen() {
             onDismissRequest = { selected = null },
             title = { Text("发票 ${invoice.invoiceNo ?: ""}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     Text("对方：${invoice.partnerName ?: "-"}")
                     Text("金额：${invoice.currency ?: "CNY"} ${invoice.totalAmount ?: 0}")
                     Text("状态：${invoice.status ?: "-"}")
-                    Text("附件", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    attachmentError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    Text("附件", fontWeight = FontWeight.SemiBold)
+                    attachmentError?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     if (attachments.isEmpty()) {
-                        Text("暂无附件", fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "暂无附件",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     attachments.forEach { attachment ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(attachment.name ?: "附件", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                attachment.name ?: "附件",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                             TextButton(onClick = { download(attachment) }) { Text("下载") }
                         }
                     }
@@ -133,4 +183,11 @@ fun InvoicesScreen() {
             }
         )
     }
+}
+
+
+private fun invoiceStatusText(status: String?): String = when (status) {
+    "NORMAL" -> "正常"
+    "VOID" -> "已作废"
+    else -> status ?: "-"
 }

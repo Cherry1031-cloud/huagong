@@ -33,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Company
 import com.huagong.erp.nativeapp.data.ContractBody
@@ -102,13 +101,13 @@ fun CustomerCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(AppSpacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
             TextButton(onClick = onDismiss) { Text("取消") }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(AppSpacing.sm))
             Button(
                 enabled = name.isNotBlank() && !saving,
                 onClick = {
@@ -206,13 +205,13 @@ fun ContractCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(AppSpacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
             TextButton(onClick = onDismiss) { Text("取消") }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(AppSpacing.sm))
             Button(
                 enabled = customer != null && title.isNotBlank() && amount.toDoubleOrNull() != null && !saving,
                 onClick = {
@@ -322,19 +321,19 @@ fun LeaveScreen() {
     }
 
     androidx.compose.foundation.lazy.LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         item {
-            AppCard(Modifier.padding(top = 12.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppCard(Modifier.padding(top = AppSpacing.md)) {
+                Column(Modifier.padding(AppSpacing.lg), verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     Text("请假申请", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     FormPickerRow(
                         "请假类型 *",
                         type?.let { "${it.name ?: it.code ?: "类型"}  剩余 ${it.remainingDays ?: "-"} 天" }
                             ?: "请选择"
                     ) { picker = "type" }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                         OutlinedTextField(
                             value = startDate,
                             onValueChange = { startDate = it },
@@ -421,7 +420,7 @@ fun LeaveScreen() {
         } else {
             items(requests) { item ->
                 AppCard() {
-                    Column(Modifier.padding(14.dp)) {
+                    Column(Modifier.padding(AppSpacing.lg)) {
                         Row {
                             Text(
                                 item.typeName ?: item.code ?: "请假",
@@ -434,14 +433,14 @@ fun LeaveScreen() {
                                 else MaterialTheme.colorScheme.surfaceVariant
                             )
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(AppSpacing.xs))
                         Text(
                             "${item.startDate ?: "-"} 至 ${item.endDate ?: "-"}  ·  ${item.days ?: 0} 天",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (!item.reason.isNullOrBlank()) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(AppSpacing.xs))
                             Text(item.reason, style = MaterialTheme.typography.bodySmall)
                         }
                         if (item.status == "PENDING") {
@@ -453,7 +452,7 @@ fun LeaveScreen() {
                 }
             }
         }
-        item { Spacer(Modifier.height(20.dp)) }
+        item { Spacer(Modifier.height(AppSpacing.xl)) }
     }
 
     if (picker != null) {
@@ -527,7 +526,7 @@ fun OptionPicker(
                                 action()
                                 onDismiss()
                             }
-                            .padding(vertical = 12.dp)
+                            .padding(vertical = AppSpacing.md)
                     )
                     HorizontalDivider()
                 }
@@ -545,7 +544,7 @@ fun FormPickerRow(label: String, value: String, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
-        HorizontalDivider(Modifier.padding(top = 8.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = AppSpacing.xs))
+        HorizontalDivider(Modifier.padding(top = AppSpacing.sm))
     }
 }
