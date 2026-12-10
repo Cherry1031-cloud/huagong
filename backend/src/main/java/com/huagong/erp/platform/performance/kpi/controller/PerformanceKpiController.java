@@ -5,6 +5,8 @@ import com.huagong.erp.platform.auth.security.RequiresPermission;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceMetricRequest;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceMetricView;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceSummaryView;
+import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetRequest;
+import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetView;
 import com.huagong.erp.platform.performance.kpi.service.PerformanceKpiService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +52,34 @@ public class PerformanceKpiController {
     @RequiresPermission("hr:performance:query")
     public Result<List<PerformanceSummaryView>> summaries(@RequestParam String period) {
         return Result.success(service.summaries(period));
+    }
+
+    @GetMapping("/targets")
+    @RequiresPermission("hr:performance:query")
+    public Result<List<PerformanceTargetView>> targets(@RequestParam Long employeeId,
+                                                       @RequestParam String period) {
+        return Result.success(service.targets(employeeId, period));
+    }
+
+    @PutMapping("/targets")
+    @RequiresPermission("hr:performance:update")
+    public Result<Void> saveTarget(@Valid @RequestBody PerformanceTargetRequest request) {
+        service.saveTarget(request);
+        return Result.success();
+    }
+
+    @PostMapping("/summary/{employeeId}/confirm")
+    @RequiresPermission("hr:performance:update")
+    public Result<Void> confirm(@PathVariable Long employeeId, @RequestParam String period) {
+        service.confirm(employeeId, period);
+        return Result.success();
+    }
+
+    @PostMapping("/summary/{employeeId}/lock")
+    @RequiresPermission("hr:performance:update")
+    public Result<Void> lock(@PathVariable Long employeeId, @RequestParam String period) {
+        service.lock(employeeId, period);
+        return Result.success();
     }
 
     @GetMapping("/summary/{employeeId}")

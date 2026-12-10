@@ -202,7 +202,8 @@ public class PayrollService {
         }
         java.util.List<java.math.BigDecimal[]> rows = jdbc.query("""
                 SELECT coefficient, performance_amount FROM hr_performance_summary
-                WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
+                WHERE tenant_id = ? AND employee_id = ? AND period = ?
+                  AND status = 'LOCKED' AND deleted_at IS NULL
                 """, (rs, rowNum) -> new java.math.BigDecimal[]{
                         rs.getBigDecimal("coefficient"), rs.getBigDecimal("performance_amount")},
                 TenantContext.getOrDefault(), payroll.getEmployeeId(), payroll.getPeriod());

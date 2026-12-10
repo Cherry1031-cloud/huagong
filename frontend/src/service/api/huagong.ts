@@ -5028,3 +5028,37 @@ export function fetchKpiSummary(employeeId: string, period: string) {
     params: { period }
   });
 }
+
+export interface PerformanceTarget {
+  employeeId: string;
+  metricCode: string;
+  targetValue: number;
+}
+
+export function fetchKpiTargets(employeeId: string, period: string) {
+  return request<PerformanceTarget[]>({
+    url: '/performance/kpi/targets',
+    method: 'get',
+    params: { employeeId, period }
+  });
+}
+
+export function saveKpiTarget(data: { employeeId: string; period: string; metricCode: string; targetValue: number }) {
+  return request<void>({ url: '/performance/kpi/targets', method: 'put', data });
+}
+
+export function confirmKpiSummary(employeeId: string, period: string) {
+  return request<void>({
+    url: `/performance/kpi/summary/${employeeId}/confirm`,
+    method: 'post',
+    params: { period }
+  });
+}
+
+export function lockKpiSummary(employeeId: string, period: string) {
+  return request<void>({
+    url: `/performance/kpi/summary/${employeeId}/lock`,
+    method: 'post',
+    params: { period }
+  });
+}

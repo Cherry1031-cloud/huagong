@@ -3,6 +3,9 @@ package com.huagong.erp.platform.performance.kpi.service;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetRequest;
+import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetView;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceMetricRequest;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceMetricView;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceScoreView;
@@ -96,9 +99,17 @@ public class PerformanceKpiService {
         for (EmployeeRow employee : employees) {
             List<PerformanceScoreView> scores = new ArrayList<>();
             BigDecimal total = BigDecimal.ZERO;
+            java.util.Map<String, BigDecimal> overrides = new java.util.HashMap<>();
+            jdbc.query("""
+                    SELECT metric_code, target_value FROM hr_performance_target
+                    WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
+                    """, rs -> {
+                overrides.put(rs.getString("metric_code"), rs.getBigDecimal("target_value"));
+            }, tenantId, employee.id(), period);
             for (MetricRow metric : metrics) {
                 BigDecimal actual = actual(metric.dataSource(), tenantId, employee, period);
-                BigDecimal target = metric.defaultTarget() == null ? BigDecimal.ZERO : metric.defaultTarget();
+                BigDecimal target = overrides.getOrDefault(metric.code(),
+                        metric.defaultTarget() == null ? BigDecimal.ZERO : metric.defaultTarget());
                 BigDecimal score = score(actual, target, metric.direction());
                 BigDecimal weighted = score.multiply(metric.weight())
                         .divide(weightTotal, 2, RoundingMode.HALF_UP);
@@ -213,6 +224,62 @@ public class PerformanceKpiService {
         return new PerformanceSummaryView(row.employeeId(), row.employeeNo(), row.employeeName(),
                 row.deptName(), row.period(), row.totalScore(), row.grade(), row.coefficient(),
                 row.performanceBase(), row.performanceAmount(), row.status(), scores);
+    }
+
+    public List<PerformanceTargetView> targets(Long employeeId, String period) {
+        long tenantId = TenantContext.getOrDefault();
+        return jdbc.query("""
+                SELECT employee_id, metric_code, target_value FROM hr_performance_target
+                WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
+                ORDER BY metric_code
+                """, (rs, rowNum) -> new PerformanceTargetView(
+                rs.getLong("employee_id"), rs.getString("metric_code"),
+                rs.getBigDecimal("target_value")), tenantId, employeeId, period);
+    }
+
+    @Transactional
+    public void saveTarget(PerformanceTargetRequest request) {
+        if (!request.period().matches("\\d{4}-\\d{2}")) {
+            throw BizException.badRequest("考核周期格式应为 yyyy-MM");
+        }
+        long tenantId = TenantContext.getOrDefault();
+        jdbc.update("""
+                INSERT INTO hr_performance_target
+                (id, tenant_id, employee_id, period, metric_code, target_value)
+                VALUES (?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE target_value = VALUES(target_value)
+                """, IdWorker.getId(), tenantId, request.employeeId(), request.period(),
+                request.metricCode(), request.targetValue());
+    }
+
+    @Transactional
+    public void confirm(Long employeeId, String period) {
+        long tenantId = TenantContext.getOrDefault();
+        Long userId = CurrentUser.get() == null ? null : CurrentUser.get().id();
+        int updated = jdbc.update("""
+                UPDATE hr_performance_summary
+                SET status = 'CONFIRMED', confirmed_at = NOW(3), confirmed_by = ?
+                WHERE tenant_id = ? AND employee_id = ? AND period = ?
+                  AND status = 'CALCULATED' AND deleted_at IS NULL
+                """, userId, tenantId, employeeId, period);
+        if (updated == 0) {
+            throw BizException.conflict("只有已计算且未确认的绩效可以确认");
+        }
+    }
+
+    @Transactional
+    public void lock(Long employeeId, String period) {
+        long tenantId = TenantContext.getOrDefault();
+        Long userId = CurrentUser.get() == null ? null : CurrentUser.get().id();
+        int updated = jdbc.update("""
+                UPDATE hr_performance_summary
+                SET status = 'LOCKED', locked_at = NOW(3), locked_by = ?
+                WHERE tenant_id = ? AND employee_id = ? AND period = ?
+                  AND status = 'CONFIRMED' AND deleted_at IS NULL
+                """, userId, tenantId, employeeId, period);
+        if (updated == 0) {
+            throw BizException.conflict("只有已确认的绩效可以锁定");
+        }
     }
 
     private BigDecimal actual(String dataSource, long tenantId, EmployeeRow employee, String period) {

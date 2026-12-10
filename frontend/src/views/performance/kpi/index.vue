@@ -8,13 +8,24 @@ import {
   NDrawerContent,
   NInput,
   NInputNumber,
+  NModal,
   NSpace,
   NTag,
   useMessage
 } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchKpiMetrics, fetchKpiSummaries, fetchKpiSummary, generateKpi, updateKpiMetric } from '@/service/api';
+import {
+  confirmKpiSummary,
+  fetchKpiMetrics,
+  fetchKpiSummaries,
+  fetchKpiSummary,
+  fetchKpiTargets,
+  generateKpi,
+  lockKpiSummary,
+  saveKpiTarget,
+  updateKpiMetric
+} from '@/service/api';
 import type { PerformanceMetric, PerformanceScore, PerformanceSummary } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 
@@ -29,6 +40,10 @@ const loading = ref(false);
 const generating = ref(false);
 const detailVisible = ref(false);
 const detail = ref<PerformanceSummary | null>(null);
+const targetVisible = ref(false);
+const targetEmployee = ref<PerformanceSummary | null>(null);
+const targetValues = ref<Record<string, number>>({});
+const targetSaving = ref(false);
 
 const metricColumns: DataTableColumns<PerformanceMetric> = [
   { title: '指标', key: 'name', minWidth: 130 },
@@ -182,6 +197,60 @@ async function openDetail(row: PerformanceSummary) {
   detailVisible.value = true;
 }
 
+function statusText(status: string) {
+  return status === 'LOCKED' ? '已锁定' : status === 'CONFIRMED' ? '已确认' : '已计算';
+}
+
+async function confirmRow(row: PerformanceSummary) {
+  const res = await confirmKpiSummary(row.employeeId, period.value);
+  if (res.error) return;
+  message.success('绩效已确认');
+  await loadSummaries();
+}
+
+async function lockRow(row: PerformanceSummary) {
+  const res = await lockKpiSummary(row.employeeId, period.value);
+  if (res.error) return;
+  message.success('绩效已锁定，工资单可计入绩效工资');
+  await loadSummaries();
+}
+
+async function openTargets(row: PerformanceSummary) {
+  targetEmployee.value = row;
+  const { data, error } = await fetchKpiTargets(row.employeeId, period.value);
+  if (error) return;
+  const values: Record<string, number> = {};
+  metrics.value.forEach(metric => {
+    const found = (data || []).find(item => item.metricCode === metric.code);
+    values[metric.code] = found ? Number(found.targetValue) : Number(metric.defaultTarget || 0);
+  });
+  targetValues.value = values;
+  targetVisible.value = true;
+}
+
+async function saveTargets() {
+  if (!targetEmployee.value) return;
+  targetSaving.value = true;
+  const results = await Promise.all(
+    metrics.value.map(metric =>
+      saveKpiTarget({
+        employeeId: targetEmployee.value!.employeeId,
+        period: period.value,
+        metricCode: metric.code,
+        targetValue: Number(targetValues.value[metric.code] || 0)
+      })
+    )
+  );
+  targetSaving.value = false;
+  if (results.some(result => result.error)) {
+    message.error('部分目标保存失败');
+    return;
+  }
+  message.success('员工目标已保存');
+  targetVisible.value = false;
+  await loadSummaries();
+}
+
 onMounted(async () => {
   await Promise.all([loadMetrics(), loadSummaries()]);
 });
@@ -224,6 +293,24 @@ onMounted(async () => {
         :scroll-x="1000"
       />
     </NCard>
+
+    <NModal
+      v-model:show="targetVisible"
+      preset="card"
+      :title="`员工目标 - ${targetEmployee?.employeeName || ''} ${period}`"
+      style="width: 620px"
+    >
+      <div v-for="metric in metrics" :key="metric.code" class="mb-10px flex items-center gap-12px">
+        <div class="w-200px text-13px">{{ metric.name }}</div>
+        <NInputNumber v-model:value="targetValues[metric.code]" class="flex-1" :min="0" :precision="2" />
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="targetVisible = false">取消</NButton>
+          <NButton type="primary" :loading="targetSaving" @click="saveTargets">保存目标</NButton>
+        </div>
+      </template>
+    </NModal>
 
     <NDrawer v-model:show="detailVisible" :width="720">
       <NDrawerContent :title="`绩效明细 - ${detail?.employeeName || ''} ${period}`" closable>

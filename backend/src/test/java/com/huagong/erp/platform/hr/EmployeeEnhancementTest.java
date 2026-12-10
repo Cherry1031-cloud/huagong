@@ -223,6 +223,19 @@ class EmployeeEnhancementTest {
         assertThat(summary).isNotNull();
         assertThat(summary.path("coefficient").decimalValue())
                 .isBetween(new BigDecimal("0.50"), new BigDecimal("1.50"));
+
+        mvc.perform(post("/api/v1/performance/kpi/summary/" + employeeId + "/confirm")
+                        .param("period", period)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/performance/kpi/summary/" + employeeId + "/lock")
+                        .param("period", period)
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode locked = getJson("/api/v1/performance/kpi/summary/" + employeeId
+                + "?period=" + period).path("data");
+        assertThat(locked.path("status").asText()).isEqualTo("LOCKED");
+        assertThat(locked.path("scores").size()).isGreaterThan(0);
     }
 
     private String createEmployee(String status) throws Exception {
