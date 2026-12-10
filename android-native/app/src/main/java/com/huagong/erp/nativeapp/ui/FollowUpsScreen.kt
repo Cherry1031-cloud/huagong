@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Customer
 import com.huagong.erp.nativeapp.data.FollowUp
@@ -81,8 +80,8 @@ fun FollowUpsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(selected = tab == "TODAY", onClick = { tab = "TODAY" }, label = { Text("今日") })
@@ -96,12 +95,12 @@ fun FollowUpsScreen() {
             error != null -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> EmptyBox(if (tab == "TODAY") "今天没有待跟进" else "没有逾期跟进")
             else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
             ) {
                 items(items, key = { it.id }) { item ->
                     AppCard() {
-                        Column(Modifier.padding(14.dp)) {
+                        Column(Modifier.padding(AppSpacing.lg)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     item.customerName ?: "-",
@@ -111,9 +110,9 @@ fun FollowUpsScreen() {
                                 )
                                 StatusChip(followUpTypeLabel(item.type))
                             }
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(AppSpacing.xs))
                             Text(item.content, style = MaterialTheme.typography.bodyMedium)
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(AppSpacing.xs))
                             Text(
                                 listOfNotNull(
                                     item.ownerName,
@@ -125,7 +124,7 @@ fun FollowUpsScreen() {
                         }
                     }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
+                item { Spacer(Modifier.height(AppSpacing.lg)) }
             }
         }
     }
@@ -137,25 +136,25 @@ fun FollowUpsScreen() {
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     Text("客户", style = MaterialTheme.typography.labelLarge)
                     if (customers.isEmpty()) {
                         Text("暂无客户", style = MaterialTheme.typography.bodySmall)
                     } else {
-                        Column(Modifier.height(150.dp).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.height(AppSizes.listPickerHeight).verticalScroll(rememberScrollState())) {
                             customers.forEach { customer ->
                                 FilterChip(
                                     selected = customerId == customer.id,
                                     onClick = { customerId = customer.id },
                                     label = { Text(customer.name ?: customer.id) },
-                                    modifier = Modifier.padding(vertical = 2.dp)
+                                    modifier = Modifier.padding(vertical = AppSpacing.xs)
                                 )
                             }
                         }
                     }
                     Text("方式", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                         followUpTypes.forEach { (value, label) ->
                             FilterChip(
                                 selected = type == value,

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
 import androidx.core.content.FileProvider
 import com.huagong.erp.nativeapp.data.Attachment
@@ -60,8 +61,12 @@ fun CustomersScreen() {
     var keyword by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<Customer>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var total by remember { mutableLongStateOf(0) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Customer?>(null) }
@@ -75,7 +80,7 @@ fun CustomersScreen() {
         attachmentBusy = true
         attachmentError = null
         try {
-            attachments = api.attachments("CRM_CUSTOMER", customer.id)
+            attachments = api.attachments("CUSTOMER", customer.id)
         } catch (e: Exception) {
             attachmentError = e.message ?: "加载附件失败"
         } finally {
@@ -119,7 +124,7 @@ fun CustomersScreen() {
                 val type = resolver.getType(uri) ?: "application/octet-stream"
                 val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("无法读取文件")
-                api.uploadAttachment("CRM_CUSTOMER", customer.id, name, type, bytes)
+                api.uploadAttachment("CUSTOMER", customer.id, name, type, bytes)
                 loadAttachments(customer)
             } catch (e: Exception) {
                 attachmentError = e.message ?: "上传附件失败"
@@ -133,11 +138,23 @@ fun CustomersScreen() {
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { uploadAttachment(it) } }
 
+    suspend fun fetch(targetPage: Int, replace: Boolean) {
+        val data = api.customers(keyword, page = targetPage)
+        if (replace) {
+            items = data.records
+            page = 1
+        } else {
+            items = items + data.records
+            page = targetPage
+        }
+        total = data.total
+    }
+
     LaunchedEffect(reload) {
         loading = true
         error = null
         try {
-            items = api.customers(keyword).records
+            fetch(1, replace = true)
         } catch (e: Exception) {
             error = e.message ?: "加载客户失败"
         } finally {
@@ -149,7 +166,7 @@ fun CustomersScreen() {
         SearchBar(keyword, { keyword = it }, { reload++ })
         if (session.can("crm:customer:create")) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen),
                 horizontalArrangement = Arrangement.End
             ) {
                 Button(onClick = { creating = true }) {
@@ -162,53 +179,82 @@ fun CustomersScreen() {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> EmptyBox("暂无客户")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            else -> AppPullToRefresh(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    scope.launch {
+                        refreshing = true
+                        error = null
+                        runCatching { fetch(1, replace = true) }
+                            .onFailure { error = it.message ?: "刷新失败" }
+                        refreshing = false
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
             ) {
-                items(items, key = { it.id }) { customer ->
-                    AppCard(Modifier.clickable {
-                        selected = customer
-                        scope.launch { loadAttachments(customer) }
-                    }) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                ) {
+                    items(items, key = { it.id }) { customer ->
+                        AppCard(Modifier.clickable {
+                            selected = customer
+                            scope.launch { loadAttachments(customer) }
+                        }) {
+                            Column(Modifier.padding(AppSpacing.lg)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        customer.name ?: "-",
+                                        modifier = Modifier.weight(1f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    StatusChip(customer.level ?: "未分级")
+                                }
+                                Spacer(Modifier.height(AppSpacing.xs))
                                 Text(
-                                    customer.name ?: "-",
-                                    modifier = Modifier.weight(1f),
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                StatusChip(customer.level ?: "未分级")
-                            }
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                listOfNotNull(
-                                    customer.code,
-                                    customer.phone,
-                                    customer.ownerName
-                                ).joinToString("  ·  "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            customer.address?.takeIf { it.isNotBlank() }?.let {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    it,
+                                    listOfNotNull(
+                                        customer.code,
+                                        customer.phone,
+                                        customer.ownerName
+                                    ).joinToString("  ·  "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                customer.address?.takeIf { it.isNotBlank() }?.let {
+                                    Spacer(Modifier.height(AppSpacing.xs))
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(AppSpacing.sm))
+                                Text(
+                                    "查看详情 / 附件",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "查看/上传附件",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
+                    item {
+                        LoadMoreFooter(
+                            loading = loadingMore,
+                            hasMore = items.size < total,
+                            onLoadMore = {
+                                if (!loadingMore) {
+                                    scope.launch {
+                                        loadingMore = true
+                                        runCatching { fetch(page + 1, replace = false) }
+                                            .onFailure { error = it.message ?: "加载更多失败" }
+                                        loadingMore = false
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -223,9 +269,20 @@ fun CustomersScreen() {
     selected?.let { customer ->
         AlertDialog(
             onDismissRequest = { selected = null },
-            title = { Text("${customer.name ?: "客户"} · 附件") },
+            title = { Text(customer.name ?: "客户详情") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    Text("客户编号：${customer.code ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("等级：${customer.level ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("负责人：${customer.ownerName ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("电话：${customer.phone ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("地址：${customer.address ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "状态：${if (customer.status == 0) "停用" else "正常"}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("附件", fontWeight = FontWeight.SemiBold)
                     if (attachmentBusy) Text("处理中…", style = MaterialTheme.typography.bodySmall)
                     attachmentError?.let {
                         Text(
@@ -264,8 +321,12 @@ fun ContractsScreen() {
     var keyword by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<Contract>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var total by remember { mutableLongStateOf(0) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Contract?>(null) }
@@ -279,7 +340,7 @@ fun ContractsScreen() {
         attachmentBusy = true
         attachmentError = null
         try {
-            attachments = api.attachments("SALES_CONTRACT", contract.id)
+            attachments = api.attachments("CONTRACT", contract.id)
         } catch (e: Exception) {
             attachmentError = e.message ?: "加载附件失败"
         } finally {
@@ -323,7 +384,7 @@ fun ContractsScreen() {
                 val type = resolver.getType(uri) ?: "application/octet-stream"
                 val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("无法读取文件")
-                api.uploadAttachment("SALES_CONTRACT", contract.id, name, type, bytes)
+                api.uploadAttachment("CONTRACT", contract.id, name, type, bytes)
                 loadAttachments(contract)
             } catch (e: Exception) {
                 attachmentError = e.message ?: "上传附件失败"
@@ -337,11 +398,23 @@ fun ContractsScreen() {
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { uploadAttachment(it) } }
 
+    suspend fun fetch(targetPage: Int, replace: Boolean) {
+        val data = api.contracts(keyword, page = targetPage)
+        if (replace) {
+            items = data.records
+            page = 1
+        } else {
+            items = items + data.records
+            page = targetPage
+        }
+        total = data.total
+    }
+
     LaunchedEffect(reload) {
         loading = true
         error = null
         try {
-            items = api.contracts(keyword).records
+            fetch(1, replace = true)
         } catch (e: Exception) {
             error = e.message ?: "加载合同失败"
         } finally {
@@ -353,7 +426,7 @@ fun ContractsScreen() {
         SearchBar(keyword, { keyword = it }, { reload++ })
         if (session.can("sal:contract:create")) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen),
                 horizontalArrangement = Arrangement.End
             ) {
                 Button(onClick = { creating = true }) {
@@ -366,51 +439,80 @@ fun ContractsScreen() {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> EmptyBox("暂无合同")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            else -> AppPullToRefresh(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    scope.launch {
+                        refreshing = true
+                        error = null
+                        runCatching { fetch(1, replace = true) }
+                            .onFailure { error = it.message ?: "刷新失败" }
+                        refreshing = false
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
             ) {
-                items(items, key = { it.id }) { contract ->
-                    AppCard(Modifier.clickable {
-                        selected = contract
-                        scope.launch { loadAttachments(contract) }
-                    }) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                ) {
+                    items(items, key = { it.id }) { contract ->
+                        AppCard(Modifier.clickable {
+                            selected = contract
+                            scope.launch { loadAttachments(contract) }
+                        }) {
+                            Column(Modifier.padding(AppSpacing.lg)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        contract.title ?: contract.code ?: "-",
+                                        modifier = Modifier.weight(1f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    StatusChip(contractStatusText(contract.status))
+                                }
+                                Spacer(Modifier.height(AppSpacing.xs))
                                 Text(
-                                    contract.title ?: contract.code ?: "-",
-                                    modifier = Modifier.weight(1f),
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
+                                    listOfNotNull(
+                                        contract.code,
+                                        contract.customerName,
+                                        contract.signDate
+                                    ).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                StatusChip(contract.status ?: "-")
+                                Spacer(Modifier.height(AppSpacing.sm))
+                                Text(
+                                    money(contract.totalAmount),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.height(AppSpacing.sm))
+                                Text(
+                                    "查看详情 / 附件",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                listOfNotNull(
-                                    contract.code,
-                                    contract.customerName,
-                                    contract.signDate
-                                ).joinToString("  ·  "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                money(contract.totalAmount),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "查看/上传附件",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
+                    item {
+                        LoadMoreFooter(
+                            loading = loadingMore,
+                            hasMore = items.size < total,
+                            onLoadMore = {
+                                if (!loadingMore) {
+                                    scope.launch {
+                                        loadingMore = true
+                                        runCatching { fetch(page + 1, replace = false) }
+                                            .onFailure { error = it.message ?: "加载更多失败" }
+                                        loadingMore = false
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -425,9 +527,19 @@ fun ContractsScreen() {
     selected?.let { contract ->
         AlertDialog(
             onDismissRequest = { selected = null },
-            title = { Text("${contract.title ?: contract.code ?: "合同"} · 附件") },
+            title = { Text(contract.title ?: contract.code ?: "合同详情") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    Text("合同编号：${contract.code ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("客户：${contract.customerName ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("签订日期：${contract.signDate ?: "-"}", style = MaterialTheme.typography.bodySmall)
+                    Text("状态：${contractStatusText(contract.status)}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "合同金额：${money(contract.totalAmount)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("附件", fontWeight = FontWeight.SemiBold)
                     if (attachmentBusy) Text("处理中…", style = MaterialTheme.typography.bodySmall)
                     attachmentError?.let {
                         Text(
@@ -466,14 +578,31 @@ fun StockScreen() {
     var keyword by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<Stock>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var total by remember { mutableLongStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun fetch(targetPage: Int, replace: Boolean) {
+        val data = api.stocks(keyword, page = targetPage)
+        if (replace) {
+            items = data.records
+            page = 1
+        } else {
+            items = items + data.records
+            page = targetPage
+        }
+        total = data.total
+    }
 
     LaunchedEffect(reload) {
         loading = true
         error = null
         try {
-            items = api.stocks(keyword).records
+            fetch(1, replace = true)
         } catch (e: Exception) {
             error = e.message ?: "加载库存失败"
         } finally {
@@ -487,37 +616,66 @@ fun StockScreen() {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> EmptyBox("暂无库存数据")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            else -> AppPullToRefresh(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    scope.launch {
+                        refreshing = true
+                        error = null
+                        runCatching { fetch(1, replace = true) }
+                            .onFailure { error = it.message ?: "刷新失败" }
+                        refreshing = false
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
             ) {
-                items(items, key = { it.id }) { stock ->
-                    AppCard() {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(
-                                stock.productName ?: "-",
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                listOfNotNull(
-                                    stock.productCode,
-                                    stock.spec,
-                                    stock.warehouseName
-                                ).joinToString("  ·  "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "库存 ${stock.quantity ?: 0.0} ${stock.unit ?: ""}",
-                                fontWeight = FontWeight.SemiBold
-                            )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                ) {
+                    items(items, key = { it.id }) { stock ->
+                        AppCard() {
+                            Column(Modifier.padding(AppSpacing.lg)) {
+                                Text(
+                                    stock.productName ?: "-",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Spacer(Modifier.height(AppSpacing.xs))
+                                Text(
+                                    listOfNotNull(
+                                        stock.productCode,
+                                        stock.spec,
+                                        stock.warehouseName
+                                    ).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(AppSpacing.sm))
+                                Text(
+                                    "库存 ${stock.quantity ?: 0.0} ${stock.unit ?: ""}",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
+                    item {
+                        LoadMoreFooter(
+                            loading = loadingMore,
+                            hasMore = items.size < total,
+                            onLoadMore = {
+                                if (!loadingMore) {
+                                    scope.launch {
+                                        loadingMore = true
+                                        runCatching { fetch(page + 1, replace = false) }
+                                            .onFailure { error = it.message ?: "加载更多失败" }
+                                        loadingMore = false
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -526,16 +684,33 @@ fun StockScreen() {
 @Composable
 fun PayrollScreen() {
     val api = AppGraph.api
+    val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<Payroll>>(emptyList()) }
+    var total by remember { mutableLongStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+
+    suspend fun fetch(targetPage: Int, replace: Boolean) {
+        val data = api.myPayrolls(page = targetPage)
+        if (replace) {
+            items = data.records
+            page = 1
+        } else {
+            items = items + data.records
+            page = targetPage
+        }
+        total = data.total
+    }
 
     LaunchedEffect(reload) {
         loading = true
         error = null
         try {
-            items = api.myPayrolls().records
+            fetch(1, replace = true)
         } catch (e: Exception) {
             error = e.message ?: "加载工资条失败"
         } finally {
@@ -547,44 +722,95 @@ fun PayrollScreen() {
         loading -> LoadingBox()
         error != null -> ErrorBox(error!!) { reload++ }
         items.isEmpty() -> EmptyBox("暂无工资条")
-        else -> LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        else -> AppPullToRefresh(
+            isRefreshing = refreshing,
+            onRefresh = {
+                scope.launch {
+                    refreshing = true
+                    error = null
+                    runCatching { fetch(1, replace = true) }
+                        .onFailure { error = it.message ?: "刷新失败" }
+                    refreshing = false
+                }
+            },
+            modifier = Modifier.fillMaxSize()
         ) {
-            items(items, key = { it.id }) { payroll ->
-                AppCard() {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(AppSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+            ) {
+                items(items, key = { it.id }) { payroll ->
+                    AppCard() {
+                        Column(Modifier.padding(AppSpacing.lg)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    payroll.period ?: "-",
+                                    modifier = Modifier.weight(1f),
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                StatusChip(payrollStatusText(payroll.status))
+                            }
+                            Spacer(Modifier.height(AppSpacing.sm))
                             Text(
-                                payroll.period ?: "-",
-                                modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleMedium
+                                "实发 ${money(payroll.netAmount)}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
-                            StatusChip(payroll.status ?: "-")
+                            Spacer(Modifier.height(AppSpacing.sm))
+                            Text(
+                                "应发 ${money(payroll.grossAmount)}  ·  提成 ${money(payroll.commissionAmount)}  ·  出勤 ${payroll.attendanceDays ?: 0.0} 天",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "实发 ${money(payroll.netAmount)}",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "应发 ${money(payroll.grossAmount)}  ·  提成 ${money(payroll.commissionAmount)}  ·  出勤 ${payroll.attendanceDays ?: 0.0} 天",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
+                item {
+                    LoadMoreFooter(
+                        loading = loadingMore,
+                        hasMore = items.size < total,
+                        onLoadMore = {
+                            if (!loadingMore) {
+                                scope.launch {
+                                    loadingMore = true
+                                    runCatching { fetch(page + 1, replace = false) }
+                                        .onFailure { error = it.message ?: "加载更多失败" }
+                                    loadingMore = false
+                                }
+                            }
+                        }
+                    )
+                }
             }
-            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
 
 @Composable
 private fun SearchBar(value: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
-    AppSearchField(value, onChange, onSearch)
+    AppSearchField(
+        value = value,
+        onChange = onChange,
+        onSearch = onSearch,
+        modifier = Modifier.padding(horizontal = AppSpacing.screen)
+    )
+}
+
+
+private fun contractStatusText(status: String?): String = when (status) {
+    "DRAFT" -> "草稿"
+    "PENDING" -> "待生效"
+    "PENDING_APPROVAL" -> "待审批"
+    "ACTIVE" -> "生效执行"
+    "COMPLETED" -> "已完成"
+    "CLOSED" -> "已关闭"
+    else -> status ?: "-"
+}
+
+private fun payrollStatusText(status: String?): String = when (status) {
+    "DRAFT" -> "待发放"
+    "PAID" -> "已发放"
+    else -> status ?: "-"
 }

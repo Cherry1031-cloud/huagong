@@ -52,13 +52,15 @@ data class WorkbenchEntry(
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+        shape = MaterialTheme.shapes.large,
+        color = containerColor,
+        tonalElevation = 0.dp,
+        border = BorderStroke(AppSizes.hairline, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(content = content)
     }
@@ -67,7 +69,7 @@ fun AppCard(
 @Composable
 fun SectionHeader(title: String, trailing: (@Composable () -> Unit)? = null) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.md, bottom = AppSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -85,25 +87,30 @@ fun AppSearchField(
     value: String,
     onChange: (String) -> Unit,
     onSearch: () -> Unit,
-    placeholder: String = "搜索"
+    placeholder: String = "搜索",
+    modifier: Modifier = Modifier
 ) {
     TextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         placeholder = { Text(placeholder) },
         singleLine = true,
         leadingIcon = {
             Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(AppRadius.md),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )
 }
@@ -114,7 +121,7 @@ fun WorkbenchCard(
     onOpen: (String) -> Unit
 ) {
     AppCard {
-        Column(Modifier.padding(vertical = 6.dp)) {
+        Column(Modifier.padding(vertical = AppSpacing.sm)) {
             entries.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { entry ->
@@ -134,26 +141,27 @@ private fun WorkbenchItem(
     onClick: () -> Unit
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = AppSpacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(AppSizes.iconContainer)
                 .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 entry.icon,
                 contentDescription = entry.label,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(AppSizes.iconMd),
                 tint = MaterialTheme.colorScheme.primary
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(AppSpacing.xs))
         Text(
             entry.label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
     }
@@ -172,8 +180,9 @@ fun StatsCard(items: List<Pair<String, String>>) {
                 }
                 if (index != items.chunked(2).lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                        modifier = Modifier.padding(horizontal = AppSpacing.lg),
+                        thickness = AppSizes.divider,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
             }
@@ -183,14 +192,14 @@ fun StatsCard(items: List<Pair<String, String>>) {
 
 @Composable
 private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md)) {
         Text(
             value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(AppSpacing.xs))
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
@@ -207,18 +216,23 @@ fun SettingsRow(
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(AppSpacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(AppSizes.iconContainerSm)
                 .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(AppSizes.iconSm),
+                tint = MaterialTheme.colorScheme.primary
+            )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(AppSpacing.md))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (!subtitle.isNullOrBlank()) {
@@ -248,19 +262,19 @@ fun FormSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = AppRadius.sheet, topEnd = AppRadius.sheet)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
+                .padding(horizontal = AppSpacing.xl)
+                .padding(bottom = AppSpacing.xxl)
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(AppSpacing.lg))
             content()
         }
     }

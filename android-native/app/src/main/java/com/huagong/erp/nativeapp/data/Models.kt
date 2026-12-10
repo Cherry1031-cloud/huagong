@@ -261,6 +261,12 @@ data class Receivable(
 )
 
 @Serializable
+data class ReceiveResult(
+    val status: String? = null,
+    val approvalId: String? = null
+)
+
+@Serializable
 data class Notification(
     val id: String,
     val type: String? = null,

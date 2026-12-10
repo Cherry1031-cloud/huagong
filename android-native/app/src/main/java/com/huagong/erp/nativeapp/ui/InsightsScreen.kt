@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.DashboardInsights
 
@@ -58,17 +57,17 @@ fun InsightsScreen() {
 
     val insight = data ?: DashboardInsights()
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         item {
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.padding(top = AppSpacing.md), horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 BigNumber(money(insight.monthSalesAmount), "本月销售", Modifier.weight(1f))
                 BigNumber(money(insight.monthPurchaseAmount), "本月采购", Modifier.weight(1f))
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 BigNumber(money(insight.monthGrossProfit), "本月毛利", Modifier.weight(1f))
                 BigNumber(money(insight.monthCommissionAmount), "本月提成", Modifier.weight(1f))
             }
@@ -81,7 +80,7 @@ fun InsightsScreen() {
             item { SectionTitle("应收账龄") }
             items(insight.receivableAging, key = { it.label ?: it.toString() }) { bucket ->
                 AppCard() {
-                    Row(Modifier.padding(14.dp)) {
+                    Row(Modifier.padding(AppSpacing.lg)) {
                         Text(bucket.label ?: "-", modifier = Modifier.weight(1f))
                         Text(money(bucket.amount), fontWeight = FontWeight.SemiBold)
                     }
@@ -93,12 +92,12 @@ fun InsightsScreen() {
             item { SectionTitle("低库存预警") }
             items(insight.lowStock, key = { it.id ?: "${it.code}-${it.name}" }) { item ->
                 AppCard() {
-                    Column(Modifier.padding(14.dp)) {
+                    Column(Modifier.padding(AppSpacing.lg)) {
                         Text(
                             item.name ?: item.code ?: "-",
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(AppSpacing.xs))
                         Text(
                             "当前 ${item.quantity ?: 0.0}  ·  安全库存 ${item.safetyStock ?: 0.0}",
                             style = MaterialTheme.typography.bodySmall,
@@ -112,12 +111,12 @@ fun InsightsScreen() {
         if (insight.salesTrend.isNotEmpty()) {
             item { SectionTitle("销售趋势") }
             items(insight.salesTrend, key = { it.month ?: it.toString() }) { point ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = AppSpacing.xs, vertical = AppSpacing.sm)) {
                     Text(point.month ?: "-", modifier = Modifier.weight(1f))
                     Text(money(point.amount), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(AppSpacing.lg)) }
     }
 }

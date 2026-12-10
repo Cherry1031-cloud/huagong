@@ -74,14 +74,19 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun dashboardInsights(): DashboardInsights = decode(execute("GET", "dashboard/insights"))
 
-    suspend fun approvals(status: String = "PENDING", keyword: String? = null): PageData<Approval> {
+    suspend fun approvals(
+        status: String = "PENDING",
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 20
+    ): PageData<Approval> {
         val params = buildList {
-            add("current" to "1")
-            add("size" to "50")
+            add("current" to page.toString())
+            add("size" to size.toString())
             if (status.isNotBlank()) add("status" to status)
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
-        return withCache("approvals_$status") {
+        return withCache("approvals_${status}_${page}_${keyword.orEmpty()}") {
             execute("GET", "approvals", params = params, baseUrl = approvalBase())
         }
     }
@@ -122,10 +127,14 @@ class ApiClient(private val session: SessionStore) {
         return if (base.endsWith("/api/v1")) base else "$base/api/v1"
     }
 
-    suspend fun customers(keyword: String? = null): PageData<Customer> {
+    suspend fun customers(
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 20
+    ): PageData<Customer> {
         val params = buildList {
-            add("current" to "1")
-            add("size" to "50")
+            add("current" to page.toString())
+            add("size" to size.toString())
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
         return decode(execute("GET", "crm/customers", params = params))
@@ -255,40 +264,64 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("POST", "sales/contracts", jsonBody))
     }
 
-    suspend fun contracts(keyword: String? = null): PageData<Contract> {
+    suspend fun contracts(
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 20
+    ): PageData<Contract> {
         val params = buildList {
-            add("current" to "1")
-            add("size" to "50")
+            add("current" to page.toString())
+            add("size" to size.toString())
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
         return decode(execute("GET", "sales/contracts", params = params))
     }
 
-    suspend fun stocks(keyword: String? = null): PageData<Stock> {
+    suspend fun stocks(
+        keyword: String? = null,
+        page: Int = 1,
+        size: Int = 20
+    ): PageData<Stock> {
         val params = buildList {
-            add("current" to "1")
-            add("size" to "50")
+            add("current" to page.toString())
+            add("size" to size.toString())
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
         return decode(execute("GET", "inventory/stocks", params = params))
     }
 
-    suspend fun myPayrolls(): PageData<Payroll> {
-        val params = listOf("current" to "1", "size" to "24")
+    suspend fun myPayrolls(page: Int = 1, size: Int = 20): PageData<Payroll> {
+        val params = listOf("current" to page.toString(), "size" to size.toString())
         return decode(execute("GET", "performance/payrolls/my", params = params))
     }
 
-    suspend fun receivables(status: String? = null): PageData<Receivable> {
+    suspend fun receivables(
+        status: String? = null,
+        page: Int = 1,
+        size: Int = 20
+    ): PageData<Receivable> {
         val params = buildList {
-            add("current" to "1")
-            add("size" to "50")
+            add("current" to page.toString())
+            add("size" to size.toString())
             if (!status.isNullOrBlank()) add("status" to status)
         }
         return decode(execute("GET", "finance/receivables", params = params))
     }
 
-    suspend fun notifications(): PageData<Notification> {
-        val params = listOf("current" to "1", "size" to "50")
+    suspend fun receiveReceivable(id: String, amount: Double, remark: String?): ReceiveResult {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("amount", kotlinx.serialization.json.JsonPrimitive(amount))
+            if (!remark.isNullOrBlank()) put("remark", kotlinx.serialization.json.JsonPrimitive(remark))
+        }
+        return decode(execute(
+            "POST",
+            "finance/receivables/$id/receive",
+            json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body)
+        ))
+    }
+
+    suspend fun notifications(page: Int = 1, size: Int = 20): PageData<Notification> {
+        val params = listOf("current" to page.toString(), "size" to size.toString())
         return decode(execute("GET", "notifications", params = params))
     }
 

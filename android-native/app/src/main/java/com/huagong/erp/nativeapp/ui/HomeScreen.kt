@@ -4,14 +4,11 @@ package com.huagong.erp.nativeapp.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
@@ -24,27 +21,21 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Card
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.DashboardSummary
 import com.huagong.erp.nativeapp.data.OfflineQueue
@@ -88,61 +79,84 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         if (session.can("sal:contract:query")) add(WorkbenchEntry("合同", Icons.Outlined.Description, "contracts"))
         if (session.can("crm:customer:query")) add(WorkbenchEntry("客户", Icons.Outlined.People, "customers"))
         if (session.can("crm:followup:query")) add(WorkbenchEntry("跟进", Icons.Outlined.Person, "followups"))
-        if (session.can("fin:receivable:query")) add(WorkbenchEntry("应收", Icons.Outlined.ReceiptLong, "receivables"))
+        if (session.can("fin:receivable:query")) add(WorkbenchEntry("应收", Icons.AutoMirrored.Outlined.ReceiptLong, "receivables"))
         if (session.can("inv:stock:query")) add(WorkbenchEntry("库存", Icons.Outlined.Inventory2, "stock"))
         if (session.can("sal:contract:create")) add(WorkbenchEntry("报业绩", Icons.Outlined.Description, "performance_report"))
         add(WorkbenchEntry("工资条", Icons.Outlined.Payments, "payroll"))
         add(WorkbenchEntry("通知", Icons.Outlined.Notifications, "notifications"))
         add(WorkbenchEntry("分析", Icons.Outlined.Analytics, "insights"))
         add(WorkbenchEntry("单据", Icons.Outlined.Description, "documents"))
-        add(WorkbenchEntry("发票", Icons.Outlined.ReceiptLong, "invoices"))
+        add(WorkbenchEntry("发票", Icons.AutoMirrored.Outlined.ReceiptLong, "invoices"))
     }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screen,
+            end = AppSpacing.screen,
+            top = AppSpacing.lg,
+            bottom = AppSpacing.xxl
+        ),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         if (OfflineQueue.count > 0) {
             item {
                 val scope = rememberCoroutineScope()
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                AppCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+                    Column(Modifier.padding(AppSpacing.lg)) {
                         Text(
                             "有 ${OfflineQueue.count} 条操作待同步",
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
+                        Spacer(Modifier.height(AppSpacing.xs))
                         Text(
                             OfflineQueue.lastError ?: "恢复网络后将按顺序自动重试",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
-                        OutlinedButton(
-                            onClick = { scope.launch { AppGraph.api.flushQueue() } }
-                        ) { Text("立即重试") }
+                        Spacer(Modifier.height(AppSpacing.sm))
+                        TextButton(
+                            onClick = { scope.launch { AppGraph.api.flushQueue() } },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        ) {
+                            Text("立即重试")
+                        }
                     }
                 }
             }
         }
+
         item {
-            Column(Modifier.padding(top = 14.dp)) {
-                Text(
-                    "你好，${session.userName.ifBlank { "同事" }}",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "今天也要加油",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (session.cacheHit) {
+            AppCard {
+                Column(Modifier.padding(AppSpacing.lg)) {
                     Text(
-                        "网络不可用，当前显示离线缓存",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
+                        "你好，${session.userName.ifBlank { "同事" }}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Spacer(Modifier.height(AppSpacing.xs))
+                    Text(
+                        "今天也要加油",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (session.cacheHit) {
+                        Spacer(Modifier.height(AppSpacing.sm))
+                        Text(
+                            "网络不可用，当前显示离线缓存",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }
+
+        item { SectionHeader("数据概览") }
 
         item {
             StatsCard(
@@ -155,17 +169,17 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             )
         }
 
-        item { SectionTitle("工作台") }
+        item { SectionHeader("快捷工作台") }
         item { WorkbenchCard(entries) { onOpen(it) } }
 
         item {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "服务器：${session.serverUrl}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(18.dp))
+            Column(Modifier.padding(top = AppSpacing.sm, bottom = AppSpacing.lg)) {
+                Text(
+                    "服务器：${session.serverUrl}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

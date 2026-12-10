@@ -4,13 +4,31 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.huagong.erp.nativeapp.BuildConfig
 
 class SessionStore(context: Context) {
 
     private val prefs = context.applicationContext
         .getSharedPreferences("huagong_native_session", Context.MODE_PRIVATE)
 
-    var serverUrl by mutableStateOf(prefs.getString(KEY_SERVER, "").orEmpty())
+    // 正式包固定用打包时内置的服务器，避免员工看到/改到测试地址；
+    // Debug 包保留本地保存的地址，方便实施切环境。
+    private val initialServerUrl: String = run {
+        val stored = prefs.getString(KEY_SERVER, "").orEmpty()
+        val configured = BuildConfig.DEFAULT_SERVER_URL
+        val effective = if (BuildConfig.DEBUG) {
+            when {
+                stored.isBlank() -> configured
+                isLegacyServer(stored) -> configured.ifBlank { stored }
+                else -> stored
+            }
+        } else {
+            configured.ifBlank { stored }
+        }
+        normalizeServer(effective)
+    }
+
+    var serverUrl by mutableStateOf(initialServerUrl)
         private set
     var token by mutableStateOf(prefs.getString(KEY_TOKEN, "").orEmpty())
         private set
@@ -44,12 +62,22 @@ class SessionStore(context: Context) {
     }
 
     fun setServer(raw: String) {
-        val base = raw.trim().trimEnd('/').removeSuffix("/api/v1")
+        val base = normalizeServer(raw)
         if (base != serverUrl) {
             clearLogin()
         }
         serverUrl = base
         prefs.edit().putString(KEY_SERVER, base).apply()
+    }
+
+    private fun normalizeServer(raw: String): String =
+        raw.trim().trimEnd('/').removeSuffix("/api/v1")
+
+    /** 旧实施版留下的错误地址：HTTPS 带了 8080，或 HTTP 只写到 80。 */
+    private fun isLegacyServer(raw: String): Boolean {
+        val value = raw.trim().trimEnd('/')
+        return value == "https://59.110.41.207:8080" ||
+            value == "http://59.110.41.207"
     }
 
     fun saveCompany(value: String) {

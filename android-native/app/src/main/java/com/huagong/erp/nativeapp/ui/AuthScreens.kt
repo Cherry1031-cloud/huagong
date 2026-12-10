@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,9 +39,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
+import com.huagong.erp.nativeapp.BuildConfig
 import com.huagong.erp.nativeapp.data.ApiException
 import kotlinx.coroutines.launch
 
@@ -54,25 +53,25 @@ fun SetupScreen(initial: String, onSaved: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
+                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 56.dp),
+                .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.xxxl),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("山东宇硕化工有限公司", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
+            Text("山东宇硕化工有限公司", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(AppSpacing.sm))
             Text(
                 "首次使用请填写服务器地址",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(AppSpacing.xxl))
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it; error = null },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("服务器地址") },
-                placeholder = { Text("http://59.110.41.207:8080") },
+                placeholder = { Text("https://59.110.41.207") },
                 leadingIcon = { Icon(Icons.Default.Store, contentDescription = null) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -80,17 +79,17 @@ fun SetupScreen(initial: String, onSaved: () -> Unit) {
                     imeAction = ImeAction.Done
                 )
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(AppSpacing.sm))
             Text(
-                "示例：http://192.168.1.10:8080\n不需要填写 /api/v1",
+                "HTTPS：https://59.110.41.207（不要带 :8080）\nHTTP：http://192.168.1.10:8080\n不需要填写 /api/v1；保存前先用手机浏览器确认能打开",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (error != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(AppSpacing.sm))
                 Text(error!!, color = MaterialTheme.colorScheme.error)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(AppSpacing.xl))
             Button(
                 onClick = {
                     val normalized = normalizeServer(input)
@@ -101,7 +100,7 @@ fun SetupScreen(initial: String, onSaved: () -> Unit) {
                         onSaved()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().height(AppSizes.buttonHeight)
             ) {
                 Text("保存并进入登录")
             }
@@ -127,19 +126,19 @@ fun LoginScreen(onChangeServer: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding()
+                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 48.dp),
+                .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.xxxl),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("山东宇硕化工有限公司", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
+            Text("山东宇硕化工有限公司", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(AppSpacing.sm))
             Text(
                 if (mfaToken == null) "登录后使用客户、合同、审批、考勤" else "请输入手机验证器中的 6 位验证码",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(AppSpacing.xxl))
 
             if (mfaToken == null) {
                 OutlinedTextField(
@@ -151,7 +150,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(AppSpacing.md))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it; error = null },
@@ -165,7 +164,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         imeAction = ImeAction.Next
                     )
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(AppSpacing.md))
                 OutlinedTextField(
                     value = tenantCode,
                     onValueChange = { tenantCode = it; error = null },
@@ -175,7 +174,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
                 )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(AppSpacing.xl))
                 Button(
                     onClick = {
                         if (userName.isBlank() || password.isBlank()) {
@@ -208,12 +207,12 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         }
                     },
                     enabled = !loading,
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                    modifier = Modifier.fillMaxWidth().height(AppSizes.buttonHeight)
                 ) {
                     if (loading) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(AppSizes.iconSm),
+                            strokeWidth = AppSizes.progressStroke,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     } else {
@@ -233,7 +232,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         imeAction = ImeAction.Done
                     )
                 )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(AppSpacing.xl))
                 Button(
                     onClick = {
                         if (mfaCode.length < 6) {
@@ -255,12 +254,12 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                         }
                     },
                     enabled = !loading,
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                    modifier = Modifier.fillMaxWidth().height(AppSizes.buttonHeight)
                 ) {
                     if (loading) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(AppSizes.iconSm),
+                            strokeWidth = AppSizes.progressStroke,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     } else {
@@ -276,7 +275,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
             }
 
             if (error != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(AppSpacing.md))
                 Text(
                     error!!,
                     color = MaterialTheme.colorScheme.error,
@@ -284,19 +283,22 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    session.serverUrl,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                TextButton(onClick = onChangeServer) { Text("修改") }
+            // 正式包不向员工展示服务器地址；调试包保留，方便实施切环境。
+            if (BuildConfig.DEBUG) {
+                Spacer(Modifier.height(AppSpacing.xxl))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        session.serverUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    TextButton(onClick = onChangeServer) { Text("修改") }
+                }
             }
         }
     }
@@ -323,7 +325,15 @@ private fun friendlyError(e: Throwable): String = when (e) {
         "A0403" -> "当前账号没有权限"
         "A0404" -> "服务器地址不正确"
         "8888" -> "登录已过期，请重新登录"
+        "NETWORK_ERROR" -> networkErrorMessage()
         else -> e.message
     }
-    else -> "无法连接服务器，请检查地址、网络和服务器状态"
+    else -> networkErrorMessage()
 }
+
+private fun networkErrorMessage(): String =
+    if (BuildConfig.DEBUG) {
+        "无法连接服务器：${AppGraph.session.serverUrl}\nHTTPS 不要带 :8080；HTTP 才用 :8080。手机浏览器能打开该地址再登录。"
+    } else {
+        "无法连接服务器，请检查手机网络后重试，或联系管理员。"
+    }

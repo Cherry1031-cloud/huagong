@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.ClockRecord
 import com.huagong.erp.nativeapp.data.ClockStatus
@@ -119,12 +118,12 @@ fun AttendanceScreen() {
 
     val current = status ?: ClockStatus()
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         item {
-            AppCard(Modifier.padding(top = 12.dp)) {
-                Column(Modifier.padding(16.dp)) {
+            AppCard(Modifier.padding(top = AppSpacing.md)) {
+                Column(Modifier.padding(AppSpacing.lg)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -137,7 +136,7 @@ fun AttendanceScreen() {
                         Spacer(Modifier.weight(1f))
                         StatusChip(if (current.workday) "工作日" else "不可打卡")
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppSpacing.sm))
                     Text(
                         when {
                             !current.workday -> current.holidayName ?: "今天是休息日"
@@ -148,7 +147,7 @@ fun AttendanceScreen() {
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(AppSpacing.md))
                     Text(
                         "当前网络：${wifi.label}",
                         style = MaterialTheme.typography.bodySmall,
@@ -159,7 +158,7 @@ fun AttendanceScreen() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppSpacing.sm))
                     Text(
                         if (current.onCompanyNetwork) "已连接公司网络，可直接打卡" else "未连接公司网络，打卡需要填写外勤理由",
                         style = MaterialTheme.typography.bodySmall,
@@ -170,7 +169,7 @@ fun AttendanceScreen() {
                         }
                     )
                     if (!hasWifiPermissions(context)) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppSpacing.sm))
                         TextButton(onClick = { permissionLauncher.launch(requiredWifiPermissions()) }) {
                             Text("授予 Wi-Fi / 定位权限")
                         }
@@ -180,7 +179,7 @@ fun AttendanceScreen() {
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 Button(
                     onClick = {
                         if (current.onCompanyNetwork) submitClock("IN", null)
@@ -191,7 +190,7 @@ fun AttendanceScreen() {
                         }
                     },
                     enabled = current.workday && current.canClockIn && !submitting,
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).height(AppSizes.buttonHeight)
                 ) { Text("上班打卡") }
                 OutlinedButton(
                     onClick = {
@@ -203,7 +202,7 @@ fun AttendanceScreen() {
                         }
                     },
                     enabled = current.workday && current.canClockOut && !submitting,
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).height(AppSizes.buttonHeight)
                 ) { Text("下班打卡") }
             }
         }
@@ -238,7 +237,7 @@ fun AttendanceScreen() {
                 Text(
                     "暂无打卡记录",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
+                    modifier = Modifier.padding(vertical = AppSpacing.lg)
                 )
             }
         } else {
@@ -246,7 +245,7 @@ fun AttendanceScreen() {
                 ClockRecordRow(record)
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(AppSpacing.lg)) }
     }
 
     val type = pendingType
@@ -257,7 +256,7 @@ fun AttendanceScreen() {
             text = {
                 Column {
                     Text("当前未连接公司 Wi-Fi，请填写外勤理由。")
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(AppSpacing.md))
                     OutlinedTextField(
                         value = reason,
                         onValueChange = { reason = it; dialogError = null },
@@ -267,7 +266,7 @@ fun AttendanceScreen() {
                         maxLines = 4
                     )
                     if (dialogError != null) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppSpacing.sm))
                         Text(dialogError!!, color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -295,7 +294,7 @@ fun AttendanceScreen() {
 private fun ClockRecordRow(record: ClockRecord) {
     AppCard() {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(AppSpacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {

@@ -27,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Company
 import com.huagong.erp.nativeapp.data.ContractBody
@@ -62,8 +61,8 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         Text("业绩上报", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
@@ -73,7 +72,7 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
         )
 
         AppCard() {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(AppSpacing.lg), verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 SelectRow("客户", customer?.name ?: "请选择") { picker = "customer" }
                 SelectRow("产品", product?.name ?: "请选择") { picker = "product" }
                 SelectRow("归属公司", company?.name ?: "请选择") { picker = "company" }
@@ -134,7 +133,7 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(AppSpacing.xl))
     }
 
     if (picker != null) {
@@ -159,7 +158,7 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { action() }
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = AppSpacing.md),
                             style = MaterialTheme.typography.bodyLarge
                         )
                         HorizontalDivider()
@@ -175,7 +174,7 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
 private fun SelectRow(label: String, value: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
-        HorizontalDivider(Modifier.padding(top = 8.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = AppSpacing.xs))
+        HorizontalDivider(Modifier.padding(top = AppSpacing.sm))
     }
 }
