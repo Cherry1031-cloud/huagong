@@ -3,6 +3,8 @@ package com.huagong.erp.platform.performance.kpi.service;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetRequest;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetView;
@@ -12,6 +14,7 @@ import com.huagong.erp.platform.performance.kpi.dto.PerformanceScoreView;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceSummaryView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -29,6 +32,7 @@ public class PerformanceKpiService {
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
 
     private final JdbcTemplate jdbc;
+    private final ApprovalService approvalService;
 
     public List<PerformanceMetricView> metrics() {
         long tenantId = TenantContext.getOrDefault();
@@ -250,6 +254,46 @@ public class PerformanceKpiService {
                 ON DUPLICATE KEY UPDATE target_value = VALUES(target_value)
                 """, IdWorker.getId(), tenantId, request.employeeId(), request.period(),
                 request.metricCode(), request.targetValue());
+    }
+
+    @Transactional
+    public void submitApproval(Long employeeId, String period) {
+        long tenantId = TenantContext.getOrDefault();
+        java.util.List<Object[]> rows = jdbc.query("""
+                SELECT id, employee_name, performance_amount FROM hr_performance_summary
+                WHERE tenant_id = ? AND employee_id = ? AND period = ?
+                  AND status IN ('CALCULATED', 'CONFIRMED') AND deleted_at IS NULL
+                """, (rs, rowNum) -> new Object[]{
+                        rs.getLong("id"), rs.getString("employee_name"), rs.getBigDecimal("performance_amount")},
+                tenantId, employeeId, period);
+        if (rows.isEmpty()) {
+            throw BizException.conflict("没有可提交审批的绩效");
+        }
+        Object[] row = rows.get(0);
+        Long summaryId = (Long) row[0];
+        String name = (String) row[1];
+        BigDecimal amount = (BigDecimal) row[2];
+        Long instanceId = approvalService.start("PERFORMANCE", summaryId, period,
+                "绩效工资-" + name + "-" + period, amount, "{}");
+        if (instanceId == null) {
+            throw BizException.badRequest("未配置 PERFORMANCE 审批流程，请先在审批流程中配置");
+        }
+        jdbc.update("""
+                UPDATE hr_performance_summary SET status = 'PENDING_APPROVAL'
+                WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
+                """, tenantId, summaryId);
+    }
+
+    @EventListener
+    public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if (!"PERFORMANCE".equals(event.bizType()) || event.bizId() == null) {
+            return;
+        }
+        long tenantId = TenantContext.getOrDefault();
+        jdbc.update("""
+                UPDATE hr_performance_summary
+                SET status = ? WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL
+                """, event.approved() ? "CONFIRMED" : "CALCULATED", tenantId, event.bizId());
     }
 
     @Transactional

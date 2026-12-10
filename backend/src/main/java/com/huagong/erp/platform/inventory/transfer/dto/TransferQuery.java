@@ -11,4 +11,8 @@ public class TransferQuery extends PageParam {
     private Long warehouseId;
 
     private String status;
+
+    private Long employeeId;
+
+    private Long deptId;
 }

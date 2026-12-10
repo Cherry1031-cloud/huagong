@@ -82,6 +82,12 @@ public class StocktakeService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvStocktake::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(InvStocktake::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(InvStocktake::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvStocktake::getCompanyId, CompanyContext.get());
         } else if (!companyService.seesAllCompanies()) {

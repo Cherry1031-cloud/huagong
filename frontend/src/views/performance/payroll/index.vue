@@ -8,6 +8,7 @@ import { fetchPayrollPage, generatePayroll, payPayroll, payrollExportUrl, update
 import type { PayrollView } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
@@ -38,7 +39,9 @@ const query = reactive({
   size: 10,
   period: dayjs().format('YYYY-MM'),
   keyword: '',
-  status: null as string | null
+  status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null
 });
 
 function money(value: number | null | undefined) {
@@ -241,9 +244,13 @@ async function load() {
     period?: string;
     keyword?: string;
     status?: string;
+    employeeId?: string;
+    deptId?: string;
   } = { current: query.current, size: query.size, period: query.period };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchPayrollPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -329,6 +336,7 @@ onMounted(load);
           @keyup.enter="search"
         />
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
         <NButton @click="exportData">导出</NButton>

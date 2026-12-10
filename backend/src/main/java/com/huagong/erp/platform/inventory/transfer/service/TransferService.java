@@ -74,6 +74,12 @@ public class TransferService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvTransfer::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(InvTransfer::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(InvTransfer::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvTransfer::getCompanyId, CompanyContext.get());
         } else if (!companyService.seesAllCompanies()) {

@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { approveApproval, batchDecideApprovals, fetchApproval, fetchApprovalPage, rejectApproval } from '@/service/api';
 import type { ApprovalInstanceView, ApprovalTaskView } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
   name: 'ApprovalCenter'
@@ -48,7 +49,9 @@ const query = reactive({
   size: 10,
   keyword: '',
   bizType: null as string | null,
-  status: null as string | null
+  status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null
 });
 
 function money(value: number | null | undefined) {
@@ -181,10 +184,14 @@ async function load() {
     keyword?: string;
     bizType?: string;
     status?: string;
+    employeeId?: string;
+    deptId?: string;
   } = { current: query.current, size: query.size };
   if (query.keyword) params.keyword = query.keyword;
   if (query.bizType) params.bizType = query.bizType;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchApprovalPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -202,6 +209,8 @@ function resetQuery() {
   query.keyword = '';
   query.bizType = null;
   query.status = null;
+  query.employeeId = null;
+  query.deptId = null;
   query.current = 1;
   load();
 }
@@ -291,6 +300,7 @@ onMounted(load);
         />
         <NSelect v-model:value="query.bizType" class="w-150px" :options="bizOptions" placeholder="业务类型" clearable />
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="ml-auto flex items-center gap-8px">

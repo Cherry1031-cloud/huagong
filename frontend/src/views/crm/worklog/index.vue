@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
 import { fetchUserPage, fetchWorkLogs, workLogExportUrl } from '@/service/api';
 import type { EmployeeActivity, UserView, WorkLogSummary, WorkLogView } from '@/service/api';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
   name: 'CrmWorkLog'
@@ -23,6 +24,8 @@ const query = reactive({
   date: dayjs().startOf('day').valueOf(),
   mode: 'day' as 'day' | 'week' | 'month',
   ownerId: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null,
   type: null as string | null
 });
 
@@ -129,6 +132,8 @@ async function load() {
     dateFrom?: string;
     dateTo?: string;
     ownerId?: string;
+    employeeId?: string;
+    deptId?: string;
     type?: string;
   } = {
     current: query.current,
@@ -144,6 +149,8 @@ async function load() {
     params.dateTo = dayjs(query.date).endOf('month').format('YYYY-MM-DD');
   }
   if (query.ownerId) params.ownerId = query.ownerId;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   if (query.type) params.type = query.type;
   const { data, error } = await fetchWorkLogs(params);
   loading.value = false;
@@ -171,6 +178,8 @@ function search() {
 function reset() {
   query.date = dayjs().startOf('day').valueOf();
   query.ownerId = null;
+  query.employeeId = null;
+  query.deptId = null;
   query.type = null;
   query.current = 1;
   load();
@@ -214,6 +223,7 @@ onMounted(() => {
           @update:value="search"
         />
         <NDatePicker v-model:value="query.date" type="date" class="w-150px" :clearable="false" />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NSelect
           v-model:value="query.ownerId"
           class="w-160px"

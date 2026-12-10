@@ -34,6 +34,7 @@ import type {
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import { usePermission } from '@/composables/use-permission';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
   name: 'FinanceInvoice'
@@ -58,6 +59,8 @@ const query = reactive({
   keyword: '',
   direction: 'SALES' as string,
   status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null,
   range: null as [number, number] | null
 });
 
@@ -269,11 +272,15 @@ async function load() {
     keyword?: string;
     direction: string;
     status?: string;
+    employeeId?: string;
+    deptId?: string;
     from?: string;
     to?: string;
   } = { current: query.current, size: query.size, direction: query.direction };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   if (query.range) {
     params.from = dayjs(query.range[0]).format('YYYY-MM-DD');
     params.to = dayjs(query.range[1]).format('YYYY-MM-DD');
@@ -309,6 +316,8 @@ function search() {
 function resetQuery() {
   query.keyword = '';
   query.status = null;
+  query.employeeId = null;
+  query.deptId = null;
   query.range = null;
   query.current = 1;
   load();
@@ -520,6 +529,7 @@ onMounted(async () => {
           @keyup.enter="search"
         />
         <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NDatePicker v-model:value="query.range" type="daterange" class="w-260px" clearable />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>

@@ -27,6 +27,7 @@ import type {
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import DocumentPrint from '@/components/custom/document-print.vue';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({
@@ -82,7 +83,9 @@ const query = reactive({
   size: 10,
   keyword: '',
   warehouseId: null as string | null,
-  status: null as string | null
+  status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null
 });
 
 const warehouses = ref<Warehouse[]>([]);
@@ -291,10 +294,14 @@ async function load() {
     keyword?: string;
     warehouseId?: string;
     status?: string;
+    employeeId?: string;
+    deptId?: string;
   } = { current: query.current, size: query.size };
   if (query.keyword) params.keyword = query.keyword;
   if (query.warehouseId) params.warehouseId = query.warehouseId;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchTransferPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -323,6 +330,8 @@ function resetQuery() {
   query.keyword = '';
   query.warehouseId = null;
   query.status = null;
+  query.employeeId = null;
+  query.deptId = null;
   query.current = 1;
   load();
 }
@@ -508,6 +517,7 @@ onMounted(async () => {
           clearable
         />
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <NButton @click="exportData">导出</NButton>

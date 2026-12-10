@@ -17,6 +17,7 @@ import type { AfterSale, AfterSaleItemPayload, AfterSalePayload, ContractView, C
 import { useCompanyOptions } from '@/composables/use-company-options';
 import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 import PrintTemplateModal from '@/components/custom/print-template-modal.vue';
 
 defineOptions({ name: 'SalesAfterSale' });
@@ -31,6 +32,8 @@ const query = reactive({
   size: 10,
   keyword: '',
   status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null,
   type: null as string | null
 });
 
@@ -264,12 +267,22 @@ function removeItem(index: number) {
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; status?: string; type?: string } = {
+  const params: {
+    current: number;
+    size: number;
+    keyword?: string;
+    status?: string;
+    employeeId?: string;
+    deptId?: string;
+    type?: string;
+  } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   if (query.type) params.type = query.type;
   const { data, error } = await fetchAfterSalePage(params);
   loading.value = false;
@@ -415,6 +428,7 @@ onActivated(() => {
         />
         <NSelect v-model:value="query.type" class="w-120px" :options="typeOptions" placeholder="类型" clearable />
         <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton
           type="primary"
           @click="

@@ -68,6 +68,13 @@ public class PerformanceKpiController {
         return Result.success();
     }
 
+    @PostMapping("/summary/{employeeId}/submit-approval")
+    @RequiresPermission("hr:performance:update")
+    public Result<Void> submitApproval(@PathVariable Long employeeId, @RequestParam String period) {
+        service.submitApproval(employeeId, period);
+        return Result.success();
+    }
+
     @PostMapping("/summary/{employeeId}/confirm")
     @RequiresPermission("hr:performance:update")
     public Result<Void> confirm(@PathVariable Long employeeId, @RequestParam String period) {

@@ -27,6 +27,7 @@ import type {
   Warehouse
 } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
   name: 'SalesReturn'
@@ -55,7 +56,9 @@ const query = reactive({
   size: 10,
   keyword: '',
   customerId: null as string | null,
-  status: null as string | null
+  status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null
 });
 
 const customers = ref<CustomerView[]>([]);
@@ -258,10 +261,14 @@ async function load() {
     keyword?: string;
     customerId?: string;
     status?: string;
+    employeeId?: string;
+    deptId?: string;
   } = { current: query.current, size: query.size };
   if (query.keyword) params.keyword = query.keyword;
   if (query.customerId) params.customerId = query.customerId;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchSalesReturnPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -292,6 +299,8 @@ function resetQuery() {
   query.keyword = '';
   query.customerId = null;
   query.status = null;
+  query.employeeId = null;
+  query.deptId = null;
   query.current = 1;
   load();
 }
@@ -458,6 +467,7 @@ onMounted(async () => {
           clearable
         />
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>

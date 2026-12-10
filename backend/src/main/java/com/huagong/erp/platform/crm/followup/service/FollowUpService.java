@@ -33,6 +33,8 @@ import com.huagong.erp.platform.sales.payment.entity.SalReceiptRecord;
 import com.huagong.erp.platform.sales.payment.mapper.SalReceiptRecordMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.hr.employee.entity.HrEmployee;
+import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeMapper;
 import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
@@ -68,6 +70,7 @@ public class FollowUpService {
     private final SysUserMapper userMapper;
     private final EmployeeDirectory employeeDirectory;
     private final SysDeptMapper deptMapper;
+    private final HrEmployeeMapper employeeMapper;
     private final DataScopeService dataScopeService;
 
     public PageResult<FollowUpView> pageByCustomer(Long customerId, PageParam query) {
@@ -129,13 +132,18 @@ public class FollowUpService {
                 .map(customers::get).filter(Objects::nonNull)
                 .filter(customer -> "HIGH".equals(customer.getIntentLevel()))
                 .count();
+        Long reportOwnerId = query.getOwnerId();
+        if (query.getEmployeeId() != null) {
+            HrEmployee employee = employeeMapper.selectById(query.getEmployeeId());
+            reportOwnerId = employee == null ? null : employee.getUserId();
+        }
         List<CrmCustomer> newCustomers = customerMapper.selectList(
-                newCustomerWrapper(query.getOwnerId(), start, end));
+                newCustomerWrapper(reportOwnerId, start, end));
 
-        List<SalContract> contracts = contractsSignedOn(date, query.getOwnerId());
-        List<SysApprovalInstance> approvals = approvalsSubmittedOn(date, query.getOwnerId());
-        List<SalReceiptRecord> receipts = receiptsOn(start, end, query.getOwnerId());
-        List<HrAttendanceClock> attendanceIssues = attendanceIssuesOn(date, query.getOwnerId());
+        List<SalContract> contracts = contractsSignedOn(date, reportOwnerId);
+        List<SysApprovalInstance> approvals = approvalsSubmittedOn(date, reportOwnerId);
+        List<SalReceiptRecord> receipts = receiptsOn(start, end, reportOwnerId);
+        List<HrAttendanceClock> attendanceIssues = attendanceIssuesOn(date, reportOwnerId);
         BigDecimal contractAmount = contracts.stream()
                 .map(SalContract::getTotalAmount).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -321,6 +329,12 @@ public class FollowUpService {
         }
         if (query.getOwnerId() != null) {
             wrapper.eq(CrmFollowUp::getOwnerId, query.getOwnerId());
+        }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(CrmFollowUp::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(CrmFollowUp::getEmployeeDeptId, query.getDeptId());
         }
         dataScopeService.apply(wrapper, CrmFollowUp::getDeptId, CrmFollowUp::getOwnerId);
         return wrapper;

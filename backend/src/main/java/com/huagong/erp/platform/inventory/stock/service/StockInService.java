@@ -73,6 +73,12 @@ public class StockInService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvStockIn::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(InvStockIn::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(InvStockIn::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvStockIn::getCompanyId, CompanyContext.get());
         } else if (!companyService.seesAllCompanies()) {

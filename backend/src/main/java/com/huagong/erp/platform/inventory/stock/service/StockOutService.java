@@ -79,6 +79,12 @@ public class StockOutService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvStockOut::getStatus, query.getStatus());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(InvStockOut::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(InvStockOut::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             wrapper.eq(InvStockOut::getCompanyId, CompanyContext.get());
         } else if (!companyService.seesAllCompanies()) {

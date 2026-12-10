@@ -5062,3 +5062,11 @@ export function lockKpiSummary(employeeId: string, period: string) {
     params: { period }
   });
 }
+
+export function submitKpiApproval(employeeId: string, period: string) {
+  return request<void>({
+    url: `/performance/kpi/summary/${employeeId}/submit-approval`,
+    method: 'post',
+    params: { period }
+  });
+}

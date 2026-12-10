@@ -5,6 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import { convertLead, createLead, deleteLead, fetchLeadPage, fetchMyCompanies, updateLead } from '@/service/api';
 import type { Company, Lead, LeadPayload } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({ name: 'CrmLead' });
 
@@ -13,7 +14,14 @@ const { has } = usePermission();
 const loading = ref(false);
 const rows = ref<Lead[]>([]);
 const total = ref(0);
-const query = reactive({ current: 1, size: 10, keyword: '', status: null as string | null });
+const query = reactive({
+  current: 1,
+  size: 10,
+  keyword: '',
+  status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null
+});
 const companies = ref<Company[]>([]);
 const companyOptions = ref<SelectOption[]>([]);
 
@@ -141,12 +149,21 @@ const form = reactive<LeadForm>(emptyForm());
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; status?: string } = {
+  const params: {
+    current: number;
+    size: number;
+    keyword?: string;
+    status?: string;
+    employeeId?: string;
+    deptId?: string;
+  } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchLeadPage(params);
   loading.value = false;
   if (!error && data) {
@@ -227,6 +244,7 @@ onMounted(async () => {
           "
         />
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton
           type="primary"
           @click="

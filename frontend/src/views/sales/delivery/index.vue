@@ -18,6 +18,7 @@ import {
 } from '@/service/api';
 import type { ContractView, DeliveryItemView, DeliveryPayload, DeliveryView, Warehouse } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
+import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
   name: 'SalesDelivery'
@@ -31,7 +32,14 @@ const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, 
 const loading = ref(false);
 const rows = ref<DeliveryView[]>([]);
 const total = ref(0);
-const query = reactive({ current: 1, size: 10, keyword: '', status: null as string | null });
+const query = reactive({
+  current: 1,
+  size: 10,
+  keyword: '',
+  status: null as string | null,
+  employeeId: null as string | null,
+  deptId: null as string | null
+});
 
 const contracts = ref<ContractView[]>([]);
 const warehouses = ref<Warehouse[]>([]);
@@ -233,12 +241,21 @@ const detail = ref<DeliveryView | null>(null);
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; status?: string } = {
+  const params: {
+    current: number;
+    size: number;
+    keyword?: string;
+    status?: string;
+    employeeId?: string;
+    deptId?: string;
+  } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchDeliveryPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -399,6 +416,7 @@ onMounted(async () => {
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput v-model:value="query.keyword" class="w-240px" placeholder="出库单号" clearable @keyup.enter="search" />
         <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
         <NButton type="primary" @click="openCreate">新增出库单</NButton>

@@ -24,6 +24,7 @@ import {
   generateKpi,
   lockKpiSummary,
   saveKpiTarget,
+  submitKpiApproval,
   updateKpiMetric
 } from '@/service/api';
 import type { PerformanceMetric, PerformanceScore, PerformanceSummary } from '@/service/api';
@@ -198,7 +199,20 @@ async function openDetail(row: PerformanceSummary) {
 }
 
 function statusText(status: string) {
-  return status === 'LOCKED' ? '已锁定' : status === 'CONFIRMED' ? '已确认' : '已计算';
+  return status === 'LOCKED'
+    ? '已锁定'
+    : status === 'CONFIRMED'
+      ? '已确认'
+      : status === 'PENDING_APPROVAL'
+        ? '审批中'
+        : '已计算';
+}
+
+async function submitRow(row: PerformanceSummary) {
+  const res = await submitKpiApproval(row.employeeId, period.value);
+  if (res.error) return;
+  message.success('绩效已提交审批');
+  await loadSummaries();
 }
 
 async function confirmRow(row: PerformanceSummary) {
