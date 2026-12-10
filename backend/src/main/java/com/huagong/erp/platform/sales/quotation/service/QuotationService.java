@@ -32,6 +32,7 @@ import com.huagong.erp.platform.sales.quotation.mapper.SalQuotationItemMapper;
 import com.huagong.erp.platform.sales.quotation.mapper.SalQuotationMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +69,7 @@ public class QuotationService {
     private final CrmCustomerMapper customerMapper;
     private final CustomerService customerService;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
     private final ContractService contractService;
@@ -121,6 +123,7 @@ public class QuotationService {
         quotation.setStatus(DRAFT);
         quotation.setOwnerId(owner.id());
         quotation.setDeptId(owner.deptId());
+        employeeDirectory.fill(quotation, owner.id());
         quotation.setCompanyId(companyService.resolveForCreate(request.companyId()));
         apply(quotation, request, calculated);
         quotationMapper.insert(quotation);
@@ -376,7 +379,9 @@ public class QuotationService {
                 quotation.getId(), quotation.getCode(), quotation.getCustomerId(),
                 customerNames.get(quotation.getCustomerId()), quotation.getTitle(), quotation.getStatus(),
                 quotation.getValidUntil(), quotation.getOwnerId(),
-                quotation.getOwnerId() == null ? null : ownerNames.get(quotation.getOwnerId()),
+                quotation.getOwnerId() == null ? null
+                        : (org.springframework.util.StringUtils.hasText(quotation.getEmployeeName())
+                            ? quotation.getEmployeeName() : ownerNames.get(quotation.getOwnerId())),
                 quotation.getDeptId(), null, quotation.getCurrency(), quotation.getTaxRate(),
                 quotation.getAmountExclTax(), quotation.getTaxAmount(), quotation.getAmountInclTax(),
                 quotation.getDiscountAmount(), quotation.getFreightAmount(), quotation.getTotalAmount(),

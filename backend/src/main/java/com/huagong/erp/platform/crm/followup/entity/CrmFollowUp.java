@@ -7,10 +7,11 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("crm_follow_up")
-public class CrmFollowUp extends BaseEntity {
+public class CrmFollowUp extends BaseEntity implements EmployeeSnapshot {
 
     private Long customerId;
 
@@ -23,6 +24,11 @@ public class CrmFollowUp extends BaseEntity {
     private LocalDateTime nextTime;
 
     private Long ownerId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private Long deptId;
 }

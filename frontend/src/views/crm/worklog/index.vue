@@ -95,6 +95,7 @@ const columns: DataTableColumns<WorkLogView> = [
 
 const activityColumns: DataTableColumns<EmployeeActivity> = [
   { title: '员工', key: 'ownerName', width: 110, render: row => row.ownerName || '未分配' },
+  { title: '工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   { title: '跟进', key: 'followUpCount', width: 80 },
   { title: '拜访', key: 'visitCount', width: 80 },
   { title: '客户', key: 'customerCount', width: 80 },

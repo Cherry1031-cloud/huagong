@@ -33,6 +33,7 @@ import com.huagong.erp.platform.sales.payment.entity.SalReceiptRecord;
 import com.huagong.erp.platform.sales.payment.mapper.SalReceiptRecordMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,7 @@ public class FollowUpService {
     private final CrmCustomerMapper customerMapper;
     private final CrmContactMapper contactMapper;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SysDeptMapper deptMapper;
     private final DataScopeService dataScopeService;
 
@@ -205,11 +207,14 @@ public class FollowUpService {
         }
         Set<Long> named = owners.stream().filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> names = new HashMap<>();
+        Map<Long, com.huagong.erp.platform.hr.employee.service.EmployeeDirectory.EmployeeRef> employees =
+                employeeDirectory.byUserIds(named);
         if (!named.isEmpty()) {
             userMapper.selectBatchIds(named).forEach(user ->
                     names.put(user.getId(), StringUtils.hasText(user.getRealName())
                             ? user.getRealName() : user.getUsername()));
         }
+        employees.forEach((userId, employee) -> names.put(userId, employee.name()));
 
         List<EmployeeActivity> result = new ArrayList<>();
         for (Long ownerId : owners) {
@@ -238,8 +243,11 @@ public class FollowUpService {
             if (!myClocks.isEmpty() && (!hasIn || !hasOut)) {
                 attendanceIssueCount++;
             }
+            var employee = ownerId == null ? null : employees.get(ownerId);
             result.add(new EmployeeActivity(ownerId,
                     ownerId == null ? "未分配" : names.get(ownerId),
+                    employee == null ? null : employee.id(),
+                    employee == null ? null : employee.employeeNo(),
                     mine.size(),
                     mine.stream().filter(f -> "VISIT".equals(f.getType())).count(),
                     mine.stream().map(CrmFollowUp::getCustomerId).filter(Objects::nonNull)
@@ -368,7 +376,9 @@ public class FollowUpService {
                     followUp.getContent(),
                     followUp.getNextTime(),
                     followUp.getOwnerId(),
-                    followUp.getOwnerId() == null ? null : ownerNames.get(followUp.getOwnerId()),
+                    followUp.getOwnerId() == null ? null
+                            : (org.springframework.util.StringUtils.hasText(followUp.getEmployeeName())
+                                ? followUp.getEmployeeName() : ownerNames.get(followUp.getOwnerId())),
                     followUp.getDeptId(),
                     followUp.getDeptId() == null ? null : deptNames.get(followUp.getDeptId()),
                     followUp.getCreatedAt());
@@ -389,6 +399,7 @@ public class FollowUpService {
         followUp.setNextTime(request.nextTime());
         followUp.setOwnerId(owner.id());
         followUp.setDeptId(owner.deptId());
+        employeeDirectory.fill(followUp, owner.id());
         followUpMapper.insert(followUp);
         return followUp.getId();
     }

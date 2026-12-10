@@ -21,6 +21,8 @@ public record ContractView(
         LocalDate endDate,
         @JsonSerialize(using = ToStringSerializer.class) Long ownerId,
         String ownerName,
+        @JsonSerialize(using = ToStringSerializer.class) Long employeeId,
+        String employeeNo,
         @JsonSerialize(using = ToStringSerializer.class) Long deptId,
         String deptName,
         @JsonSerialize(using = ToStringSerializer.class) Long companyId,

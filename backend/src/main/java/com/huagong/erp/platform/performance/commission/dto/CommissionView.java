@@ -13,6 +13,8 @@ public record CommissionView(
         @JsonSerialize(using = ToStringSerializer.class) Long userId,
         String username,
         String realName,
+        @JsonSerialize(using = ToStringSerializer.class) Long employeeId,
+        String employeeNo,
         BigDecimal grossProfit,
         BigDecimal rate,
         BigDecimal amount,

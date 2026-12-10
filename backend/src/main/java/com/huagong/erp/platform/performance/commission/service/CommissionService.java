@@ -9,6 +9,7 @@ import com.huagong.erp.platform.performance.commission.entity.FinCommission;
 import com.huagong.erp.platform.performance.commission.entity.FinCommissionRule;
 import com.huagong.erp.platform.performance.commission.mapper.FinCommissionMapper;
 import com.huagong.erp.platform.performance.commission.mapper.FinCommissionRuleMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.sreturn.entity.SalReturn;
 import com.huagong.erp.platform.sales.sreturn.entity.SalReturnItem;
@@ -43,6 +44,7 @@ public class CommissionService {
     private final SalReturnMapper returnMapper;
     private final SalReturnItemMapper returnItemMapper;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
 
     /**
      * 合同完成时按毛利生成提成；若已有提成则按退货累计毛利重算。
@@ -96,6 +98,10 @@ public class CommissionService {
             commission.setContractCode(contract.getCode());
             commission.setContractTitle(contract.getTitle());
             commission.setUserId(contract.getOwnerId());
+            commission.setEmployeeId(contract.getEmployeeId());
+            commission.setEmployeeNo(contract.getEmployeeNo());
+            commission.setEmployeeName(contract.getEmployeeName());
+            commission.setEmployeeDeptId(contract.getEmployeeDeptId());
             commission.setGrossProfit(effectiveProfit);
             commission.setRate(rate);
             commission.setAmount(newAmount);
@@ -206,7 +212,10 @@ public class CommissionService {
                     commission.getContractCode(), commission.getContractTitle(),
                     commission.getUserId(),
                     user == null ? null : user.getUsername(),
-                    user == null ? null : user.getRealName(),
+                    commission.getEmployeeName() != null
+                            ? commission.getEmployeeName()
+                            : (user == null ? null : user.getRealName()),
+                    commission.getEmployeeId(), commission.getEmployeeNo(),
                     commission.getGrossProfit(), commission.getRate(), commission.getAmount(),
                     commission.getOriginalAmount(), commission.getReversedAmount(),
                     commission.getPeriod(), commission.getStatus(), commission.getRemark());

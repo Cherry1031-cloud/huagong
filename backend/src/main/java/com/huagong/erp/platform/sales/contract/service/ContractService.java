@@ -19,6 +19,7 @@ import com.huagong.erp.platform.crm.customer.mapper.CrmCustomerMapper;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import com.huagong.erp.platform.sales.contract.dto.ContractExportRow;
 import com.huagong.erp.platform.sales.contract.dto.ContractItemRequest;
@@ -71,6 +72,7 @@ public class ContractService {
     private final CustomerService customerService;
     private final CrmCustomerMapper customerMapper;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SysDeptMapper deptMapper;
     private final NumberRuleService numberRuleService;
     private final DataScopeService dataScopeService;
@@ -201,6 +203,7 @@ public class ContractService {
         contract.setStatus(DRAFT);
         contract.setOwnerId(owner.id());
         contract.setDeptId(owner.deptId());
+        employeeDirectory.fill(contract, owner.id());
         contract.setCompanyId(resolveCompany(request.companyId()));
         apply(contract, request, calculated);
         contractMapper.insert(contract);
@@ -489,7 +492,11 @@ public class ContractService {
                     contract.getStartDate(),
                     contract.getEndDate(),
                     contract.getOwnerId(),
-                    contract.getOwnerId() == null ? null : ownerNames.get(contract.getOwnerId()),
+                    contract.getOwnerId() == null ? null
+                            : (org.springframework.util.StringUtils.hasText(contract.getEmployeeName())
+                                ? contract.getEmployeeName() : ownerNames.get(contract.getOwnerId())),
+                    contract.getEmployeeId(),
+                    contract.getEmployeeNo(),
                     contract.getDeptId(),
                     contract.getDeptId() == null ? null : deptNames.get(contract.getDeptId()),
                     contract.getCompanyId(),

@@ -21,6 +21,8 @@ public record CustomerView(
         String region,
         @JsonSerialize(using = ToStringSerializer.class) Long ownerId,
         String ownerName,
+        @JsonSerialize(using = ToStringSerializer.class) Long employeeId,
+        String employeeNo,
         @JsonSerialize(using = ToStringSerializer.class) Long deptId,
         String deptName,
         String lastFollowUpOwnerName,

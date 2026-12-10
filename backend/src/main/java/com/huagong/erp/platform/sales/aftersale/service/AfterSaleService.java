@@ -32,6 +32,7 @@ import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,7 @@ public class AfterSaleService {
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SysCompanyMapper companyMapper;
     private final CompanyService companyService;
     private final DataScopeService dataScopeService;
@@ -108,6 +110,7 @@ public class AfterSaleService {
         apply(record, request);
         record.setOwnerId(owner.id());
         record.setDeptId(owner.deptId());
+        employeeDirectory.fill(record, owner.id());
         afterSaleMapper.insert(record);
         assertItemsAllowed(record, request.items());
         saveItems(record.getId(), request.items());
@@ -317,7 +320,9 @@ public class AfterSaleService {
                 record.getOtherCost(), record.getRepairCost(),
                 record.getDescription(), record.getResolution(),
                 record.getOwnerId(),
-                record.getOwnerId() == null ? null : ownerNames.get(record.getOwnerId()),
+                record.getOwnerId() == null ? null
+                        : (org.springframework.util.StringUtils.hasText(record.getEmployeeName())
+                            ? record.getEmployeeName() : ownerNames.get(record.getOwnerId())),
                 record.getCreatedAt(),
                 itemMapper.selectList(Wrappers.<SalAfterSaleItem>lambdaQuery()
                                 .eq(SalAfterSaleItem::getAfterSaleId, record.getId()))

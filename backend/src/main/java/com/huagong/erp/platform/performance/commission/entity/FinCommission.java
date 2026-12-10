@@ -7,10 +7,11 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("fin_commission")
-public class FinCommission extends BaseEntity {
+public class FinCommission extends BaseEntity implements EmployeeSnapshot {
 
     private Long contractId;
 
@@ -19,6 +20,11 @@ public class FinCommission extends BaseEntity {
     private String contractTitle;
 
     private Long userId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private BigDecimal grossProfit;
 

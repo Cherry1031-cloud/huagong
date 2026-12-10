@@ -435,6 +435,8 @@ export interface CustomerView {
   region: string | null;
   ownerId: string | null;
   ownerName: string | null;
+  employeeId: string | null;
+  employeeNo: string | null;
   deptId: string | null;
   deptName: string | null;
   lastFollowUpOwnerName: string | null;
@@ -754,6 +756,8 @@ export function deleteAttachment(id: string) {
 export interface EmployeeActivity {
   ownerId: string | null;
   ownerName: string | null;
+  employeeId: string | null;
+  employeeNo: string | null;
   followUpCount: number;
   visitCount: number;
   customerCount: number;
@@ -861,6 +865,8 @@ export interface ContractView {
   endDate: string | null;
   ownerId: string | null;
   ownerName: string | null;
+  employeeId: string | null;
+  employeeNo: string | null;
   deptId: string | null;
   deptName: string | null;
   companyId: string | null;
@@ -1728,6 +1734,8 @@ export interface CommissionView {
   userId: string;
   username: string | null;
   realName: string | null;
+  employeeId: string | null;
+  employeeNo: string | null;
   grossProfit: number;
   rate: number;
   amount: number;

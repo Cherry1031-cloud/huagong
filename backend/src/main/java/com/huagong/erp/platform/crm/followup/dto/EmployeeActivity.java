@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 public record EmployeeActivity(
         @JsonSerialize(using = ToStringSerializer.class) Long ownerId,
         String ownerName,
+        @JsonSerialize(using = ToStringSerializer.class) Long employeeId,
+        String employeeNo,
         long followUpCount,
         long visitCount,
         long customerCount,

@@ -7,10 +7,11 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("crm_customer")
-public class CrmCustomer extends BaseEntity {
+public class CrmCustomer extends BaseEntity implements EmployeeSnapshot {
 
     private String code;
 
@@ -33,6 +34,11 @@ public class CrmCustomer extends BaseEntity {
     private String region;
 
     private Long ownerId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private String poolStatus;
 

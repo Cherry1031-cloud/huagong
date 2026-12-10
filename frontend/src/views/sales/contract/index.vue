@@ -158,6 +158,7 @@ const columns: DataTableColumns<ContractView> = [
   },
   { title: '毛利', key: 'grossProfit', width: 100, render: row => money(row.grossProfit) },
   { title: '负责人', key: 'ownerName', width: 90 },
+  { title: '员工工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   { title: '签订日期', key: 'signDate', width: 110, render: row => row.signDate || '-' },
   {
     title: '操作',
@@ -711,7 +712,7 @@ onActivated(() => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1540"
+        :scroll-x="1640"
       />
 
       <div class="mt-16px flex justify-end">

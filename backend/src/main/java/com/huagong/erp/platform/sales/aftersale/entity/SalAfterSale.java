@@ -5,10 +5,11 @@ import com.huagong.erp.common.mybatis.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("sal_after_sale")
-public class SalAfterSale extends BaseEntity {
+public class SalAfterSale extends BaseEntity implements EmployeeSnapshot {
 
     private Long companyId;
     private String ticketNo;
@@ -26,5 +27,10 @@ public class SalAfterSale extends BaseEntity {
     private String description;
     private String resolution;
     private Long ownerId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
     private Long deptId;
 }

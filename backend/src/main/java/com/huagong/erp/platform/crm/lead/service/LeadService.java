@@ -20,6 +20,7 @@ import com.huagong.erp.platform.crm.lead.entity.CrmLead;
 import com.huagong.erp.platform.crm.lead.mapper.CrmLeadMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.user.entity.SysUser;
 import com.huagong.erp.platform.user.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,7 @@ public class LeadService {
     private final SysCompanyMapper companyMapper;
     private final SysDeptMapper deptMapper;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
 
     public PageResult<LeadView> page(LeadQuery query) {
         var wrapper = Wrappers.<CrmLead>lambdaQuery();
@@ -88,6 +90,7 @@ public class LeadService {
         apply(lead, request);
         lead.setOwnerId(owner.id());
         lead.setDeptId(owner.deptId());
+        employeeDirectory.fill(lead, owner.id());
         leadMapper.insert(lead);
         return lead.getId();
     }
@@ -190,7 +193,9 @@ public class LeadService {
                 lead.getCompanyId() == null ? null : companyNames.get(lead.getCompanyId()),
                 lead.getName(), lead.getContact(), lead.getPhone(), lead.getEmail(),
                 lead.getSource(), lead.getStatus(), lead.getOwnerId(),
-                lead.getOwnerId() == null ? null : ownerNames.get(lead.getOwnerId()),
+                lead.getOwnerId() == null ? null
+                        : (org.springframework.util.StringUtils.hasText(lead.getEmployeeName())
+                            ? lead.getEmployeeName() : ownerNames.get(lead.getOwnerId())),
                 lead.getDeptId(),
                 lead.getDeptId() == null ? null : deptNames.get(lead.getDeptId()),
                 lead.getNextFollowTime(), lead.getConvertedCustomerId(), lead.getRemark(),

@@ -177,6 +177,32 @@ class EmployeeEnhancementTest {
                 .andExpect(jsonPath("$.code").value("A0409"));
     }
 
+    @Test
+    void linkedOwnerEmployeeNameFlowsToCustomerAndContract() throws Exception {
+        String employeeName = "业务员工-" + suffix();
+        String employeeId = postForId("/api/v1/hr/employees", Map.of(
+                "employeeNo", "EMP-OWN-" + suffix(),
+                "name", employeeName,
+                "status", "ACTIVE",
+                "userId", "1000"));
+
+        String customerId = postForId("/api/v1/crm/customers", Map.of(
+                "name", "关联客户-" + suffix()));
+        JsonNode customer = getJson("/api/v1/crm/customers/" + customerId).path("data");
+        assertThat(customer.path("ownerName").asText()).isEqualTo(employeeName);
+
+        String contractId = postForId("/api/v1/sales/contracts", Map.of(
+                "customerId", customerId,
+                "title", "关联合同-" + suffix(),
+                "items", java.util.List.of(Map.of(
+                        "productName", "测试产品",
+                        "quantity", 1,
+                        "unitPrice", 100))));
+        JsonNode contract = getJson("/api/v1/sales/contracts/" + contractId).path("data");
+        assertThat(contract.path("ownerName").asText()).isEqualTo(employeeName);
+        assertThat(employeeId).isNotBlank();
+    }
+
     private String createEmployee(String status) throws Exception {
         return postForId("/api/v1/hr/employees", Map.of(
                 "employeeNo", "EMP-" + suffix(),

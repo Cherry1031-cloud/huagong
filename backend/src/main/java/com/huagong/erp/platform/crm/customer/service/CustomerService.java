@@ -26,6 +26,7 @@ import com.huagong.erp.platform.crm.followup.entity.CrmFollowUp;
 import com.huagong.erp.platform.crm.followup.mapper.CrmFollowUpMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.dept.service.DeptScopeService;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import com.huagong.erp.platform.user.entity.SysUser;
@@ -59,6 +60,7 @@ public class CustomerService {
     private final DataScopeService dataScopeService;
     private final DeptScopeService deptScopeService;
     private final SysUserMapper userMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final SysDeptMapper deptMapper;
     private final CompanyService companyService;
     private final com.huagong.erp.platform.auth.security.FieldPermissionService fieldPermissionService;
@@ -196,6 +198,7 @@ public class CustomerService {
         customer.setPoolStatus(POOL_STATUS_OWNED);
         customer.setOwnerId(owner.id());
         customer.setDeptId(owner.deptId());
+        employeeDirectory.fill(customer, owner.id());
         customer.setCompanyId(companyService.resolveForCreate(request.companyId()));
         customerMapper.insert(customer);
         return customer.getId();
@@ -219,6 +222,7 @@ public class CustomerService {
         CrmCustomer customer = requireVisible(id);
         customer.setOwnerId(owner.getId());
         customer.setDeptId(owner.getDeptId());
+        employeeDirectory.fill(customer, owner.getId());
         customerMapper.updateById(customer);
     }
 
@@ -291,6 +295,7 @@ public class CustomerService {
         customer.setPoolReason(reason);
         customer.setOwnerId(null);
         customer.setDeptId(null);
+        employeeDirectory.fill(customer, null);
         customerMapper.updateById(customer);
         writeLog(id, "RELEASE", fromOwner, null, current.id(), reason);
     }
@@ -298,13 +303,20 @@ public class CustomerService {
     @Transactional
     public void claim(Long id) {
         LoginUser current = CurrentUser.require();
+        com.huagong.erp.platform.hr.employee.service.EmployeeDirectory.EmployeeRef employee =
+                employeeDirectory.byUser(current.id());
         int updated = jdbc.update("""
                 UPDATE crm_customer
-                   SET owner_id = ?, dept_id = ?, pool_status = 'OWNED',
+                   SET owner_id = ?, dept_id = ?, employee_id = ?, employee_no = ?,
+                       employee_name = ?, employee_dept_id = ?, pool_status = 'OWNED',
                        pool_at = NULL, pool_reason = NULL
                  WHERE id = ? AND tenant_id = ? AND pool_status = 'POOL' AND deleted_at IS NULL
-                """, current.id(), current.deptId(), id,
-                com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+                """, current.id(), current.deptId(),
+                employee == null ? null : employee.id(),
+                employee == null ? null : employee.employeeNo(),
+                employee == null ? null : employee.name(),
+                employee == null ? null : employee.deptId(),
+                id, com.huagong.erp.common.tenant.TenantContext.getOrDefault());
         if (updated == 0) {
             throw BizException.conflict("客户已被领取或不在公海");
         }
@@ -318,13 +330,20 @@ public class CustomerService {
             throw BizException.badRequest("接收人不存在或已停用");
         }
         LoginUser current = CurrentUser.require();
+        com.huagong.erp.platform.hr.employee.service.EmployeeDirectory.EmployeeRef employee =
+                employeeDirectory.byUser(ownerId);
         int updated = jdbc.update("""
                 UPDATE crm_customer
-                   SET owner_id = ?, dept_id = ?, pool_status = 'OWNED',
+                   SET owner_id = ?, dept_id = ?, employee_id = ?, employee_no = ?,
+                       employee_name = ?, employee_dept_id = ?, pool_status = 'OWNED',
                        pool_at = NULL, pool_reason = NULL
                  WHERE id = ? AND tenant_id = ? AND pool_status = 'POOL' AND deleted_at IS NULL
-                """, ownerId, owner.getDeptId(), id,
-                com.huagong.erp.common.tenant.TenantContext.getOrDefault());
+                """, ownerId, owner.getDeptId(),
+                employee == null ? null : employee.id(),
+                employee == null ? null : employee.employeeNo(),
+                employee == null ? null : employee.name(),
+                employee == null ? null : employee.deptId(),
+                id, com.huagong.erp.common.tenant.TenantContext.getOrDefault());
         if (updated == 0) {
             throw BizException.conflict("客户已被领取或不在公海");
         }
@@ -341,6 +360,7 @@ public class CustomerService {
         customer.setPoolReason(reason);
         customer.setOwnerId(null);
         customer.setDeptId(null);
+        employeeDirectory.fill(customer, null);
         customerMapper.updateById(customer);
         writeLog(id, "RECYCLE", fromOwner, null, current.id(), reason);
     }
@@ -625,7 +645,11 @@ public class CustomerService {
                 customer.getIndustry(),
                 customer.getRegion(),
                 customer.getOwnerId(),
-                customer.getOwnerId() == null ? null : ownerNames.get(customer.getOwnerId()),
+                customer.getOwnerId() == null ? null
+                        : (org.springframework.util.StringUtils.hasText(customer.getEmployeeName())
+                            ? customer.getEmployeeName() : ownerNames.get(customer.getOwnerId())),
+                customer.getEmployeeId(),
+                customer.getEmployeeNo(),
                 customer.getDeptId(),
                 customer.getDeptId() == null ? null : deptNames.get(customer.getDeptId()),
                 last == null || last.getOwnerId() == null ? null

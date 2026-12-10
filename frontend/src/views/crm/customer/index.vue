@@ -153,6 +153,7 @@ const columns: DataTableColumns<CustomerView> = [
     render: row => (row.source ? sourceLabels[row.source] || row.source : '-')
   },
   { title: '负责人', key: 'ownerName', width: 110 },
+  { title: '员工工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   {
     title: '最后跟进',
     key: 'lastFollowUpTime',
@@ -1139,7 +1140,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="2060"
+        :scroll-x="2160"
       />
 
       <div class="mt-16px flex justify-end">

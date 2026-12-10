@@ -8,10 +8,11 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("sal_contract")
-public class SalContract extends BaseEntity {
+public class SalContract extends BaseEntity implements EmployeeSnapshot {
 
     private String code;
 
@@ -30,6 +31,11 @@ public class SalContract extends BaseEntity {
     private LocalDate endDate;
 
     private Long ownerId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private Long deptId;
 

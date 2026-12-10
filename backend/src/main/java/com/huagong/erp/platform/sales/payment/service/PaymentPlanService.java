@@ -5,6 +5,7 @@ import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.auth.security.CurrentUser;
 import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
+import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.contract.mapper.SalContractMapper;
 import com.huagong.erp.platform.sales.payment.dto.PaymentPlanRequest;
@@ -39,6 +40,7 @@ public class PaymentPlanService {
     private final SalPaymentPlanMapper planMapper;
     private final SalContractMapper contractMapper;
     private final SalReceiptRecordMapper receiptRecordMapper;
+    private final EmployeeDirectory employeeDirectory;
     private final LedgerPostingService ledgerPostingService;
     private final DataScopeService dataScopeService;
 
@@ -122,7 +124,9 @@ public class PaymentPlanService {
         receipt.setContractId(plan.getContractId());
         receipt.setCustomerId(plan.getCustomerId());
         receipt.setAmount(request.amount());
-        receipt.setReceivedBy(CurrentUser.require().id());
+        Long receivedBy = CurrentUser.require().id();
+        receipt.setReceivedBy(receivedBy);
+        employeeDirectory.fill(receipt, receivedBy);
         receipt.setReceivedAt(java.time.LocalDateTime.now());
         receipt.setReceiveDate(LocalDate.now());
         receipt.setRemark(request.remark());

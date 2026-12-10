@@ -9,10 +9,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("sal_quotation")
-public class SalQuotation extends BaseEntity {
+public class SalQuotation extends BaseEntity implements EmployeeSnapshot {
 
     private String code;
 
@@ -25,6 +26,11 @@ public class SalQuotation extends BaseEntity {
     private LocalDate validUntil;
 
     private Long ownerId;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private Long deptId;
 

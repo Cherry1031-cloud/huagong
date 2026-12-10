@@ -123,7 +123,8 @@
 - [x] 薪资调整历史（V144）
 - [x] 组织架构版本快照（V144）
 - [x] 员工与系统用户关联（V155）：员工可选择登录账号，前后端校验唯一性；员工列表显示账号，用户列表显示员工档案
-- 测试 `EmployeeEnhancementTest` 5/5；文档 `docs/modules/m16-03-hr-employee.md`
+- [x] 销售链员工快照（V156）：客户、线索、跟进、报价、合同、收款、售后、提成写入员工姓名/工号/部门；列表优先显示员工姓名
+- 测试 `EmployeeEnhancementTest` 6/6；文档 `docs/modules/m16-03-hr-employee.md`
 
 ## 14. 质量
 
@@ -158,7 +159,7 @@
 - [x] 本轮新增后端功能均有集成/单元测试
 - [x] 前端 typecheck/build 通过
 - [x] 关键流程 E2E：组合环境 **48 passed / 48**（2026-12-09，干净数据库 + mock 支付 + localhost WebAuthn）
-- [x] 后端全量：265 tests, 0 failures（2026-12-09）
+- [x] 后端全量：266 tests, 0 failures（2026-12-09）
 - [x] README/backlog/roadmap/migration-status/模块文档已同步本轮能力
 - [🟡] Android 真机测试（由用户执行；APK 1.4.0 / code 104 已构建）
 
@@ -174,7 +175,7 @@
       价格策略、销售退货、售后、采购订单/退货、财务发票/应付、库存、报表等页签
       在 `onActivated` 时重新拉取客户/供应商/产品/仓库/公司选项
 - [x] 合同新增/编辑时强制刷新客户、公司、币种选项，避免依赖页面缓存
-- [x] 前端 typecheck/build 通过；后端 265/265 通过
+- [x] 前端 typecheck/build 通过；后端 266/266 通过
 
 ## 明确不做（外部依赖/部署/暂缓）
 

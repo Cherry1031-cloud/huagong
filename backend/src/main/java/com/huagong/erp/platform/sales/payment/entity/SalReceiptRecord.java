@@ -9,10 +9,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.huagong.erp.platform.hr.employee.service.EmployeeSnapshot;
 @Getter
 @Setter
 @TableName("sal_receipt_record")
-public class SalReceiptRecord extends BaseEntity {
+public class SalReceiptRecord extends BaseEntity implements EmployeeSnapshot {
 
     private Long planId;
 
@@ -23,6 +24,11 @@ public class SalReceiptRecord extends BaseEntity {
     private BigDecimal amount;
 
     private Long receivedBy;
+
+    private Long employeeId;
+    private String employeeNo;
+    private String employeeName;
+    private Long employeeDeptId;
 
     private LocalDateTime receivedAt;
 

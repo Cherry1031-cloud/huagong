@@ -39,6 +39,7 @@ const columns: DataTableColumns<CommissionView> = [
     width: 140,
     render: row => row.realName || row.username || '-'
   },
+  { title: '员工工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   { title: '合同毛利', key: 'grossProfit', width: 130, render: row => money(row.grossProfit) },
   { title: '提成比例', key: 'rate', width: 110, render: row => percent(row.rate) },
   { title: '原始提成', key: 'originalAmount', width: 120, render: row => money(row.originalAmount) },
@@ -138,7 +139,7 @@ onMounted(load);
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1550"
+        :scroll-x="1640"
       />
 
       <div class="mt-16px flex justify-end">
