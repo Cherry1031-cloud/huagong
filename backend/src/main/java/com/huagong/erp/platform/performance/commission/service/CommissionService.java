@@ -162,6 +162,9 @@ public class CommissionService {
         if (query.getEmployeeId() != null) {
             wrapper.eq(FinCommission::getEmployeeId, query.getEmployeeId());
         }
+        if (query.getDeptId() != null) {
+            wrapper.eq(FinCommission::getEmployeeDeptId, query.getDeptId());
+        }
         if (StringUtils.hasText(query.getPeriod())) {
             wrapper.eq(FinCommission::getPeriod, query.getPeriod());
         }

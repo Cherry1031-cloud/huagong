@@ -138,6 +138,9 @@ public class ContractService {
         if (query.getEmployeeId() != null) {
             wrapper.eq(SalContract::getEmployeeId, query.getEmployeeId());
         }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SalContract::getEmployeeDeptId, query.getDeptId());
+        }
         if (CompanyContext.get() != null) {
             companyService.assertAccess(CompanyContext.get());
             wrapper.eq(SalContract::getCompanyId, CompanyContext.get());

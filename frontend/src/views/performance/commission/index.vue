@@ -5,6 +5,7 @@ import type { DataTableColumns } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { commissionExportUrl, fetchCommissionPage } from '@/service/api';
 import type { CommissionView } from '@/service/api';
+import { useDeptOptions } from '@/composables/use-dept-options';
 import { useEmployeeOptions } from '@/composables/use-employee-options';
 
 const message = useMessage();
@@ -16,8 +17,16 @@ defineOptions({
 const loading = ref(false);
 const rows = ref<CommissionView[]>([]);
 const total = ref(0);
-const query = reactive({ current: 1, size: 10, keyword: '', period: '', employeeId: null as string | null });
+const query = reactive({
+  current: 1,
+  size: 10,
+  keyword: '',
+  period: '',
+  employeeId: null as string | null,
+  deptId: null as string | null
+});
 const { employeeOptions, loadEmployeeOptions } = useEmployeeOptions();
+const { deptOptions, loadDeptOptions } = useDeptOptions();
 
 const statusLabels: Record<string, string> = {
   PENDING: '待发放',
@@ -64,13 +73,21 @@ const columns: DataTableColumns<CommissionView> = [
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; period?: string; employeeId?: string } = {
+  const params: {
+    current: number;
+    size: number;
+    keyword?: string;
+    period?: string;
+    employeeId?: string;
+    deptId?: string;
+  } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.period) params.period = query.period;
   if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchCommissionPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -88,6 +105,7 @@ function resetQuery() {
   query.keyword = '';
   query.period = '';
   query.employeeId = null;
+  query.deptId = null;
   query.current = 1;
   load();
 }
@@ -113,6 +131,7 @@ function onPageSizeChange(size: number) {
 
 onMounted(() => {
   void loadEmployeeOptions();
+  void loadDeptOptions();
   void load();
 });
 </script>
@@ -140,6 +159,14 @@ onMounted(() => {
           class="w-180px"
           :options="employeeOptions"
           placeholder="员工"
+          filterable
+          clearable
+        />
+        <NSelect
+          v-model:value="query.deptId"
+          class="w-160px"
+          :options="deptOptions"
+          placeholder="部门"
           filterable
           clearable
         />

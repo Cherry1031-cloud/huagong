@@ -15,4 +15,6 @@ public class ContractQuery extends PageParam {
     private Long ownerId;
 
     private Long employeeId;
+
+    private Long deptId;
 }

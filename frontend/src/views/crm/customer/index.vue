@@ -49,6 +49,7 @@ import type {
   UserView
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { useDeptOptions } from '@/composables/use-dept-options';
 import { useEmployeeOptions } from '@/composables/use-employee-options';
 import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
@@ -61,6 +62,7 @@ defineOptions({
 const message = useMessage();
 const { has } = usePermission();
 const { employeeOptions, loadEmployeeOptions } = useEmployeeOptions();
+const { deptOptions, loadDeptOptions } = useDeptOptions();
 
 const loading = ref(false);
 const rows = ref<CustomerView[]>([]);
@@ -72,7 +74,8 @@ const query = reactive({
   level: null as string | null,
   intentLevel: null as string | null,
   status: null as number | null,
-  employeeId: null as string | null
+  employeeId: null as string | null,
+  deptId: null as string | null
 });
 
 const typeLabels: Record<string, string> = { COMPANY: '单位', PERSON: '个人' };
@@ -818,6 +821,7 @@ async function load() {
     intentLevel?: string;
     status?: number;
     employeeId?: string;
+    deptId?: string;
   } = {
     current: query.current,
     size: query.size
@@ -827,6 +831,7 @@ async function load() {
   if (query.intentLevel) params.intentLevel = query.intentLevel;
   if (query.status !== null) params.status = query.status;
   if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchCustomerPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -846,6 +851,7 @@ function resetQuery() {
   query.intentLevel = null;
   query.status = null;
   query.employeeId = null;
+  query.deptId = null;
   query.current = 1;
   load();
 }
@@ -1107,7 +1113,7 @@ async function removeContact(row: Contact) {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadCustomDefinitions(), loadEmployeeOptions()]);
+  await Promise.all([load(), loadCustomDefinitions(), loadEmployeeOptions(), loadDeptOptions()]);
 });
 </script>
 
@@ -1136,6 +1142,14 @@ onMounted(async () => {
           class="w-180px"
           :options="employeeOptions"
           placeholder="员工"
+          filterable
+          clearable
+        />
+        <NSelect
+          v-model:value="query.deptId"
+          class="w-160px"
+          :options="deptOptions"
+          placeholder="部门"
           filterable
           clearable
         />

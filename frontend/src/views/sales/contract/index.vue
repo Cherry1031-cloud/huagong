@@ -33,6 +33,7 @@ import type {
   PaymentPlanView
 } from '@/service/api';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
+import { useDeptOptions } from '@/composables/use-dept-options';
 import { useEmployeeOptions } from '@/composables/use-employee-options';
 import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
@@ -46,6 +47,7 @@ defineOptions({
 const message = useMessage();
 const { has } = usePermission();
 const { employeeOptions, loadEmployeeOptions } = useEmployeeOptions();
+const { deptOptions, loadDeptOptions } = useDeptOptions();
 
 const printVisible = ref(false);
 const printId = ref('');
@@ -124,7 +126,8 @@ const query = reactive({
   size: 10,
   keyword: '',
   status: null as string | null,
-  employeeId: null as string | null
+  employeeId: null as string | null,
+  deptId: null as string | null
 });
 
 const customers = ref<{ id: string; name: string }[]>([]);
@@ -370,13 +373,21 @@ const previewTotals = computed(() => {
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; status?: string; employeeId?: string } = {
+  const params: {
+    current: number;
+    size: number;
+    keyword?: string;
+    status?: string;
+    employeeId?: string;
+    deptId?: string;
+  } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
   if (query.employeeId) params.employeeId = query.employeeId;
+  if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchContractPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -394,6 +405,7 @@ function resetQuery() {
   query.keyword = '';
   query.status = null;
   query.employeeId = null;
+  query.deptId = null;
   query.current = 1;
   load();
 }
@@ -684,6 +696,7 @@ async function loadOptions() {
 
 onMounted(async () => {
   void loadEmployeeOptions();
+  void loadDeptOptions();
   await loadOptions();
   await load();
 });
@@ -710,6 +723,14 @@ onActivated(() => {
           class="w-180px"
           :options="employeeOptions"
           placeholder="员工"
+          filterable
+          clearable
+        />
+        <NSelect
+          v-model:value="query.deptId"
+          class="w-160px"
+          :options="deptOptions"
+          placeholder="部门"
           filterable
           clearable
         />
