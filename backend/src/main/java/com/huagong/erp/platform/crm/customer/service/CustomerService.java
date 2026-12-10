@@ -121,6 +121,9 @@ public class CustomerService {
         if (query.getOwnerId() != null) {
             wrapper.eq(CrmCustomer::getOwnerId, query.getOwnerId());
         }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(CrmCustomer::getEmployeeId, query.getEmployeeId());
+        }
         if (query.getDeptId() != null) {
             Set<Long> deptIds = deptScopeService.descendantIds(query.getDeptId());
             if (deptIds.isEmpty()) {

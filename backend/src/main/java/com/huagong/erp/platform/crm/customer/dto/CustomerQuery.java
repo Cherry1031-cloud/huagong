@@ -18,5 +18,7 @@ public class CustomerQuery extends PageParam {
 
     private Long ownerId;
 
+    private Long employeeId;
+
     private Long deptId;
 }

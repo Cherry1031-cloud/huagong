@@ -5,6 +5,7 @@ import type { DataTableColumns } from 'naive-ui';
 import { downloadFile } from '@/utils/download';
 import { commissionExportUrl, fetchCommissionPage } from '@/service/api';
 import type { CommissionView } from '@/service/api';
+import { useEmployeeOptions } from '@/composables/use-employee-options';
 
 const message = useMessage();
 
@@ -15,7 +16,8 @@ defineOptions({
 const loading = ref(false);
 const rows = ref<CommissionView[]>([]);
 const total = ref(0);
-const query = reactive({ current: 1, size: 10, keyword: '', period: '' });
+const query = reactive({ current: 1, size: 10, keyword: '', period: '', employeeId: null as string | null });
+const { employeeOptions, loadEmployeeOptions } = useEmployeeOptions();
 
 const statusLabels: Record<string, string> = {
   PENDING: '待发放',
@@ -62,12 +64,13 @@ const columns: DataTableColumns<CommissionView> = [
 
 async function load() {
   loading.value = true;
-  const params: { current: number; size: number; keyword?: string; period?: string } = {
+  const params: { current: number; size: number; keyword?: string; period?: string; employeeId?: string } = {
     current: query.current,
     size: query.size
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.period) params.period = query.period;
+  if (query.employeeId) params.employeeId = query.employeeId;
   const { data, error } = await fetchCommissionPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -84,6 +87,7 @@ function search() {
 function resetQuery() {
   query.keyword = '';
   query.period = '';
+  query.employeeId = null;
   query.current = 1;
   load();
 }
@@ -107,7 +111,10 @@ function onPageSizeChange(size: number) {
   load();
 }
 
-onMounted(load);
+onMounted(() => {
+  void loadEmployeeOptions();
+  void load();
+});
 </script>
 
 <template>
@@ -127,6 +134,14 @@ onMounted(load);
           placeholder="月份 YYYY-MM"
           clearable
           @keyup.enter="search"
+        />
+        <NSelect
+          v-model:value="query.employeeId"
+          class="w-180px"
+          :options="employeeOptions"
+          placeholder="员工"
+          filterable
+          clearable
         />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>

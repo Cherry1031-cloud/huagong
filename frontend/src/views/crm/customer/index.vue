@@ -49,6 +49,7 @@ import type {
   UserView
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
+import { useEmployeeOptions } from '@/composables/use-employee-options';
 import { usePermission } from '@/composables/use-permission';
 import AttachmentPanel from '@/components/custom/attachment-panel.vue';
 import ExcelImport from '@/components/custom/excel-import.vue';
@@ -59,6 +60,7 @@ defineOptions({
 
 const message = useMessage();
 const { has } = usePermission();
+const { employeeOptions, loadEmployeeOptions } = useEmployeeOptions();
 
 const loading = ref(false);
 const rows = ref<CustomerView[]>([]);
@@ -69,7 +71,8 @@ const query = reactive({
   keyword: '',
   level: null as string | null,
   intentLevel: null as string | null,
-  status: null as number | null
+  status: null as number | null,
+  employeeId: null as string | null
 });
 
 const typeLabels: Record<string, string> = { COMPANY: '单位', PERSON: '个人' };
@@ -814,6 +817,7 @@ async function load() {
     level?: string;
     intentLevel?: string;
     status?: number;
+    employeeId?: string;
   } = {
     current: query.current,
     size: query.size
@@ -822,6 +826,7 @@ async function load() {
   if (query.level) params.level = query.level;
   if (query.intentLevel) params.intentLevel = query.intentLevel;
   if (query.status !== null) params.status = query.status;
+  if (query.employeeId) params.employeeId = query.employeeId;
   const { data, error } = await fetchCustomerPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -840,6 +845,7 @@ function resetQuery() {
   query.level = null;
   query.intentLevel = null;
   query.status = null;
+  query.employeeId = null;
   query.current = 1;
   load();
 }
@@ -1101,7 +1107,7 @@ async function removeContact(row: Contact) {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadCustomDefinitions()]);
+  await Promise.all([load(), loadCustomDefinitions(), loadEmployeeOptions()]);
 });
 </script>
 
@@ -1125,6 +1131,14 @@ onMounted(async () => {
           clearable
         />
         <NSelect v-model:value="query.status" class="w-120px" :options="statusOptions" placeholder="状态" clearable />
+        <NSelect
+          v-model:value="query.employeeId"
+          class="w-180px"
+          :options="employeeOptions"
+          placeholder="员工"
+          filterable
+          clearable
+        />
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>

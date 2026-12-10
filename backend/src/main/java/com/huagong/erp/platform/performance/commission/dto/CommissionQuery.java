@@ -10,5 +10,7 @@ public class CommissionQuery extends PageParam {
 
     private Long userId;
 
+    private Long employeeId;
+
     private String period;
 }
