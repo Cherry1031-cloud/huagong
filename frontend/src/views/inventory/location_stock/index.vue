@@ -108,8 +108,8 @@ const columns = computed<DataTableColumns<LocationStockRow>>(() => [
 async function loadOptions() {
   const [warehouseRes, locationRes, productRes] = await Promise.all([
     fetchWarehousePage({ current: 1, size: 200 }),
-    fetchLocationPage({ current: 1, size: 500 }),
-    fetchProductPage({ current: 1, size: 500, status: 1 })
+    fetchLocationPage({ current: 1, size: 200 }),
+    fetchProductPage({ current: 1, size: 200, status: 1 })
   ]);
   if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
   if (!locationRes.error && locationRes.data) locations.value = locationRes.data.records;

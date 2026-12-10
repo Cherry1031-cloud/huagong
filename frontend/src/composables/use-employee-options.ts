@@ -7,7 +7,7 @@ export function useEmployeeOptions() {
   const employeeOptions = ref<SelectOption[]>([]);
 
   async function loadEmployeeOptions() {
-    const { data, error } = await fetchEmployeePage({ current: 1, size: 500 });
+    const { data, error } = await fetchEmployeePage({ current: 1, size: 200 });
     if (!error && data) {
       employeeOptions.value = data.records.map(item => ({
         label: `${item.name}（${item.employeeNo}）`,

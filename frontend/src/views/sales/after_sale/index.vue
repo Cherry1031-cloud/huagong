@@ -374,7 +374,7 @@ async function loadOptions() {
   const [customerRes, contractRes, productRes, warehouseRes] = await Promise.all([
     fetchCustomerPage({ current: 1, size: 200 }),
     fetchContractPage({ current: 1, size: 200 }),
-    fetchProductPage({ current: 1, size: 500, status: 1 }),
+    fetchProductPage({ current: 1, size: 200, status: 1 }),
     fetchWarehousePage({ current: 1, size: 200 })
   ]);
   if (!customerRes.error && customerRes.data) {
