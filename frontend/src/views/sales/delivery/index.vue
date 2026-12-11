@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NAlert, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import {
@@ -234,6 +234,8 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<Form>(emptyForm());
+const contractItemCount = ref(0);
+const skippedItemCount = computed(() => Math.max(contractItemCount.value - form.items.length, 0));
 
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -281,9 +283,14 @@ function search() {
 async function onContractChange(contractId: string | null) {
   form.contractId = contractId;
   form.items = [];
+  contractItemCount.value = 0;
   if (!contractId) return;
   const { data, error } = await fetchContract(contractId);
-  if (error || !data) return;
+  if (error || !data) {
+    message.error('加载合同明细失败，请稍后重试');
+    return;
+  }
+  contractItemCount.value = data.items.length;
   form.items = data.items
     .filter(item => item.productId)
     .map(item => ({
@@ -296,6 +303,7 @@ async function onContractChange(contractId: string | null) {
 
 function openCreate() {
   Object.assign(form, emptyForm());
+  contractItemCount.value = 0;
   editing.value = false;
   showModal.value = true;
 }
@@ -323,6 +331,7 @@ async function openEdit(row: DeliveryView) {
       };
     })
   });
+  contractItemCount.value = data.items.length;
   editing.value = true;
   showModal.value = true;
 }
@@ -488,6 +497,9 @@ onMounted(async () => {
         </NGrid>
 
         <div class="mb-8px text-15px font-500">出库明细</div>
+        <NAlert v-if="skippedItemCount" type="warning" :bordered="false" class="mb-8px">
+          {{ skippedItemCount }} 行合同明细未关联产品档案，无法出库。请编辑合同，在产品名称中选择产品后保存。
+        </NAlert>
         <div v-if="form.items.length" class="flex flex-col gap-8px">
           <div v-for="(item, index) in form.items" :key="index" class="flex items-center gap-12px">
             <span class="min-w-200px flex-1">{{ item.productName }}</span>
@@ -501,6 +513,13 @@ onMounted(async () => {
               placeholder="出库数量"
             />
           </div>
+        </div>
+        <div v-else-if="form.contractId" class="py-12px text-13px text-gray-400">
+          {{
+            contractItemCount
+              ? '该合同明细未关联产品档案，无法出库；请编辑合同，在产品名称中选择产品后保存。'
+              : '该合同没有明细，请先编辑合同添加明细。'
+          }}
         </div>
         <div v-else class="py-12px text-13px text-gray-400">请选择合同后填写出库数量</div>
       </NForm>

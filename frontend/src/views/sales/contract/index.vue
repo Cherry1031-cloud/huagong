@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onActivated, onMounted, reactive, ref } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NAutoComplete, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
@@ -19,6 +19,7 @@ import {
   fetchCustomerPage,
   fetchMyCompanies,
   fetchPaymentPlans,
+  fetchProductPage,
   receivePaymentPlan,
   submitContract,
   updateContract
@@ -30,7 +31,8 @@ import type {
   ContractView,
   CurrencyView,
   CustomerView,
-  PaymentPlanView
+  PaymentPlanView,
+  Product
 } from '@/service/api';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
 import { useDeptOptions } from '@/composables/use-dept-options';
@@ -135,6 +137,27 @@ const customerOptions = computed<SelectOption[]>(() =>
   customers.value.map(item => ({ label: item.name, value: item.id }))
 );
 
+const products = ref<Product[]>([]);
+const productNameOptions = computed(() =>
+  products.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.name }))
+);
+
+function onProductNameChange(item: ItemForm, value: string) {
+  item.productName = value;
+  const product = products.value.find(row => row.name === value);
+  if (!product) {
+    item.productId = null;
+    return;
+  }
+  if (item.productId === product.id) return;
+  item.productId = product.id;
+  item.spec = product.spec || '';
+  item.unit = product.unit || '';
+  item.unitPrice = product.salePrice;
+  item.discountRate = 0;
+  item.costPrice = product.purchasePrice;
+}
+
 function money(value: number | null | undefined) {
   return Number(value || 0).toFixed(2);
 }
@@ -228,6 +251,7 @@ const columns: DataTableColumns<ContractView> = [
 
 interface ItemForm {
   key: number;
+  productId: string | null;
   productName: string;
   spec: string;
   unit: string;
@@ -264,6 +288,7 @@ let itemKey = 1;
 function newItem(): ItemForm {
   return {
     key: itemKey++,
+    productId: null,
     productName: '',
     spec: '',
     unit: '',
@@ -454,6 +479,7 @@ async function openEdit(row: ContractView) {
     companyId: data.companyId || null,
     items: data.items.map(item => ({
       key: itemKey++,
+      productId: item.productId,
       productName: item.productName,
       spec: item.spec || '',
       unit: item.unit || '',
@@ -510,6 +536,7 @@ async function submit() {
     remark: form.remark || null,
     companyId: form.companyId || null,
     items: form.items.map(item => ({
+      productId: item.productId || products.value.find(row => row.name === item.productName)?.id || null,
       productName: item.productName,
       spec: item.spec || null,
       unit: item.unit || null,
@@ -677,10 +704,11 @@ const planColumns: DataTableColumns<PaymentPlanView> = [
 ];
 
 async function loadOptions() {
-  const [companyRes, customerRes, currencyRes] = await Promise.all([
+  const [companyRes, customerRes, currencyRes, productRes] = await Promise.all([
     fetchMyCompanies(),
     fetchCustomerPage({ current: 1, size: 200 }),
-    fetchCurrencyOptions()
+    fetchCurrencyOptions(),
+    fetchProductPage({ current: 1, size: 200, status: 1 })
   ]);
   if (!companyRes.error && companyRes.data) {
     companies.value = companyRes.data;
@@ -692,6 +720,7 @@ async function loadOptions() {
     customers.value = customerRes.data.records.map(item => ({ id: item.id, name: item.name }));
   }
   if (!currencyRes.error && currencyRes.data) currencies.value = currencyRes.data;
+  if (!productRes.error && productRes.data) products.value = productRes.data.records;
 }
 
 onMounted(async () => {
@@ -879,7 +908,13 @@ onActivated(() => {
           </div>
           <div class="flex flex-wrap items-center gap-8px">
             <div class="min-w-200px flex-1">
-              <NInput v-model:value="item.productName" class="w-full" placeholder="产品名称" />
+              <NAutoComplete
+                :value="item.productName"
+                :options="productNameOptions"
+                class="w-full"
+                placeholder="输入或选择产品"
+                @update:value="value => onProductNameChange(item, value)"
+              />
             </div>
             <div class="w-110px">
               <NInput v-model:value="item.spec" class="w-full" placeholder="规格" />
