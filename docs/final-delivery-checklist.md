@@ -221,3 +221,5 @@ PDF 邮件发送。
 - [x] `pnpm typecheck`、`pnpm build` 通过；提交 `f3158869`
 - [x] 入库/出库、调拨、盘点顶部表单由 5/6/4 列压缩为 3 列，仓库/库位/日期下拉不再窄到只显示“TES…”；售后费用 4 列改为 2 列
 - [x] 上述表单标签统一 110px；`pnpm typecheck`、`pnpm build` 通过；提交 `44e67c2a`
+- [x] 审批流程步骤编辑器改为带边框的独立步骤块，条件控件 `flex-wrap` 自适应换行，“第 1 步”不再被压成竖排；测试 payload 标签改为顶部布局
+- [x] `pnpm typecheck`、`pnpm build` 通过；提交 `e3ab4ea8`
