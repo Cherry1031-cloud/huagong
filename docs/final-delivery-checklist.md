@@ -223,3 +223,5 @@ PDF 邮件发送。
 - [x] 上述表单标签统一 110px；`pnpm typecheck`、`pnpm build` 通过；提交 `44e67c2a`
 - [x] 审批流程步骤编辑器改为带边框的独立步骤块，条件控件 `flex-wrap` 自适应换行，“第 1 步”不再被压成竖排；测试 payload 标签改为顶部布局
 - [x] `pnpm typecheck`、`pnpm build` 通过；提交 `e3ab4ea8`
+- [x] 报价明细行增加“产品/数量/单价/折扣率/成本价”列头，数字框加宽到 140/150/130/140px，4 位小数不再截断；采购、退货、出入库、调拨明细数量/单价同步加宽
+- [x] `pnpm typecheck`、`pnpm build` 通过；提交 `1aa14f45`
