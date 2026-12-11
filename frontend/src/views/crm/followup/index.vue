@@ -190,7 +190,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="editModal" preset="card" title="编辑跟进" style="width: 520px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="跟进方式">
           <NSelect v-model:value="editForm.type" :options="typeOptions" />
         </NFormItem>

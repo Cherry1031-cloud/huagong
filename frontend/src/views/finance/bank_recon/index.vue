@@ -425,7 +425,7 @@ onMounted(async () => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" title="新增银行流水" style="width: 560px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="银行账户" required>
           <NSelect v-model:value="form.bankAccountId" :options="accountOptions" />
         </NFormItem>

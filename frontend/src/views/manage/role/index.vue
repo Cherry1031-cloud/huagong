@@ -375,7 +375,7 @@ onMounted(async () => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑角色' : '新增角色'" style="width: 560px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="角色编码" required>
           <NInput v-model:value="form.code" placeholder="如 R_SALES" />
         </NFormItem>

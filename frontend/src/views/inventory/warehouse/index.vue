@@ -235,7 +235,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑仓库' : '新增仓库'" style="width: 560px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="仓库编码" required><NInput v-model:value="form.code" /></NFormItem>
         <NFormItem label="仓库名称" required><NInput v-model:value="form.name" /></NFormItem>
         <NFormItem label="地址"><NInput v-model:value="form.address" /></NFormItem>

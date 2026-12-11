@@ -637,7 +637,7 @@ onMounted(async () => {
       :title="editing ? '编辑采购订单' : '新增采购订单'"
       style="width: 960px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="3" :x-gap="16">
           <NGi v-if="showCompany">
             <NFormItem label="所属公司">
@@ -733,7 +733,7 @@ onMounted(async () => {
     </NModal>
 
     <NModal v-model:show="receiveVisible" preset="card" title="采购入库" style="width: 640px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="入库仓库" required>
           <NSelect v-model:value="receiveWarehouseId" :options="warehouseOptions" placeholder="选择仓库" />
         </NFormItem>

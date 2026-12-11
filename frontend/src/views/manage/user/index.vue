@@ -521,7 +521,7 @@ onMounted(async () => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑用户' : '新增用户'" style="width: 600px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="用户名" required>
           <NInput v-model:value="form.username" :disabled="editing" placeholder="字母/数字/下划线，3-64 位" />
         </NFormItem>
@@ -611,7 +611,7 @@ onMounted(async () => {
       :title="`重置密码 - ${passwordTarget?.username || ''}`"
       style="width: 420px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="新密码" required>
           <NInput v-model:value="newPassword" type="password" show-password-on="click" placeholder="至少 8 位" />
         </NFormItem>

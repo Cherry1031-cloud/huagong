@@ -370,7 +370,7 @@ onMounted(loadTypes);
       :title="editingType ? '编辑字典类型' : '新增字典类型'"
       style="width: 520px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="类型编码" required>
           <NInput v-model:value="typeForm.type" placeholder="如 customer_type" />
         </NFormItem>
@@ -398,7 +398,7 @@ onMounted(loadTypes);
       :title="editingItem ? '编辑字典项' : '新增字典项'"
       style="width: 520px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="标签" required>
           <NInput v-model:value="itemForm.label" />
         </NFormItem>

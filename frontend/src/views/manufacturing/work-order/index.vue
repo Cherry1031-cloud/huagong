@@ -377,7 +377,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showOrderModal" preset="card" title="新增生产工单" style="width: 560px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="BOM" required>
           <NSelect
             v-model:value="orderForm.bomId"
@@ -434,7 +434,7 @@ onMounted(load);
     </NModal>
 
     <NModal v-model:show="scheduleVisible" preset="card" title="排产" style="width: 480px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="计划开始">
           <NDatePicker v-model:value="scheduleForm.plannedStart" type="date" class="w-full" />
         </NFormItem>
@@ -474,7 +474,7 @@ onMounted(load);
     </NModal>
 
     <NModal v-model:show="showBomModal" preset="card" title="新增 BOM" style="width: 520px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="BOM 编号" required><NInput v-model:value="bomForm.code" /></NFormItem>
         <NFormItem label="产品名称" required><NInput v-model:value="bomForm.productName" /></NFormItem>
         <NFormItem label="版本"><NInput v-model:value="bomForm.version" /></NFormItem>

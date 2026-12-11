@@ -202,7 +202,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showReceive" preset="card" title="登记收款" style="width: 440px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="合同">
           <span>{{ receiveTarget?.contractTitle || '-' }}</span>
         </NFormItem>

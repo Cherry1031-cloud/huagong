@@ -269,7 +269,7 @@ onMounted(load);
       :title="editing ? '编辑会计科目' : '新增会计科目'"
       style="width: 520px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="科目编码" required><NInput v-model:value="form.code" /></NFormItem>
         <NFormItem label="科目名称" required><NInput v-model:value="form.name" /></NFormItem>
         <NFormItem label="科目类别" required>

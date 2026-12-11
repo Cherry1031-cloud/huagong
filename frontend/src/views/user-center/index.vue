@@ -307,7 +307,7 @@ onMounted(async () => {
 
       <NGi span="24 m:10">
         <NCard title="修改密码" :bordered="false" class="card-wrapper">
-          <NForm label-placement="left" label-width="90">
+          <NForm label-placement="left" label-width="110">
             <NFormItem label="原密码" required>
               <NInput v-model:value="form.oldPassword" type="password" show-password-on="click" />
             </NFormItem>

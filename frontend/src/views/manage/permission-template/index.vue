@@ -438,7 +438,7 @@ onMounted(async () => {
       :title="editing ? '编辑权限模板' : '新增权限模板'"
       style="width: 760px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="编码" required>
           <NInput v-model:value="editor.code" placeholder="如 TPL-SALES" />
         </NFormItem>

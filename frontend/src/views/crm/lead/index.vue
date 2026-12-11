@@ -281,7 +281,7 @@ onMounted(async () => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑线索' : '新增线索'" style="width: 620px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="12">
           <NGi>
             <NFormItem label="线索名称" required><NInput v-model:value="form.name" /></NFormItem>

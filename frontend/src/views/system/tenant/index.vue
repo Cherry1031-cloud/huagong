@@ -977,7 +977,7 @@ onMounted(load);
       <NDivider />
 
       <h4 class="mb-12px mt-0 text-15px">生成账单</h4>
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="12">
           <NGi>
             <NFormItem label="账期" required>

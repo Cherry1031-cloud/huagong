@@ -502,7 +502,7 @@ onMounted(async () => {
       :title="editing ? '编辑销售退货单' : '新增销售退货单'"
       style="width: 980px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="3" :x-gap="16">
           <NGi>
             <NFormItem label="客户" required>

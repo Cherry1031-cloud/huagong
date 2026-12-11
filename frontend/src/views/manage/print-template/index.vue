@@ -296,7 +296,7 @@ onMounted(load);
       style="width: 1100px"
     >
       <div class="grid grid-cols-2 gap-16px">
-        <NForm label-placement="left" label-width="90">
+        <NForm label-placement="left" label-width="110">
           <NFormItem label="业务类型">
             <NSelect v-model:value="form.bizType" :options="bizOptions" @update:value="refreshPreview" />
           </NFormItem>

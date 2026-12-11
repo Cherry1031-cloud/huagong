@@ -764,7 +764,7 @@ onActivated(() => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑合同' : '新增合同'" style="width: 980px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="3" :x-gap="16">
           <NGi>
             <NFormItem label="客户" required>
@@ -996,7 +996,7 @@ onActivated(() => {
       :title="`收款登记 - 第 ${receivingPlan?.seq || ''} 期`"
       style="width: 420px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="收款金额">
           <NInputNumber v-model:value="receiveForm.amount" :min="0" class="w-full" />
         </NFormItem>

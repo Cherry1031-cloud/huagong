@@ -464,7 +464,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑质检单' : '新增质检单'" style="width: 720px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi>
             <NFormItem label="检验类型">

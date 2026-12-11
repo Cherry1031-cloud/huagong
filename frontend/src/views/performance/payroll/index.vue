@@ -366,7 +366,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" title="调整工资单" style="width: 460px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="员工">
           <span>{{ editTarget?.realName || editTarget?.username || '-' }}</span>
         </NFormItem>

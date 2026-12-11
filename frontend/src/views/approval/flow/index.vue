@@ -386,7 +386,7 @@ onMounted(async () => {
       :title="editing ? '编辑审批流程' : '新增审批流程'"
       style="width: 920px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi>
             <NFormItem label="流程名称" required><NInput v-model:value="form.name" /></NFormItem>

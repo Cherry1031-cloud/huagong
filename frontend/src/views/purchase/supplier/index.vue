@@ -247,8 +247,8 @@ onMounted(load);
       </div>
     </NCard>
 
-    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑供应商' : '新增供应商'" style="width: 640px">
-      <NForm label-placement="left" label-width="90">
+    <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑供应商' : '新增供应商'" style="width: 720px">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi>
             <NFormItem label="供应商名称" required><NInput v-model:value="form.name" /></NFormItem>

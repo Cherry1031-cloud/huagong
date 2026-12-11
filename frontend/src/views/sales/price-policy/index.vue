@@ -325,7 +325,7 @@ onMounted(async () => {
       :title="editing ? '编辑价格策略' : '新增价格策略'"
       style="width: 680px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi>
             <NFormItem label="策略名称" required>

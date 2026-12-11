@@ -259,7 +259,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑菜单' : '新增菜单'" style="width: 680px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="上级菜单">
           <NTreeSelect v-model:value="form.parentId" :options="parentOptions" />
         </NFormItem>

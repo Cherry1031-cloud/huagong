@@ -197,7 +197,7 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑部门' : '新增部门'" style="width: 520px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="上级部门">
           <NTreeSelect v-model:value="form.parentId" :options="deptOptions" />
         </NFormItem>

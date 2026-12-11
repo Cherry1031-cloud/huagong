@@ -326,7 +326,7 @@ onMounted(async () => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑薪资' : '新增薪资'" style="width: 520px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="员工" required>
           <NSelect v-model:value="form.userId" :options="userOptions" placeholder="选择员工" filterable />
         </NFormItem>

@@ -1185,7 +1185,7 @@ onMounted(async () => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑客户' : '新增客户'" style="width: 720px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi v-if="showCompany">
             <NFormItem label="所属公司">
@@ -1283,7 +1283,7 @@ onMounted(async () => {
 
     <NModal v-model:show="printVisible" preset="card" title="打印客户资料" style="width: 480px">
       <NSpin :show="printLoading">
-        <NForm label-placement="left" label-width="90">
+        <NForm label-placement="left" label-width="110">
           <NFormItem label="打印模板">
             <NSelect
               v-model:value="printTemplateId"
@@ -1498,7 +1498,7 @@ onMounted(async () => {
       :title="editingContact ? '编辑联系人' : '新增联系人'"
       style="width: 560px"
     >
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi>
             <NFormItem label="姓名" required><NInput v-model:value="contactForm.name" /></NFormItem>
@@ -1538,7 +1538,7 @@ onMounted(async () => {
     </NModal>
 
     <NModal v-model:show="followUpModal" preset="card" title="新增跟进" style="width: 520px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NFormItem label="跟进方式">
           <NSelect v-model:value="followUpForm.type" :options="followUpTypeOptions" />
         </NFormItem>

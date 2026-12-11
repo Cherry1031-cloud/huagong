@@ -423,7 +423,7 @@ onMounted(() => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑报销单' : '新增报销单'" style="width: 900px">
-      <NForm label-placement="left" label-width="90">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="16">
           <NGi v-if="showCompany">
             <NFormItem label="所属公司">
