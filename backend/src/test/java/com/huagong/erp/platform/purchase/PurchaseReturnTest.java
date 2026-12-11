@@ -77,6 +77,16 @@ class PurchaseReturnTest {
                         .content(objectMapper.writeValueAsString(Map.of("warehouseId", warehouseId))))
                 .andExpect(jsonPath("$.code").value("0000"));
         orderCode = getJson("/api/v1/purchase/orders/" + orderId).path("data").path("code").asText();
+        // The payable is created by the purchase invoice.
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE",
+                "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(),
+                "partnerId", supplierId,
+                "purchaseOrderId", orderId,
+                "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("500"),
+                "taxRate", new BigDecimal("0.13")));
     }
 
     @Test
@@ -171,7 +181,11 @@ class PurchaseReturnTest {
     private BigDecimal payableTotal() throws Exception {
         JsonNode page = getJson("/api/v1/finance/payables", "keyword", orderCode);
         JsonNode records = page.path("data").path("records");
-        return records.isEmpty() ? BigDecimal.ZERO : records.get(0).path("totalAmount").decimalValue();
+        BigDecimal total = BigDecimal.ZERO;
+        for (JsonNode record : records) {
+            total = total.add(record.path("totalAmount").decimalValue());
+        }
+        return total;
     }
 
     private String postForId(String url, Map<String, Object> body) throws Exception {

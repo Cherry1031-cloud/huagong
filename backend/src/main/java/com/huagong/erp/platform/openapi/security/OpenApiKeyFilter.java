@@ -49,6 +49,8 @@ public class OpenApiKeyFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (BizException e) {
             write(response, Result.fail(e.getCode(), e.getMessage()));
+        } finally {
+            com.huagong.erp.common.tenant.TenantContext.clear();
         }
     }
 

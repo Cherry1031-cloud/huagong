@@ -8,12 +8,13 @@ import {
   createManufacturingBom,
   createWorkOrder,
   fetchManufacturingBoms,
+  fetchWarehousePage,
   fetchWorkOrders,
   scheduleWorkOrder,
   workOrderAction,
   workOrderCosts
 } from '@/service/api';
-import type { ManufacturingRecord } from '@/service/api';
+import type { ManufacturingRecord, Warehouse } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 
 defineOptions({ name: 'ManufacturingWorkOrder' });
@@ -24,6 +25,7 @@ const tab = ref<'orders' | 'boms'>('orders');
 const loading = ref(false);
 const orders = ref<ManufacturingRecord[]>([]);
 const boms = ref<ManufacturingRecord[]>([]);
+const warehouses = ref<Warehouse[]>([]);
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -143,10 +145,15 @@ const bomColumns: DataTableColumns<ManufacturingRecord> = [
 
 async function load() {
   loading.value = true;
-  const [orderRes, bomRes] = await Promise.all([fetchWorkOrders({}), fetchManufacturingBoms()]);
+  const [orderRes, bomRes, warehouseRes] = await Promise.all([
+    fetchWorkOrders({}),
+    fetchManufacturingBoms(),
+    fetchWarehousePage({ current: 1, size: 200, status: 1 })
+  ]);
   loading.value = false;
   if (!orderRes.error) orders.value = orderRes.data || [];
   if (!bomRes.error) boms.value = bomRes.data || [];
+  if (!warehouseRes.error) warehouses.value = warehouseRes.data?.records || [];
 }
 
 async function runAction(row: ManufacturingRecord, action: 'release' | 'start' | 'cancel') {
@@ -155,6 +162,10 @@ async function runAction(row: ManufacturingRecord, action: 'release' | 'start' |
   message.success('操作成功');
   await load();
 }
+
+const warehouseOptions = computed<SelectOption[]>(() =>
+  warehouses.value.map(item => ({ label: `${item.code} · ${item.name}`, value: String(item.id) }))
+);
 
 const activeBomOptions = computed<SelectOption[]>(() =>
   boms.value
@@ -166,6 +177,7 @@ const showOrderModal = ref(false);
 const orderSaving = ref(false);
 const orderForm = reactive({
   bomId: null as string | null,
+  warehouseId: null as string | null,
   plannedQuantity: 1,
   plannedStart: null as number | null,
   plannedEnd: null as number | null,
@@ -175,6 +187,7 @@ const orderForm = reactive({
 
 function openCreateOrder() {
   orderForm.bomId = null;
+  orderForm.warehouseId = warehouses.value[0]?.id || null;
   orderForm.plannedQuantity = 1;
   orderForm.plannedStart = null;
   orderForm.plannedEnd = null;
@@ -190,13 +203,14 @@ function dateString(value: number | null) {
 }
 
 async function saveOrder() {
-  if (!orderForm.bomId || orderForm.plannedQuantity <= 0) {
-    message.warning('请选择 BOM 并填写计划数量');
+  if (!orderForm.bomId || !orderForm.warehouseId || orderForm.plannedQuantity <= 0) {
+    message.warning('请选择 BOM、生产仓库并填写计划数量');
     return;
   }
   orderSaving.value = true;
   const res = await createWorkOrder({
     bomId: orderForm.bomId,
+    warehouseId: orderForm.warehouseId,
     plannedQuantity: orderForm.plannedQuantity,
     plannedStart: dateString(orderForm.plannedStart),
     plannedEnd: dateString(orderForm.plannedEnd),
@@ -370,6 +384,14 @@ onMounted(load);
             :options="activeBomOptions"
             filterable
             placeholder="选择已启用 BOM"
+          />
+        </NFormItem>
+        <NFormItem label="生产仓库" required>
+          <NSelect
+            v-model:value="orderForm.warehouseId"
+            :options="warehouseOptions"
+            filterable
+            placeholder="选择生产仓库"
           />
         </NFormItem>
         <NFormItem label="计划数量" required>

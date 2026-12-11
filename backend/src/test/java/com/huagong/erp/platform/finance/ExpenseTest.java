@@ -118,6 +118,7 @@ class ExpenseTest {
         assertThat(payable.path("sourceType").asText()).isEqualTo("EXPENSE");
         assertThat(payable.path("totalAmount").decimalValue()).isEqualByComparingTo("150");
 
+        // Expense payables are settled from the expense page only.
         mvc.perform(post("/api/v1/finance/payables/" + payable.path("id").asText() + "/payments")
                         .header(AUTH, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -125,12 +126,24 @@ class ExpenseTest {
                                 "amount", new BigDecimal("150"),
                                 "method", "BANK",
                                 "remark", "报销付款"))))
+                .andExpect(jsonPath("$.code").value("A0409"));
+
+        mvc.perform(post("/api/v1/finance/expenses/" + expenseId + "/pay")
+                        .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));
 
         assertThat(getJson("/api/v1/finance/expenses/" + expenseId)
                 .path("data").path("status").asText()).isEqualTo("PAID");
         JsonNode after = getJson("/api/v1/finance/payables", "keyword", code).path("data");
         assertThat(after.path("records").get(0).path("status").asText()).isEqualTo("PAID");
+
+        // A second payment attempt must not create a second payment record.
+        mvc.perform(post("/api/v1/finance/expenses/" + expenseId + "/pay")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("A0409"));
+        JsonNode records = getJson("/api/v1/finance/payables/" + payable.path("id").asText()
+                + "/payments");
+        assertThat(records.path("data").size()).isEqualTo(1);
     }
 
     @Test

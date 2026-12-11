@@ -77,6 +77,8 @@ public class SalesReturnService {
     private final SalPaymentPlanMapper planMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final com.huagong.erp.platform.inventory.batch.service.StockBatchService batchService;
+    private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
     private final PeriodService periodService;
     private final CommissionService commissionService;
     private final LedgerPostingService ledgerPostingService;
@@ -120,7 +122,7 @@ public class SalesReturnService {
                         .orderByAsc(SalContractItem::getId))
                 .stream()
                 .map(item -> {
-                    BigDecimal quantity = nz(item.getQuantity());
+                    BigDecimal quantity = nz(item.getDeliveredQuantity());
                     BigDecimal already = item.getProductId() == null
                             ? ZERO : returned.getOrDefault(item.getProductId(), ZERO);
                     return new ReturnableItemView(item.getId(), item.getProductId(), item.getProductName(),
@@ -212,11 +214,12 @@ public class SalesReturnService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"SALES_RETURN".equals(event.bizType())) {
             return;
         }
-        SalReturn doc = returnMapper.selectById(event.bizId());
+        SalReturn doc = returnMapper.selectOne(Wrappers.<SalReturn>lambdaQuery().eq(SalReturn::getId, event.bizId()).last("FOR UPDATE"));
         if (doc == null || !PENDING_APPROVAL.equals(doc.getStatus())) {
             return;
         }
@@ -242,6 +245,12 @@ public class SalesReturnService {
             reduceReceivable(contract, doc.getTotalAmount());
         }
         for (SalReturnItem item : items) {
+            if (batchService.hasAnyBatch(item.getProductId(), doc.getWarehouseId())) {
+                batchService.increase(item.getProductId(), doc.getWarehouseId(),
+                        "RET-" + doc.getCode(), null, null, item.getQuantity(), item.getCostPrice());
+            }
+            serialNumberService.returnAuto(item.getProductId(), doc.getWarehouseId(),
+                    doc.getCustomerId(), item.getQuantity());
             ledgerService.increase(item.getProductId(), doc.getWarehouseId(), item.getQuantity(),
                     item.getUnitPrice(), item.getCostPrice(), "SALES_RETURN", doc.getId(), doc.getCode(),
                     null, null);
@@ -258,7 +267,7 @@ public class SalesReturnService {
         Map<Long, BigDecimal> contractQuantities = new HashMap<>();
         for (SalContractItem item : contractItems(contract.getId())) {
             if (item.getProductId() != null) {
-                contractQuantities.merge(item.getProductId(), nz(item.getQuantity()), BigDecimal::add);
+                contractQuantities.merge(item.getProductId(), nz(item.getDeliveredQuantity()), BigDecimal::add);
             }
         }
         Map<Long, BigDecimal> returned = confirmedQuantities(contract.getId());

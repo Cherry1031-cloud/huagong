@@ -197,10 +197,26 @@ public class BankReconService {
         if (!errors.isEmpty()) {
             return new ImportResult(total, 0, errors);
         }
+        int imported = 0;
+        int skipped = 0;
         for (FinBankStatement statement : valid) {
+            Long duplicates = statementMapper.selectCount(Wrappers.<FinBankStatement>lambdaQuery()
+                    .eq(FinBankStatement::getBankAccountId, bankAccountId)
+                    .eq(FinBankStatement::getTransactionDate, statement.getTransactionDate())
+                    .eq(FinBankStatement::getDirection, statement.getDirection())
+                    .eq(FinBankStatement::getAmount, statement.getAmount())
+                    .eq(StringUtils.hasText(statement.getCounterparty()),
+                            FinBankStatement::getCounterparty, statement.getCounterparty())
+                    .eq(StringUtils.hasText(statement.getSummary()),
+                            FinBankStatement::getSummary, statement.getSummary()));
+            if (duplicates != null && duplicates > 0) {
+                skipped++;
+                continue;
+            }
             statementMapper.insert(statement);
+            imported++;
         }
-        return new ImportResult(total, valid.size(), List.of());
+        return new ImportResult(total, imported, List.of(), skipped);
     }
 
     private boolean isBlankRow(BankStatementImportRow row) {
@@ -265,9 +281,10 @@ public class BankReconService {
         FinBankAccount account = bankAccountService.require(bankAccountId);
         LocalDate end = to == null ? LocalDate.now() : to;
 
-        BigDecimal bookBalance = ZERO;
+        BigDecimal bookBalance = nz(account.getOpeningBalance());
         List<FinVoucher> vouchers = voucherMapper.selectList(Wrappers.<FinVoucher>lambdaQuery()
                 .eq(FinVoucher::getStatus, "POSTED")
+                .eq(account.getCompanyId() != null, FinVoucher::getCompanyId, account.getCompanyId())
                 .le(FinVoucher::getVoucherDate, end));
         if (!vouchers.isEmpty()) {
             List<Long> ids = vouchers.stream().map(FinVoucher::getId).toList();
@@ -316,6 +333,7 @@ public class BankReconService {
         List<FinVoucher> vouchers = voucherMapper.selectList(Wrappers.<FinVoucher>lambdaQuery()
                 .in(FinVoucher::getId, voucherIds)
                 .eq(FinVoucher::getStatus, "POSTED")
+                .eq(account.getCompanyId() != null, FinVoucher::getCompanyId, account.getCompanyId())
                 .orderByDesc(FinVoucher::getVoucherDate));
         if (vouchers.isEmpty()) {
             return List.of();

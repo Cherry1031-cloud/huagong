@@ -285,6 +285,7 @@ public class PerformanceKpiService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"PERFORMANCE".equals(event.bizType()) || event.bizId() == null) {
             return;

@@ -475,6 +475,9 @@ class ApiClient(private val session: SessionStore) {
         if (auth && session.companyId.isNotBlank() && session.companyId != "ALL") {
             builder.header("X-Company-Id", session.companyId)
         }
+        if (method == "POST" || method == "PUT" || method == "DELETE") {
+            builder.header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+        }
 
         val requestBody = body?.toRequestBody(mediaType)
         when (method) {

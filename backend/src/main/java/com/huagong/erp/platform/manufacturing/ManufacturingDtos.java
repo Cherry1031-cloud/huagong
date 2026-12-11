@@ -37,6 +37,7 @@ public final class ManufacturingDtos {
     public record WorkOrderRequest(
             @NotNull Long bomId,
             Long routingId,
+            Long warehouseId,
             @NotNull BigDecimal plannedQuantity,
             LocalDate plannedStart,
             LocalDate plannedEnd,

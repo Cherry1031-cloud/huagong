@@ -14,9 +14,9 @@ import java.time.LocalDate;
 public interface InvStockBatchMapper extends BaseMapper<InvStockBatch> {
 
     @Insert("""
-            insert into inv_stock_batch(id, tenant_id, product_id, warehouse_id, batch_no,
+            insert into inv_stock_batch(id, product_id, warehouse_id, batch_no,
                                         production_date, expiry_date, quantity, unit_cost)
-            values(#{id}, 1, #{productId}, #{warehouseId}, #{batchNo},
+            values(#{id}, #{productId}, #{warehouseId}, #{batchNo},
                    #{productionDate}, #{expiryDate}, #{quantity}, #{unitCost})
             on duplicate key update
                 unit_cost = case when quantity + #{quantity} = 0 then 0
@@ -38,8 +38,7 @@ public interface InvStockBatchMapper extends BaseMapper<InvStockBatch> {
     @Update("""
             update inv_stock_batch
             set quantity = quantity - #{quantity}
-            where tenant_id = 1
-              and product_id = #{productId}
+            where product_id = #{productId}
               and warehouse_id = #{warehouseId}
               and batch_no = #{batchNo}
               and quantity >= #{quantity}

@@ -53,6 +53,7 @@ public class StocktakeService {
     public static final String CONFIRMED = "CONFIRMED";
     public static final String PENDING_APPROVAL = "PENDING_APPROVAL";
 
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final InvStocktakeMapper stocktakeMapper;
     private final EmployeeDirectory employeeDirectory;
     private final InvStocktakeItemMapper itemMapper;
@@ -69,6 +70,7 @@ public class StocktakeService {
     private final com.huagong.erp.platform.inventory.location.service.StorageCompatibilityService storageCompatibilityService;
     private final ApprovalService approvalService;
     private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public PageResult<StocktakeView> page(StocktakeQuery query) {
         var wrapper = Wrappers.<InvStocktake>lambdaQuery();
@@ -98,6 +100,7 @@ public class StocktakeService {
                 wrapper.in(InvStocktake::getCompanyId, allowed);
             }
         }
+        dataScopeService.apply(wrapper, InvStocktake::getEmployeeDeptId, InvStocktake::getCreatedBy);
         wrapper.orderByDesc(InvStocktake::getCreatedAt).orderByDesc(InvStocktake::getId);
 
         Page<InvStocktake> page = stocktakeMapper.selectPage(query.toPage(), wrapper);
@@ -115,7 +118,7 @@ public class StocktakeService {
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
         Long companyId = companyService.resolveForCreate(request.companyId());
         requireCompanyWarehouse(warehouse, companyId);
-        Built built = buildItems(warehouse.getId(), request.items());
+        Built built = buildItems(warehouse.getId(), request.locationId(), request.items());
         InvStocktake doc = new InvStocktake();
         doc.setCode(numberRuleService.next("STOCKTAKE"));
         doc.setCompanyId(companyId);
@@ -144,7 +147,7 @@ public class StocktakeService {
         periodService.assertOpen(request.bizDate());
         InvWarehouse warehouse = requireWarehouse(request.warehouseId());
         requireCompanyWarehouse(warehouse, doc.getCompanyId());
-        Built built = buildItems(request.warehouseId(), request.items());
+        Built built = buildItems(request.warehouseId(), request.locationId(), request.items());
         requireLocation(request.locationId(), request.warehouseId());
         if (request.locationId() != null) {
             doc.setLocationId(request.locationId());
@@ -172,7 +175,7 @@ public class StocktakeService {
 
     @Transactional
     public void confirm(Long id) {
-        InvStocktake doc = require(id);
+        InvStocktake doc = requireForUpdate(id);
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认或审批中");
         }
@@ -193,11 +196,12 @@ public class StocktakeService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"STOCKTAKE".equals(event.bizType())) {
             return;
         }
-        InvStocktake doc = stocktakeMapper.selectById(event.bizId());
+        InvStocktake doc = requireForUpdate(event.bizId());
         if (doc == null || !PENDING_APPROVAL.equals(doc.getStatus())) {
             return;
         }
@@ -212,14 +216,13 @@ public class StocktakeService {
         postConfirm(doc, loadItems(doc.getId()));
     }
 
-    @Transactional
     private void postConfirm(InvStocktake doc, List<InvStocktakeItem> items) {
         periodService.assertOpen(doc.getBizDate());
         for (InvStocktakeItem item : items) {
             storageCompatibilityService.assertCompatible(item.getProductId(),
                     doc.getLocationId(), doc.getWarehouseId());
             if (item.getDiffQty().signum() == 0) {
-                BigDecimal current = currentQuantity(item.getProductId(), doc.getWarehouseId());
+                BigDecimal current = currentQuantity(item.getProductId(), doc.getWarehouseId(), doc.getLocationId());
                 if (current.compareTo(item.getBookQty()) != 0) {
                     throw BizException.conflict("库存已发生变化，请重新盘点");
                 }
@@ -249,10 +252,12 @@ public class StocktakeService {
             }
         }
         doc.setStatus(CONFIRMED);
-        stocktakeMapper.updateById(doc);
+        if (stocktakeMapper.updateById(doc) == 0) {
+            throw BizException.conflict("盘点单已被其他操作修改，请刷新后重试");
+        }
     }
 
-    private Built buildItems(Long warehouseId, List<StocktakeItemRequest> requests) {
+    private Built buildItems(Long warehouseId, Long locationId, List<StocktakeItemRequest> requests) {
         List<InvStocktakeItem> items = new ArrayList<>();
         BigDecimal totalQuantity = BigDecimal.ZERO;
         BigDecimal diffQuantity = BigDecimal.ZERO;
@@ -286,7 +291,7 @@ public class StocktakeService {
             if (product == null) {
                 throw BizException.badRequest("产品不存在");
             }
-            BigDecimal bookQty = currentQuantity(product.getId(), warehouseId);
+            BigDecimal bookQty = currentQuantity(product.getId(), warehouseId, locationId);
             String serialNos = serialNumberService.normalize(request.serialNos(), request.actualQty());
             InvStocktakeItem item = newItem(product, bookQty, request.actualQty(), request.remark());
             item.setSerialNos(serialNos);
@@ -310,7 +315,16 @@ public class StocktakeService {
         return item;
     }
 
-    private BigDecimal currentQuantity(Long productId, Long warehouseId) {
+    private BigDecimal currentQuantity(Long productId, Long warehouseId, Long locationId) {
+        if (locationId != null) {
+            java.math.BigDecimal qty = jdbc.queryForObject("""
+                    SELECT COALESCE(SUM(quantity), 0) FROM inv_location_stock
+                    WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ? AND location_id = ?
+                    """, java.math.BigDecimal.class,
+                    com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                    productId, warehouseId, locationId);
+            return qty == null ? BigDecimal.ZERO : qty;
+        }
         InvInventory inventory = inventoryMapper.selectByProductWarehouse(productId, warehouseId);
         return inventory == null || inventory.getQuantity() == null ? BigDecimal.ZERO : inventory.getQuantity();
     }
@@ -326,6 +340,15 @@ public class StocktakeService {
         return itemMapper.selectList(Wrappers.<InvStocktakeItem>lambdaQuery()
                 .eq(InvStocktakeItem::getStocktakeId, docId)
                 .orderByAsc(InvStocktakeItem::getId));
+    }
+
+    private InvStocktake requireForUpdate(Long id) {
+        InvStocktake doc = stocktakeMapper.selectOne(Wrappers.<InvStocktake>lambdaQuery()
+                .eq(InvStocktake::getId, id).last("FOR UPDATE"));
+        if (doc == null) {
+            throw BizException.notFound("盘点单不存在");
+        }
+        return doc;
     }
 
     private InvStocktake require(Long id) {

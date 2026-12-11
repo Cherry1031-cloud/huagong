@@ -48,13 +48,15 @@ class AttachmentTest {
 
     @Test
     void uploadsListsAndDeletesAttachment() throws Exception {
+        String customerId = postForId("/api/v1/crm/customers", token,
+                Map.of("name", "附件客户_" + suffix(), "status", 1));
         MockMultipartFile file = new MockMultipartFile(
                 "file", "contract.txt", "text/plain", "合同扫描件".getBytes());
 
         String upload = mvc.perform(multipart("/api/v1/files/attachments")
                         .file(file)
-                        .param("bizType", "CONTRACT")
-                        .param("bizId", "1")
+                        .param("bizType", "CUSTOMER")
+                        .param("bizId", customerId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -63,7 +65,7 @@ class AttachmentTest {
         String attachmentId = uploaded.path("data").path("id").asText();
         assertThat(uploaded.path("data").path("name").asText()).isEqualTo("contract.txt");
 
-        JsonNode list = getJson("/api/v1/files/attachments?bizType=CONTRACT&bizId=1");
+        JsonNode list = getJson("/api/v1/files/attachments?bizType=CUSTOMER&bizId=" + customerId);
         assertThat(list.path("data").toString()).contains("contract.txt");
         assertThat(list.path("data").get(0).path("url").asText()).startsWith("/api/v1/files/");
 
@@ -71,20 +73,22 @@ class AttachmentTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
 
-        JsonNode after = getJson("/api/v1/files/attachments?bizType=CONTRACT&bizId=1");
+        JsonNode after = getJson("/api/v1/files/attachments?bizType=CUSTOMER&bizId=" + customerId);
         assertThat(after.path("data").size()).isZero();
     }
 
     @Test
     void enforcesOwningModulePermissionForAttachments() throws Exception {
         String salesToken = loginAs("sales01");
+        String customerId = postForId("/api/v1/crm/customers", salesToken,
+                Map.of("name", "销售附件客户_" + suffix(), "status", 1));
         MockMultipartFile file = new MockMultipartFile(
                 "file", "quote.txt", "text/plain", "报价附件".getBytes());
 
         mvc.perform(multipart("/api/v1/files/attachments")
                         .file(file)
                         .param("bizType", "CUSTOMER")
-                        .param("bizId", "1")
+                        .param("bizId", customerId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + salesToken))
                 .andExpect(status().isOk())
                 .andExpect(result -> assertThat(objectMapper.readTree(
@@ -94,12 +98,28 @@ class AttachmentTest {
         mvc.perform(multipart("/api/v1/files/attachments")
                         .file(new MockMultipartFile("file", "invoice.txt", "text/plain", "x".getBytes()))
                         .param("bizType", "INVOICE")
-                        .param("bizId", "1")
+                        .param("bizId", customerId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + salesToken))
                 .andExpect(status().isOk())
                 .andExpect(result -> assertThat(objectMapper.readTree(
                         result.getResponse().getContentAsString()).path("code").asText())
                         .isNotEqualTo("0000"));
+    }
+
+    private String postForId(String url, String authToken, Map<String, Object> body) throws Exception {
+        String response = mvc.perform(post(url)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + authToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode json = objectMapper.readTree(response);
+        assertThat(json.path("code").asText()).isEqualTo("0000");
+        return json.path("data").asText();
+    }
+
+    private static String suffix() {
+        return java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8);
     }
 
     private String loginAs(String username) throws Exception {

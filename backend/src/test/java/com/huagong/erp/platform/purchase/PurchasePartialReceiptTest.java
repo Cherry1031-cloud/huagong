@@ -87,6 +87,15 @@ class PurchasePartialReceiptTest {
         assertThat(partial.path("items").get(0).path("receivedQuantity").decimalValue())
                 .isEqualByComparingTo("4");
         assertThat(stock()).isEqualByComparingTo("4");
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE",
+                "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(),
+                "partnerId", supplierId,
+                "purchaseOrderId", orderId,
+                "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("200"),
+                "taxRate", new BigDecimal("0.13")));
         assertThat(payableTotal(orderCode)).isEqualByComparingTo("200");
 
         mvc.perform(post("/api/v1/purchase/orders/" + orderId + "/receive")
@@ -106,6 +115,11 @@ class PurchasePartialReceiptTest {
         assertThat(received.path("items").get(0).path("receivedQuantity").decimalValue())
                 .isEqualByComparingTo("10");
         assertThat(stock()).isEqualByComparingTo("10");
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE", "invoiceType", "NORMAL",
+                "invoiceNo", "PINV2-" + suffix(), "partnerId", supplierId,
+                "purchaseOrderId", orderId, "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("300"), "taxRate", new BigDecimal("0.13")));
         assertThat(payableTotal(orderCode)).isEqualByComparingTo("500");
     }
 
@@ -134,7 +148,11 @@ class PurchasePartialReceiptTest {
     private BigDecimal payableTotal(String orderCode) throws Exception {
         JsonNode page = getJson("/api/v1/finance/payables", "keyword", orderCode);
         JsonNode records = page.path("data").path("records");
-        return records.isEmpty() ? BigDecimal.ZERO : records.get(0).path("totalAmount").decimalValue();
+        BigDecimal total = BigDecimal.ZERO;
+        for (JsonNode record : records) {
+            total = total.add(record.path("totalAmount").decimalValue());
+        }
+        return total;
     }
 
     private String postForId(String url, Map<String, Object> body) throws Exception {

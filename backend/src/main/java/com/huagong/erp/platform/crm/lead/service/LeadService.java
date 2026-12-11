@@ -86,7 +86,7 @@ public class LeadService {
     }
 
     public LeadView view(Long id) {
-        return toViews(List.of(require(id))).get(0);
+        return toViews(List.of(requireVisible(id))).get(0);
     }
 
     @Transactional
@@ -103,20 +103,20 @@ public class LeadService {
 
     @Transactional
     public void update(Long id, LeadRequest request) {
-        CrmLead lead = require(id);
+        CrmLead lead = requireVisible(id);
         apply(lead, request);
         leadMapper.updateById(lead);
     }
 
     @Transactional
     public void delete(Long id) {
-        require(id);
+        requireVisible(id);
         leadMapper.deleteById(id);
     }
 
     @Transactional
     public Long convert(Long id) {
-        CrmLead lead = require(id);
+        CrmLead lead = requireVisible(id);
         if ("CONVERTED".equals(lead.getStatus())) {
             throw BizException.conflict("该线索已转为客户");
         }
@@ -139,6 +139,13 @@ public class LeadService {
                 CompanyContext.set(previousCompany);
             }
         }
+    }
+
+    private CrmLead requireVisible(Long id) {
+        CrmLead lead = require(id);
+        companyService.assertAccess(lead.getCompanyId());
+        dataScopeService.assertCanAccess(lead.getDeptId(), lead.getOwnerId());
+        return lead;
     }
 
     private CrmLead require(Long id) {

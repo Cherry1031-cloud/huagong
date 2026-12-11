@@ -101,9 +101,7 @@ public class ApiKeyService {
         if (!StringUtils.hasText(accessKey) || !StringUtils.hasText(secret)) {
             throw BizException.badRequest("缺少 API Key");
         }
-        SysApiKey key = apiKeyMapper.selectOne(Wrappers.<SysApiKey>lambdaQuery()
-                .eq(SysApiKey::getAccessKey, accessKey.trim())
-                .last("limit 1"));
+        SysApiKey key = apiKeyMapper.selectByAccessKeyAcrossTenants(accessKey.trim());
         if (key == null || !Integer.valueOf(1).equals(key.getStatus())) {
             throw BizException.badRequest("API Key 无效或已停用");
         }
@@ -111,10 +109,11 @@ public class ApiKeyService {
                 key.getSecretHash().getBytes(StandardCharsets.UTF_8))) {
             throw BizException.badRequest("API Secret 不正确");
         }
+        com.huagong.erp.common.tenant.TenantContext.set(key.getTenantId());
         key.setLastUsedAt(LocalDateTime.now());
         key.setRequestCount((key.getRequestCount() == null ? 0L : key.getRequestCount()) + 1);
         apiKeyMapper.updateById(key);
-        return ApiKeyPrincipal.of(key.getAccessKey(), key.getScopes());
+        return ApiKeyPrincipal.of(key.getAccessKey(), key.getTenantId(), key.getScopes());
     }
 
     private String normalizeScopes(String scopes) {

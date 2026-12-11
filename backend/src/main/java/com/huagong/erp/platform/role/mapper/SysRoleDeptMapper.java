@@ -17,6 +17,6 @@ public interface SysRoleDeptMapper {
     @Delete("delete from sys_role_dept where role_id = #{roleId}")
     int deleteByRoleId(@Param("roleId") Long roleId);
 
-    @Insert("insert into sys_role_dept(tenant_id, role_id, dept_id) values(1, #{roleId}, #{deptId})")
+    @Insert("insert into sys_role_dept(role_id, dept_id) values(#{roleId}, #{deptId})")
     int insert(@Param("roleId") Long roleId, @Param("deptId") Long deptId);
 }

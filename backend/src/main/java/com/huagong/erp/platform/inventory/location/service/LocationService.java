@@ -28,6 +28,7 @@ public class LocationService {
 
     private final InvLocationMapper locationMapper;
     private final InvWarehouseMapper warehouseMapper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public PageResult<LocationView> page(PageParam query, Long warehouseId) {
         var wrapper = Wrappers.<InvLocation>lambdaQuery();
@@ -66,6 +67,29 @@ public class LocationService {
     @Transactional
     public void delete(Long id) {
         require(id);
+        Long tenantId = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        java.math.BigDecimal stock = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0) FROM inv_location_stock
+                WHERE tenant_id = ? AND location_id = ?
+                """, java.math.BigDecimal.class, tenantId, id);
+        if (stock != null && stock.signum() > 0) {
+            throw BizException.conflict("库位仍有库存，不能删除");
+        }
+        Integer drafts = jdbc.queryForObject("""
+                SELECT (SELECT COUNT(*) FROM inv_stock_in
+                         WHERE tenant_id = ? AND location_id = ? AND status = 'DRAFT' AND deleted_at IS NULL)
+                     + (SELECT COUNT(*) FROM inv_stock_out
+                         WHERE tenant_id = ? AND location_id = ? AND status = 'DRAFT' AND deleted_at IS NULL)
+                     + (SELECT COUNT(*) FROM inv_transfer
+                         WHERE tenant_id = ? AND status = 'DRAFT' AND deleted_at IS NULL
+                           AND (from_location_id = ? OR to_location_id = ?))
+                     + (SELECT COUNT(*) FROM inv_stocktake
+                         WHERE tenant_id = ? AND location_id = ? AND status = 'DRAFT' AND deleted_at IS NULL)
+                """, Integer.class, tenantId, id, tenantId, id, tenantId, id, id,
+                tenantId, id);
+        if (drafts != null && drafts > 0) {
+            throw BizException.conflict("库位仍被草稿单据引用，不能删除");
+        }
         locationMapper.deleteById(id);
     }
 

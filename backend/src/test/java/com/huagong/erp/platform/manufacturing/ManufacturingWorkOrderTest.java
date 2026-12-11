@@ -60,6 +60,8 @@ class ManufacturingWorkOrderTest {
         String productId = postForId("/api/v1/inventory/products", Map.of(
                 "name", "生产成品_" + suffix, "unit", "件",
                 "purchasePrice", new BigDecimal("10"), "status", 1));
+        String warehouseId = postForId("/api/v1/inventory/warehouses", Map.of(
+                "code", "MFG_" + suffix, "name", "生产仓_" + suffix, "status", 1));
         String bomId = postForId("/api/v1/manufacturing/boms", Map.of(
                 "code", "BOM-" + suffix,
                 "productId", productId,
@@ -74,6 +76,7 @@ class ManufacturingWorkOrderTest {
 
         String orderId = postForId("/api/v1/manufacturing/work-orders", Map.of(
                 "bomId", bomId,
+                "warehouseId", warehouseId,
                 "plannedQuantity", new BigDecimal("10"),
                 "plannedStart", "2026-12-15",
                 "plannedEnd", "2026-12-20",
@@ -119,6 +122,10 @@ class ManufacturingWorkOrderTest {
                  WHERE source_batch_no = ? AND target_batch_no = ?
                 """, Long.class, "RAW-" + suffix, "FIN-" + suffix);
         assertThat(inventoryLinks).isEqualTo(1);
+        java.math.BigDecimal finishedStock = jdbc.queryForObject("""
+                SELECT quantity FROM inv_inventory WHERE product_id = ? AND warehouse_id = ?
+                """, java.math.BigDecimal.class, Long.valueOf(productId), Long.valueOf(warehouseId));
+        assertThat(finishedStock).isEqualByComparingTo("10");
     }
 
     @Test

@@ -64,6 +64,9 @@ public class PurReturnService {
     private final FinPayableMapper payableMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final com.huagong.erp.platform.inventory.batch.service.StockBatchService batchService;
+    private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
+    private final com.huagong.erp.platform.inventory.location.service.LocationStockService locationStockService;
     private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
     private final ApprovalService approvalService;
@@ -172,11 +175,12 @@ public class PurReturnService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"PURCHASE_RETURN".equals(event.bizType())) {
             return;
         }
-        PurReturn doc = returnMapper.selectById(event.bizId());
+        PurReturn doc = returnMapper.selectOne(Wrappers.<PurReturn>lambdaQuery().eq(PurReturn::getId, event.bizId()).last("FOR UPDATE"));
         if (doc == null || !PENDING_APPROVAL.equals(doc.getStatus())) {
             return;
         }
@@ -196,6 +200,11 @@ public class PurReturnService {
         assertCumulativeReturn(doc, items);
         BigDecimal totalCost = ZERO;
         for (PurReturnItem item : items) {
+            batchService.consumeFefo(item.getProductId(), doc.getWarehouseId(), item.getQuantity());
+            serialNumberService.outboundAuto(item.getProductId(), doc.getWarehouseId(),
+                    doc.getId(), null, item.getQuantity());
+            locationStockService.decreaseAcrossLocations(item.getProductId(),
+                    doc.getWarehouseId(), item.getQuantity());
             BigDecimal unitCost = ledgerService.decrease(item.getProductId(), doc.getWarehouseId(),
                     item.getQuantity(), item.getUnitPrice(), "PURCHASE_RETURN", doc.getId(), doc.getCode());
             totalCost = totalCost.add(unitCost.multiply(item.getQuantity()));
@@ -203,7 +212,14 @@ public class PurReturnService {
         adjustPayable(doc);
         doc.setStatus(CONFIRMED);
         returnMapper.updateById(doc);
-        ledgerPostingService.postPurchaseReturn(doc, totalCost);
+        Long returnCompany = null;
+        if (doc.getPurchaseOrderId() != null) {
+            var order = orderMapper.selectById(doc.getPurchaseOrderId());
+            if (order != null) {
+                returnCompany = order.getCompanyId();
+            }
+        }
+        ledgerPostingService.postPurchaseReturn(doc, totalCost, returnCompany);
     }
 
     /**
@@ -263,22 +279,35 @@ public class PurReturnService {
         if (doc.getPurchaseOrderId() == null) {
             return;
         }
-        FinPayable payable = payableMapper.selectOne(Wrappers.<FinPayable>lambdaQuery()
+        // One purchase order may have several invoice payables (partial invoices).
+        List<FinPayable> payables = payableMapper.selectList(Wrappers.<FinPayable>lambdaQuery()
                 .eq(FinPayable::getPurchaseOrderId, doc.getPurchaseOrderId())
-                .last("limit 1"));
-        if (payable == null) {
+                .orderByAsc(FinPayable::getId));
+        if (payables.isEmpty()) {
             throw BizException.conflict("采购订单尚未生成应付账款，无法冲减");
         }
-        BigDecimal total = payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount();
-        BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
-        BigDecimal newTotal = total.subtract(doc.getTotalAmount());
-        if (newTotal.compareTo(paid) < 0) {
+        BigDecimal remaining = doc.getTotalAmount() == null ? ZERO : doc.getTotalAmount();
+        for (FinPayable payable : payables) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+            BigDecimal total = payable.getTotalAmount() == null ? ZERO : payable.getTotalAmount();
+            BigDecimal paid = payable.getPaidAmount() == null ? ZERO : payable.getPaidAmount();
+            BigDecimal open = total.subtract(paid);
+            if (open.signum() <= 0) {
+                continue;
+            }
+            BigDecimal take = open.min(remaining);
+            BigDecimal newTotal = total.subtract(take);
+            payable.setTotalAmount(newTotal);
+            payable.setStatus(paid.compareTo(newTotal) >= 0 ? "PAID"
+                    : paid.signum() > 0 ? "PARTIAL" : "UNPAID");
+            payableMapper.updateById(payable);
+            remaining = remaining.subtract(take);
+        }
+        if (remaining.signum() > 0) {
             throw BizException.conflict("退货金额超过未付金额，请先与供应商对账");
         }
-        payable.setTotalAmount(newTotal);
-        payable.setStatus(paid.compareTo(newTotal) >= 0 ? "PAID"
-                : paid.signum() > 0 ? "PARTIAL" : "UNPAID");
-        payableMapper.updateById(payable);
     }
 
     private void validate(ReturnRequest request) {

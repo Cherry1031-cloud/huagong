@@ -27,6 +27,10 @@ public class ManufacturingService {
 
     private final JdbcTemplate jdbc;
     private final CompanyService companyService;
+    private final com.huagong.erp.platform.inventory.stock.service.StockLedgerService stockLedgerService;
+    private final com.huagong.erp.platform.inventory.batch.service.StockBatchService batchService;
+    private final com.huagong.erp.platform.inventory.product.mapper.InvProductMapper productMapper;
+    private final com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper warehouseMapper;
 
     public List<Map<String, Object>> boms(String keyword) {
         StringBuilder sql = new StringBuilder("""
@@ -149,6 +153,7 @@ public class ManufacturingService {
         if (!"ACTIVE".equals(bom.get("status"))) {
             throw BizException.conflict("只有已启用的 BOM 可以下达工单");
         }
+        requireWarehouse(request.warehouseId(), company());
         long id = IdWorker.getId();
         int priority = request.priority() == null ? 5 : request.priority();
         if (priority < 1 || priority > 9) {
@@ -156,13 +161,14 @@ public class ManufacturingService {
         }
         jdbc.update("""
                 INSERT INTO mfg_work_order
-                    (id, tenant_id, company_id, code, bom_id, routing_id, product_id,
+                    (id, tenant_id, company_id, warehouse_id, code, bom_id, routing_id, product_id,
                      product_name, planned_quantity, completed_quantity, status, priority,
                      planned_start, planned_end, remark)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'DRAFT', ?, ?, ?, ?)
-                """, id, tenant(), company(), "WO" + id, request.bomId(), request.routingId(),
-                bom.get("product_id"), bom.get("product_name"), request.plannedQuantity(),
-                priority, request.plannedStart(), request.plannedEnd(), request.remark());
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'DRAFT', ?, ?, ?, ?)
+                """, id, tenant(), company(), request.warehouseId(), "WO" + id, request.bomId(),
+                request.routingId(), bom.get("product_id"), bom.get("product_name"),
+                request.plannedQuantity(), priority, request.plannedStart(),
+                request.plannedEnd(), request.remark());
         return id;
     }
 
@@ -224,6 +230,15 @@ public class ManufacturingService {
                 request.quantity(), request.remark());
         jdbc.update("UPDATE mfg_work_order_material SET issued_quantity = ? WHERE id = ?",
                 issued.add(request.quantity()), row.get("id"));
+        Map<String, Object> order = requireWorkOrder(id);
+        Long warehouseId = order.get("warehouse_id") == null ? null
+                : ((Number) order.get("warehouse_id")).longValue();
+        if (warehouseId == null) {
+            throw BizException.conflict("工单未指定仓库，无法领料出库");
+        }
+        batchService.consumeFefo(request.componentId(), warehouseId, request.quantity());
+        stockLedgerService.decrease(request.componentId(), warehouseId, request.quantity(),
+                BigDecimal.ZERO, "MFG_ISSUE", id, String.valueOf(order.get("code")));
     }
 
     @Transactional
@@ -247,6 +262,24 @@ public class ManufacturingService {
                     finished_batch_no = COALESCE(?, finished_batch_no), updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND status = 'IN_PROGRESS'
                 """, request.completedQuantity(), source, finished, id, tenant());
+        Long warehouseId = order.get("warehouse_id") == null ? null
+                : ((Number) order.get("warehouse_id")).longValue();
+        Long productId = order.get("product_id") == null ? null
+                : ((Number) order.get("product_id")).longValue();
+        if (productId != null && warehouseId != null) {
+            BigDecimal totalCost = order.get("total_cost") == null ? BigDecimal.ZERO
+                    : (BigDecimal) order.get("total_cost");
+            BigDecimal unitCost = totalCost.signum() > 0
+                    ? totalCost.divide(request.completedQuantity(), 4, RoundingMode.HALF_UP)
+                    : productCost(productId);
+            if (StringUtils.hasText(finished)) {
+                batchService.increase(productId, warehouseId, finished, null, null,
+                        request.completedQuantity(), unitCost);
+            }
+            stockLedgerService.increase(productId, warehouseId, request.completedQuantity(),
+                    BigDecimal.ZERO, unitCost, "MFG_COMPLETE", id,
+                    String.valueOf(order.get("code")), finished, null);
+        }
         if (StringUtils.hasText(source) && StringUtils.hasText(finished)) {
             jdbc.update("""
                     INSERT INTO mfg_batch_link
@@ -254,8 +287,6 @@ public class ManufacturingService {
                     VALUES (?, ?, ?, ?, ?, ?)
                     """, IdWorker.getId(), tenant(), id, source, finished,
                     request.completedQuantity());
-            Long productId = order.get("product_id") == null ? null
-                    : ((Number) order.get("product_id")).longValue();
             if (productId != null) {
                 jdbc.update("""
                         INSERT INTO inv_batch_link
@@ -443,6 +474,26 @@ public class ManufacturingService {
     private Long company() {
         Long context = CompanyContext.get();
         return context == null ? companyService.resolveForCreate() : context;
+    }
+
+    private void requireWarehouse(Long warehouseId, Long companyId) {
+        if (warehouseId == null) {
+            throw BizException.badRequest("请选择生产仓库");
+        }
+        var warehouse = warehouseMapper.selectById(warehouseId);
+        if (warehouse == null) {
+            throw BizException.badRequest("仓库不存在");
+        }
+        if (warehouse.getCompanyId() != null && companyId != null
+                && !warehouse.getCompanyId().equals(companyId)) {
+            throw BizException.badRequest("仓库不属于当前公司");
+        }
+    }
+
+    private BigDecimal productCost(Long productId) {
+        var product = productMapper.selectById(productId);
+        return product == null || product.getPurchasePrice() == null
+                ? BigDecimal.ZERO : product.getPurchasePrice();
     }
 
     private static BigDecimal nonNegative(BigDecimal value) {

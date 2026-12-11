@@ -105,7 +105,7 @@ public class AfterSaleService {
     }
 
     public AfterSaleView view(Long id) {
-        return toViews(List.of(require(id))).get(0);
+        return toViews(List.of(requireVisible(id))).get(0);
     }
 
     @Transactional
@@ -125,7 +125,7 @@ public class AfterSaleService {
 
     @Transactional
     public void update(Long id, AfterSaleRequest request) {
-        SalAfterSale record = require(id);
+        SalAfterSale record = requireVisible(id);
         if (!Objects.equals(record.getTicketNo(), request.ticketNo())) {
             ensureUnique(request.ticketNo(), id);
         }
@@ -139,13 +139,13 @@ public class AfterSaleService {
 
     @Transactional
     public void delete(Long id) {
-        require(id);
+        requireVisible(id);
         afterSaleMapper.deleteById(id);
     }
 
     @Transactional
     public void confirmExchange(Long id) {
-        SalAfterSale record = require(id);
+        SalAfterSale record = requireVisible(id);
         if (!"EXCHANGE".equalsIgnoreCase(record.getType())) {
             throw BizException.badRequest("只有换货类型的售后单可以确认库存");
         }
@@ -278,6 +278,13 @@ public class AfterSaleService {
                 "SELECT code FROM " + table + " WHERE id = ? AND tenant_id = ?",
                 String.class, id, com.huagong.erp.common.tenant.TenantContext.getOrDefault());
         return codes.isEmpty() ? null : codes.get(0);
+    }
+
+    private SalAfterSale requireVisible(Long id) {
+        SalAfterSale record = require(id);
+        companyService.assertAccess(record.getCompanyId());
+        dataScopeService.assertCanAccess(record.getDeptId(), record.getOwnerId());
+        return record;
     }
 
     private SalAfterSale require(Long id) {

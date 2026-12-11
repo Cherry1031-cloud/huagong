@@ -77,6 +77,22 @@ class CommissionReversalTest {
                         "costPrice", new BigDecimal("60")))));
         postExpect("/api/v1/sales/contracts/" + contractId + "/submit", "0000");
         postExpect("/api/v1/sales/contracts/" + contractId + "/activate", "0000");
+
+        String stockInId = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of("productId", productId,
+                        "quantity", new BigDecimal("10"),
+                        "unitPrice", new BigDecimal("60")))));
+        postExpect("/api/v1/inventory/stock-ins/" + stockInId + "/confirm", "0000");
+        String itemId = getJson("/api/v1/sales/contracts/" + contractId)
+                .path("data").path("items").get(0).path("id").asText();
+        String deliveryId = postForId("/api/v1/sales/deliveries", Map.of(
+                "contractId", contractId,
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of("contractItemId", itemId,
+                        "quantity", new BigDecimal("10")))));
+        postExpect("/api/v1/sales/deliveries/" + deliveryId + "/confirm", "0000");
+
         postExpect("/api/v1/sales/contracts/" + contractId + "/complete", "0000");
         contractCode = getJson("/api/v1/sales/contracts/" + contractId).path("data").path("code").asText();
     }

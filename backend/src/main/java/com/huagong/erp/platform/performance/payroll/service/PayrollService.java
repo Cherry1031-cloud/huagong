@@ -47,6 +47,7 @@ public class PayrollService {
 
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final HrPayrollMapper payrollMapper;
     private final EmployeeDirectory employeeDirectory;
     private final JdbcTemplate jdbc;
@@ -146,6 +147,7 @@ public class PayrollService {
                 wrapper.in(HrPayroll::getCompanyId, allowed);
             }
         }
+        dataScopeService.apply(wrapper, HrPayroll::getEmployeeDeptId, HrPayroll::getUserId);
         wrapper.orderByAsc(HrPayroll::getUserId).orderByDesc(HrPayroll::getId);
 
         Page<HrPayroll> page = payrollMapper.selectPage(query.toPage(), wrapper);

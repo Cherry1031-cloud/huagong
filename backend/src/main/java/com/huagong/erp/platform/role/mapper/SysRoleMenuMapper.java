@@ -17,6 +17,6 @@ public interface SysRoleMenuMapper {
     @Delete("delete from sys_role_menu where role_id = #{roleId}")
     int deleteByRoleId(@Param("roleId") Long roleId);
 
-    @Insert("insert into sys_role_menu(tenant_id, role_id, menu_id) values(1, #{roleId}, #{menuId})")
+    @Insert("insert into sys_role_menu(role_id, menu_id) values(#{roleId}, #{menuId})")
     int insert(@Param("roleId") Long roleId, @Param("menuId") Long menuId);
 }

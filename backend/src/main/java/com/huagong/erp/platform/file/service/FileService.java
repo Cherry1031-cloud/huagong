@@ -59,13 +59,22 @@ public class FileService {
             java.util.Map.entry("EXPENSE", "fin:expense"),
             java.util.Map.entry("AFTER_SALE", "sal:aftersale"),
             java.util.Map.entry("EMPLOYEE", "hr:employee"),
+            java.util.Map.entry("QUALITY", "qc:inspection"),
+            java.util.Map.entry("PAYMENT", "fin:payable"),
             java.util.Map.entry("APPROVAL", "approval"));
+
+    /**
+     * Business types that are not tied to one permission prefix are only
+     * visible to their uploader (or a super administrator).
+     */
+    private static final Set<String> UPLOADER_ONLY_TYPES = Set.of("OTHER");
 
     private final SysFileMapper fileMapper;
     private final SysAttachmentMapper attachmentMapper;
     private final FileStorage fileStorage;
     private final FileProperties properties;
     private final FileScanService fileScanService;
+    private final com.huagong.erp.platform.auth.security.BizRecordGuard bizRecordGuard;
 
     @Transactional
     public FileView upload(MultipartFile file) {
@@ -117,6 +126,7 @@ public class FileService {
             throw BizException.badRequest("业务单据不能为空");
         }
         assertBizPermission(type, "write");
+        bizRecordGuard.assertAccess(type, bizId);
         FileView uploaded = upload(file);
         SysAttachment attachment = new SysAttachment();
         attachment.setBizType(type);
@@ -134,11 +144,21 @@ public class FileService {
             throw BizException.badRequest("业务单据不能为空");
         }
         assertBizPermission(type, "query");
+        bizRecordGuard.assertAccess(type, bizId);
         List<SysAttachment> links = attachmentMapper.selectList(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
                         .eq(SysAttachment::getBizType, type)
                         .eq(SysAttachment::getBizId, bizId)
                         .orderByDesc(SysAttachment::getId));
+        if (UPLOADER_ONLY_TYPES.contains(type)) {
+            LoginUser current = CurrentUser.require();
+            boolean superUser = current.roles() != null && current.roles().contains("R_SUPER");
+            if (!superUser) {
+                links = links.stream()
+                        .filter(link -> current.id().equals(link.getCreatedBy()))
+                        .toList();
+            }
+        }
         if (links.isEmpty()) {
             return List.of();
         }
@@ -158,8 +178,10 @@ public class FileService {
         }
         LoginUser current = CurrentUser.require();
         boolean own = current.id().equals(attachment.getCreatedBy());
-        if (!own && !current.roles().contains("R_SUPER")
-                && !canAccess(attachment.getBizType(), "delete")) {
+        boolean superUser = current.roles() != null && current.roles().contains("R_SUPER");
+        if (!own && !superUser
+                && (!canAccess(attachment.getBizType(), "delete")
+                || !bizRecordGuard.canAccess(attachment.getBizType(), attachment.getBizId()))) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权删除该附件");
         }
         attachmentMapper.deleteById(id);
@@ -168,7 +190,8 @@ public class FileService {
     private boolean canAccess(String bizType, String action) {
         String prefix = BIZ_PERMISSIONS.get(bizType);
         if (prefix == null) {
-            return true;
+            // Unknown / uploader-only types must never be readable by everyone.
+            return false;
         }
         return switch (action) {
             case "write" -> PermissionChecker.hasAny(prefix + ":create", prefix + ":update");
@@ -178,6 +201,10 @@ public class FileService {
     }
 
     private void assertBizPermission(String bizType, String action) {
+        if (UPLOADER_ONLY_TYPES.contains(bizType)) {
+            // Uploader-only types are guarded by ownership checks, not a role code.
+            return;
+        }
         if (!canAccess(bizType, action)) {
             throw new BizException(ErrorCode.FORBIDDEN,
                     "无权" + ("write".equals(action) ? "上传" : "访问") + "该业务附件");
@@ -208,13 +235,18 @@ public class FileService {
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
                         .eq(SysAttachment::getFileId, id));
         LoginUser current = CurrentUser.require();
+        boolean uploader = current.id().equals(entity.getUploaderId());
+        boolean superUser = current.roles() != null && current.roles().contains("R_SUPER");
         if (!links.isEmpty()) {
-            boolean allowed = links.stream().anyMatch(link -> canAccess(link.getBizType(), "query"));
+            // A linked file is only downloadable through an accessible owning
+            // record; the generic file permission must not bypass data scope.
+            boolean allowed = links.stream().anyMatch(link ->
+                    canAccess(link.getBizType(), "query")
+                            && bizRecordGuard.canAccess(link.getBizType(), link.getBizId()));
             if (!allowed) {
                 throw new BizException(ErrorCode.FORBIDDEN, "无权下载该业务附件");
             }
-        } else if (!current.id().equals(entity.getUploaderId())
-                && !current.roles().contains("R_SUPER")
+        } else if (!uploader && !superUser
                 && !PermissionChecker.has("system:file:download")) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权下载该文件");
         }

@@ -46,6 +46,7 @@ public class StockInService {
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
 
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final InvStockInMapper stockInMapper;
     private final EmployeeDirectory employeeDirectory;
     private final InvStockInItemMapper itemMapper;
@@ -89,6 +90,7 @@ public class StockInService {
                 wrapper.in(InvStockIn::getCompanyId, allowed);
             }
         }
+        dataScopeService.apply(wrapper, InvStockIn::getEmployeeDeptId, InvStockIn::getCreatedBy);
         wrapper.orderByDesc(InvStockIn::getCreatedAt).orderByDesc(InvStockIn::getId);
 
         Page<InvStockIn> page = stockInMapper.selectPage(query.toPage(), wrapper);
@@ -161,7 +163,7 @@ public class StockInService {
 
     @Transactional
     public void confirm(Long id) {
-        InvStockIn doc = require(id);
+        InvStockIn doc = requireForUpdate(id);
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认");
         }
@@ -183,7 +185,9 @@ public class StockInService {
                     doc.getLocationId(), item.getQuantity());
         }
         doc.setStatus(CONFIRMED);
-        stockInMapper.updateById(doc);
+        if (stockInMapper.updateById(doc) == 0) {
+            throw BizException.conflict("单据已被其他操作修改，请刷新后重试");
+        }
     }
 
     private Built buildItems(StockDocumentRequest request) {
@@ -238,6 +242,15 @@ public class StockInService {
         return itemMapper.selectList(Wrappers.<InvStockInItem>lambdaQuery()
                 .eq(InvStockInItem::getStockInId, docId)
                 .orderByAsc(InvStockInItem::getId));
+    }
+
+    private InvStockIn requireForUpdate(Long id) {
+        InvStockIn doc = stockInMapper.selectOne(Wrappers.<InvStockIn>lambdaQuery()
+                .eq(InvStockIn::getId, id).last("FOR UPDATE"));
+        if (doc == null) {
+            throw BizException.notFound("入库单不存在");
+        }
+        return doc;
     }
 
     private InvStockIn require(Long id) {

@@ -23,9 +23,13 @@ public class ProductionSecretCheck implements ApplicationRunner {
 
     private static final String DEV_JWT_SECRET = "huagong-erp-dev-secret-change-me-please-32bytes";
     private static final String DEV_MFA_KEY = "huagong-erp-dev-mfa-key-change-me";
+    /** BCrypt hash of the public demo password Admin@123 seeded by V2. */
+    private static final String SEED_PASSWORD_HASH =
+            "$2b$10$Rf.IAyniqjFzEYs224FXB.874.MLJeZcADgCIa5YaY.1hDUrSHrcS";
 
     private final Environment environment;
     private final JwtProperties jwtProperties;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Value("${app.security.mfa-secret-key:}")
     private String mfaKey;
@@ -63,6 +67,21 @@ public class ProductionSecretCheck implements ApplicationRunner {
         }
         if (!StringUtils.hasText(redisPassword)) {
             log.warn("生产环境 Redis 未配置密码，请确认网络隔离或配置 REDIS_PASSWORD");
+        }
+        // Fresh deployments still carry the public demo accounts from V2.
+        int forced = jdbc.update("""
+                UPDATE sys_user SET must_change_password = 1
+                 WHERE username = 'admin' AND password_hash = ?
+                """, SEED_PASSWORD_HASH);
+        if (forced > 0) {
+            log.warn("检测到 admin 仍使用默认密码，已强制首次登录修改密码");
+        }
+        int disabled = jdbc.update("""
+                UPDATE sys_user SET status = 0
+                 WHERE username IN ('sales_mgr', 'sales01') AND password_hash = ?
+                """, SEED_PASSWORD_HASH);
+        if (disabled > 0) {
+            log.warn("检测到 {} 个演示账号仍使用默认密码，已停用", disabled);
         }
     }
 }

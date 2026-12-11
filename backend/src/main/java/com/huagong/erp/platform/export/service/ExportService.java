@@ -90,6 +90,46 @@ public class ExportService {
     private final FinCommissionMapper commissionMapper;
     private final HrPayrollMapper payrollMapper;
     private final SysUserMapper userMapper;
+    private final com.huagong.erp.platform.company.service.CompanyService companyService;
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
+
+
+    private <T> void applyCompany(LambdaQueryWrapper<T> wrapper,
+            com.baomidou.mybatisplus.core.toolkit.support.SFunction<T, ?> companyColumn) {
+        Long selected = com.huagong.erp.platform.company.CompanyContext.get();
+        if (selected != null) {
+            companyService.assertAccess(selected);
+            wrapper.eq(companyColumn, selected);
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(companyColumn, allowed);
+            }
+        }
+    }
+
+    private <T> void applyScope(LambdaQueryWrapper<T> wrapper,
+            com.baomidou.mybatisplus.core.toolkit.support.SFunction<T, ?> deptColumn,
+            com.baomidou.mybatisplus.core.toolkit.support.SFunction<T, ?> ownerColumn) {
+        dataScopeService.apply(wrapper, deptColumn, ownerColumn);
+    }
+
+    private void applyPlanScope(LambdaQueryWrapper<SalPaymentPlan> wrapper) {
+        String condition = dataScopeService.conditionSql("dept_id", "owner_id");
+        if (condition == null) {
+            return;
+        }
+        long tenant = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        String contractSub = "select id from sal_contract where tenant_id = " + tenant
+                + " and deleted_at is null and " + condition;
+        String customerSub = "select id from crm_customer where tenant_id = " + tenant
+                + " and deleted_at is null and " + condition;
+        wrapper.and(w -> w.inSql(SalPaymentPlan::getContractId, contractSub)
+                .or(x -> x.isNull(SalPaymentPlan::getContractId)
+                        .inSql(SalPaymentPlan::getCustomerId, customerSub)));
+    }
 
     public void exportSuppliers(SupplierQuery query, HttpServletResponse response) throws IOException {
         var wrapper = Wrappers.<PurSupplier>lambdaQuery();
@@ -124,6 +164,8 @@ public class ExportService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(PurOrder::getStatus, query.getStatus());
         }
+        applyCompany(wrapper, PurOrder::getCompanyId);
+        applyScope(wrapper, PurOrder::getEmployeeDeptId, PurOrder::getCreatedBy);
         wrapper.orderByDesc(PurOrder::getCreatedAt);
         List<PurOrder> orders = orderMapper.selectList(wrapper);
         Map<Long, PurSupplier> suppliers = suppliers(orders.stream().map(PurOrder::getSupplierId).toList());
@@ -141,6 +183,8 @@ public class ExportService {
     public void exportStockIns(StockQuery query, HttpServletResponse response) throws IOException {
         var wrapper = Wrappers.<InvStockIn>lambdaQuery();
         applyStockQuery(wrapper, query, InvStockIn::getCode, InvStockIn::getWarehouseId, InvStockIn::getStatus);
+        applyCompany(wrapper, InvStockIn::getCompanyId);
+        applyScope(wrapper, InvStockIn::getEmployeeDeptId, InvStockIn::getCreatedBy);
         wrapper.orderByDesc(InvStockIn::getCreatedAt);
         List<InvStockIn> docs = stockInMapper.selectList(wrapper);
         Map<Long, InvWarehouse> warehouses = warehouses(docs.stream().map(InvStockIn::getWarehouseId).toList());
@@ -165,6 +209,8 @@ public class ExportService {
     public void exportStockOuts(StockQuery query, HttpServletResponse response) throws IOException {
         var wrapper = Wrappers.<InvStockOut>lambdaQuery();
         applyStockQuery(wrapper, query, InvStockOut::getCode, InvStockOut::getWarehouseId, InvStockOut::getStatus);
+        applyCompany(wrapper, InvStockOut::getCompanyId);
+        applyScope(wrapper, InvStockOut::getEmployeeDeptId, InvStockOut::getCreatedBy);
         wrapper.orderByDesc(InvStockOut::getCreatedAt);
         List<InvStockOut> docs = stockOutMapper.selectList(wrapper);
         Map<Long, InvWarehouse> warehouses = warehouses(docs.stream().map(InvStockOut::getWarehouseId).toList());
@@ -198,6 +244,8 @@ public class ExportService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvTransfer::getStatus, query.getStatus());
         }
+        applyCompany(wrapper, InvTransfer::getCompanyId);
+        applyScope(wrapper, InvTransfer::getEmployeeDeptId, InvTransfer::getCreatedBy);
         wrapper.orderByDesc(InvTransfer::getCreatedAt);
         List<InvTransfer> transfers = transferMapper.selectList(wrapper);
         Set<Long> warehouseIds = transfers.stream()
@@ -225,6 +273,8 @@ public class ExportService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(InvStocktake::getStatus, query.getStatus());
         }
+        applyCompany(wrapper, InvStocktake::getCompanyId);
+        applyScope(wrapper, InvStocktake::getEmployeeDeptId, InvStocktake::getCreatedBy);
         wrapper.orderByDesc(InvStocktake::getCreatedAt);
         List<InvStocktake> docs = stocktakeMapper.selectList(wrapper);
         Map<Long, InvWarehouse> warehouses = warehouses(docs.stream().map(InvStocktake::getWarehouseId).toList());
@@ -300,6 +350,7 @@ public class ExportService {
             }
             wrapper.in(SalPaymentPlan::getContractId, contractIds);
         }
+        applyPlanScope(wrapper);
         List<SalPaymentPlan> plans = planMapper.selectList(wrapper.orderByAsc(SalPaymentPlan::getPlanDate));
         Map<Long, SalContract> contracts = contracts(plans.stream().map(SalPaymentPlan::getContractId).toList());
         Map<Long, CrmCustomer> customers = customers(contracts.values().stream()
@@ -334,6 +385,7 @@ public class ExportService {
             wrapper.and(w -> w.like(FinPayable::getOrderCode, keyword.trim())
                     .or().like(FinPayable::getRemark, keyword.trim()));
         }
+        applyCompany(wrapper, FinPayable::getCompanyId);
         List<FinPayable> payables = payableMapper.selectList(wrapper.orderByAsc(FinPayable::getDueDate));
         Map<Long, PurSupplier> suppliers = suppliers(payables.stream().map(FinPayable::getSupplierId).toList());
         LocalDate today = LocalDate.now();
@@ -367,6 +419,7 @@ public class ExportService {
         if (StringUtils.hasText(query.getPeriod())) {
             wrapper.eq(FinCommission::getPeriod, query.getPeriod());
         }
+        applyScope(wrapper, FinCommission::getEmployeeDeptId, FinCommission::getUserId);
         wrapper.orderByDesc(FinCommission::getPeriod);
         List<FinCommission> commissions = commissionMapper.selectList(wrapper);
         Map<Long, SysUser> users = users(commissions.stream().map(FinCommission::getUserId).toList());
@@ -389,6 +442,8 @@ public class ExportService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(HrPayroll::getStatus, query.getStatus());
         }
+        applyCompany(wrapper, HrPayroll::getCompanyId);
+        applyScope(wrapper, HrPayroll::getEmployeeDeptId, HrPayroll::getUserId);
         wrapper.orderByAsc(HrPayroll::getUserId);
         List<HrPayroll> payrolls = payrollMapper.selectList(wrapper);
         Map<Long, SysUser> users = users(payrolls.stream().map(HrPayroll::getUserId).toList());

@@ -56,6 +56,7 @@ public class ChannelOrderService {
     private final CrmCustomerMapper customerMapper;
     private final SalContractMapper contractMapper;
     private final ContractService contractService;
+    private final com.huagong.erp.platform.inventory.product.mapper.InvProductMapper productMapper;
 
     public PageResult<ChannelOrderView> page(ChannelOrderQuery query) {
         var wrapper = Wrappers.<SalChannelOrder>lambdaQuery();
@@ -197,8 +198,16 @@ public class ChannelOrderService {
             throw BizException.conflict("渠道订单没有明细");
         }
         List<ContractItemRequest> itemRequests = items.stream()
-                .map(item -> new ContractItemRequest(null, item.getProductName(), null, null,
-                        item.getQuantity(), item.getUnitPrice(), ZERO, ZERO, ZERO, null, item.getRemark()))
+                .map(item -> {
+                    var product = productMapper.selectOne(Wrappers.<com.huagong.erp.platform.inventory.product.entity.InvProduct>lambdaQuery()
+                            .eq(com.huagong.erp.platform.inventory.product.entity.InvProduct::getName,
+                                    item.getProductName())
+                            .last("limit 1"));
+                    return new ContractItemRequest(product == null ? null : product.getId(),
+                            item.getProductName(), null, null,
+                            item.getQuantity(), item.getUnitPrice(), ZERO, ZERO, ZERO, null,
+                            item.getRemark());
+                })
                 .toList();
         ContractRequest request = new ContractRequest(order.getCustomerId(),
                 "渠道订单 " + order.getExternalNo(), "PRODUCT", order.getOrderDate(), null, null,

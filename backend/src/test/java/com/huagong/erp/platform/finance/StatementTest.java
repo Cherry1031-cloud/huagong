@@ -112,6 +112,11 @@ class StatementTest {
                         .content(objectMapper.writeValueAsString(Map.of("warehouseId", warehouseId))))
                 .andExpect(jsonPath("$.code").value("0000"));
         String orderCode = getJson("/api/v1/purchase/orders/" + orderId).path("data").path("code").asText();
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE", "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(), "partnerId", supplierId,
+                "purchaseOrderId", orderId, "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("200"), "taxRate", new BigDecimal("0.13")));
         JsonNode payable = getJson("/api/v1/finance/payables", "keyword", orderCode)
                 .path("data").path("records").get(0);
         mvc.perform(post("/api/v1/finance/payables/" + payable.path("id").asText() + "/payments")

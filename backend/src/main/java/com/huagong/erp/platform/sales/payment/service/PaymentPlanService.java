@@ -106,18 +106,22 @@ public class PaymentPlanService {
 
     @Transactional
     public void receive(Long id, ReceiveRequest request) {
-        SalPaymentPlan plan = requirePlan(id);
-        BigDecimal remaining = plan.getAmount().subtract(plan.getReceivedAmount());
+        SalPaymentPlan plan = requirePlanForUpdate(id);
+        BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
+        BigDecimal already = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
+        BigDecimal remaining = amount.subtract(already);
         if (request.amount().compareTo(remaining) > 0) {
             throw BizException.badRequest("收款金额超过未收金额");
         }
-        BigDecimal received = plan.getReceivedAmount().add(request.amount());
+        BigDecimal received = already.add(request.amount());
         plan.setReceivedAmount(received);
-        plan.setStatus(received.compareTo(plan.getAmount()) >= 0 ? PAID : PARTIAL);
+        plan.setStatus(received.compareTo(amount) >= 0 ? PAID : PARTIAL);
         if (request.remark() != null && !request.remark().isBlank()) {
             plan.setRemark(request.remark());
         }
-        planMapper.updateById(plan);
+        if (planMapper.updateById(plan) == 0) {
+            throw BizException.conflict("收款计划已被其他操作修改，请刷新后重试");
+        }
 
         SalReceiptRecord receipt = new SalReceiptRecord();
         receipt.setPlanId(plan.getId());
@@ -131,7 +135,10 @@ public class PaymentPlanService {
         receipt.setReceiveDate(LocalDate.now());
         receipt.setRemark(request.remark());
         receiptRecordMapper.insert(receipt);
-        ledgerPostingService.postSalesReceipt(receipt);
+        Long receiptCompany = receipt.getContractId() == null ? null
+                : contractMapper.selectById(receipt.getContractId()) == null ? null
+                : contractMapper.selectById(receipt.getContractId()).getCompanyId();
+        ledgerPostingService.postSalesReceipt(receipt, receiptCompany);
     }
 
     @Transactional
@@ -183,6 +190,15 @@ public class PaymentPlanService {
                         .ne(excludeId != null, SalPaymentPlan::getId, excludeId))
                 .stream().map(SalPaymentPlan::getAmount).filter(java.util.Objects::nonNull)
                 .reduce(ZERO, BigDecimal::add);
+    }
+
+    private SalPaymentPlan requirePlanForUpdate(Long id) {
+        SalPaymentPlan plan = planMapper.selectOne(Wrappers.<SalPaymentPlan>lambdaQuery()
+                .eq(SalPaymentPlan::getId, id).last("FOR UPDATE"));
+        if (plan == null) {
+            throw com.huagong.erp.common.exception.BizException.notFound("收款计划不存在");
+        }
+        return plan;
     }
 
     private SalPaymentPlan requirePlan(Long id) {

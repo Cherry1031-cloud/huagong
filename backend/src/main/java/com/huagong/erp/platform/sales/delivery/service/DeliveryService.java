@@ -56,6 +56,9 @@ public class DeliveryService {
     private final InvWarehouseMapper warehouseMapper;
     private final NumberRuleService numberRuleService;
     private final StockLedgerService ledgerService;
+    private final com.huagong.erp.platform.inventory.batch.service.StockBatchService batchService;
+    private final com.huagong.erp.platform.inventory.serial.service.SerialNumberService serialNumberService;
+    private final com.huagong.erp.platform.inventory.location.service.LocationStockService locationStockService;
     private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
 
@@ -161,7 +164,7 @@ public class DeliveryService {
 
     @Transactional
     public void confirm(Long id) {
-        SalDelivery delivery = require(id);
+        SalDelivery delivery = requireForUpdate(id);
         if (!DRAFT.equals(delivery.getStatus())) {
             throw BizException.conflict("出库单已确认");
         }
@@ -187,6 +190,12 @@ public class DeliveryService {
         }
         BigDecimal totalCost = ZERO;
         for (SalDeliveryItem item : items) {
+            // Keep batch and serial sub-ledgers aligned with total inventory.
+            batchService.consumeFefo(item.getProductId(), delivery.getWarehouseId(), item.getQuantity());
+            serialNumberService.outboundAuto(item.getProductId(), delivery.getWarehouseId(),
+                    delivery.getId(), contract.getCustomerId(), item.getQuantity());
+            locationStockService.decreaseAcrossLocations(item.getProductId(),
+                    delivery.getWarehouseId(), item.getQuantity());
             BigDecimal unitCost = ledgerService.decrease(item.getProductId(), delivery.getWarehouseId(),
                     item.getQuantity(), item.getUnitPrice(), "SALES_DELIVERY", delivery.getId(), delivery.getCode());
             BigDecimal costAmount = unitCost.multiply(item.getQuantity()).setScale(4, RoundingMode.HALF_UP);
@@ -203,8 +212,10 @@ public class DeliveryService {
         contractMapper.updateById(contract);
         delivery.setTotalCost(totalCost);
         delivery.setStatus(CONFIRMED);
-        deliveryMapper.updateById(delivery);
-        ledgerPostingService.postSalesDelivery(delivery);
+        if (deliveryMapper.updateById(delivery) == 0) {
+            throw BizException.conflict("出库单已被其他操作修改，请刷新后重试");
+        }
+        ledgerPostingService.postSalesDelivery(delivery, contract.getCompanyId());
     }
 
     private Built buildItems(DeliveryRequest request) {
@@ -272,6 +283,15 @@ public class DeliveryService {
         return itemMapper.selectList(Wrappers.<SalDeliveryItem>lambdaQuery()
                 .eq(SalDeliveryItem::getDeliveryId, deliveryId)
                 .orderByAsc(SalDeliveryItem::getId));
+    }
+
+    private SalDelivery requireForUpdate(Long id) {
+        SalDelivery delivery = deliveryMapper.selectOne(Wrappers.<SalDelivery>lambdaQuery()
+                .eq(SalDelivery::getId, id).last("FOR UPDATE"));
+        if (delivery == null) {
+            throw BizException.notFound("销售出库单不存在");
+        }
+        return delivery;
     }
 
     private SalDelivery require(Long id) {

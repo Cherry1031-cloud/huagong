@@ -123,6 +123,75 @@ public class SerialNumberService {
     }
 
     /**
+     * Marks the oldest in-stock serials as outbound for documents that do not
+     * capture serial numbers per line (sales delivery, purchase return).
+     */
+    @Transactional
+    public int outboundAuto(Long productId, Long warehouseId, Long bizId, Long customerId,
+                            BigDecimal quantity) {
+        int wanted = wholeUnits(quantity);
+        if (wanted <= 0) {
+            return 0;
+        }
+        List<InvSerialNumber> rows = mapper.selectList(Wrappers.<InvSerialNumber>lambdaQuery()
+                .eq(InvSerialNumber::getProductId, productId)
+                .eq(InvSerialNumber::getWarehouseId, warehouseId)
+                .eq(InvSerialNumber::getStatus, IN_STOCK)
+                .orderByAsc(InvSerialNumber::getInboundAt)
+                .orderByAsc(InvSerialNumber::getId)
+                .last("limit " + wanted));
+        for (InvSerialNumber row : rows) {
+            row.setStatus(OUTBOUND);
+            row.setStockOutId(bizId);
+            row.setCustomerId(customerId);
+            row.setOutboundAt(LocalDateTime.now());
+            mapper.updateById(row);
+        }
+        return rows.size();
+    }
+
+    /**
+     * Returns up to {@code quantity} previously outbound serials to stock for a
+     * sales return; used when the return line does not name serials.
+     */
+    @Transactional
+    public int returnAuto(Long productId, Long warehouseId, Long customerId, BigDecimal quantity) {
+        int wanted = wholeUnits(quantity);
+        if (wanted <= 0) {
+            return 0;
+        }
+        var query = Wrappers.<InvSerialNumber>lambdaQuery()
+                .eq(InvSerialNumber::getProductId, productId)
+                .eq(InvSerialNumber::getStatus, OUTBOUND)
+                .orderByDesc(InvSerialNumber::getOutboundAt)
+                .orderByDesc(InvSerialNumber::getId)
+                .last("limit " + wanted);
+        if (customerId != null) {
+            query.eq(InvSerialNumber::getCustomerId, customerId);
+        }
+        List<InvSerialNumber> rows = mapper.selectList(query);
+        for (InvSerialNumber row : rows) {
+            row.setStatus(IN_STOCK);
+            row.setWarehouseId(warehouseId);
+            row.setInboundAt(LocalDateTime.now());
+            row.setOutboundAt(null);
+            row.setStockOutId(null);
+            row.setCustomerId(null);
+            mapper.updateById(row);
+        }
+        return rows.size();
+    }
+
+    private static int wholeUnits(BigDecimal quantity) {
+        if (quantity == null || quantity.signum() <= 0) {
+            return 0;
+        }
+        BigDecimal truncated = quantity.setScale(0, java.math.RoundingMode.DOWN);
+        return truncated.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0
+                ? Integer.MAX_VALUE : truncated.intValue();
+    }
+
+    /**
      * Move serial numbers from one warehouse to another together with the
      * transfer document; serials must still be in stock at the source.
      */

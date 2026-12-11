@@ -79,6 +79,25 @@ class SalesReturnTest {
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));
         contractCode = getJson("/api/v1/sales/contracts/" + contractId).path("data").path("code").asText();
+
+        String stockInId = postForId("/api/v1/inventory/stock-ins", Map.of(
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of("productId", productId,
+                        "quantity", new BigDecimal("10"),
+                        "unitPrice", new BigDecimal("60")))));
+        mvc.perform(post("/api/v1/inventory/stock-ins/" + stockInId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        String itemId = getJson("/api/v1/sales/contracts/" + contractId)
+                .path("data").path("items").get(0).path("id").asText();
+        String deliveryId = postForId("/api/v1/sales/deliveries", Map.of(
+                "contractId", contractId,
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of("contractItemId", itemId,
+                        "quantity", new BigDecimal("10")))));
+        mvc.perform(post("/api/v1/sales/deliveries/" + deliveryId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
     }
 
     @Test

@@ -274,6 +274,7 @@ public class ContractService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"CONTRACT_DISCOUNT".equals(event.bizType())) {
             return;

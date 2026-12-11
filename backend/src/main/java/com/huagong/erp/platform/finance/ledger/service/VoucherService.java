@@ -98,13 +98,18 @@ public class VoucherService {
     }
 
     public VoucherView view(Long id) {
-        return toView(require(id), true);
+        return toView(requireVisible(id), true);
     }
 
     public boolean existsFor(String sourceType, Long sourceId) {
+        return existsFor(sourceType, sourceId, null);
+    }
+
+    public boolean existsFor(String sourceType, Long sourceId, Long companyId) {
         Long count = voucherMapper.selectCount(Wrappers.<FinVoucher>lambdaQuery()
                 .eq(FinVoucher::getSourceType, sourceType)
-                .eq(FinVoucher::getSourceId, sourceId));
+                .eq(FinVoucher::getSourceId, sourceId)
+                .eq(companyId != null, FinVoucher::getCompanyId, companyId));
         return count != null && count > 0;
     }
 
@@ -142,7 +147,7 @@ public class VoucherService {
 
     @Transactional
     public void update(Long id, VoucherRequest request) {
-        FinVoucher voucher = require(id);
+        FinVoucher voucher = requireVisible(id);
         if (!DRAFT.equals(voucher.getStatus())) {
             throw BizException.conflict("已过账凭证不能修改");
         }
@@ -160,7 +165,7 @@ public class VoucherService {
 
     @Transactional
     public void delete(Long id) {
-        FinVoucher voucher = require(id);
+        FinVoucher voucher = requireVisible(id);
         if (!DRAFT.equals(voucher.getStatus())) {
             throw BizException.conflict("已过账凭证不能删除");
         }
@@ -170,7 +175,7 @@ public class VoucherService {
 
     @Transactional
     public void post(Long id) {
-        FinVoucher voucher = require(id);
+        FinVoucher voucher = requireVisible(id);
         if (!DRAFT.equals(voucher.getStatus())) {
             throw BizException.conflict("凭证已过账");
         }
@@ -225,7 +230,8 @@ public class VoucherService {
                     red ? total.abs() : ZERO, red ? ZERO : total));
         }
         createPosted(lines, invoice.getInvoiceDate() == null ? LocalDate.now() : invoice.getInvoiceDate(),
-                SOURCE_INVOICE, invoice.getId(), invoice.getInvoiceNo(), "发票登记自动生成");
+                SOURCE_INVOICE, invoice.getId(), invoice.getInvoiceNo(), "发票登记自动生成",
+                invoice.getCompanyId());
     }
 
     /**
@@ -248,7 +254,7 @@ public class VoucherService {
                         "作废红冲 " + invoice.getInvoiceNo(), nz(entry.getCredit()), nz(entry.getDebit())))
                 .toList();
         createPosted(lines, original.getVoucherDate(), SOURCE_INVOICE_VOID, invoice.getId(),
-                invoice.getInvoiceNo(), "发票作废红冲");
+                invoice.getInvoiceNo(), "发票作废红冲", invoice.getCompanyId());
     }
 
     /**
@@ -257,7 +263,13 @@ public class VoucherService {
     @Transactional
     public Long postSystemVoucher(LocalDate date, String sourceType, Long sourceId, String sourceNo,
                                   String remark, List<SystemVoucherLine> lines) {
-        if (existsFor(sourceType, sourceId)) {
+        return postSystemVoucher(date, sourceType, sourceId, sourceNo, remark, lines, null);
+    }
+
+    @Transactional
+    public Long postSystemVoucher(LocalDate date, String sourceType, Long sourceId, String sourceNo,
+                                  String remark, List<SystemVoucherLine> lines, Long companyId) {
+        if (existsFor(sourceType, sourceId, companyId)) {
             return null;
         }
         List<Line> entries = new ArrayList<>();
@@ -273,7 +285,7 @@ public class VoucherService {
         if (entries.isEmpty()) {
             return null;
         }
-        return createPosted(entries, date, sourceType, sourceId, sourceNo, remark);
+        return createPosted(entries, date, sourceType, sourceId, sourceNo, remark, companyId);
     }
 
     /**
@@ -288,13 +300,16 @@ public class VoucherService {
             throw BizException.badRequest("期间格式应为 YYYY-MM");
         }
         Long sourceId = Long.parseLong(period.replace("-", ""));
-        if (existsFor(SOURCE_PROFIT_CLOSE, sourceId)) {
-            throw BizException.conflict("该期间已做损益结转");
+        Long companyId = CompanyContext.get() == null
+                ? companyService.resolveForCreate() : CompanyContext.get();
+        if (existsFor(SOURCE_PROFIT_CLOSE, sourceId, companyId)) {
+            throw BizException.conflict("该公司该期间已做损益结转");
         }
         LocalDate start = month.atDay(1);
         LocalDate end = month.atEndOfMonth();
         List<FinVoucher> vouchers = voucherMapper.selectList(Wrappers.<FinVoucher>lambdaQuery()
                 .eq(FinVoucher::getStatus, POSTED)
+                .eq(FinVoucher::getCompanyId, companyId)
                 .ge(FinVoucher::getVoucherDate, start)
                 .le(FinVoucher::getVoucherDate, end));
         if (vouchers.isEmpty()) {
@@ -340,11 +355,16 @@ public class VoucherService {
         if (lines.isEmpty()) {
             throw BizException.conflict("该期间没有可结转的损益发生额");
         }
-        return createPosted(lines, end, SOURCE_PROFIT_CLOSE, sourceId, period, "期末损益结转 " + period);
+        return createPosted(lines, end, SOURCE_PROFIT_CLOSE, sourceId, period, "期末损益结转 " + period, companyId);
     }
 
     private Long createPosted(List<Line> lines, LocalDate date, String sourceType, Long sourceId,
                               String sourceNo, String remark) {
+        return createPosted(lines, date, sourceType, sourceId, sourceNo, remark, null);
+    }
+
+    private Long createPosted(List<Line> lines, LocalDate date, String sourceType, Long sourceId,
+                              String sourceNo, String remark, Long companyId) {
         List<FinVoucherEntry> entries = new ArrayList<>();
         int lineNo = 1;
         for (Line line : lines) {
@@ -362,7 +382,8 @@ public class VoucherService {
         periodService.assertOpen(date);
         FinVoucher voucher = new FinVoucher();
         voucher.setCode(numberRuleService.next("VOUCHER"));
-        voucher.setCompanyId(CompanyContext.get() == null
+        voucher.setCompanyId(companyId != null ? companyId
+                : CompanyContext.get() == null
                 ? companyService.resolveForCreate() : CompanyContext.get());
         voucher.setVoucherDate(date);
         voucher.setPeriod(YearMonth.from(date).toString());
@@ -445,6 +466,12 @@ public class VoucherService {
         return entryMapper.selectList(Wrappers.<FinVoucherEntry>lambdaQuery()
                 .eq(FinVoucherEntry::getVoucherId, voucherId)
                 .orderByAsc(FinVoucherEntry::getLineNo));
+    }
+
+    private FinVoucher requireVisible(Long id) {
+        FinVoucher voucher = require(id);
+        companyService.assertAccess(voucher.getCompanyId());
+        return voucher;
     }
 
     private FinVoucher require(Long id) {

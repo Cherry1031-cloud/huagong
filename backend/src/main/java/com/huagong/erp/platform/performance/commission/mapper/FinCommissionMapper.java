@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface FinCommissionMapper extends BaseMapper<FinCommission> {
 
-    @Delete("delete from fin_commission where tenant_id = 1 and user_id = #{userId} and period = #{period}")
+    @Delete("delete from fin_commission where user_id = #{userId} and period = #{period}")
     int hardDeleteByUserAndPeriod(@Param("userId") Long userId, @Param("period") String period);
 }

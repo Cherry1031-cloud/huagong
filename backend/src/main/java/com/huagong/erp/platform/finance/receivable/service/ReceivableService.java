@@ -44,6 +44,8 @@ public class ReceivableService {
     private final PaymentPlanService paymentPlanService;
     private final ApprovalService approvalService;
     private final ObjectMapper objectMapper;
+    private final com.huagong.erp.platform.company.service.CompanyService companyService;
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
 
     public PageResult<ReceivableView> page(ReceivableQuery query) {
         var wrapper = Wrappers.<SalPaymentPlan>lambdaQuery();
@@ -89,18 +91,49 @@ public class ReceivableService {
                     .and(w -> w.isNull(SalPaymentPlan::getPlanDate).or().ge(SalPaymentPlan::getPlanDate, today))
                     .and(w -> w.isNull(SalPaymentPlan::getReceivedAmount).or().eq(SalPaymentPlan::getReceivedAmount, ZERO));
         }
+        String scope = dataScopeService.conditionSql("dept_id", "owner_id");
+        if (scope != null) {
+            long tenant = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+            String contractSub = "select id from sal_contract where tenant_id = " + tenant
+                    + " and deleted_at is null and " + scope;
+            String customerSub = "select id from crm_customer where tenant_id = " + tenant
+                    + " and deleted_at is null and " + scope;
+            wrapper.and(w -> w.inSql(SalPaymentPlan::getContractId, contractSub)
+                    .or(x -> x.isNull(SalPaymentPlan::getContractId)
+                            .inSql(SalPaymentPlan::getCustomerId, customerSub)));
+        }
         wrapper.orderByAsc(SalPaymentPlan::getPlanDate).orderByAsc(SalPaymentPlan::getId);
 
         Page<SalPaymentPlan> page = planMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
-    @Transactional
-    public ReceiveResult receive(Long id, ReceiveRequest request) {
+    private SalPaymentPlan requirePlanVisible(Long id) {
         SalPaymentPlan plan = planMapper.selectById(id);
         if (plan == null) {
             throw com.huagong.erp.common.exception.BizException.notFound("收款计划不存在");
         }
+        if (plan.getContractId() != null) {
+            SalContract contract = contractMapper.selectById(plan.getContractId());
+            if (contract != null) {
+                companyService.assertAccess(contract.getCompanyId());
+                dataScopeService.assertCanAccess(contract.getDeptId(), contract.getOwnerId());
+                return plan;
+            }
+        }
+        if (plan.getCustomerId() != null) {
+            CrmCustomer customer = customerMapper.selectById(plan.getCustomerId());
+            if (customer != null) {
+                companyService.assertAccess(customer.getCompanyId());
+                dataScopeService.assertCanAccess(customer.getDeptId(), customer.getOwnerId());
+            }
+        }
+        return plan;
+    }
+
+    @Transactional
+    public ReceiveResult receive(Long id, ReceiveRequest request) {
+        SalPaymentPlan plan = requirePlanVisible(id);
         BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
         BigDecimal received = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
         if (received.compareTo(amount) >= 0) {
@@ -122,10 +155,13 @@ public class ReceivableService {
             return new ReceiveResult("PENDING_APPROVAL", approvalId);
         }
         paymentPlanService.receive(id, request);
-        return new ReceiveResult("PAID", null);
+        SalPaymentPlan updated = planMapper.selectById(id);
+        return new ReceiveResult(updated != null
+                && PaymentPlanService.PAID.equals(updated.getStatus()) ? "PAID" : "PARTIAL", null);
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"RECEIVABLE_RECEIVE".equals(event.bizType()) || !event.approved()) {
             return;

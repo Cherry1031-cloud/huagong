@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface FinPeriodMapper extends BaseMapper<FinPeriod> {
 
-    @Delete("delete from fin_period where tenant_id = 1 and period = #{period}")
+    @Delete("delete from fin_period where period = #{period}")
     int hardDeleteByPeriod(@Param("period") String period);
 }

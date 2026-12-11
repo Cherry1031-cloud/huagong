@@ -186,3 +186,30 @@ PDF 邮件发送。
 ## 执行日志
 
 - 2026-12-09：创建清单，开始基线验证。
+
+## 20. 豆包审计修复（2026-12-11）
+
+- [x] 多租户硬编码 `tenant_id=1` 清理：库存/批次/库存流水、角色/用户角色/角色菜单/角色数据权限、期间/提成/工资、审计日志改为当前租户；新增 `TenantIsolationTest`（新租户→建用户→分角色→库存出入库→跨租户不可见）
+- [x] 回收站权限：V165 新增 `system:recycle:restore/delete`，列表/恢复/彻底删除全部 `@RequiresPermission`
+- [x] 附件/自定义字段：新增 `BizRecordGuard`，按业务记录做公司+数据范围校验；附件业务权限补齐 QUALITY/PAYMENT/OTHER，未知类型不再默认放行；自定义字段 values 读写补权限与归属校验
+- [x] 水平越权：售后、线索、采购订单、发票、凭证、应付、收款计划、费用统一 `requireVisible`（公司+数据范围），负向测试见 `SecurityRegressionTest`
+- [x] `X-Company-Id`：在后置过滤器中校验公司归属（平台超管也校验公司属于当前租户），伪造公司头返回 A0403
+- [x] 应付唯一口径：改为“只按采购发票生成应付”；V166 将唯一键从 `purchase_order_id` 移到 `invoice_id`，一张采购单可多张发票；采购退货按多笔应付逐笔冲减
+- [x] 费用报销单一路径：审批通过记“借费用/贷应付”（EXPENSE_ACCRUAL），报销页付款记“借应付/贷银行”（EXPENSE_PAYMENT），应付接口拒绝费用来源；`ExpenseTest` 覆盖重复付款
+- [x] 采购发票红冲/作废同步应付；先红冲再作废被拒绝，红字发票作废可恢复应付
+- [x] 库存子账：销售出库/采购退货按 FEFO 扣批次、自动出库序列号、按库位顺序扣减库位库存；销售退货回补退货批次、自动归还序列号；`InventorySubledgerConsistencyTest` 覆盖
+- [x] 销售退货按“已出库数量”校验；未出库数量不可退
+- [x] 期初余额：V167 唯一键加入 `company_id`，资产负债表期初按公司过滤；`MultiCompanyFinanceTest` 覆盖两家公司同科目同年度
+- [x] 损益结转按公司：只查当前公司已过账凭证，同期第二家公司可独立结转；结转凭证按单据公司入账
+- [x] 并发：出库/入库/调拨/盘点/采购收货/销售出库/收款/付款/费用付款加行锁并检查 `updateById` 结果；Android `ApiClient` 写请求补 `Idempotency-Key`
+- [x] 远程审批回调：`/internal/approval/decisions` 加事务，业务监听器补 `@Transactional`，盘点 `postConfirm` 自调用注解移除，回调回执与业务写入同事务
+- [x] 导出：应收/应收计划、应付、工资、采购订单、库存单据导出与分页接口共用公司+数据范围过滤
+- [x] 报表订阅定时任务逐租户设置 `TenantContext`；OpenAPI 按 API Key 所属租户设置上下文
+- [x] 审批列表/详情按申请人、审批任务或数据范围过滤
+- [x] 生产工单：V168 增加 `warehouse_id`，领料扣库存、完工按成本入成品库存并写批次；前端新增“生产仓库”选择
+- [x] 库位：无库存行上架不再 500；删除有库存/草稿单据引用的库位被拒绝；指定库位盘点按库位账面数计算
+- [x] 银行对账：账面余额加入期初、按公司过滤凭证；流水导入按日期/方向/金额/对方/摘要去重
+- [x] 渠道订单转合同按产品名称匹配产品 ID，可继续出库
+- [x] 生产 profile：启动时检测 V2 默认密码，`admin` 强制改密、`sales_mgr`/`sales01` 停用；`.env.prod` 修正 json5；生产 compose 关闭 legacy RBAC 与 swagger；开发 compose 端口绑定 127.0.0.1
+- [x] 验证：后端 **275 tests, 0 failures**；前端 typecheck/build 通过；Android `assembleDebug` 通过
+- [ ] 真实剩余：多线程并发压力测试、approval-service 回调端到端、前端单元测试框架、数据库外键（评估后不补，见 gap audit）、销售出库金额未分摊合同级折扣/运费、退货成本仍取合同/产品成本价

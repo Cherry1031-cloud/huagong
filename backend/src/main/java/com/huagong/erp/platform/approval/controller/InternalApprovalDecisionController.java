@@ -8,6 +8,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,6 +38,7 @@ public class InternalApprovalDecisionController {
     }
 
     @PostMapping("/decisions")
+    @Transactional
     public ResponseEntity<Result<Void>> decide(
             @RequestHeader(value = "X-Internal-Token", required = false) String token,
             @RequestHeader(value = "X-Tenant-Id", required = false) Long tenantId,

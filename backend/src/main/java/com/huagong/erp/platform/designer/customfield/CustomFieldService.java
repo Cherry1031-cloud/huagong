@@ -27,8 +27,28 @@ public class CustomFieldService {
     public static final Set<String> TYPES =
             Set.of("TEXT", "NUMBER", "DATE", "SELECT", "BOOLEAN");
 
+    /** Permission prefix of each table-backed entity type. */
+    private static final Map<String, String> ENTITY_PERMISSIONS = Map.ofEntries(
+            Map.entry("CUSTOMER", "crm:customer"),
+            Map.entry("CONTACT", "crm:customer"),
+            Map.entry("CONTRACT", "sal:contract"),
+            Map.entry("QUOTATION", "sal:quotation"),
+            Map.entry("PURCHASE_ORDER", "pur:order"),
+            Map.entry("SALES_RETURN", "sal:return"),
+            Map.entry("PURCHASE_RETURN", "pur:return"),
+            Map.entry("INVOICE", "fin:invoice"),
+            Map.entry("EXPENSE", "fin:expense"),
+            Map.entry("AFTER_SALE", "sal:aftersale"),
+            Map.entry("EMPLOYEE", "hr:employee"),
+            Map.entry("QUALITY", "qc:inspection"),
+            Map.entry("PAYMENT", "fin:payable"),
+            Map.entry("PRODUCT", "inv:product"),
+            Map.entry("SUPPLIER", "pur:supplier"),
+            Map.entry("APPROVAL", "approval"));
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final com.huagong.erp.platform.auth.security.BizRecordGuard bizRecordGuard;
 
     public List<CustomFieldDtos.DefinitionView> definitions(String entityType) {
         StringBuilder sql = new StringBuilder("""
@@ -109,6 +129,7 @@ public class CustomFieldService {
 
     public CustomFieldDtos.ValuesView values(String entityType, String entityId) {
         String type = normalizeEntityType(entityType);
+        assertEntityAccess(type, entityId, false);
         Map<String, String> values = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT field_key, value_text FROM sys_custom_field_value
@@ -123,6 +144,7 @@ public class CustomFieldService {
     public void saveValues(CustomFieldDtos.ValuesRequest request) {
         Long tenantId = tenantId();
         String entityType = normalizeEntityType(request.entityType());
+        assertEntityAccess(entityType, request.entityId(), true);
         List<DefinitionRecord> active = jdbc.query("""
                 SELECT * FROM sys_custom_field_definition
                 WHERE tenant_id = ? AND entity_type = ? AND status = 1
@@ -185,6 +207,31 @@ public class CustomFieldService {
                                     boolean required, int sort, int status) {
         return new DefinitionRecord(id, entityType, fieldKey, fieldType, options,
                 required, sort, status);
+    }
+
+    private void assertEntityAccess(String entityType, String entityId, boolean write) {
+        String prefix = ENTITY_PERMISSIONS.get(entityType);
+        if (prefix == null) {
+            if (!com.huagong.erp.platform.auth.security.PermissionChecker
+                    .has("system:custom-field:manage")) {
+                throw new BizException(com.huagong.erp.common.exception.ErrorCode.FORBIDDEN, "无权访问该自定义字段");
+            }
+        } else if (write) {
+            if (!com.huagong.erp.platform.auth.security.PermissionChecker
+                    .hasAny(prefix + ":create", prefix + ":update")) {
+                throw new BizException(com.huagong.erp.common.exception.ErrorCode.FORBIDDEN, "无权修改该自定义字段");
+            }
+        } else if (!com.huagong.erp.platform.auth.security.PermissionChecker
+                .has(prefix + ":query")) {
+            throw new BizException(com.huagong.erp.common.exception.ErrorCode.FORBIDDEN, "无权查看该自定义字段");
+        }
+        Long id;
+        try {
+            id = Long.valueOf(entityId);
+        } catch (NumberFormatException ex) {
+            throw BizException.badRequest("业务记录 ID 不合法");
+        }
+        bizRecordGuard.assertAccess(entityType, id);
     }
 
     private String normalizeEntityType(String entityType) {

@@ -4907,6 +4907,7 @@ export function fetchWorkOrders(params: { keyword?: string; status?: string }) {
 
 export function createWorkOrder(data: {
   bomId: string;
+  warehouseId: string;
   plannedQuantity: number;
   plannedStart?: string | null;
   plannedEnd?: string | null;

@@ -130,7 +130,7 @@ public class StockLedgerService {
                         BigDecimal unitPrice, BigDecimal unitCost, BigDecimal costAmount,
                         String batchNo, LocalDate expiryDate, Long locationId) {
         InvInventoryTransaction transaction = new InvInventoryTransaction();
-        transaction.setTenantId(1L);
+        transaction.setTenantId(com.huagong.erp.common.tenant.TenantContext.getOrDefault());
         transaction.setProductId(productId);
         transaction.setWarehouseId(warehouseId);
         transaction.setLocationId(locationId);

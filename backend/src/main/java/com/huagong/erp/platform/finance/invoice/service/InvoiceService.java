@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
 public class InvoiceService {
 
     private final CompanyService companyService;
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final com.huagong.erp.platform.finance.payable.service.PayableService payableService;
 
     public static final String SALES = "SALES";
@@ -106,7 +107,7 @@ public class InvoiceService {
     }
 
     public InvoiceView view(Long id) {
-        return toViews(List.of(require(id))).get(0);
+        return toViews(List.of(requireVisible(id))).get(0);
     }
 
     @Transactional
@@ -130,7 +131,7 @@ public class InvoiceService {
 
     @Transactional
     public void update(Long id, InvoiceRequest request) {
-        FinInvoice invoice = require(id);
+        FinInvoice invoice = requireVisible(id);
         if (VOID.equals(invoice.getStatus())) {
             throw BizException.conflict("已作废发票不能修改");
         }
@@ -145,7 +146,7 @@ public class InvoiceService {
 
     @Transactional
     public void delete(Long id) {
-        require(id);
+        requireVisible(id);
         if (voucherService.existsFor(VoucherService.SOURCE_INVOICE, id)) {
             throw BizException.conflict("发票已生成记账凭证，请作废后保留记录");
         }
@@ -158,7 +159,7 @@ public class InvoiceService {
      */
     @Transactional
     public Long redInvoice(Long id, String reason) {
-        FinInvoice original = require(id);
+        FinInvoice original = requireVisible(id);
         if (VOID.equals(original.getStatus())) {
             throw BizException.conflict("已作废发票不能再红冲");
         }
@@ -193,6 +194,10 @@ public class InvoiceService {
         red.setRemark(StringUtils.hasText(reason) ? "红冲：" + reason : "红冲");
         invoiceMapper.insert(red);
         voucherService.autoPostInvoice(red);
+        if (PURCHASE.equals(original.getDirection())) {
+            payableService.reduceForInvoiceRed(original,
+                    red.getTotalAmount() == null ? ZERO : red.getTotalAmount().abs());
+        }
         return red.getId();
     }
 
@@ -202,9 +207,25 @@ public class InvoiceService {
 
     @Transactional
     public void voidInvoice(Long id) {
-        FinInvoice invoice = require(id);
+        FinInvoice invoice = requireVisible(id);
         if (VOID.equals(invoice.getStatus())) {
             throw BizException.conflict("发票已作废");
+        }
+        if (invoice.getRedOfId() != null) {
+            // Voiding a red invoice removes the reversal as well: restore AP.
+            if (PURCHASE.equals(invoice.getDirection())) {
+                payableService.restoreForRedVoid(invoice.getRedOfId(),
+                        invoice.getTotalAmount() == null ? ZERO : invoice.getTotalAmount().abs());
+            }
+        } else {
+            Long reds = invoiceMapper.selectCount(Wrappers.<FinInvoice>lambdaQuery()
+                    .eq(FinInvoice::getRedOfId, id));
+            if (reds != null && reds > 0) {
+                throw BizException.conflict("该发票已红冲，不能再作废；请先作废红字发票");
+            }
+            if (PURCHASE.equals(invoice.getDirection())) {
+                payableService.removeForInvoiceVoid(invoice);
+            }
         }
         invoice.setStatus(VOID);
         invoiceMapper.updateById(invoice);
@@ -349,6 +370,13 @@ public class InvoiceService {
         invoice.setContractId(request.contractId());
         invoice.setPurchaseOrderId(request.purchaseOrderId());
         invoice.setRemark(request.remark());
+    }
+
+    private FinInvoice requireVisible(Long id) {
+        FinInvoice invoice = require(id);
+        companyService.assertAccess(invoice.getCompanyId());
+        dataScopeService.assertCanAccess(invoice.getEmployeeDeptId(), invoice.getCreatedBy());
+        return invoice;
     }
 
     private FinInvoice require(Long id) {

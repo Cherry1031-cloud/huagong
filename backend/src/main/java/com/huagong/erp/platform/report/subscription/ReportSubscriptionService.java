@@ -31,6 +31,7 @@ public class ReportSubscriptionService {
     private final SysUserMapper userMapper;
     private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
+    private final com.huagong.erp.platform.tenant.mapper.SysTenantMapper tenantMapper;
 
     public List<ReportSubscriptionDtos.View> list() {
         LoginUser current = CurrentUser.require();
@@ -82,6 +83,23 @@ public class ReportSubscriptionService {
 
     @Scheduled(fixedDelay = 60_000)
     public void tick() {
+        List<com.huagong.erp.platform.tenant.entity.SysTenant> tenants = tenantMapper.selectList(
+                Wrappers.<com.huagong.erp.platform.tenant.entity.SysTenant>lambdaQuery()
+                        .eq(com.huagong.erp.platform.tenant.entity.SysTenant::getStatus, 1));
+        for (com.huagong.erp.platform.tenant.entity.SysTenant tenant : tenants) {
+            com.huagong.erp.common.tenant.TenantContext.set(tenant.getId());
+            try {
+                tickTenant();
+            } catch (Exception ex) {
+                log.warn("report subscription tick failed for tenant {}: {}",
+                        tenant.getId(), ex.getMessage());
+            } finally {
+                com.huagong.erp.common.tenant.TenantContext.clear();
+            }
+        }
+    }
+
+    private void tickTenant() {
         LocalDateTime now = LocalDateTime.now();
         List<ReportSubscription> due = mapper.selectList(
                 Wrappers.<ReportSubscription>lambdaQuery()

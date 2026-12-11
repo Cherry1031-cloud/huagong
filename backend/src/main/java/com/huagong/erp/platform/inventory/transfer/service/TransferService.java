@@ -47,6 +47,7 @@ public class TransferService {
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
 
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final InvTransferMapper transferMapper;
     private final EmployeeDirectory employeeDirectory;
     private final InvTransferItemMapper itemMapper;
@@ -90,6 +91,7 @@ public class TransferService {
                 wrapper.in(InvTransfer::getCompanyId, allowed);
             }
         }
+        dataScopeService.apply(wrapper, InvTransfer::getEmployeeDeptId, InvTransfer::getCreatedBy);
         wrapper.orderByDesc(InvTransfer::getCreatedAt).orderByDesc(InvTransfer::getId);
 
         Page<InvTransfer> page = transferMapper.selectPage(query.toPage(), wrapper);
@@ -173,7 +175,7 @@ public class TransferService {
 
     @Transactional
     public void confirm(Long id) {
-        InvTransfer doc = require(id);
+        InvTransfer doc = requireForUpdate(id);
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认");
         }
@@ -218,7 +220,9 @@ public class TransferService {
                             .split(item.getSerialNos()));
         }
         doc.setStatus(CONFIRMED);
-        transferMapper.updateById(doc);
+        if (transferMapper.updateById(doc) == 0) {
+            throw BizException.conflict("单据已被其他操作修改，请刷新后重试");
+        }
     }
 
     private void requireLocation(Long locationId, Long warehouseId) {
@@ -295,6 +299,15 @@ public class TransferService {
         return itemMapper.selectList(Wrappers.<InvTransferItem>lambdaQuery()
                 .eq(InvTransferItem::getTransferId, docId)
                 .orderByAsc(InvTransferItem::getId));
+    }
+
+    private InvTransfer requireForUpdate(Long id) {
+        InvTransfer doc = transferMapper.selectOne(Wrappers.<InvTransfer>lambdaQuery()
+                .eq(InvTransfer::getId, id).last("FOR UPDATE"));
+        if (doc == null) {
+            throw BizException.notFound("调拨单不存在");
+        }
+        return doc;
     }
 
     private InvTransfer require(Long id) {

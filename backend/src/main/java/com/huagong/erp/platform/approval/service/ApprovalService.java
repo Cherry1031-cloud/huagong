@@ -67,6 +67,7 @@ public class ApprovalService {
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbc;
     private final ApprovalRemoteClient approvalRemoteClient;
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
 
     @Value("${app.approval.enabled:true}")
     private boolean approvalEnabled;
@@ -151,13 +152,67 @@ public class ApprovalService {
         if (query.getDeptId() != null) {
             wrapper.eq(SysApprovalInstance::getEmployeeDeptId, query.getDeptId());
         }
+        applyVisibility(wrapper);
         wrapper.orderByDesc(SysApprovalInstance::getCreatedAt).orderByDesc(SysApprovalInstance::getId);
         Page<SysApprovalInstance> page = instanceMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
     public ApprovalInstanceView view(Long id) {
-        return toView(require(id));
+        SysApprovalInstance instance = require(id);
+        assertVisible(instance);
+        return toView(instance);
+    }
+
+    private void applyVisibility(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysApprovalInstance> wrapper) {
+        LoginUser user = CurrentUser.require();
+        com.huagong.erp.platform.auth.security.DataScopeType scope = user.dataScope() == null
+                ? com.huagong.erp.platform.auth.security.DataScopeType.SELF : user.dataScope();
+        if (scope == com.huagong.erp.platform.auth.security.DataScopeType.ALL) {
+            return;
+        }
+        String taskSubquery = taskSubquery(user);
+        wrapper.and(w -> {
+            dataScopeService.apply(w, SysApprovalInstance::getEmployeeDeptId,
+                    SysApprovalInstance::getApplicantId);
+            w.or().inSql(SysApprovalInstance::getId, taskSubquery);
+        });
+    }
+
+    private void assertVisible(SysApprovalInstance instance) {
+        LoginUser user = CurrentUser.require();
+        if (java.util.Objects.equals(instance.getApplicantId(), user.id())) {
+            return;
+        }
+        var taskQuery = Wrappers.<SysApprovalTask>lambdaQuery()
+                .eq(SysApprovalTask::getInstanceId, instance.getId());
+        if (user.roles() != null && !user.roles().isEmpty()) {
+            taskQuery.and(w -> w.eq(SysApprovalTask::getApproverId, user.id())
+                    .or().in(SysApprovalTask::getRoleCode, user.roles()));
+        } else {
+            taskQuery.eq(SysApprovalTask::getApproverId, user.id());
+        }
+        Long tasks = taskMapper.selectCount(taskQuery);
+        if (tasks != null && tasks > 0) {
+            return;
+        }
+        dataScopeService.assertCanAccess(instance.getEmployeeDeptId(), instance.getApplicantId());
+    }
+
+    private String taskSubquery(LoginUser user) {
+        long tenant = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        StringBuilder sql = new StringBuilder("select distinct instance_id from sys_approval_task")
+                .append(" where tenant_id = ").append(tenant)
+                .append(" and (approver_id = ").append(user.id());
+        if (user.roles() != null && !user.roles().isEmpty()) {
+            sql.append(" or role_code in (");
+            sql.append(user.roles().stream()
+                    .map(role -> "'" + role.replace("'", "''") + "'")
+                    .collect(java.util.stream.Collectors.joining(",")));
+            sql.append(")");
+        }
+        sql.append(")");
+        return sql.toString();
     }
 
     @Transactional

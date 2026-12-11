@@ -79,6 +79,16 @@ class FinanceTest {
                 .andExpect(jsonPath("$.code").value("0000"));
 
         String orderCode = getJson("/api/v1/purchase/orders/" + orderId).path("data").path("code").asText();
+        // Payables are created by the purchase invoice, not by the receipt.
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE",
+                "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(),
+                "partnerId", supplierId,
+                "purchaseOrderId", orderId,
+                "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("200"),
+                "taxRate", new BigDecimal("0.13")));
         JsonNode page = getJson("/api/v1/finance/payables", "keyword", orderCode);
         assertThat(page.path("data").path("total").asInt()).isEqualTo(1);
         JsonNode payable = page.path("data").path("records").get(0);

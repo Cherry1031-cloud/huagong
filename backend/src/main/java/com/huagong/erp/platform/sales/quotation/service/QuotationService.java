@@ -175,6 +175,7 @@ public class QuotationService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"QUOTATION".equals(event.bizType())) {
             return;

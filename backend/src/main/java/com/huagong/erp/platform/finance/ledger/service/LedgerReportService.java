@@ -250,7 +250,8 @@ public class LedgerReportService {
                 FROM fin_opening_balance o
                 JOIN fin_account a ON a.id = o.account_id
                 WHERE o.tenant_id = ? AND o.deleted_at IS NULL AND o.fiscal_year = ?
-                """, tenant, end.getYear());
+                  AND (? IS NULL OR o.company_id = ?)
+                """, tenant, end.getYear(), company, company);
         for (Map<String, Object> record : openings) {
             Long accountId = number(record.get("account_id"));
             AccountBalance balance = balances.computeIfAbsent(accountId,

@@ -178,6 +178,7 @@ public class ExpenseService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!BIZ_TYPE.equals(event.bizType())) {
             return;
@@ -201,14 +202,17 @@ public class ExpenseService {
 
     @Transactional
     public void pay(Long id) {
-        FinExpense expense = requireVisible(id);
+        FinExpense expense = requireVisibleForUpdate(id);
         if (!APPROVED.equals(expense.getStatus())) {
             throw BizException.conflict("只有审批通过的报销单可以付款");
         }
         expense.setStatus(PAID);
         expense.setPaidAt(LocalDateTime.now());
-        expenseMapper.updateById(expense);
-        ledgerPostingService.postExpensePayment(expense);
+        if (expenseMapper.updateById(expense) == 0) {
+            throw BizException.conflict("报销单已被其他操作修改，请刷新后重试");
+        }
+        // Single payment path: settle the payable and post debit AP / credit bank.
+        payableService.payExpense(expense);
     }
 
     private Built buildItems(ExpenseRequest request) {
@@ -246,6 +250,18 @@ public class ExpenseService {
         if (expense == null) {
             throw BizException.notFound("报销单不存在或无权访问");
         }
+        companyService.assertAccess(expense.getCompanyId());
+        return expense;
+    }
+
+    private FinExpense requireVisibleForUpdate(Long id) {
+        FinExpense expense = expenseMapper.selectOne(Wrappers.<FinExpense>lambdaQuery()
+                .eq(FinExpense::getId, id).last("FOR UPDATE"));
+        if (expense == null) {
+            throw BizException.notFound("报销单不存在");
+        }
+        companyService.assertAccess(expense.getCompanyId());
+        dataScopeService.assertCanAccess(expense.getDeptId(), expense.getApplicantId());
         return expense;
     }
 

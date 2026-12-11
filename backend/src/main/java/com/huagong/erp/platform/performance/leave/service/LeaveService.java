@@ -174,6 +174,7 @@ public class LeaveService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!BIZ_TYPE.equals(event.bizType())) {
             return;

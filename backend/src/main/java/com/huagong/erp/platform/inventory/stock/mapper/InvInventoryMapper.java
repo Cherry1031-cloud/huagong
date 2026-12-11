@@ -14,8 +14,8 @@ import java.math.BigDecimal;
 public interface InvInventoryMapper extends BaseMapper<InvInventory> {
 
     @Insert("""
-            insert into inv_inventory(id, tenant_id, product_id, warehouse_id, quantity, avg_cost)
-            values(#{id}, 1, #{productId}, #{warehouseId}, #{quantity}, #{cost})
+            insert into inv_inventory(id, product_id, warehouse_id, quantity, avg_cost)
+            values(#{id}, #{productId}, #{warehouseId}, #{quantity}, #{cost})
             on duplicate key update
                 avg_cost = (quantity * avg_cost + #{quantity} * #{cost}) / (quantity + #{quantity}),
                 quantity = quantity + #{quantity}
@@ -29,8 +29,7 @@ public interface InvInventoryMapper extends BaseMapper<InvInventory> {
     @Update("""
             update inv_inventory
             set quantity = quantity - #{quantity}
-            where tenant_id = 1
-              and product_id = #{productId}
+            where product_id = #{productId}
               and warehouse_id = #{warehouseId}
               and quantity >= #{quantity}
             """)
@@ -41,8 +40,7 @@ public interface InvInventoryMapper extends BaseMapper<InvInventory> {
     @Update("""
             update inv_inventory
             set quantity = quantity + #{delta}
-            where tenant_id = 1
-              and product_id = #{productId}
+            where product_id = #{productId}
               and warehouse_id = #{warehouseId}
               and quantity = #{bookQty}
             """)
@@ -53,7 +51,7 @@ public interface InvInventoryMapper extends BaseMapper<InvInventory> {
 
     @Select("""
             select * from inv_inventory
-            where tenant_id = 1 and product_id = #{productId} and warehouse_id = #{warehouseId}
+            where product_id = #{productId} and warehouse_id = #{warehouseId}
             limit 1
             """)
     InvInventory selectByProductWarehouse(@Param("productId") Long productId,
@@ -61,7 +59,7 @@ public interface InvInventoryMapper extends BaseMapper<InvInventory> {
 
     @Select("""
             select * from inv_inventory
-            where tenant_id = 1 and product_id = #{productId} and warehouse_id = #{warehouseId}
+            where product_id = #{productId} and warehouse_id = #{warehouseId}
             limit 1
             for update
             """)

@@ -90,8 +90,11 @@ class LedgerAutomationTest {
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));
 
+        JsonNode accrual = voucher("EXPENSE_ACCRUAL");
+        assertThat(entry(accrual, "6602").path("debit").decimalValue()).isEqualByComparingTo("50");
+        assertThat(entry(accrual, "2202").path("credit").decimalValue()).isEqualByComparingTo("50");
         JsonNode voucher = voucher("EXPENSE_PAYMENT");
-        assertThat(entry(voucher, "6602").path("debit").decimalValue()).isEqualByComparingTo("50");
+        assertThat(entry(voucher, "2202").path("debit").decimalValue()).isEqualByComparingTo("50");
         assertThat(entry(voucher, "1002").path("credit").decimalValue()).isEqualByComparingTo("50");
     }
 
@@ -116,7 +119,19 @@ class LedgerAutomationTest {
 
     @Test
     void salesReturnPostsRevenueAndCostReversal() throws Exception {
+        stockIn(new BigDecimal("5"));
         String contractId = createContract(new BigDecimal("5"));
+        String contractItemId = getJson("/api/v1/sales/contracts/" + contractId)
+                .path("data").path("items").get(0).path("id").asText();
+        String deliveryId = postForId("/api/v1/sales/deliveries", Map.of(
+                "contractId", contractId,
+                "warehouseId", warehouseId,
+                "items", List.of(Map.of(
+                        "contractItemId", contractItemId,
+                        "quantity", new BigDecimal("2")))));
+        mvc.perform(post("/api/v1/sales/deliveries/" + deliveryId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
         String returnId = postForId("/api/v1/sales/returns", Map.of(
                 "customerId", customerId,
                 "contractId", contractId,
@@ -156,6 +171,11 @@ class LedgerAutomationTest {
                                 "warehouseId", warehouseId))))
                 .andExpect(jsonPath("$.code").value("0000"));
         String orderCode = getJson("/api/v1/purchase/orders/" + orderId).path("data").path("code").asText();
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE", "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(), "partnerId", supplierId,
+                "purchaseOrderId", orderId, "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("100"), "taxRate", new BigDecimal("0.13")));
         JsonNode payables = getJson("/api/v1/finance/payables", "keyword", orderCode)
                 .path("data").path("records");
         String payableId = payables.get(0).path("id").asText();
@@ -190,6 +210,11 @@ class LedgerAutomationTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "warehouseId", warehouseId))))
                 .andExpect(jsonPath("$.code").value("0000"));
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE", "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(), "partnerId", supplierId,
+                "purchaseOrderId", orderId, "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("100"), "taxRate", new BigDecimal("0.13")));
         String returnId = postForId("/api/v1/purchase/returns", Map.of(
                 "supplierId", supplierId,
                 "purchaseOrderId", orderId,

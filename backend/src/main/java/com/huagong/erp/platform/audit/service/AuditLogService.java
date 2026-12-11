@@ -30,7 +30,7 @@ public class AuditLogService {
                        String beforeJson, String afterJson, Long operatorId, String operatorName,
                        String ip, String ua) {
         SysAuditLog log = new SysAuditLog();
-        log.setTenantId(TenantContext.DEFAULT_TENANT_ID);
+        log.setTenantId(TenantContext.getOrDefault());
         log.setModule(module);
         log.setAction(action);
         log.setMethod(method);

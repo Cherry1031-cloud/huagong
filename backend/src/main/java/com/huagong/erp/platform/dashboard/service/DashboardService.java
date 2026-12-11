@@ -79,9 +79,7 @@ public class DashboardService {
                 .collect(Collectors.groupingBy(SalDelivery::getContractId));
         var contractWrapper = Wrappers.<SalContract>lambdaQuery()
                 .in(SalContract::getId, byContract.keySet());
-        if (CompanyContext.get() != null) {
-            contractWrapper.eq(SalContract::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(contractWrapper, SalContract::getCompanyId);
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         Map<Long, SalContract> contracts = contractMapper.selectList(contractWrapper).stream()
                 .collect(Collectors.toMap(SalContract::getId, contract -> contract));
@@ -168,9 +166,7 @@ public class DashboardService {
 
     public DashboardSummary summary() {
         var customerWrapper = Wrappers.<CrmCustomer>lambdaQuery();
-        if (CompanyContext.get() != null) {
-            customerWrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(customerWrapper, CrmCustomer::getCompanyId);
         dataScopeService.apply(customerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         List<CrmCustomer> visibleCustomers = customerMapper.selectList(customerWrapper);
         long customerCount = visibleCustomers.size();
@@ -180,16 +176,12 @@ public class DashboardService {
         LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         var newCustomerWrapper = Wrappers.<CrmCustomer>lambdaQuery()
                 .ge(CrmCustomer::getCreatedAt, monthStart);
-        if (CompanyContext.get() != null) {
-            newCustomerWrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(newCustomerWrapper, CrmCustomer::getCompanyId);
         dataScopeService.apply(newCustomerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         long newCustomerCount = customerMapper.selectCount(newCustomerWrapper);
 
         var contractWrapper = Wrappers.<SalContract>lambdaQuery();
-        if (CompanyContext.get() != null) {
-            contractWrapper.eq(SalContract::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(contractWrapper, SalContract::getCompanyId);
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
         long contractCount = contracts.size();
@@ -247,9 +239,7 @@ public class DashboardService {
                 .toList();
 
         var contractWrapper = Wrappers.<SalContract>lambdaQuery();
-        if (CompanyContext.get() != null) {
-            contractWrapper.eq(SalContract::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(contractWrapper, SalContract::getCompanyId);
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
 
@@ -292,9 +282,7 @@ public class DashboardService {
         var purchaseWrapper = Wrappers.<PurOrder>lambdaQuery()
                 .ne(PurOrder::getStatus, "CANCELLED")
                 .isNotNull(PurOrder::getOrderDate);
-        if (CompanyContext.get() != null) {
-            purchaseWrapper.eq(PurOrder::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(purchaseWrapper, PurOrder::getCompanyId);
         List<PurOrder> orders = purchaseOrderMapper.selectList(purchaseWrapper);
         for (PurOrder order : orders) {
             String month = YearMonth.from(order.getOrderDate()).toString();
@@ -315,9 +303,7 @@ public class DashboardService {
         BigDecimal overdue60 = BigDecimal.ZERO;
         BigDecimal overdue90 = BigDecimal.ZERO;
         var insightCustomerWrapper = Wrappers.<CrmCustomer>lambdaQuery();
-        if (CompanyContext.get() != null) {
-            insightCustomerWrapper.eq(CrmCustomer::getCompanyId, CompanyContext.get());
-        }
+        applyCompanyFilter(insightCustomerWrapper, CrmCustomer::getCompanyId);
         dataScopeService.apply(insightCustomerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         Set<Long> visibleCustomerIds = customerMapper.selectList(insightCustomerWrapper).stream()
                 .map(CrmCustomer::getId).collect(Collectors.toSet());
@@ -424,6 +410,23 @@ public class DashboardService {
         Map<String, BigDecimal> values = new LinkedHashMap<>();
         months.forEach(month -> values.put(month, BigDecimal.ZERO));
         return values;
+    }
+
+    private <T> void applyCompanyFilter(
+            com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<T> wrapper,
+            com.baomidou.mybatisplus.core.toolkit.support.SFunction<T, ?> companyColumn) {
+        Long selected = CompanyContext.get();
+        if (selected != null) {
+            companyService.assertAccess(selected);
+            wrapper.eq(companyColumn, selected);
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(companyColumn, allowed);
+            }
+        }
     }
 
     private static BigDecimal scale(BigDecimal value) {

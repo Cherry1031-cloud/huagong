@@ -51,6 +51,41 @@ public class LocationStockService {
         }
     }
 
+    /**
+     * Reduces location quantities for a document that does not carry a
+     * location (sales delivery, purchase return). Locations are consumed in id
+     * order; the unassigned remainder stays at warehouse level.
+     */
+    @Transactional
+    public void decreaseAcrossLocations(Long productId, Long warehouseId, BigDecimal quantity) {
+        if (quantity == null || quantity.signum() <= 0) {
+            return;
+        }
+        BigDecimal remaining = quantity;
+        java.util.List<java.util.Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT location_id, quantity FROM inv_location_stock
+                WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ? AND quantity > 0
+                ORDER BY location_id
+                """, TenantContext.getOrDefault(), productId, warehouseId);
+        for (java.util.Map<String, Object> row : rows) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+            Long locationId = ((Number) row.get("location_id")).longValue();
+            BigDecimal available = (BigDecimal) row.get("quantity");
+            BigDecimal take = available.min(remaining);
+            int updated = jdbc.update("""
+                    UPDATE inv_location_stock SET quantity = quantity - ?
+                    WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ?
+                      AND location_id = ? AND quantity >= ?
+                    """, take, TenantContext.getOrDefault(), productId, warehouseId,
+                    locationId, take);
+            if (updated > 0) {
+                remaining = remaining.subtract(take);
+            }
+        }
+    }
+
     @Transactional
     public void upbin(LocationMoveRequest request) {
         requireLocation(request.toLocationId(), request.warehouseId());
@@ -84,7 +119,7 @@ public class LocationStockService {
 
     private BigDecimal unassigned(Long productId, Long warehouseId) {
         BigDecimal total = jdbc.queryForObject("""
-                SELECT COALESCE(quantity, 0) FROM inv_inventory
+                SELECT COALESCE(SUM(quantity), 0) FROM inv_inventory
                 WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ? AND deleted_at IS NULL
                 """, BigDecimal.class, TenantContext.getOrDefault(), productId, warehouseId);
         BigDecimal assigned = jdbc.queryForObject("""
@@ -117,6 +152,7 @@ public class LocationStockService {
                 JOIN inv_product p ON p.id = s.product_id AND p.tenant_id = s.tenant_id
                 JOIN inv_warehouse w ON w.id = s.warehouse_id AND w.tenant_id = s.tenant_id
                 JOIN inv_location l ON l.id = s.location_id AND l.tenant_id = s.tenant_id
+                  AND l.deleted_at IS NULL
                 WHERE s.tenant_id = ?
                 """);
         List<Object> args = new java.util.ArrayList<>();

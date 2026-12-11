@@ -50,6 +50,7 @@ public class StockOutService {
     public static final String DRAFT = "DRAFT";
     public static final String CONFIRMED = "CONFIRMED";
 
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final InvStockOutMapper stockOutMapper;
     private final EmployeeDirectory employeeDirectory;
     private final InvStockOutItemMapper itemMapper;
@@ -95,6 +96,7 @@ public class StockOutService {
                 wrapper.in(InvStockOut::getCompanyId, allowed);
             }
         }
+        dataScopeService.apply(wrapper, InvStockOut::getEmployeeDeptId, InvStockOut::getCreatedBy);
         wrapper.orderByDesc(InvStockOut::getCreatedAt).orderByDesc(InvStockOut::getId);
 
         Page<InvStockOut> page = stockOutMapper.selectPage(query.toPage(), wrapper);
@@ -171,7 +173,7 @@ public class StockOutService {
 
     @Transactional
     public void confirm(Long id) {
-        InvStockOut doc = require(id);
+        InvStockOut doc = requireForUpdate(id);
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认");
         }
@@ -207,7 +209,9 @@ public class StockOutService {
                     doc.getLocationId());
         }
         doc.setStatus(CONFIRMED);
-        stockOutMapper.updateById(doc);
+        if (stockOutMapper.updateById(doc) == 0) {
+            throw BizException.conflict("单据已被其他操作修改，请刷新后重试");
+        }
     }
 
     private Built buildItems(StockDocumentRequest request) {
@@ -255,6 +259,15 @@ public class StockOutService {
         return itemMapper.selectList(Wrappers.<InvStockOutItem>lambdaQuery()
                 .eq(InvStockOutItem::getStockOutId, docId)
                 .orderByAsc(InvStockOutItem::getId));
+    }
+
+    private InvStockOut requireForUpdate(Long id) {
+        InvStockOut doc = stockOutMapper.selectOne(Wrappers.<InvStockOut>lambdaQuery()
+                .eq(InvStockOut::getId, id).last("FOR UPDATE"));
+        if (doc == null) {
+            throw BizException.notFound("出库单不存在");
+        }
+        return doc;
     }
 
     private InvStockOut require(Long id) {

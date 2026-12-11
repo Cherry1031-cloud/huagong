@@ -12,6 +12,6 @@ public interface HrSalaryConfigMapper extends BaseMapper<HrSalaryConfig> {
     @Delete("delete from hr_salary_config where id = #{id}")
     int hardDeleteById(@Param("id") Long id);
 
-    @Delete("delete from hr_salary_config where tenant_id = 1 and user_id = #{userId}")
+    @Delete("delete from hr_salary_config where user_id = #{userId}")
     int hardDeleteByUserId(@Param("userId") Long userId);
 }

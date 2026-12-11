@@ -103,7 +103,15 @@ public class CompanyService {
     }
 
     public void assertAccess(Long companyId) {
-        if (companyId == null || seesAllCompanies()) {
+        if (companyId == null) {
+            return;
+        }
+        // The tenant interceptor scopes this lookup, so a company from another
+        // tenant is rejected even for a platform super administrator.
+        if (companyMapper.selectById(companyId) == null) {
+            throw BizException.notFound("公司不存在");
+        }
+        if (seesAllCompanies()) {
             return;
         }
         if (!accessibleCompanyIds().contains(companyId)) {

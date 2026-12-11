@@ -66,6 +66,7 @@ public class OrderService {
     private final PayableService payableService;
     private final ApprovalService approvalService;
     private final CompanyService companyService;
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
 
     public PageResult<OrderView> page(OrderQuery query) {
         var wrapper = Wrappers.<PurOrder>lambdaQuery();
@@ -96,6 +97,7 @@ public class OrderService {
                 wrapper.in(PurOrder::getCompanyId, allowed);
             }
         }
+        dataScopeService.apply(wrapper, PurOrder::getEmployeeDeptId, PurOrder::getCreatedBy);
         wrapper.orderByDesc(PurOrder::getCreatedAt).orderByDesc(PurOrder::getId);
 
         Page<PurOrder> page = orderMapper.selectPage(query.toPage(), wrapper);
@@ -104,7 +106,7 @@ public class OrderService {
     }
 
     public OrderView view(Long id) {
-        return toView(require(id), true);
+        return toView(requireVisible(id), true);
     }
 
     @Transactional
@@ -131,7 +133,7 @@ public class OrderService {
 
     @Transactional
     public void update(Long id, OrderRequest request) {
-        PurOrder order = require(id);
+        PurOrder order = requireVisible(id);
         if (!DRAFT.equals(order.getStatus())) {
             throw BizException.conflict("只有草稿采购订单可以修改");
         }
@@ -150,7 +152,7 @@ public class OrderService {
 
     @Transactional
     public void delete(Long id) {
-        PurOrder order = require(id);
+        PurOrder order = requireVisible(id);
         if (!DRAFT.equals(order.getStatus())) {
             throw BizException.conflict("只有草稿采购订单可以删除");
         }
@@ -160,7 +162,7 @@ public class OrderService {
 
     @Transactional
     public void confirm(Long id) {
-        PurOrder order = require(id);
+        PurOrder order = requireVisible(id);
         if (!DRAFT.equals(order.getStatus())) {
             throw BizException.conflict("只有草稿采购订单可以确认");
         }
@@ -171,6 +173,7 @@ public class OrderService {
     }
 
     @EventListener
+    @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
         if (!"PURCHASE_ORDER".equals(event.bizType())) {
             return;
@@ -188,7 +191,7 @@ public class OrderService {
 
     @Transactional
     public void cancel(Long id) {
-        PurOrder order = require(id);
+        PurOrder order = requireVisible(id);
         if (PENDING_APPROVAL.equals(order.getStatus())) {
             throw BizException.conflict("审批中的采购订单不能取消");
         }
@@ -204,7 +207,7 @@ public class OrderService {
 
     @Transactional
     public String receive(Long id, ReceiveRequest request) {
-        PurOrder order = require(id);
+        PurOrder order = requireForUpdateVisible(id);
         if (!CONFIRMED.equals(order.getStatus()) && !PARTIALLY_RECEIVED.equals(order.getStatus())) {
             throw BizException.conflict("当前采购订单状态不允许入库");
         }
@@ -227,7 +230,6 @@ public class OrderService {
         }
 
         List<StockItemRequest> stockItems = new ArrayList<>();
-        BigDecimal receiptAmount = BigDecimal.ZERO;
         boolean allReceived = true;
         for (PurOrderItem item : items) {
             BigDecimal received = item.getReceivedQuantity() == null ? BigDecimal.ZERO : item.getReceivedQuantity();
@@ -244,10 +246,11 @@ public class OrderService {
             }
             stockItems.add(new StockItemRequest(item.getProductId(), receiveQty, item.getUnitPrice(),
                     null, null, null, null, "采购入库"));
-            receiptAmount = receiptAmount.add(receiveQty.multiply(item.getUnitPrice()));
             BigDecimal newReceived = received.add(receiveQty);
             item.setReceivedQuantity(newReceived);
-            itemMapper.updateById(item);
+            if (itemMapper.updateById(item) == 0) {
+                throw BizException.conflict("采购明细已被其他操作修改，请刷新后重试");
+            }
             if (newReceived.compareTo(item.getQuantity()) < 0) {
                 allReceived = false;
             }
@@ -265,8 +268,9 @@ public class OrderService {
         order.setStatus(allReceived ? RECEIVED : PARTIALLY_RECEIVED);
         order.setStockInId(stockInId);
         order.setStockInCode(stockIn.code());
-        orderMapper.updateById(order);
-        payableService.addForReceipt(order, receiptAmount);
+        if (orderMapper.updateById(order) == 0) {
+            throw BizException.conflict("采购订单已被其他操作修改，请刷新后重试");
+        }
         return stockIn.code();
     }
 
@@ -322,6 +326,24 @@ public class OrderService {
         return itemMapper.selectList(Wrappers.<PurOrderItem>lambdaQuery()
                 .eq(PurOrderItem::getOrderId, orderId)
                 .orderByAsc(PurOrderItem::getId));
+    }
+
+    private PurOrder requireVisible(Long id) {
+        PurOrder order = require(id);
+        companyService.assertAccess(order.getCompanyId());
+        dataScopeService.assertCanAccess(order.getEmployeeDeptId(), order.getCreatedBy());
+        return order;
+    }
+
+    private PurOrder requireForUpdateVisible(Long id) {
+        PurOrder order = orderMapper.selectOne(Wrappers.<PurOrder>lambdaQuery()
+                .eq(PurOrder::getId, id).last("FOR UPDATE"));
+        if (order == null) {
+            throw BizException.notFound("采购订单不存在");
+        }
+        companyService.assertAccess(order.getCompanyId());
+        dataScopeService.assertCanAccess(order.getEmployeeDeptId(), order.getCreatedBy());
+        return order;
     }
 
     private PurOrder require(Long id) {

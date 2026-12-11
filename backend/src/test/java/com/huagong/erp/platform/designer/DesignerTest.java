@@ -137,6 +137,15 @@ class DesignerTest {
     @Test
     void customFieldDefinitionsAndValuesRoundTrip() throws Exception {
         String fieldKey = "designer_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String customerResponse = mvc.perform(post("/api/v1/crm/customers")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "自定义字段客户_" + UUID.randomUUID(), "status", 1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+        String entityId = objectMapper.readTree(customerResponse).path("data").asText();
         String created = mvc.perform(post("/api/v1/system/custom-fields")
                         .header(AUTH, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -163,14 +172,14 @@ class DesignerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "entityType", "CUSTOMER",
-                                "entityId", "990001",
+                                "entityId", entityId,
                                 "values", Map.of(fieldKey, "HT-001")))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"));
 
         String values = mvc.perform(get("/api/v1/system/custom-fields/values")
                         .param("entityType", "CUSTOMER")
-                        .param("entityId", "990001")
+                        .param("entityId", entityId)
                         .header(AUTH, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

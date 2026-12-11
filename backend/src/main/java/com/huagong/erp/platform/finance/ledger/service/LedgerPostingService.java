@@ -39,7 +39,7 @@ public class LedgerPostingService {
 
     private final VoucherService voucherService;
 
-    public void postSalesReceipt(SalReceiptRecord record) {
+    public void postSalesReceipt(SalReceiptRecord record, Long companyId) {
         BigDecimal amount = nz(record.getAmount());
         if (amount.signum() <= 0) {
             return;
@@ -47,7 +47,7 @@ public class LedgerPostingService {
         voucherService.postSystemVoucher(date(record.getReceiveDate()), "SALES_RECEIPT", record.getId(),
                 "收款 " + record.getPlanId(), "销售收款",
                 List.of(new SystemVoucherLine(BANK, "销售收款", amount, ZERO),
-                        new SystemVoucherLine(AR, "销售收款", ZERO, amount)));
+                        new SystemVoucherLine(AR, "销售收款", ZERO, amount)), companyId);
     }
 
     public void postPurchasePayment(FinPaymentRecord record, FinPayable payable) {
@@ -69,9 +69,23 @@ public class LedgerPostingService {
             lines.add(new SystemVoucherLine(FINANCE_EXPENSE, "汇兑收益", ZERO, fx.abs()));
         }
         voucherService.postSystemVoucher(date(record.getPayDate()), "PURCHASE_PAYMENT", record.getId(),
-                payable.getOrderCode(), "采购付款", lines);
+                payable.getOrderCode(), "采购付款", lines, payable.getCompanyId());
     }
 
+    /** Approval accrues the expense: debit expense, credit accounts payable. */
+    public void postExpenseAccrual(FinExpense expense) {
+        BigDecimal amount = nz(expense.getTotalAmount());
+        if (amount.signum() <= 0) {
+            return;
+        }
+        LocalDate date = expense.getExpenseDate() == null ? LocalDate.now() : expense.getExpenseDate();
+        voucherService.postSystemVoucher(date, "EXPENSE_ACCRUAL", expense.getId(), expense.getCode(),
+                "费用报销入账",
+                List.of(new SystemVoucherLine(MANAGEMENT_EXPENSE, expense.getTitle(), amount, ZERO),
+                        new SystemVoucherLine(AP, expense.getTitle(), ZERO, amount)), expense.getCompanyId());
+    }
+
+    /** Payment settles the payable: debit accounts payable, credit bank. */
     public void postExpensePayment(FinExpense expense) {
         BigDecimal amount = nz(expense.getTotalAmount());
         if (amount.signum() <= 0) {
@@ -81,11 +95,11 @@ public class LedgerPostingService {
                 ? LocalDate.now() : expense.getPaidAt().toLocalDate();
         voucherService.postSystemVoucher(date, "EXPENSE_PAYMENT", expense.getId(), expense.getCode(),
                 "费用报销付款",
-                List.of(new SystemVoucherLine(MANAGEMENT_EXPENSE, expense.getTitle(), amount, ZERO),
-                        new SystemVoucherLine(BANK, expense.getTitle(), ZERO, amount)));
+                List.of(new SystemVoucherLine(AP, expense.getTitle(), amount, ZERO),
+                        new SystemVoucherLine(BANK, expense.getTitle(), ZERO, amount)), expense.getCompanyId());
     }
 
-    public void postSalesDelivery(SalDelivery delivery) {
+    public void postSalesDelivery(SalDelivery delivery, Long companyId) {
         BigDecimal cost = nz(delivery.getTotalCost());
         if (cost.signum() <= 0) {
             return;
@@ -93,7 +107,7 @@ public class LedgerPostingService {
         voucherService.postSystemVoucher(date(delivery.getDeliveryDate()), "SALES_DELIVERY",
                 delivery.getId(), delivery.getCode(), "销售出库成本",
                 List.of(new SystemVoucherLine(COST, "销售出库成本", cost, ZERO),
-                        new SystemVoucherLine(INVENTORY, "销售出库成本", ZERO, cost)));
+                        new SystemVoucherLine(INVENTORY, "销售出库成本", ZERO, cost)), companyId);
     }
 
     public void postSalesReturn(SalReturn doc, List<SalReturnItem> items, SalContract contract) {
@@ -118,10 +132,11 @@ public class LedgerPostingService {
             lines.add(new SystemVoucherLine(COST, "销售退货冲减成本", ZERO, cost));
         }
         voucherService.postSystemVoucher(date(doc.getReturnDate()), "SALES_RETURN", doc.getId(),
-                doc.getCode(), "销售退货", lines);
+                doc.getCode(), "销售退货", lines,
+                contract == null ? null : contract.getCompanyId());
     }
 
-    public void postPurchaseReturn(PurReturn doc, BigDecimal cost) {
+    public void postPurchaseReturn(PurReturn doc, BigDecimal cost, Long companyId) {
         if (doc.getPurchaseOrderId() == null) {
             return;
         }
@@ -140,7 +155,7 @@ public class LedgerPostingService {
             lines.add(new SystemVoucherLine(COST, "采购退货成本差异", diff.abs(), ZERO));
         }
         voucherService.postSystemVoucher(date(doc.getReturnDate()), "PURCHASE_RETURN", doc.getId(),
-                doc.getCode(), "采购退货", lines);
+                doc.getCode(), "采购退货", lines, companyId);
     }
 
     private LocalDate date(LocalDate date) {
