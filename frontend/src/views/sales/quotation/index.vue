@@ -637,7 +637,15 @@ onMounted(async () => {
           <span class="text-15px font-500">报价明细</span>
           <NButton size="small" type="primary" ghost @click="addItem">添加明细</NButton>
         </div>
-        <div v-for="(item, index) in form.items" :key="index" class="mb-8px flex items-center gap-8px">
+        <div class="mb-4px flex items-center gap-8px text-12px text-#888">
+          <div class="min-w-220px flex-1">产品</div>
+          <div class="w-140px text-center">数量</div>
+          <div class="w-150px text-center">单价</div>
+          <div class="w-130px text-center">折扣率</div>
+          <div class="w-140px text-center">成本价</div>
+          <div class="w-28px"></div>
+        </div>
+        <div v-for="(item, index) in form.items" :key="index" class="mb-8px flex flex-wrap items-center gap-8px">
           <div class="min-w-220px flex-1">
             <NSelect
               v-model:value="item.productId"
@@ -650,7 +658,7 @@ onMounted(async () => {
           </div>
           <NInputNumber
             v-model:value="item.quantity"
-            class="w-110px flex-none"
+            class="w-140px flex-none"
             :min="0"
             :precision="4"
             placeholder="数量"
@@ -658,14 +666,14 @@ onMounted(async () => {
           />
           <NInputNumber
             v-model:value="item.unitPrice"
-            class="w-120px flex-none"
+            class="w-150px flex-none"
             :min="0"
             :precision="4"
             placeholder="单价"
           />
           <NInputNumber
             v-model:value="item.discountRate"
-            class="w-100px flex-none"
+            class="w-130px flex-none"
             :min="0"
             :max="1"
             :precision="4"
@@ -673,7 +681,7 @@ onMounted(async () => {
           />
           <NInputNumber
             v-model:value="item.costPrice"
-            class="w-110px flex-none"
+            class="w-140px flex-none"
             :min="0"
             :precision="4"
             placeholder="成本价"

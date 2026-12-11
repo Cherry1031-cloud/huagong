@@ -698,14 +698,14 @@ onMounted(async () => {
             </div>
             <NInputNumber
               v-model:value="item.quantity"
-              class="w-120px flex-none"
+              class="w-140px flex-none"
               :min="0"
               :precision="4"
               placeholder="数量"
             />
             <NInputNumber
               v-model:value="item.unitPrice"
-              class="w-130px flex-none"
+              class="w-150px flex-none"
               :min="0"
               :precision="4"
               :placeholder="`${priceLabel}（默认）`"

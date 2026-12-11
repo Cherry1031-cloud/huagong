@@ -554,7 +554,7 @@ onMounted(async () => {
           </div>
           <NInputNumber
             v-model:value="item.quantity"
-            class="w-120px flex-none"
+            class="w-140px flex-none"
             :min="0"
             :precision="4"
             :max="item.returnable ?? undefined"
@@ -562,7 +562,7 @@ onMounted(async () => {
           />
           <NInputNumber
             v-model:value="item.unitPrice"
-            class="w-130px flex-none"
+            class="w-150px flex-none"
             :min="0"
             :precision="4"
             placeholder="退货单价"
