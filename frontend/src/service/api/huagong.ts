@@ -969,6 +969,10 @@ export function closeContract(id: string) {
   return request<void>({ url: `/sales/contracts/${id}/close`, method: 'post' });
 }
 
+export function reopenContract(id: string) {
+  return request<void>({ url: `/sales/contracts/${id}/reopen`, method: 'post' });
+}
+
 export interface PaymentPlanView {
   id: string;
   contractId: string;

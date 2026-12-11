@@ -328,6 +328,17 @@ public class ContractService {
     }
 
     @Transactional
+    public void reopen(Long id) {
+        SalContract contract = requireVisible(id);
+        if (!COMPLETED.equals(contract.getStatus()) && !CLOSED.equals(contract.getStatus())) {
+            throw BizException.conflict("只有已完成或已关闭的合同可以重新打开");
+        }
+        contract.setStatus(ACTIVE);
+        contractMapper.updateById(contract);
+        recordChange(id, "REOPEN", "CONTRACT", id, "合同重新打开，恢复为生效执行");
+    }
+
+    @Transactional
     public void close(Long id) {
         SalContract contract = requireVisible(id);
         if (PENDING_APPROVAL.equals(contract.getStatus())) {

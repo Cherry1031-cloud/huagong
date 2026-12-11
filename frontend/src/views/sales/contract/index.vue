@@ -21,6 +21,7 @@ import {
   fetchPaymentPlans,
   fetchProductPage,
   receivePaymentPlan,
+  reopenContract,
   submitContract,
   updateContract
 } from '@/service/api';
@@ -636,13 +637,14 @@ async function submitReceive() {
   }
 }
 
-async function runStatus(action: 'submit' | 'activate' | 'complete' | 'close') {
+async function runStatus(action: 'submit' | 'activate' | 'complete' | 'close' | 'reopen') {
   if (!detail.value) return;
   const api = {
     submit: submitContract,
     activate: activateContract,
     complete: completeContract,
-    close: closeContract
+    close: closeContract,
+    reopen: reopenContract
   }[action];
   const res = await api(detail.value.id);
   if (res.error) return;
@@ -1046,8 +1048,29 @@ onActivated(() => {
             <div class="mt-20px flex justify-end gap-12px">
               <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>
               <NButton v-if="detail.status === 'PENDING'" type="primary" @click="runStatus('activate')">生效</NButton>
-              <NButton v-if="detail.status === 'ACTIVE'" type="primary" @click="runStatus('complete')">完成</NButton>
-              <NButton v-if="detail.status !== 'CLOSED'" type="error" ghost @click="runStatus('close')">关闭</NButton>
+              <NPopconfirm v-if="detail.status === 'ACTIVE'" @positive-click="runStatus('complete')">
+                <template #trigger>
+                  <NButton type="primary">完成</NButton>
+                </template>
+                完成后合同将不能继续出库，确认完成？
+              </NPopconfirm>
+              <NButton
+                v-if="detail.status === 'COMPLETED' || detail.status === 'CLOSED'"
+                type="warning"
+                ghost
+                @click="runStatus('reopen')"
+              >
+                重新打开
+              </NButton>
+              <NPopconfirm
+                v-if="detail.status !== 'CLOSED' && detail.status !== 'COMPLETED'"
+                @positive-click="runStatus('close')"
+              >
+                <template #trigger>
+                  <NButton type="error" ghost>关闭</NButton>
+                </template>
+                关闭后不能继续出库，确认关闭？
+              </NPopconfirm>
             </div>
           </template>
         </NSpin>

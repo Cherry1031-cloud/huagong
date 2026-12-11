@@ -118,4 +118,12 @@ public class ContractController {
         contractService.close(id);
         return Result.success();
     }
+
+    @PostMapping("/{id}/reopen")
+    @AuditLog(module = "contract", action = "reopen")
+    @RequiresPermission("sal:contract:status")
+    public Result<Void> reopen(@PathVariable Long id) {
+        contractService.reopen(id);
+        return Result.success();
+    }
 }

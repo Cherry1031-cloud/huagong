@@ -134,6 +134,33 @@ class ContractControllerTest {
     }
 
     @Test
+    void reopensCompletedOrClosedContract() throws Exception {
+        String contractId = createContract("误关闭合同", "1120");
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/submit")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/activate")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/complete")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/close")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/reopen")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("0000"));
+        assertThat(getJson("/api/v1/sales/contracts/" + contractId).path("data").path("status").asText())
+                .isEqualTo("ACTIVE");
+
+        mvc.perform(post("/api/v1/sales/contracts/" + contractId + "/reopen")
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(jsonPath("$.code").value("A0409"));
+    }
+
+    @Test
     void exportsContractsToExcel() throws Exception {
         mvc.perform(get("/api/v1/sales/contracts/export")
                         .header(AUTH, "Bearer " + adminToken))
