@@ -410,53 +410,63 @@ onMounted(async () => {
           <span class="text-15px font-500">审批步骤</span>
           <NButton size="small" type="primary" ghost @click="addStep">添加步骤</NButton>
         </div>
-        <div v-for="(step, index) in form.steps" :key="index" class="mb-8px flex items-center gap-8px">
-          <span class="w-70px text-13px text-#888">第 {{ index + 1 }} 步</span>
-          <NSelect
-            v-model:value="step.roleCode"
-            class="step-role flex-1"
-            :options="roleOptions"
-            placeholder="选择审批角色"
-            filterable
-          />
-          <NSelect v-model:value="step.approvalMode" class="step-approval-mode w-150px" :options="modeOptions" />
-          <NInputNumber
-            v-if="step.approvalMode === 'RATIO'"
-            v-model:value="step.approvalRatio"
-            class="w-120px"
-            :min="1"
-            :max="100"
-            :precision="2"
-            placeholder="比例 %"
-          />
-          <NInputNumber
-            v-if="step.approvalMode === 'COUNT'"
-            v-model:value="step.approvalCount"
-            class="w-120px"
-            :min="1"
-            :precision="0"
-            placeholder="通过人数"
-          />
-          <NSelect v-model:value="step.conditionOperator" class="step-condition w-120px" :options="conditionOptions" />
-          <NInputNumber
-            v-if="step.conditionOperator !== 'ALWAYS'"
-            v-model:value="step.conditionAmount"
-            class="step-condition-amount w-140px"
-            :min="0"
-            :precision="2"
-            placeholder="条件金额"
-          />
-          <NInput
-            v-model:value="step.conditionExpression"
-            class="w-220px"
-            placeholder="表达式，如 payload.method = BANK"
-            clearable
-          />
-          <NButton size="small" ghost @click="testStep(step)">测试</NButton>
-          <NButton text type="error" :disabled="form.steps.length === 1" @click="removeStep(index)">删除</NButton>
+        <div v-for="(step, index) in form.steps" :key="index" class="mb-10px rounded-6px border border-#eee p-10px">
+          <div class="mb-8px flex items-center justify-between">
+            <span class="text-13px text-#888">第 {{ index + 1 }} 步</span>
+            <div class="flex items-center gap-8px">
+              <NButton size="small" ghost @click="testStep(step)">测试</NButton>
+              <NButton text type="error" :disabled="form.steps.length === 1" @click="removeStep(index)">删除</NButton>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-8px">
+            <NSelect
+              v-model:value="step.roleCode"
+              class="step-role w-220px"
+              :options="roleOptions"
+              placeholder="选择审批角色"
+              filterable
+            />
+            <NSelect v-model:value="step.approvalMode" class="step-approval-mode w-150px" :options="modeOptions" />
+            <NInputNumber
+              v-if="step.approvalMode === 'RATIO'"
+              v-model:value="step.approvalRatio"
+              class="w-120px"
+              :min="1"
+              :max="100"
+              :precision="2"
+              placeholder="比例 %"
+            />
+            <NInputNumber
+              v-if="step.approvalMode === 'COUNT'"
+              v-model:value="step.approvalCount"
+              class="w-120px"
+              :min="1"
+              :precision="0"
+              placeholder="通过人数"
+            />
+            <NSelect
+              v-model:value="step.conditionOperator"
+              class="step-condition w-140px"
+              :options="conditionOptions"
+            />
+            <NInputNumber
+              v-if="step.conditionOperator !== 'ALWAYS'"
+              v-model:value="step.conditionAmount"
+              class="step-condition-amount w-140px"
+              :min="0"
+              :precision="2"
+              placeholder="条件金额"
+            />
+            <NInput
+              v-model:value="step.conditionExpression"
+              class="min-w-240px flex-1"
+              placeholder="表达式，如 payload.method = BANK"
+              clearable
+            />
+          </div>
         </div>
 
-        <NFormItem label="条件测试 payload（JSON，可选）">
+        <NFormItem label="测试 payload（JSON，可选）" label-placement="top">
           <NInput
             v-model:value="testPayload"
             type="textarea"
