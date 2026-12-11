@@ -20,6 +20,8 @@ import com.huagong.erp.platform.crm.customer.service.CustomerService;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
 import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
+import com.huagong.erp.platform.inventory.product.entity.InvProduct;
+import com.huagong.erp.platform.inventory.product.mapper.InvProductMapper;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import com.huagong.erp.platform.sales.contract.dto.ContractExportRow;
 import com.huagong.erp.platform.sales.contract.dto.ContractItemRequest;
@@ -68,6 +70,7 @@ public class ContractService {
 
     private final SalContractMapper contractMapper;
     private final SalContractItemMapper itemMapper;
+    private final InvProductMapper productMapper;
     private final SalContractChangeMapper changeMapper;
     private final CustomerService customerService;
     private final CrmCustomerMapper customerMapper;
@@ -406,6 +409,15 @@ public class ContractService {
         return requested;
     }
 
+    private Long resolveProductId(Long productId, String productName) {
+        if (productId != null || !StringUtils.hasText(productName)) {
+            return productId;
+        }
+        List<InvProduct> matches = productMapper.selectList(
+                Wrappers.<InvProduct>lambdaQuery().eq(InvProduct::getName, productName));
+        return matches.size() == 1 ? matches.get(0).getId() : null;
+    }
+
     private Calculated calculate(ContractRequest request) {
         BigDecimal contractTax = nz(request.taxRate());
         List<SalContractItem> items = new ArrayList<>();
@@ -430,7 +442,7 @@ public class ContractService {
 
             SalContractItem item = new SalContractItem();
             item.setLineNo(line++);
-            item.setProductId(itemRequest.productId());
+            item.setProductId(resolveProductId(itemRequest.productId(), itemRequest.productName()));
             item.setProductName(itemRequest.productName());
             item.setSpec(itemRequest.spec());
             item.setUnit(itemRequest.unit());
