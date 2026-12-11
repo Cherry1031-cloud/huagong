@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -26,6 +27,8 @@ defineOptions({
 
 const message = useMessage();
 const { has } = usePermission();
+const route = useRoute();
+const router = useRouter();
 const statusLabels: Record<string, string> = { DRAFT: '草稿', CONFIRMED: '已出库' };
 const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, label]) => ({ label, value }));
 
@@ -416,6 +419,12 @@ onActivated(() => {
 
 onMounted(async () => {
   await Promise.all([load(), loadOptions()]);
+  const contractId = typeof route.query.contractId === 'string' ? route.query.contractId : '';
+  if (contractId) {
+    openCreate();
+    await onContractChange(contractId);
+    router.replace({ path: route.path, query: {} });
+  }
 });
 </script>
 

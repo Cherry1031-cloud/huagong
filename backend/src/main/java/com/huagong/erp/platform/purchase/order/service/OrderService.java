@@ -264,6 +264,12 @@ public class OrderService {
                 "采购订单 " + order.getCode(), stockItems));
         StockDocumentView stockIn = stockInService.view(stockInId);
         stockInService.confirm(stockInId);
+        BigDecimal receiptAmount = stockItems.stream()
+                .map(item -> item.quantity().multiply(
+                        item.unitPrice() == null ? BigDecimal.ZERO : item.unitPrice()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(4, RoundingMode.HALF_UP);
+        payableService.addForReceipt(order, receiptAmount);
 
         order.setStatus(allReceived ? RECEIVED : PARTIALLY_RECEIVED);
         order.setStockInId(stockInId);

@@ -63,6 +63,26 @@ function time(value: string | null | undefined) {
 
 const columns: DataTableColumns<PayableView> = [
   { title: '采购订单', key: 'orderCode', width: 150 },
+  {
+    title: '来源',
+    key: 'sourceType',
+    width: 100,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.sourceType === 'PURCHASE_RECEIPT' ? 'warning' : 'default' },
+        {
+          default: () =>
+            row.sourceType === 'PURCHASE_RECEIPT'
+              ? '暂估'
+              : row.sourceType === 'PURCHASE_INVOICE'
+                ? '采购发票'
+                : row.sourceType === 'EXPENSE'
+                  ? '费用报销'
+                  : row.sourceType || '-'
+        }
+      )
+  },
   { title: '供应商', key: 'supplierName', minWidth: 200, render: row => row.supplierName || '-' },
   { title: '应付金额', key: 'totalAmount', width: 130, render: row => money(row.totalAmount) },
   { title: '币种', key: 'currency', width: 80, render: row => row.currency || 'CNY' },
@@ -93,7 +113,7 @@ const columns: DataTableColumns<PayableView> = [
           { size: 'small', type: 'info', ghost: true, onClick: () => openPayments(row) },
           { default: () => '付款记录' }
         ),
-        row.status !== 'PAID'
+        row.status !== 'PAID' && row.sourceType !== 'PURCHASE_RECEIPT'
           ? h(
               NButton,
               { size: 'small', type: 'primary', ghost: true, onClick: () => openPay(row) },
@@ -271,7 +291,7 @@ onMounted(async () => {
         :loading="loading"
         :row-key="row => row.id"
         :pagination="false"
-        :scroll-x="1560"
+        :scroll-x="1660"
       />
 
       <div class="mt-16px flex justify-end">

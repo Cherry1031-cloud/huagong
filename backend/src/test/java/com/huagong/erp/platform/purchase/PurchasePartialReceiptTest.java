@@ -87,6 +87,8 @@ class PurchasePartialReceiptTest {
         assertThat(partial.path("items").get(0).path("receivedQuantity").decimalValue())
                 .isEqualByComparingTo("4");
         assertThat(stock()).isEqualByComparingTo("4");
+        // Goods received before the invoice must already accrue AP (provisional).
+        assertThat(payableTotal(orderCode)).isEqualByComparingTo("200");
         postForId("/api/v1/finance/invoices", Map.of(
                 "direction", "PURCHASE",
                 "invoiceType", "NORMAL",

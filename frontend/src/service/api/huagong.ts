@@ -1651,6 +1651,7 @@ export interface PayableView {
   id: string;
   purchaseOrderId: string;
   orderCode: string;
+  sourceType?: string | null;
   supplierId: string;
   supplierName: string | null;
   totalAmount: number;

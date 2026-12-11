@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onActivated, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { NAutoComplete, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -342,6 +343,12 @@ const form = reactive<ContractForm>(emptyForm());
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<ContractView | null>(null);
+const router = useRouter();
+
+function goCreateDelivery() {
+  if (!detail.value) return;
+  router.push({ path: '/sales/delivery', query: { contractId: detail.value.id } });
+}
 const changes = ref<
   { id: string; changeType: string; summary: string | null; operatorName: string | null; createdAt: string }[]
 >([]);
@@ -1048,6 +1055,9 @@ onActivated(() => {
             <div class="mt-20px flex justify-end gap-12px">
               <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>
               <NButton v-if="detail.status === 'PENDING'" type="primary" @click="runStatus('activate')">生效</NButton>
+              <NButton v-if="detail.status === 'ACTIVE'" type="success" ghost @click="goCreateDelivery">
+                生成出库单
+              </NButton>
               <NPopconfirm v-if="detail.status === 'ACTIVE'" @positive-click="runStatus('complete')">
                 <template #trigger>
                   <NButton type="primary">完成</NButton>
