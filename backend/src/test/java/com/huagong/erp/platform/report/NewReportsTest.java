@@ -60,7 +60,7 @@ class NewReportsTest {
         long productId = IdWorker.getId();
         String batch = "PB" + UUID.randomUUID().toString().substring(0, 6);
         long inId = insertStock("in", batch, productId, "10", "10");
-        long outId = insertStock("out", batch, productId, "4", "20");
+        long outId = insertSaleTransaction(batch, productId, "4", "20");
 
         JsonNode ledger = getJson("/api/v1/reports/product-price-ledger?productId="
                 + productId + "&year=" + LocalDate.now().getYear());
@@ -185,6 +185,19 @@ class NewReportsTest {
                 """, itemId, docId, productId, batch, new BigDecimal(qty),
                 new BigDecimal(price), new BigDecimal(qty).multiply(new BigDecimal(price)));
         return docId;
+    }
+
+    private long insertSaleTransaction(String batch, long productId, String qty, String price) {
+        long txId = IdWorker.getId();
+        jdbc.update("""
+                INSERT INTO inv_inventory_transaction
+                  (id, tenant_id, product_id, warehouse_id, biz_type, biz_id, biz_no, batch_no,
+                   direction, quantity, before_qty, after_qty, unit_price, unit_cost, cost_amount,
+                   occurred_at, created_at)
+                VALUES (?, 1, ?, 1, 'SALES_DELIVERY', ?, ?, ?, 'OUT', ?, 0, 0, ?, ?, 0, NOW(3), NOW(3))
+                """, txId, productId, txId, "XC" + txId, batch,
+                new BigDecimal(qty), new BigDecimal(price), new BigDecimal(price));
+        return txId;
     }
 
     private void insertReceipt(long planId, long contractId, long customerId, String amount) {

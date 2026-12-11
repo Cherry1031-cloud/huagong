@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { NAutoComplete, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { contractChangeLabel } from '@/utils/biz-label';
 import { downloadFile } from '@/utils/download';
 import {
   activateContract,
@@ -362,7 +363,7 @@ const changeColumns: DataTableColumns<{
   operatorName: string | null;
   createdAt: string;
 }> = [
-  { title: '类型', key: 'changeType', width: 130 },
+  { title: '类型', key: 'changeType', width: 130, render: row => contractChangeLabel(row.changeType) },
   { title: '说明', key: 'summary', minWidth: 300, render: row => row.summary || '-' },
   { title: '操作人', key: 'operatorName', width: 110, render: row => row.operatorName || '-' },
   {

@@ -3,6 +3,7 @@ import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { inventoryBizLabel } from '@/utils/biz-label';
 import { downloadFile } from '@/utils/download';
 import {
   fetchInventoryPage,
@@ -34,11 +35,6 @@ const warehouses = ref<Warehouse[]>([]);
 const warehouseOptions = computed<SelectOption[]>(() =>
   warehouses.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
 );
-
-const bizLabels: Record<string, string> = {
-  STOCK_IN: '入库',
-  STOCK_OUT: '出库'
-};
 
 function quantity(value: number | null | undefined) {
   return Number(value || 0)
@@ -89,7 +85,7 @@ const transactionColumns: DataTableColumns<InventoryTransactionView> = [
     title: '业务类型',
     key: 'bizType',
     width: 100,
-    render: row => bizLabels[row.bizType] || row.bizType
+    render: row => inventoryBizLabel(row.bizType)
   },
   { title: '单据编号', key: 'bizNo', width: 140, render: row => row.bizNo || '-' },
   { title: '批号', key: 'batchNo', width: 120, render: row => row.batchNo || '-' },

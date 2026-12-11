@@ -15,6 +15,7 @@ import {
 } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { inventoryBizLabel } from '@/utils/biz-label';
 import {
   createBatchLink,
   fetchBatchTrace,
@@ -101,7 +102,7 @@ const eventColumns: DataTableColumns<BatchTraceEvent> = [
       )
   },
   { title: '数量', key: 'quantity', width: 110 },
-  { title: '业务类型', key: 'bizType', width: 150, render: row => row.bizType || '-' },
+  { title: '业务类型', key: 'bizType', width: 150, render: row => inventoryBizLabel(row.bizType) },
   { title: '业务单号', key: 'bizNo', width: 150, render: row => row.bizNo || '-' },
   { title: '往来单位', key: 'party', minWidth: 150, render: row => row.party || '-' },
   { title: '仓库', key: 'warehouseName', width: 130 },

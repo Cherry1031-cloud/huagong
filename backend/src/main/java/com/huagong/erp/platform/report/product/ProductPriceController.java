@@ -32,7 +32,7 @@ public class ProductPriceController {
         int targetYear = year == null ? LocalDate.now().getYear() : year;
         List<ProductPriceDtos.Entry> entries = new ArrayList<>();
         entries.addAll(entries("PURCHASE", productId, targetYear));
-        entries.addAll(entries("SALE", productId, targetYear));
+        entries.addAll(saleEntries(productId, targetYear));
         entries.sort((a, b) -> {
             int byDate = b.date().compareTo(a.date());
             return byDate != 0 ? byDate : b.code().compareTo(a.code());
@@ -84,6 +84,33 @@ public class ProductPriceController {
         return jdbc.query(sql, (rs, rowNum) -> new ProductPriceDtos.Entry(
                 String.valueOf(rs.getLong("id")), type,
                 rs.getObject("biz_date", LocalDate.class), rs.getString("code"),
+                rs.getString("batch_no"), rs.getString("product_name"),
+                rs.getBigDecimal("quantity"), rs.getBigDecimal("unit_price"),
+                rs.getBigDecimal("amount")), args);
+    }
+
+    private List<ProductPriceDtos.Entry> saleEntries(Long productId, int year) {
+        String productFilter = productId == null ? "" : " AND t.product_id = ? ";
+        Object[] args = productId == null
+                ? new Object[]{TenantContext.getOrDefault(), year}
+                : new Object[]{TenantContext.getOrDefault(), year, productId};
+        String sql = """
+                SELECT t.id, t.biz_no, DATE(t.occurred_at) AS biz_date,
+                       t.batch_no, p.name AS product_name,
+                       t.quantity, t.unit_price,
+                       ROUND(t.quantity * t.unit_price, 4) AS amount
+                FROM inv_inventory_transaction t
+                LEFT JOIN inv_product p ON p.id = t.product_id AND p.tenant_id = t.tenant_id
+                WHERE t.tenant_id = ?
+                  AND t.biz_type = 'SALES_DELIVERY'
+                  AND t.direction = 'OUT'
+                  AND YEAR(t.occurred_at) = ?
+                %s
+                ORDER BY t.occurred_at DESC, t.id DESC
+                """.formatted(productFilter);
+        return jdbc.query(sql, (rs, rowNum) -> new ProductPriceDtos.Entry(
+                String.valueOf(rs.getLong("id")), "SALE",
+                rs.getObject("biz_date", LocalDate.class), rs.getString("biz_no"),
                 rs.getString("batch_no"), rs.getString("product_name"),
                 rs.getBigDecimal("quantity"), rs.getBigDecimal("unit_price"),
                 rs.getBigDecimal("amount")), args);
