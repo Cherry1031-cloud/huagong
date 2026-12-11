@@ -465,7 +465,7 @@ onActivated(() => {
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑售后' : '新增售后'" style="width: 680px">
-      <NForm label-placement="left" label-width="80">
+      <NForm label-placement="left" label-width="110">
         <NGrid :cols="2" :x-gap="12">
           <NGi v-if="showCompany">
             <NFormItem label="所属公司">
@@ -494,7 +494,7 @@ onActivated(() => {
         </NGrid>
         <NFormItem label="问题描述"><NInput v-model:value="form.description" type="textarea" :rows="3" /></NFormItem>
         <NFormItem label="处理结果"><NInput v-model:value="form.resolution" type="textarea" :rows="3" /></NFormItem>
-        <NGrid :cols="4" :x-gap="12">
+        <NGrid :cols="2" :x-gap="12">
           <NGi>
             <NFormItem label="工时"><NInputNumber v-model:value="form.laborHours" class="w-full" :min="0" /></NFormItem>
           </NGi>

@@ -629,8 +629,8 @@ onMounted(async () => {
       :title="editing ? `编辑${title}` : `新增${title}`"
       style="width: 960px"
     >
-      <NForm label-placement="left" label-width="90">
-        <NGrid :cols="isIn ? 5 : 6" :x-gap="16">
+      <NForm label-placement="left" label-width="110">
+        <NGrid :cols="3" :x-gap="16">
           <NGi v-if="showCompany">
             <NFormItem label="所属公司">
               <NSelect v-model:value="form.companyId" :options="companyOptions" placeholder="选择公司" />
