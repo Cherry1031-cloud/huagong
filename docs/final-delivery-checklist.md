@@ -213,3 +213,9 @@ PDF 邮件发送。
 - [x] 生产 profile：启动时检测 V2 默认密码，`admin` 强制改密、`sales_mgr`/`sales01` 停用；`.env.prod` 修正 json5；生产 compose 关闭 legacy RBAC 与 swagger；开发 compose 端口绑定 127.0.0.1
 - [x] 验证：后端 **275 tests, 0 failures**；前端 typecheck/build 通过；Android `assembleDebug` 通过
 - [ ] 真实剩余：多线程并发压力测试、approval-service 回调端到端、前端单元测试框架、数据库外键（评估后不补，见 gap audit）、销售出库金额未分摊合同级折扣/运费、退货成本仍取合同/产品成本价
+
+## 21. 表单标签显示修复（2026-12-11）
+
+- [x] 新增/编辑供应商弹窗：加宽弹窗到 720px、标签宽度 90→110，“供应商名称”不再换行截断
+- [x] 全站 34 个使用 `label-width="90"` 的表单统一改为 110，避免五字标签（如“紧急联系人”“公积金基数”）在 16px 字号下换行
+- [x] `pnpm typecheck`、`pnpm build` 通过；提交 `f3158869`
