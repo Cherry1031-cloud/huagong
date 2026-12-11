@@ -239,6 +239,9 @@ const saving = ref(false);
 const form = reactive<Form>(emptyForm());
 const contractItemCount = ref(0);
 const skippedItemCount = computed(() => Math.max(contractItemCount.value - form.items.length, 0));
+const allRemainingZero = computed(
+  () => form.items.length > 0 && form.items.every(item => Number(item.remaining || 0) <= 0)
+);
 
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -342,6 +345,10 @@ async function openEdit(row: DeliveryView) {
 async function submit() {
   if (!form.contractId || !form.warehouseId) {
     message.error('请选择合同与出库仓库');
+    return;
+  }
+  if (allRemainingZero.value) {
+    message.warning('该合同已全部出库，没有可出库数量');
     return;
   }
   const items = form.items.filter(item => Number(item.quantity) > 0);
@@ -513,6 +520,9 @@ onMounted(async () => {
         <NAlert v-if="skippedItemCount" type="warning" :bordered="false" class="mb-8px">
           {{ skippedItemCount }} 行合同明细未关联产品档案，无法出库。请编辑合同，在产品名称中选择产品后保存。
         </NAlert>
+        <NAlert v-if="allRemainingZero" type="info" :bordered="false" class="mb-8px">
+          该合同已全部出库，没有可出库数量。如需退回，请使用销售退货。
+        </NAlert>
         <div v-if="form.items.length" class="flex flex-col gap-8px">
           <div class="flex items-center gap-12px text-12px text-#888">
             <div class="min-w-200px flex-1">产品</div>
@@ -528,7 +538,8 @@ onMounted(async () => {
               :min="0"
               :max="item.remaining"
               :precision="4"
-              placeholder="出库数量"
+              :disabled="Number(item.remaining || 0) <= 0"
+              :placeholder="Number(item.remaining || 0) <= 0 ? '已全部出库' : '出库数量'"
             />
           </div>
         </div>
@@ -544,7 +555,7 @@ onMounted(async () => {
       <template #footer>
         <div class="flex justify-end gap-12px">
           <NButton @click="showModal = false">取消</NButton>
-          <NButton type="primary" :loading="saving" @click="submit">保存</NButton>
+          <NButton type="primary" :loading="saving" :disabled="allRemainingZero" @click="submit">保存</NButton>
         </div>
       </template>
     </NModal>

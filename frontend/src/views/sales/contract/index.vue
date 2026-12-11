@@ -344,6 +344,9 @@ const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detail = ref<ContractView | null>(null);
 const router = useRouter();
+const hasRemainingDelivery = computed(
+  () => detail.value?.items.some(item => Number(item.quantity || 0) - Number(item.deliveredQuantity || 0) > 0) ?? false
+);
 
 function goCreateDelivery() {
   if (!detail.value) return;
@@ -1055,9 +1058,15 @@ onActivated(() => {
             <div class="mt-20px flex justify-end gap-12px">
               <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>
               <NButton v-if="detail.status === 'PENDING'" type="primary" @click="runStatus('activate')">生效</NButton>
-              <NButton v-if="detail.status === 'ACTIVE'" type="success" ghost @click="goCreateDelivery">
+              <NButton
+                v-if="detail.status === 'ACTIVE' && hasRemainingDelivery"
+                type="success"
+                ghost
+                @click="goCreateDelivery"
+              >
                 生成出库单
               </NButton>
+              <span v-else-if="detail.status === 'ACTIVE'" class="text-12px text-gray-400">已全部出库</span>
               <NPopconfirm v-if="detail.status === 'ACTIVE'" @positive-click="runStatus('complete')">
                 <template #trigger>
                   <NButton type="primary">完成</NButton>
