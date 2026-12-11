@@ -364,6 +364,10 @@ async function submit() {
     message.error('用户名必填，密码至少 8 位');
     return;
   }
+  if (!editing.value && (!/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) {
+    message.error('密码必须同时包含字母和数字');
+    return;
+  }
   saving.value = true;
   const payload: UserPayload = {
     realName: form.realName || null,
@@ -522,7 +526,12 @@ onMounted(async () => {
           <NInput v-model:value="form.username" :disabled="editing" placeholder="字母/数字/下划线，3-64 位" />
         </NFormItem>
         <NFormItem v-if="!editing" label="密码" required>
-          <NInput v-model:value="form.password" type="password" show-password-on="click" placeholder="至少 8 位" />
+          <NInput
+            v-model:value="form.password"
+            type="password"
+            show-password-on="click"
+            placeholder="至少 8 位，必须含字母和数字"
+          />
         </NFormItem>
         <NFormItem label="姓名">
           <NInput v-model:value="form.realName" />
