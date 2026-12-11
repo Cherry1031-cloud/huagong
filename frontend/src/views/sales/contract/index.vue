@@ -866,30 +866,59 @@ onActivated(() => {
         </div>
 
         <div v-for="(item, index) in form.items" :key="item.key" class="mb-12px rounded-6px bg-#f7f8fa p-12px">
+          <div class="mb-4px flex flex-wrap items-center gap-8px text-12px text-#888">
+            <div class="min-w-200px flex-1">产品名称</div>
+            <div class="w-110px">规格</div>
+            <div class="w-80px">单位</div>
+            <div class="w-140px text-center">数量</div>
+            <div class="w-150px text-center">含税单价</div>
+            <div class="w-120px text-center">税率</div>
+            <div class="w-130px text-center">折扣率</div>
+            <div class="w-140px text-center">成本价</div>
+            <div class="w-40px"></div>
+          </div>
           <div class="flex flex-wrap items-center gap-8px">
-            <NInput v-model:value="item.productName" class="w-200px" placeholder="产品名称" />
-            <NInput v-model:value="item.spec" class="w-110px" placeholder="规格" />
-            <NInput v-model:value="item.unit" class="w-80px" placeholder="单位" />
-            <NInputNumber v-model:value="item.quantity" class="w-110px" :min="0" placeholder="数量" />
-            <NInputNumber v-model:value="item.unitPrice" class="w-120px" :min="0" placeholder="含税单价" />
-            <NInputNumber
-              v-model:value="item.taxRate"
-              class="w-100px"
-              :min="0"
-              :max="1"
-              :step="0.01"
-              placeholder="税率"
-            />
-            <NInputNumber
-              v-model:value="item.discountRate"
-              class="w-100px"
-              :min="0"
-              :max="1"
-              :step="0.01"
-              placeholder="折扣率"
-            />
-            <NInputNumber v-model:value="item.costPrice" class="w-120px" :min="0" placeholder="成本价" />
-            <NButton text type="error" @click="removeItem(index)">删除</NButton>
+            <div class="min-w-200px flex-1">
+              <NInput v-model:value="item.productName" class="w-full" placeholder="产品名称" />
+            </div>
+            <div class="w-110px">
+              <NInput v-model:value="item.spec" class="w-full" placeholder="规格" />
+            </div>
+            <div class="w-80px">
+              <NInput v-model:value="item.unit" class="w-full" placeholder="单位" />
+            </div>
+            <div class="w-140px">
+              <NInputNumber v-model:value="item.quantity" class="w-full" :min="0" placeholder="数量" />
+            </div>
+            <div class="w-150px">
+              <NInputNumber v-model:value="item.unitPrice" class="w-full" :min="0" placeholder="含税单价" />
+            </div>
+            <div class="w-120px">
+              <NInputNumber
+                v-model:value="item.taxRate"
+                class="w-full"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                placeholder="税率"
+              />
+            </div>
+            <div class="w-130px">
+              <NInputNumber
+                v-model:value="item.discountRate"
+                class="w-full"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                placeholder="折扣率"
+              />
+            </div>
+            <div class="w-140px">
+              <NInputNumber v-model:value="item.costPrice" class="w-full" :min="0" placeholder="成本价" />
+            </div>
+            <div class="w-40px">
+              <NButton text type="error" @click="removeItem(index)">删除</NButton>
+            </div>
           </div>
         </div>
 
