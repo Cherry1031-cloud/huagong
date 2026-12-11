@@ -34,6 +34,7 @@ public class TenantProvisionService {
         cloneDicts(tenantId);
         cloneConfigs(tenantId);
         cloneAccounts(tenantId);
+        cloneCurrencies(tenantId);
         cloneCommissionRules(tenantId);
         cloneNumberRules(tenantId);
         createAdmin(tenantId, adminUsername, adminPassword, deptMap, postMap, roleMap);
@@ -194,6 +195,17 @@ public class TenantProvisionService {
                     idMap.get(oldId), tenantId, row.get("code"), row.get("name"), row.get("category"),
                     row.get("direction"), parent == null ? null : idMap.getOrDefault(parent, null),
                     row.get("level"), row.get("status"), row.get("remark"));
+        }
+    }
+
+    private void cloneCurrencies(Long tenantId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT * FROM fin_currency WHERE tenant_id = 1 AND deleted_at IS NULL ORDER BY code");
+        for (Map<String, Object> row : rows) {
+            jdbc.update("INSERT INTO fin_currency (id, tenant_id, code, name, symbol, rate_to_base, status, remark) "
+                            + "VALUES (?,?,?,?,?,?,?,?)",
+                    IdWorker.getId(), tenantId, row.get("code"), row.get("name"), row.get("symbol"),
+                    row.get("rate_to_base"), row.get("status"), row.get("remark"));
         }
     }
 

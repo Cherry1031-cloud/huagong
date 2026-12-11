@@ -46,6 +46,9 @@ public class CurrencyService {
 
     public BigDecimal requireRate(String code) {
         String currency = StringUtils.hasText(code) ? code.trim().toUpperCase(Locale.ROOT) : BASE_CURRENCY;
+        if (BASE_CURRENCY.equals(currency)) {
+            return BigDecimal.ONE;
+        }
         FinCurrency record = currencyMapper.selectOne(Wrappers.<FinCurrency>lambdaQuery()
                 .eq(FinCurrency::getCode, currency)
                 .last("limit 1"));

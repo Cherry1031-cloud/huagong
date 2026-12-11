@@ -501,6 +501,11 @@ onMounted(async () => {
           {{ skippedItemCount }} 行合同明细未关联产品档案，无法出库。请编辑合同，在产品名称中选择产品后保存。
         </NAlert>
         <div v-if="form.items.length" class="flex flex-col gap-8px">
+          <div class="flex items-center gap-12px text-12px text-#888">
+            <div class="min-w-200px flex-1">产品</div>
+            <div class="w-120px">未出库</div>
+            <div class="w-140px text-center">出库数量</div>
+          </div>
           <div v-for="(item, index) in form.items" :key="index" class="flex items-center gap-12px">
             <span class="min-w-200px flex-1">{{ item.productName }}</span>
             <span class="w-120px text-12px text-gray-500">未出库 {{ quantity(item.remaining) }}</span>

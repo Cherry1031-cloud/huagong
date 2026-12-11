@@ -605,6 +605,13 @@ onMounted(async () => {
           <NButton size="small" type="primary" ghost @click="addItem">添加明细</NButton>
         </div>
 
+        <div class="mb-4px flex items-center gap-8px text-12px text-#888">
+          <div class="min-w-240px flex-1">产品</div>
+          <div class="w-140px text-center">数量</div>
+          <div class="w-150px text-center">成本价</div>
+          <div class="w-180px">明细备注</div>
+          <div class="w-40px"></div>
+        </div>
         <div v-for="(item, index) in form.items" :key="index" class="mb-10px rounded-6px border border-#eee p-10px">
           <div class="flex items-center gap-8px">
             <div class="min-w-240px flex-1">
