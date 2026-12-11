@@ -125,6 +125,57 @@ class PurchasePartialReceiptTest {
         assertThat(payableTotal(orderCode)).isEqualByComparingTo("500");
     }
 
+    @Test
+    void carriesProvisionalPaymentIntoInvoicePayable() throws Exception {
+        String orderId = postForId("/api/v1/purchase/orders", Map.of(
+                "supplierId", supplierId,
+                "items", List.of(Map.of(
+                        "productId", productId,
+                        "quantity", new BigDecimal("10"),
+                        "unitPrice", new BigDecimal("50")))));
+        mvc.perform(post("/api/v1/purchase/orders/" + orderId + "/confirm")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
+        JsonNode detail = getJson("/api/v1/purchase/orders/" + orderId).path("data");
+        String orderCode = detail.path("code").asText();
+        String itemId = detail.path("items").get(0).path("id").asText();
+        receive(orderId, List.of(Map.of(
+                "orderItemId", itemId, "quantity", new BigDecimal("10"))));
+
+        JsonNode provisional = payableRow(orderCode);
+        assertThat(provisional.path("sourceType").asText()).isEqualTo("PURCHASE_RECEIPT");
+        assertThat(provisional.path("totalAmount").decimalValue()).isEqualByComparingTo("500");
+
+        String payableId = provisional.path("id").asText();
+        mvc.perform(post("/api/v1/finance/payables/" + payableId + "/payments")
+                        .header(AUTH, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "amount", new BigDecimal("200"),
+                                "payDate", "2026-12-10",
+                                "method", "BANK"))))
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        postForId("/api/v1/finance/invoices", Map.of(
+                "direction", "PURCHASE", "invoiceType", "NORMAL",
+                "invoiceNo", "PINV-" + suffix(), "partnerId", supplierId,
+                "purchaseOrderId", orderId, "invoiceDate", "2026-12-10",
+                "totalAmount", new BigDecimal("500"), "taxRate", new BigDecimal("0.13")));
+
+        JsonNode formal = payableRow(orderCode);
+        assertThat(formal.path("sourceType").asText()).isEqualTo("PURCHASE_INVOICE");
+        assertThat(formal.path("totalAmount").decimalValue()).isEqualByComparingTo("500");
+        assertThat(formal.path("paidAmount").decimalValue()).isEqualByComparingTo("200");
+        assertThat(formal.path("status").asText()).isEqualTo("PARTIAL");
+    }
+
+    private JsonNode payableRow(String orderCode) throws Exception {
+        JsonNode records = getJson("/api/v1/finance/payables", "keyword", orderCode)
+                .path("data").path("records");
+        assertThat(records.size()).isEqualTo(1);
+        return records.get(0);
+    }
+
     private String receive(String orderId, List<Map<String, Object>> items) throws Exception {
         String response = mvc.perform(post("/api/v1/purchase/orders/" + orderId + "/receive")
                         .header(AUTH, "Bearer " + token)

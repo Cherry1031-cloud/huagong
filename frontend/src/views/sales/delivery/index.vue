@@ -413,18 +413,22 @@ async function openDetail(row: DeliveryView) {
   detail.value = data;
 }
 
+async function prefillFromContractQuery() {
+  const contractId = typeof route.query.contractId === 'string' ? route.query.contractId : '';
+  if (!contractId || showModal.value) return;
+  openCreate();
+  await onContractChange(contractId);
+  router.replace({ path: route.path, query: {} });
+}
+
 onActivated(() => {
   void loadOptions();
+  void prefillFromContractQuery();
 });
 
 onMounted(async () => {
   await Promise.all([load(), loadOptions()]);
-  const contractId = typeof route.query.contractId === 'string' ? route.query.contractId : '';
-  if (contractId) {
-    openCreate();
-    await onContractChange(contractId);
-    router.replace({ path: route.path, query: {} });
-  }
+  await prefillFromContractQuery();
 });
 </script>
 

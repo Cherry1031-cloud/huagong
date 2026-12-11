@@ -113,7 +113,7 @@ const columns: DataTableColumns<PayableView> = [
           { size: 'small', type: 'info', ghost: true, onClick: () => openPayments(row) },
           { default: () => '付款记录' }
         ),
-        row.status !== 'PAID' && row.sourceType !== 'PURCHASE_RECEIPT'
+        row.status !== 'PAID'
           ? h(
               NButton,
               { size: 'small', type: 'primary', ghost: true, onClick: () => openPay(row) },

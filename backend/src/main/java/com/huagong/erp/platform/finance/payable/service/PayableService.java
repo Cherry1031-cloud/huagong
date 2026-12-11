@@ -154,9 +154,8 @@ public class PayableService {
         if (provisional == null) {
             return;
         }
-        if (nz(provisional.getPaidAmount()).signum() > 0) {
-            throw BizException.conflict("暂估应付已有付款，不能直接按发票结转，请先处理付款");
-        }
+        provisional.setPaidAmount(ZERO);
+        provisional.setBasePaidAmount(ZERO);
         BigDecimal invoiceBase = invoice.getBaseTotalAmount() == null
                 || invoice.getBaseTotalAmount().signum() <= 0
                 ? nz(invoice.getTotalAmount())
@@ -245,7 +244,24 @@ public class PayableService {
         if (payable != null) {
             return;
         }
-        consumeProvisional(invoice);
+        FinPayable provisional = provisionalForOrder(invoice.getPurchaseOrderId());
+        BigDecimal carriedPaid = ZERO;
+        BigDecimal carriedBasePaid = ZERO;
+        if (provisional != null) {
+            carriedPaid = nz(provisional.getPaidAmount());
+            carriedBasePaid = nz(provisional.getBasePaidAmount());
+            BigDecimal invoiceBase = invoice.getBaseTotalAmount() == null
+                    || invoice.getBaseTotalAmount().signum() <= 0
+                    ? nz(invoice.getTotalAmount()) : invoice.getBaseTotalAmount();
+            if (carriedPaid.signum() > 0
+                    && invoiceBase.compareTo(nz(provisional.getBaseTotalAmount())) < 0) {
+                throw BizException.conflict("暂估应付已付款，发票金额小于已入库金额，请按已入库金额开票");
+            }
+            if (carriedPaid.signum() > 0 && invoice.getCurrency() != null
+                    && !"CNY".equalsIgnoreCase(invoice.getCurrency())) {
+                throw BizException.conflict("暂估付款结转仅支持人民币发票");
+            }
+        }
         payable = new FinPayable();
         payable.setCompanyId(invoice.getCompanyId());
         payable.setInvoiceId(invoice.getId());
@@ -266,13 +282,21 @@ public class PayableService {
                 ? BigDecimal.ONE : invoice.getExchangeRate());
         payable.setBaseTotalAmount(invoice.getBaseTotalAmount() == null
                 ? invoice.getTotalAmount() : invoice.getBaseTotalAmount());
-        payable.setPaidAmount(ZERO);
-        payable.setBasePaidAmount(ZERO);
+        BigDecimal paid = carriedPaid.min(nz(payable.getTotalAmount()));
+        payable.setPaidAmount(paid);
+        payable.setBasePaidAmount(carriedBasePaid);
         payable.setDueDate((invoice.getInvoiceDate() == null
                 ? LocalDate.now() : invoice.getInvoiceDate()).plusDays(30));
-        payable.setStatus(UNPAID);
-        payable.setRemark("采购发票自动生成");
+        payable.setStatus(statusFor(paid, nz(payable.getTotalAmount())));
+        payable.setRemark(carriedPaid.signum() > 0
+                ? "采购发票自动生成，已承接暂估付款" : "采购发票自动生成");
         payableMapper.insert(payable);
+        if (provisional != null && carriedPaid.signum() > 0) {
+            recordMapper.update(null, Wrappers.<FinPaymentRecord>lambdaUpdate()
+                    .eq(FinPaymentRecord::getPayableId, provisional.getId())
+                    .set(FinPaymentRecord::getPayableId, payable.getId()));
+        }
+        consumeProvisional(invoice);
     }
 
     public PageResult<PayableView> page(PayableQuery query) {
@@ -411,9 +435,6 @@ public class PayableService {
     }
 
     private void validatePayment(FinPayable payable, PaymentRequest request) {
-        if (PURCHASE_RECEIPT.equals(payable.getSourceType())) {
-            throw BizException.conflict("暂估应付不能直接付款，请先登记采购发票");
-        }
         if (PAID.equals(payable.getStatus())) {
             throw BizException.conflict("该应付账款已付清");
         }
