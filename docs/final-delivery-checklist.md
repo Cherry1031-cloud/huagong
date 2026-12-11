@@ -232,3 +232,4 @@ PDF 邮件发送。
 - [x] `pnpm typecheck`、`pnpm build` 通过；提交 `dfec514e`
 - [x] 后端兜底：合同保存时 `productId` 为空则按产品名称唯一匹配补齐；V169 从原报价单明细/产品档案回填历史合同的 `product_id`
 - [x] 后端 **275 tests, 0 failures**（V169 已在本地 MySQL 应用）；提交 `8f0fdce7`
+- [x] 合同“重新打开”：已完成/已关闭合同可恢复为生效执行，写变更记录；完成/关闭按钮加二次确认；`ContractControllerTest` 5/5 通过；提交 `e5e28a9c`
