@@ -294,7 +294,7 @@ onMounted(async () => {
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增策略</NButton>
+        <NButton v-if="has('sal:price:create')" type="primary" @click="openCreate">新增策略</NButton>
       </div>
 
       <NDataTable
