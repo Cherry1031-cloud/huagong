@@ -52,6 +52,21 @@ public class RouteService {
                     "constant", false));
             routes.add(0, home);
         }
+        if (routes.stream().noneMatch(route -> "user-center".equals(route.get("name")))) {
+            Map<String, Object> center = new LinkedHashMap<>();
+            center.put("id", "user-center");
+            center.put("name", "user-center");
+            center.put("path", "/user-center");
+            center.put("component", "layout.base$view.user-center");
+            center.put("meta", Map.of(
+                    "title", "个人中心",
+                    "icon", "carbon:user-profile",
+                    "order", 99,
+                    "hideInMenu", true,
+                    "keepAlive", true,
+                    "constant", false));
+            routes.add(center);
+        }
         return new UserRouteResponse(routes, firstLeafName(routes));
     }
 
