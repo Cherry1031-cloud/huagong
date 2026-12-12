@@ -26,8 +26,13 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -142,20 +147,32 @@ public class RoleService {
     @Transactional
     public void assignMenus(Long id, IdsRequest request) {
         requireRole(id);
-        List<Long> menuIds = request.ids().stream().filter(Objects::nonNull).distinct().toList();
-        if (!menuIds.isEmpty()) {
-            List<SysMenu> menus = menuMapper.selectBatchIds(menuIds);
-            if (menus.size() != menuIds.size()) {
-                throw BizException.badRequest("存在无效的菜单");
-            }
-            boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
-            if (!platform && menus.stream()
-                    .anyMatch(menu -> Integer.valueOf(1).equals(menu.getPlatformOnly()))) {
-                throw BizException.badRequest("存在平台专属菜单");
+        List<Long> requested = request.ids().stream().filter(Objects::nonNull).distinct().toList();
+        List<SysMenu> menus = menuMapper.selectList(Wrappers.<SysMenu>lambdaQuery());
+        Map<Long, SysMenu> byId = menus.stream()
+                .collect(Collectors.toMap(SysMenu::getId, Function.identity()));
+        if (!requested.isEmpty() && requested.stream().anyMatch(menuId -> !byId.containsKey(menuId))) {
+            throw BizException.badRequest("存在无效的菜单");
+        }
+        boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
+        if (!platform && requested.stream()
+                .map(byId::get)
+                .anyMatch(menu -> Integer.valueOf(1).equals(menu.getPlatformOnly()))) {
+            throw BizException.badRequest("存在平台专属菜单");
+        }
+
+        // A checked child always needs its parent route; the tree UI only
+        // reports fully-checked nodes, so expand the ancestor chain here.
+        Set<Long> expanded = new LinkedHashSet<>();
+        for (Long menuId : requested) {
+            SysMenu menu = byId.get(menuId);
+            while (menu != null && expanded.add(menu.getId())) {
+                Long parentId = menu.getParentId();
+                menu = parentId == null || parentId == 0L ? null : byId.get(parentId);
             }
         }
         roleMenuMapper.deleteByRoleId(id);
-        for (Long menuId : menuIds) {
+        for (Long menuId : expanded) {
             roleMenuMapper.insert(id, menuId);
         }
     }

@@ -122,11 +122,11 @@ class SystemManageControllerTest {
 
         mvc.perform(put("/api/v1/system/roles/" + roleId + "/menus")
                         .header(AUTH, bearer()).contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("ids", List.of(1100, 1200)))))
+                        .content(objectMapper.writeValueAsString(Map.of("ids", List.of(1200)))))
                 .andExpect(jsonPath("$.code").value("0000"));
 
         JsonNode role = getJson("/api/v1/system/roles/" + roleId);
-        assertThat(role.path("data").path("menuIds").toString()).contains("1100", "1200");
+        assertThat(role.path("data").path("menuIds").toString()).contains("1100", "1200"); // 1200 的父菜单 1100 自动补齐
 
         mvc.perform(put("/api/v1/system/roles/" + roleId + "/data-scope")
                         .header(AUTH, bearer()).contentType(MediaType.APPLICATION_JSON)

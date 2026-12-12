@@ -70,6 +70,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public Result<Void> handleAccessDenied(AccessDeniedException ex) {
+        log.warn("access denied: {}", ex.getMessage());
         return Result.fail(ErrorCode.FORBIDDEN);
     }
 
