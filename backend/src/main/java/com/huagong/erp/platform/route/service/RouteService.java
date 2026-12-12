@@ -37,6 +37,21 @@ public class RouteService {
     public UserRouteResponse userRoutes(LoginUser user) {
         List<SysMenu> menus = loadMenus(user);
         List<Map<String, Object>> routes = buildChildren(0L, menus);
+        if (routes.stream().noneMatch(route -> "home".equals(route.get("name")))) {
+            Map<String, Object> home = new LinkedHashMap<>();
+            home.put("id", "home");
+            home.put("name", "home");
+            home.put("path", "/home");
+            home.put("component", "layout.base$view.home");
+            home.put("meta", Map.of(
+                    "title", "首页",
+                    "icon", "material-symbols:home-outline",
+                    "order", 0,
+                    "hideInMenu", false,
+                    "keepAlive", true,
+                    "constant", false));
+            routes.add(0, home);
+        }
         return new UserRouteResponse(routes, firstLeafName(routes));
     }
 
