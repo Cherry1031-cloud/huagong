@@ -237,13 +237,13 @@ const columns: DataTableColumns<ContractView> = [
               ),
               h(
                 NButton,
-                { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
-                { default: () => '简版打印' }
+                { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
+                { default: () => '打印' }
               ),
               h(
                 NButton,
-                { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
-                { default: () => '合同打印' }
+                { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
+                { default: () => '简版打印' }
               ),
               row.status === 'DRAFT'
                 ? h(
@@ -1150,7 +1150,7 @@ onActivated(() => {
     <PrintTemplateModal
       v-model:show="templatePrintVisible"
       biz-type="CONTRACT"
-      title="模板打印销售合同"
+      title="打印销售合同"
       :data="templatePrintData"
     />
   </div>
