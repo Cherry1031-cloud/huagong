@@ -1,5 +1,7 @@
 package com.huagong.erp.platform.crm.lead.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -13,7 +15,7 @@ public record LeadRequest(
         @Size(max = 50) String source,
         @Size(max = 20) String status,
         Long companyId,
-        LocalDateTime nextFollowTime,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime nextFollowTime,
         @Size(max = 500) String remark
 ) {
 }

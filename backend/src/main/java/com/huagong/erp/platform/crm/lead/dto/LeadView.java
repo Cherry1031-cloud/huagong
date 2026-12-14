@@ -1,5 +1,6 @@
 package com.huagong.erp.platform.crm.lead.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -19,9 +20,9 @@ public record LeadView(
         String ownerName,
         @JsonSerialize(using = ToStringSerializer.class) Long deptId,
         String deptName,
-        LocalDateTime nextFollowTime,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime nextFollowTime,
         @JsonSerialize(using = ToStringSerializer.class) Long convertedCustomerId,
         String remark,
-        LocalDateTime createdAt
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt
 ) {
 }

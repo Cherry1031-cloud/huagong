@@ -196,7 +196,8 @@ async function submit() {
     return;
   }
   saving.value = true;
-  const payload: LeadPayload = { ...form };
+  const { id: _id, ...rest } = form;
+  const payload: LeadPayload = { ...rest };
   const res = editing.value ? await updateLead(form.id, payload) : await createLead(payload);
   saving.value = false;
   if (res.error) return;
