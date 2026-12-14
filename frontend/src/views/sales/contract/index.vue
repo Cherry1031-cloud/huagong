@@ -238,12 +238,12 @@ const columns: DataTableColumns<ContractView> = [
               h(
                 NButton,
                 { size: 'small', type: 'default', ghost: true, onClick: () => openPrint(row) },
-                { default: () => '打印' }
+                { default: () => '简版打印' }
               ),
               h(
                 NButton,
                 { size: 'small', type: 'default', ghost: true, onClick: () => openTemplatePrint(row) },
-                { default: () => '模板打印' }
+                { default: () => '合同打印' }
               ),
               row.status === 'DRAFT'
                 ? h(
