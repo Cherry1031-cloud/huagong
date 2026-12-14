@@ -35,6 +35,7 @@ public class TenantProvisionService {
         cloneConfigs(tenantId);
         cloneAccounts(tenantId);
         cloneCurrencies(tenantId);
+        clonePrintTemplates(tenantId);
         cloneCommissionRules(tenantId);
         cloneNumberRules(tenantId);
         createAdmin(tenantId, adminUsername, adminPassword, deptMap, postMap, roleMap);
@@ -206,6 +207,17 @@ public class TenantProvisionService {
                             + "VALUES (?,?,?,?,?,?,?,?)",
                     IdWorker.getId(), tenantId, row.get("code"), row.get("name"), row.get("symbol"),
                     row.get("rate_to_base"), row.get("status"), row.get("remark"));
+        }
+    }
+
+    private void clonePrintTemplates(Long tenantId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT * FROM sys_print_template WHERE tenant_id = 1 ORDER BY id");
+        for (Map<String, Object> row : rows) {
+            jdbc.update("INSERT INTO sys_print_template (id, tenant_id, biz_type, code, name, content, status) "
+                            + "VALUES (?,?,?,?,?,?,?)",
+                    IdWorker.getId(), tenantId, row.get("biz_type"), row.get("code"),
+                    row.get("name"), row.get("content"), row.get("status"));
         }
     }
 

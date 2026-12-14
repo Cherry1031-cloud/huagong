@@ -3,13 +3,16 @@ import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
+import { moneyToChinese, quotationItemsHtml } from '@/utils/print-format';
 import {
   acceptQuotation,
   convertQuotation,
   createQuotation,
   deleteQuotation,
+  fetchCustomer,
   fetchCustomerPage,
   fetchProductPage,
+  fetchProfile,
   fetchQuotation,
   fetchQuotationPage,
   matchPricePolicy,
@@ -294,7 +297,7 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<QuotationForm>(emptyForm());
-const { companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
+const { companies, companyOptions, showCompany, defaultCompanyId, loadCompanies } = useCompanyOptions();
 
 const previewAmount = computed(() => {
   const items = form.items.reduce(
@@ -310,20 +313,59 @@ const detailLoading = ref(false);
 const detail = ref<QuotationView | null>(null);
 const printVisible = ref(false);
 
-const printData = computed((): Record<string, string> => {
+const printData = ref<Record<string, string>>({});
+
+async function openPrint() {
   const row = detail.value;
-  if (!row) return {};
-  return {
+  if (!row) return;
+  const [customerRes, profileRes] = await Promise.all([
+    row.customerId ? fetchCustomer(row.customerId) : Promise.resolve({ data: null, error: null }),
+    fetchProfile()
+  ]);
+  const customer = customerRes.data;
+  const profile = profileRes.data;
+  const companyName =
+    companies.value.find(item => item.id === defaultCompanyId.value)?.name ||
+    companies.value[0]?.name ||
+    '山东宇硕化工有限公司';
+  const taxRateText = `${Number((Number(row.taxRate || 0) * 100).toFixed(2))}%`;
+  printData.value = {
     code: row.code,
     customerName: row.customerName || '',
     quoteDate: row.createdAt ? row.createdAt.slice(0, 10) : '',
     validUntil: row.validUntil || '',
     title: row.title || '',
     totalAmount: money(row.totalAmount),
+    totalUppercase: moneyToChinese(row.totalAmount),
+    amountExclTax: money(row.amountExclTax),
+    taxRateText,
+    taxAmount: money(row.taxAmount),
+    freightText: Number(row.freightAmount || 0) > 0 ? '含运费' : '运费另计',
     status: statusLabels[row.status] || row.status || '',
-    remark: row.remark || ''
+    remark: row.remark || '',
+    customerAddress: customer?.address || '',
+    contactName: '',
+    contactPhone: customer?.phone || '',
+    companyName,
+    quoteCompany: companyName,
+    ownerName: row.ownerName || profile?.realName || profile?.username || '',
+    quotePhone: profile?.phone || '',
+    deliveryAddress: row.deliveryAddress || '',
+    paymentTerms: row.paymentTerms || '',
+    itemsHtml: quotationItemsHtml(
+      (row.items || []).map(item => ({
+        productName: item.productName,
+        spec: item.spec,
+        unit: item.unit,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        amount: item.amountInclTax,
+        remark: item.remark
+      }))
+    )
   };
-});
+  printVisible.value = true;
+}
 
 async function load() {
   loading.value = true;
@@ -708,7 +750,7 @@ onMounted(async () => {
         <NSpin :show="detailLoading">
           <template v-if="detail">
             <div class="mb-12px flex justify-end">
-              <NButton size="small" @click="printVisible = true">打印 / PDF</NButton>
+              <NButton size="small" @click="openPrint">打印 / PDF</NButton>
             </div>
             <NDescriptions :column="2" label-placement="left" bordered>
               <NDescriptionsItem label="客户">{{ detail.customerName || '-' }}</NDescriptionsItem>

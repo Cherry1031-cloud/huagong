@@ -6,6 +6,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { contractChangeLabel } from '@/utils/biz-label';
 import { downloadFile } from '@/utils/download';
+import { contractItemsHtml, moneyToChinese } from '@/utils/print-format';
 import {
   activateContract,
   closeContract,
@@ -72,6 +73,14 @@ function openPrint(row: ContractView) {
 async function openTemplatePrint(row: ContractView) {
   const { data, error } = await fetchContract(row.id);
   if (error || !data) return;
+  const customerRes = await fetchCustomer(data.customerId);
+  const customer = customerRes.data;
+  const companyName =
+    companies.value.find(item => item.id === data.companyId)?.name ||
+    companies.value.find(item => item.isDefault)?.name ||
+    companies.value[0]?.name ||
+    '山东宇硕化工有限公司';
+  const taxRateText = `${Number((Number(data.taxRate || 0) * 100).toFixed(2))}%`;
   templatePrintData.value = {
     code: data.code,
     customerName: data.customerName || '',
@@ -94,7 +103,25 @@ async function openTemplatePrint(row: ContractView) {
     deliveryAddress: data.deliveryAddress || '',
     deliveryDate: data.deliveryDate || '',
     remark: data.remark || '',
-    createdAt: data.createdAt || ''
+    createdAt: data.createdAt || '',
+    companyName,
+    supplierName: companyName,
+    customerAddress: customer?.address || '',
+    customerPhone: customer?.phone || '',
+    customerTaxNo: customer?.taxNo || '',
+    taxRateText,
+    totalUppercase: moneyToChinese(data.totalAmount),
+    itemsHtml: contractItemsHtml(
+      (data.items || []).map(item => ({
+        productName: item.productName,
+        spec: item.spec,
+        unit: item.unit,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        amount: item.amountInclTax,
+        remark: item.remark
+      }))
+    )
   };
   templatePrintVisible.value = true;
 }

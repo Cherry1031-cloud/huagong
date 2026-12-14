@@ -15,6 +15,10 @@ const { has } = usePermission();
 
 const bizLabels: Record<string, string> = {
   CONTRACT: '销售合同',
+  QUOTATION: '销售报价',
+  AFTER_SALE: '售后单',
+  QUALITY: '质检单',
+  SUPPLIER_STATEMENT: '供应商对账单',
   PURCHASE_ORDER: '采购订单',
   CUSTOMER: '客户资料',
   RECEIPT: '收款单',
@@ -29,10 +33,44 @@ const bizOptions: SelectOption[] = Object.entries(bizLabels).map(([value, label]
 const sampleData: Record<string, Record<string, string>> = {
   CONTRACT: {
     contractNo: 'HT-2026-001',
+    code: 'HT-2026-001',
     customerName: '示例客户',
+    customerAddress: '示例地址',
+    customerPhone: '13800000000',
+    customerTaxNo: '91370000TEST',
+    companyName: '山东宇硕化工有限公司',
     amount: '128000.00',
     signDate: '2026-12-07',
-    ownerName: '张三'
+    ownerName: '张三',
+    amountExclTax: '113274.34',
+    taxRateText: '13%',
+    taxAmount: '14725.66',
+    totalAmount: '128000.00',
+    totalUppercase: '壹拾贰万捌仟元整',
+    remark: '示例备注',
+    itemsHtml: '<tr><td>示例产品</td><td>国标</td><td>吨</td><td>10</td><td>1000</td><td>10000</td><td></td></tr>'
+  },
+  QUOTATION: {
+    code: 'BJ-2026-001',
+    customerName: '示例客户',
+    quoteDate: '2026-12-07',
+    validUntil: '2026-12-10',
+    contactName: '张三',
+    contactPhone: '13800000000',
+    customerAddress: '示例地址',
+    companyName: '山东宇硕化工有限公司',
+    ownerName: '李四',
+    quotePhone: '13500000000',
+    totalAmount: '10000.00',
+    totalUppercase: '壹万元整',
+    amountExclTax: '8849.56',
+    taxRateText: '13%',
+    taxAmount: '1150.44',
+    freightText: '含运费',
+    paymentTerms: '款到发货',
+    deliveryAddress: '示例交货地址',
+    remark: '示例报价说明',
+    itemsHtml: '<tr><td>1</td><td>示例产品（国标）</td><td>吨</td><td>10</td><td>1000</td><td>10000</td><td></td></tr>'
   },
   PURCHASE_ORDER: {
     orderNo: 'CG-2026-001',
@@ -178,7 +216,9 @@ function escapeHtml(value: string) {
 
 function renderContent(content: string, bizType: string) {
   const data = sampleData[bizType] || {};
-  return content.replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (_, key: string) => escapeHtml(data[key] ?? ''));
+  return content
+    .replace(/\{\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}\}/g, (_, key: string) => data[key] ?? '')
+    .replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (_, key: string) => escapeHtml(data[key] ?? ''));
 }
 
 function refreshPreview() {
