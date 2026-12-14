@@ -247,3 +247,12 @@ PDF 邮件发送。
 - [x] 验证：后端 **277 tests, 0 failures**；前端 typecheck/build 通过
 - [x] `新建测试租户操作手册.docx` 已按当前代码更新（HTTPS、生成出库单、暂估应付结转、APK 1.6.0、合同重新打开）
 - [x] 首页/个人中心路由兜底：即使角色未授权、菜单缺失，后端也返回 home 和 user-center 路由；V171/V172 为所有角色补授权
+
+## 23. 权限与打印模板（2026-12-14）
+
+- [x] 角色菜单保存自动补齐父级菜单；V173 回填历史授权
+- [x] 权限校验在请求上下文缺少 authorities 时回退读取数据库权限；拒绝时记录具体缺失权限码
+- [x] 首页/个人中心路由强制下发；V171/V172 给所有角色补授权
+- [x] 打印模板支持 `{{{itemsHtml}}}` 原始 HTML 行块；合同、报价单打印数据补充客户、公司、明细、大写金额
+- [x] V174 为所有租户初始化 CONTRACT_DEFAULT（工业品购销合同）与 QUOTATION_DEFAULT（报价单）模板；新租户开通复制打印模板
+- [x] 验证：DesignerTest 5/5、SystemManageControllerTest 5/5、PermissionAspectTest 3/3、ErpBackendApplicationTests 1/1；前端 typecheck/build 通过
