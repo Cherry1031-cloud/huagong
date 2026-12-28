@@ -2,8 +2,11 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 RUN apk add --no-cache git && corepack enable
-# 先拷贝依赖清单：只改业务源码时 pnpm install 层直接复用缓存
-COPY package.json pnpm-lock.yaml .npmrc ./
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
+# 先拷贝依赖清单与 workspace/catalog 定义：只改业务源码时 pnpm install 层直接复用缓存
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages ./packages
 RUN --mount=type=cache,target=/root/.cache/node/corepack \
     --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile

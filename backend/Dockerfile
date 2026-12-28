@@ -19,7 +19,8 @@ RUN --mount=type=cache,target=/root/.m2/repository ./mvnw -B -q -DskipTests pack
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
-RUN apt-get update \
+RUN sed -i 's@//archive.ubuntu.com@//mirrors.aliyun.com@g; s@//security.ubuntu.com@//mirrors.aliyun.com@g' /etc/apt/sources.list \
+    && apt-get update \
     && apt-get install -y --no-install-recommends curl fonts-droid-fallback \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -r -u 10001 appuser
