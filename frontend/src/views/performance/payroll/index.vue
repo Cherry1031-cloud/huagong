@@ -4,7 +4,14 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
-import { fetchPayrollPage, generatePayroll, payPayroll, payrollExportUrl, updatePayroll } from '@/service/api';
+import {
+  fetchPayroll,
+  fetchPayrollPage,
+  generatePayroll,
+  payPayroll,
+  payrollExportUrl,
+  updatePayroll
+} from '@/service/api';
 import type { PayrollView } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 import DocumentPrint from '@/components/custom/document-print.vue';
@@ -59,6 +66,7 @@ const columns: DataTableColumns<PayrollView> = [
   },
   { title: '基本工资', key: 'baseSalary', width: 110, render: row => money(row.baseSalary) },
   { title: '考勤扣款', key: 'attendanceDeduction', width: 110, render: row => money(row.attendanceDeduction) },
+  { title: '迟到扣款', key: 'lateDeduction', width: 110, render: row => money(row.lateDeduction) },
   { title: '提成', key: 'commissionAmount', width: 100, render: row => money(row.commissionAmount) },
   { title: '绩效', key: 'performanceAmount', width: 100, render: row => money(row.performanceAmount) },
   { title: '社保', key: 'socialInsurance', width: 100, render: row => money(row.socialInsurance) },
@@ -178,6 +186,7 @@ const previewTax = computed(() => {
   const taxable =
     gross -
     Number(editTarget.value.attendanceDeduction || 0) -
+    Number(editTarget.value.lateDeduction || 0) -
     Number(editTarget.value.socialInsurance || 0) -
     Number(editTarget.value.housingFund || 0) -
     Number(form.specialDeduction || 0) -
@@ -194,6 +203,7 @@ const previewNet = computed(() => {
   return (
     gross -
     Number(editTarget.value.attendanceDeduction || 0) -
+    Number(editTarget.value.lateDeduction || 0) -
     Number(editTarget.value.socialInsurance || 0) -
     Number(editTarget.value.housingFund || 0) -
     previewTax.value -
@@ -215,6 +225,7 @@ function openTemplatePrint(row: PayrollView) {
     employee: `${row.realName || ''}${row.realName ? ' / ' : ''}${row.username || ''}`,
     baseSalary: money(row.baseSalary),
     attendanceDeduction: money(row.attendanceDeduction),
+    lateDeduction: money(row.lateDeduction),
     commissionAmount: money(row.commissionAmount),
     socialInsurance: money(row.socialInsurance),
     housingFund: money(row.housingFund),
@@ -288,13 +299,17 @@ async function runGenerate() {
   await load();
 }
 
-function openEdit(row: PayrollView) {
-  editTarget.value = row;
-  form.id = row.id;
-  form.bonusAmount = Number(row.bonusAmount || 0);
-  form.deductionAmount = Number(row.deductionAmount || 0);
-  form.specialDeduction = Number(row.specialDeduction || 0);
-  form.remark = row.remark || '';
+async function openEdit(row: PayrollView) {
+  // 列表行不带考勤变化标记，打开弹窗时取详情以拿到 attendanceChanged 与迟到统计。
+  let target = row;
+  const res = await fetchPayroll(row.id);
+  if (res.data) target = res.data;
+  editTarget.value = target;
+  form.id = target.id;
+  form.bonusAmount = Number(target.bonusAmount || 0);
+  form.deductionAmount = Number(target.deductionAmount || 0);
+  form.specialDeduction = Number(target.specialDeduction || 0);
+  form.remark = target.remark || '';
   showModal.value = true;
 }
 
@@ -366,6 +381,9 @@ onMounted(load);
     </NCard>
 
     <NModal v-model:show="showModal" preset="card" title="调整工资单" style="width: 460px">
+      <NAlert v-if="editTarget?.attendanceChanged" type="warning" class="mb-12px">
+        考勤数据在工资单生成后已发生变化，建议重新生成工资单后再核对。
+      </NAlert>
       <NForm label-placement="left" label-width="110">
         <NFormItem label="员工">
           <span>{{ editTarget?.realName || editTarget?.username || '-' }}</span>
@@ -375,6 +393,14 @@ onMounted(load);
         </NFormItem>
         <NFormItem label="考勤扣款">
           <span>-{{ money(editTarget?.attendanceDeduction) }}</span>
+        </NFormItem>
+        <NFormItem label="迟到扣款">
+          <span>
+            -{{ money(editTarget?.lateDeduction) }}
+            <span v-if="(editTarget?.lateCount || 0) > 0 || (editTarget?.lateMinutes || 0) > 0" class="ml-6px text-12px text-#999">
+              （迟到 {{ editTarget?.lateCount || 0 }} 次 / {{ editTarget?.lateMinutes || 0 }} 分钟）
+            </span>
+          </span>
         </NFormItem>
         <NFormItem label="提成">
           <span>{{ money(editTarget?.commissionAmount) }}</span>

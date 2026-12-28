@@ -1561,6 +1561,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     },
     children: [
       {
+        name: 'system_app-version',
+        path: '/system/app-version',
+        component: 'view.system_app-version',
+        meta: {
+          title: 'system_app-version',
+          i18nKey: 'route.system_app-version'
+        }
+      },
+      {
         name: 'system_company',
         path: '/system/company',
         component: 'view.system_company',

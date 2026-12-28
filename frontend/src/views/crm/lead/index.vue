@@ -2,8 +2,17 @@
 import { h, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { convertLead, createLead, deleteLead, fetchLeadPage, fetchMyCompanies, updateLead } from '@/service/api';
-import type { Company, Lead, LeadPayload } from '@/service/api';
+import {
+  addLeadFollowUp,
+  convertLead,
+  createLead,
+  deleteLead,
+  fetchLeadFollowUps,
+  fetchLeadPage,
+  fetchMyCompanies,
+  updateLead
+} from '@/service/api';
+import type { Company, Lead, LeadFollowView, LeadPayload } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
@@ -75,6 +84,16 @@ const columns: DataTableColumns<Lead> = [
               NButton,
               {
                 size: 'small',
+                type: 'info',
+                ghost: true,
+                onClick: () => openFollow(row)
+              },
+              { default: () => '跟进' }
+            ),
+            h(
+              NButton,
+              {
+                size: 'small',
                 type: 'primary',
                 ghost: true,
                 onClick: () => openEdit(row),
@@ -90,7 +109,7 @@ const columns: DataTableColumns<Lead> = [
                     trigger: () =>
                       h(
                         NButton,
-                        { size: 'small', type: 'success', ghost: true, disabled: !has('crm:lead:update') },
+                        { size: 'small', type: 'success', ghost: true, disabled: !has('crm:lead:convert') },
                         { default: () => '转客户' }
                       ),
                     default: () => '确认把该线索转为客户？'
@@ -146,6 +165,46 @@ const showModal = ref(false);
 const editing = ref(false);
 const saving = ref(false);
 const form = reactive<LeadForm>(emptyForm());
+
+const followVisible = ref(false);
+const followLead = ref<Lead | null>(null);
+const followRows = ref<LeadFollowView[]>([]);
+const followLoading = ref(false);
+const followContent = ref('');
+const followNextTime = ref<string | null>(null);
+const followSaving = ref(false);
+
+async function openFollow(row: Lead) {
+  followLead.value = row;
+  followContent.value = '';
+  followNextTime.value = row.nextFollowTime || null;
+  followRows.value = [];
+  followVisible.value = true;
+  followLoading.value = true;
+  const { data, error } = await fetchLeadFollowUps(row.id);
+  followLoading.value = false;
+  if (!error && data) followRows.value = data;
+}
+
+async function submitFollow() {
+  if (!followLead.value) return;
+  if (!followContent.value.trim()) {
+    message.warning('请填写跟进内容');
+    return;
+  }
+  followSaving.value = true;
+  const res = await addLeadFollowUp(followLead.value.id, {
+    content: followContent.value.trim(),
+    nextFollowTime: followNextTime.value || null
+  });
+  followSaving.value = false;
+  if (res.error) return;
+  message.success('跟进已记录');
+  followContent.value = '';
+  const { data } = await fetchLeadFollowUps(followLead.value.id);
+  if (data) followRows.value = data;
+  await load();
+}
 
 async function load() {
   loading.value = true;
@@ -256,7 +315,7 @@ onMounted(async () => {
           查询
         </NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增线索</NButton>
+        <NButton v-if="has('crm:lead:create')" type="primary" @click="openCreate">新增线索</NButton>
       </div>
       <NDataTable
         :columns="columns"
@@ -280,6 +339,60 @@ onMounted(async () => {
         />
       </div>
     </NCard>
+
+    <NModal
+      v-model:show="followVisible"
+      preset="card"
+      :title="`跟进线索：${followLead?.name || ''}`"
+      style="width: 620px"
+    >
+      <div class="mb-12px flex flex-wrap gap-8px text-12px text-#666">
+        <span>联系人：{{ followLead?.contact || '-' }}</span>
+        <span>电话：{{ followLead?.phone || '-' }}</span>
+        <span>负责人：{{ followLead?.ownerName || '-' }}</span>
+      </div>
+      <div class="mb-16px max-h-260px overflow-auto rounded-8px bg-#f7f8fa p-12px">
+        <NSpin :show="followLoading">
+          <div v-if="!followRows.length" class="py-16px text-center text-13px text-#999">暂无跟进记录</div>
+          <div v-for="item in followRows" :key="item.id" class="mb-10px border-l-2 border-#1677ff pl-10px">
+            <div class="text-13px">{{ item.content }}</div>
+            <div class="mt-2px text-12px text-#999">
+              {{ item.ownerName || '-' }} · {{ item.createdAt ? item.createdAt.replace('T', ' ').slice(0, 16) : '-' }}
+              <template v-if="item.nextFollowTime"> · 下次跟进 {{ item.nextFollowTime.replace('T', ' ').slice(0, 16) }}</template>
+            </div>
+          </div>
+        </NSpin>
+      </div>
+      <NForm label-placement="left" label-width="90">
+        <NFormItem label="跟进内容" required>
+          <NInput
+            v-model:value="followContent"
+            type="textarea"
+            :rows="3"
+            maxlength="2000"
+            show-count
+            placeholder="记录本次沟通情况、客户需求与下一步计划"
+          />
+        </NFormItem>
+        <NFormItem label="下次跟进">
+          <NDatePicker
+            v-model:formatted-value="followNextTime"
+            type="datetime"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            class="w-full"
+            clearable
+          />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="followVisible = false">关闭</NButton>
+          <NButton type="primary" :loading="followSaving" :disabled="!has('crm:lead:update')" @click="submitFollow">
+            记录跟进
+          </NButton>
+        </div>
+      </template>
+    </NModal>
 
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑线索' : '新增线索'" style="width: 620px">
       <NForm label-placement="left" label-width="110">

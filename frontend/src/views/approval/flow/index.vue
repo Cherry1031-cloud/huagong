@@ -16,10 +16,18 @@ const testPayload = ref('');
 
 const bizLabels: Record<string, string> = {
   PURCHASE_ORDER: '采购订单',
+  PURCHASE_RETURN: '采购退货审批',
   PAYABLE_PAYMENT: '付款审批',
   RECEIVABLE_RECEIVE: '收款审批',
+  CONTRACT: '合同提交审批',
   CONTRACT_DISCOUNT: '合同折扣审批',
-  EXPENSE_REIMBURSEMENT: '费用报销审批'
+  QUOTATION: '报价审批',
+  SALES_RETURN: '销售退货审批',
+  EXPENSE_REIMBURSEMENT: '费用报销审批',
+  LEAVE_REQUEST: '请假申请',
+  ATTENDANCE_APPLY: '考勤申请',
+  PERFORMANCE: '绩效审批',
+  STOCKTAKE: '盘点审批'
 };
 
 const bizOptions: SelectOption[] = Object.entries(bizLabels).map(([value, label]) => ({ label, value }));

@@ -686,7 +686,7 @@ async function runStatus(action: 'submit' | 'activate' | 'complete' | 'close' | 
   }[action];
   const res = await api(detail.value.id);
   if (res.error) return;
-  message.success('状态已更新');
+  message.success(action === 'submit' ? '已提交审批，老板审批通过后自动生效' : '状态已更新');
   await openDetail(detail.value);
   await load();
 }
@@ -1084,8 +1084,20 @@ onActivated(() => {
             </div>
 
             <div class="mt-20px flex justify-end gap-12px">
-              <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runStatus('submit')">提交</NButton>
-              <NButton v-if="detail.status === 'PENDING'" type="primary" @click="runStatus('activate')">生效</NButton>
+              <NButton
+                v-if="detail.status === 'DRAFT' && has('sal:contract:status')"
+                type="primary"
+                @click="runStatus('submit')"
+              >
+                提交审批
+              </NButton>
+              <NButton
+                v-if="detail.status === 'PENDING' && has('sal:contract:approve')"
+                type="primary"
+                @click="runStatus('activate')"
+              >
+                生效
+              </NButton>
               <NButton
                 v-if="detail.status === 'ACTIVE' && hasRemainingDelivery"
                 type="success"
@@ -1095,14 +1107,17 @@ onActivated(() => {
                 生成出库单
               </NButton>
               <span v-else-if="detail.status === 'ACTIVE'" class="text-12px text-gray-400">已全部出库</span>
-              <NPopconfirm v-if="detail.status === 'ACTIVE'" @positive-click="runStatus('complete')">
+              <NPopconfirm
+                v-if="detail.status === 'ACTIVE' && has('sal:contract:approve')"
+                @positive-click="runStatus('complete')"
+              >
                 <template #trigger>
                   <NButton type="primary">完成</NButton>
                 </template>
                 完成后合同将不能继续出库，确认完成？
               </NPopconfirm>
               <NButton
-                v-if="detail.status === 'COMPLETED' || detail.status === 'CLOSED'"
+                v-if="(detail.status === 'COMPLETED' || detail.status === 'CLOSED') && has('sal:contract:approve')"
                 type="warning"
                 ghost
                 @click="runStatus('reopen')"
@@ -1110,7 +1125,7 @@ onActivated(() => {
                 重新打开
               </NButton>
               <NPopconfirm
-                v-if="detail.status !== 'CLOSED' && detail.status !== 'COMPLETED'"
+                v-if="detail.status !== 'CLOSED' && detail.status !== 'COMPLETED' && has('sal:contract:approve')"
                 @positive-click="runStatus('close')"
               >
                 <template #trigger>

@@ -188,6 +188,7 @@ declare module "@elegant-router/types" {
     "sales_quotation": "/sales/quotation";
     "sales_return": "/sales/return";
     "system": "/system";
+    "system_app-version": "/system/app-version";
     "system_company": "/system/company";
     "system_field-permission": "/system/field-permission";
     "system_open": "/system/open";
@@ -408,6 +409,7 @@ declare module "@elegant-router/types" {
     | "sales_price-policy"
     | "sales_quotation"
     | "sales_return"
+    | "system_app-version"
     | "system_company"
     | "system_field-permission"
     | "system_open_api"

@@ -281,6 +281,7 @@ const local: App.I18n.Schema = {
     manage_session: '在线用户',
     'manage_permission-template': '权限模板',
     'system_field-permission': '字段权限',
+    'system_app-version': 'APP 版本管理',
     system_webhook: '通知集成',
     system_open_api: '开放平台',
     system_company: '公司管理',

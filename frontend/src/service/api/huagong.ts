@@ -707,6 +707,8 @@ export interface WorkLogSummary {
   contractAmount: number;
   receiptCount: number;
   receiptAmount: number;
+  leadFollowUpCount: number;
+  newLeadCount: number;
 }
 
 export interface AttachmentView {
@@ -768,12 +770,28 @@ export interface EmployeeActivity {
   receiptCount: number;
   receiptAmount: number;
   attendanceIssueCount: number;
+  leadFollowUpCount: number;
+  newLeadCount: number;
+  clockIn: string | null;
+  clockOut: string | null;
+}
+
+export interface LeadFollowView {
+  id: string;
+  leadId: string;
+  leadName: string | null;
+  content: string;
+  nextFollowTime: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  createdAt: string | null;
 }
 
 export interface WorkLogReport {
   summary: WorkLogSummary;
   records: PageResult<WorkLogView>;
   employees: EmployeeActivity[];
+  leadFollowUps: LeadFollowView[];
 }
 
 export function fetchWorkLogs(params: {
@@ -1825,6 +1843,10 @@ export interface PayrollView {
   standardDays: number;
   attendanceDays: number;
   attendanceDeduction: number;
+  lateDeduction: number;
+  lateCount?: number | null;
+  lateMinutes?: number | null;
+  attendanceChanged?: boolean | null;
   commissionAmount: number;
   performanceCoefficient: number;
   performanceAmount: number;
@@ -2981,10 +3003,17 @@ export interface AttendanceClockView {
   workDate: string;
   clockType: 'IN' | 'OUT';
   clockTime: string;
-  method: 'COMPANY' | 'FIELD';
+  method: 'COMPANY' | 'FIELD' | 'MAKEUP' | string;
   status: string;
   reason: string | null;
   wifiSsid: string | null;
+  slotNo?: number | null;
+  slotLabel?: string | null;
+  source?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
+  device?: string | null;
 }
 
 export interface ClockStatus {
@@ -3000,6 +3029,341 @@ export interface ClockStatus {
   canClockIn: boolean;
   canClockOut: boolean;
   records: AttendanceClockView[];
+  groupName?: string | null;
+  shiftName?: string | null;
+  shiftType?: string | null;
+  segments?: ClockSegment[];
+  nextPunch?: NextPunch | null;
+  canPunch?: boolean;
+  punchHint?: string | null;
+  locationMatched?: boolean;
+  locationLabel?: string | null;
+  locations?: ClockLocation[];
+  fieldEnabled?: boolean;
+  fieldNeedReason?: boolean;
+  allowMakeup?: boolean;
+  freeClock?: boolean;
+  todayStatus?: string | null;
+  lateMinutes?: number;
+  earlyMinutes?: number;
+  missingCount?: number;
+  overtimeMinutes?: number;
+}
+
+export interface ClockSegment {
+  slotNo: number;
+  label: string | null;
+  start: string | null;
+  end: string | null;
+  inTime: string | null;
+  outTime: string | null;
+  inStatus: string | null;
+  outStatus: string | null;
+  complete: boolean;
+  missing: boolean;
+}
+
+export interface NextPunch {
+  slotNo: number;
+  clockType: 'IN' | 'OUT';
+  label: string | null;
+  start: string | null;
+  end: string | null;
+}
+
+export interface ClockLocation {
+  name: string;
+  address: string | null;
+  latitude: number;
+  longitude: number;
+  radius: number;
+}
+
+export interface ShiftSegment {
+  start: string;
+  end: string;
+}
+
+export interface ShiftView {
+  id: string;
+  name: string;
+  shiftType: string;
+  workStart: string;
+  workEnd: string;
+  segments: ShiftSegment[];
+  flexStartMinutes: number;
+  flexEndMinutes: number;
+  workDays: string;
+  color: string | null;
+  status: number;
+  sort: number;
+}
+
+export interface ShiftPayload {
+  name: string;
+  shiftType: string;
+  workStart: string;
+  workEnd: string;
+  segments: ShiftSegment[];
+  flexStartMinutes: number;
+  flexEndMinutes: number;
+  workDays: string;
+  color?: string | null;
+  status: number;
+  sort: number;
+}
+
+export interface AttendanceGroupView {
+  id: string;
+  name: string;
+  shiftId: string | null;
+  shiftName: string | null;
+  clockMethods: string[];
+  wifiSsids: string | null;
+  wifiBssids: string | null;
+  allowedIpCidrs: string | null;
+  locations: ClockLocation[];
+  fieldEnabled: boolean;
+  fieldNeedReason: boolean;
+  lateGraceMinutes: number;
+  earlyGraceMinutes: number;
+  lateDeductEnabled: boolean;
+  lateDeductMode: string;
+  lateDeductAmount: number;
+  lateDeductFreeCount: number;
+  lateDeductCap: number;
+  overtimeEnabled: boolean;
+  overtimeThresholdMinutes: number;
+  allowMakeup: boolean;
+  isDefault: boolean;
+  status: number;
+  sort: number;
+  userIds: string[];
+  memberCount: number;
+  createdAt: string | null;
+}
+
+export interface AttendanceGroupPayload {
+  name: string;
+  shiftId: string | null;
+  clockMethods: string[];
+  wifiSsids: string | null;
+  wifiBssids: string | null;
+  allowedIpCidrs: string | null;
+  locations: ClockLocation[];
+  fieldEnabled: boolean;
+  fieldNeedReason: boolean;
+  lateGraceMinutes: number;
+  earlyGraceMinutes: number;
+  lateDeductEnabled: boolean;
+  lateDeductMode: string;
+  lateDeductAmount: number;
+  lateDeductFreeCount: number;
+  lateDeductCap: number;
+  overtimeEnabled: boolean;
+  overtimeThresholdMinutes: number;
+  allowMakeup: boolean;
+  isDefault: boolean;
+  status: number;
+  sort: number;
+  userIds: string[];
+}
+
+export interface AttendanceReportRow {
+  userId: string;
+  username: string | null;
+  realName: string | null;
+  groupName: string | null;
+  shiftName: string | null;
+  shouldDays: number;
+  actualDays: number;
+  lateCount: number;
+  lateMinutes: number;
+  earlyCount: number;
+  earlyMinutes: number;
+  missingCount: number;
+  absentDays: number;
+  leaveDays: number;
+  overtimeHours: number;
+}
+
+export interface AttendanceDayView {
+  workDate: string;
+  dayType: string;
+  status: string;
+  inTime: string | null;
+  outTime: string | null;
+  lateMinutes: number;
+  earlyMinutes: number;
+  workMinutes: number;
+  overtimeMinutes: number;
+  missingCount: number;
+  leaveDays: number;
+  remark: string | null;
+}
+
+export interface AttendanceApplyView {
+  id: string;
+  code: string;
+  userId: string;
+  username: string | null;
+  realName: string | null;
+  applyType: string;
+  applyDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  slotNo: number | null;
+  clockType: string | null;
+  duration: number | null;
+  reason: string;
+  status: string;
+  remark: string | null;
+  createdAt: string;
+}
+
+export interface AttendanceApplyPayload {
+  applyType: string;
+  applyDate: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  slotNo?: number | null;
+  clockType?: string | null;
+  duration?: number | null;
+  reason: string;
+}
+
+export function fetchShifts() {
+  return request<ShiftView[]>({ url: '/hr/attendance/shifts' });
+}
+
+export function createShift(data: ShiftPayload) {
+  return request<ShiftView>({ url: '/hr/attendance/shifts', method: 'post', data });
+}
+
+export function updateShift(id: string, data: ShiftPayload) {
+  return request<ShiftView>({ url: `/hr/attendance/shifts/${id}`, method: 'put', data });
+}
+
+export function deleteShift(id: string) {
+  return request<void>({ url: `/hr/attendance/shifts/${id}`, method: 'delete' });
+}
+
+export function fetchAttendanceGroups() {
+  return request<AttendanceGroupView[]>({ url: '/hr/attendance/groups' });
+}
+
+export function createAttendanceGroup(data: AttendanceGroupPayload) {
+  return request<AttendanceGroupView>({ url: '/hr/attendance/groups', method: 'post', data });
+}
+
+export function updateAttendanceGroup(id: string, data: AttendanceGroupPayload) {
+  return request<AttendanceGroupView>({ url: `/hr/attendance/groups/${id}`, method: 'put', data });
+}
+
+export function deleteAttendanceGroup(id: string) {
+  return request<void>({ url: `/hr/attendance/groups/${id}`, method: 'delete' });
+}
+
+export function fetchAttendanceReport(params: {
+  period?: string;
+  keyword?: string;
+  userId?: string;
+  current: number;
+  size: number;
+}) {
+  return request<PageResult<AttendanceReportRow>>({ url: '/hr/attendance/report', method: 'get', params });
+}
+
+export function fetchAttendanceReportDetail(userId: string, period: string) {
+  return request<AttendanceDayView[]>({
+    url: '/hr/attendance/report/detail',
+    method: 'get',
+    params: { userId, period }
+  });
+}
+
+export function recalculateAttendance(period: string, userId?: string) {
+  return request<number>({
+    url: '/hr/attendance/recalculate',
+    method: 'post',
+    params: { period, userId }
+  });
+}
+
+export interface AttendanceSummary {
+  month: string;
+  shouldDays: number;
+  actualDays: number;
+  lateCount: number;
+  lateMinutes: number;
+  earlyCount: number;
+  earlyMinutes: number;
+  missingCount: number;
+  absentDays: number;
+  leaveDays: number;
+  overtimeHours: number;
+}
+
+export function fetchMyAttendanceSummary(month: string) {
+  return request<AttendanceSummary>({ url: '/hr/attendance/mine/summary', method: 'get', params: { month } });
+}
+
+export function fetchMyAttendanceCalendar(month: string) {
+  return request<AttendanceDayView[]>({
+    url: '/hr/attendance/mine/calendar',
+    method: 'get',
+    params: { month }
+  });
+}
+
+export function fetchAttendanceApplies(params: {
+  current: number;
+  size: number;
+  status?: string;
+  applyType?: string;
+  month?: string;
+  keyword?: string;
+}) {
+  return request<PageResult<AttendanceApplyView>>({ url: '/hr/attendance/applies', method: 'get', params });
+}
+
+export function fetchMyAttendanceApplies(params: { current: number; size: number }) {
+  return request<PageResult<AttendanceApplyView>>({
+    url: '/hr/attendance/applies/my',
+    method: 'get',
+    params
+  });
+}
+
+export function submitAttendanceApply(data: AttendanceApplyPayload) {
+  return request<AttendanceApplyView>({ url: '/hr/attendance/applies', method: 'post', data });
+}
+
+export function cancelAttendanceApply(id: string) {
+  return request<void>({ url: `/hr/attendance/applies/${id}/cancel`, method: 'post' });
+}
+
+export function fetchClockStatus(params: {
+  wifiSsid?: string;
+  wifiBssid?: string;
+  latitude?: number;
+  longitude?: number;
+}) {
+  return request<ClockStatus>({ url: '/hr/attendance/clock/status', method: 'get', params });
+}
+
+export function clockAttendance(data: {
+  clockType: 'IN' | 'OUT';
+  reason?: string | null;
+  wifiSsid?: string | null;
+  wifiBssid?: string | null;
+  slotNo?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
+  device?: string | null;
+}) {
+  return request<AttendanceClockView>({ url: '/hr/attendance/clock', method: 'post', data });
 }
 
 export function fetchAttendanceSetting() {
@@ -3020,19 +3384,6 @@ export function createHoliday(data: { holidayDate: string; name: string; type: s
 
 export function deleteHoliday(id: string) {
   return request<void>({ url: `/hr/attendance/holidays/${id}`, method: 'delete' });
-}
-
-export function fetchClockStatus(params: { wifiSsid?: string; wifiBssid?: string }) {
-  return request<ClockStatus>({ url: '/hr/attendance/clock/status', method: 'get', params });
-}
-
-export function clockAttendance(data: {
-  clockType: 'IN' | 'OUT';
-  reason?: string | null;
-  wifiSsid?: string | null;
-  wifiBssid?: string | null;
-}) {
-  return request<AttendanceClockView>({ url: '/hr/attendance/clock', method: 'post', data });
 }
 
 export function fetchMyClocks(month?: string) {
@@ -4326,6 +4677,14 @@ export function updateLead(id: string, data: LeadPayload) {
 export function deleteLead(id: string) {
   return request<void>({ url: `/crm/leads/${id}`, method: 'delete' });
 }
+
+export function fetchLeadFollowUps(leadId: string) {
+  return request<LeadFollowView[]>({ url: `/crm/leads/${leadId}/follow-ups`, method: 'get' });
+}
+
+export function addLeadFollowUp(leadId: string, data: { content: string; nextFollowTime?: string | null }) {
+  return request<LeadFollowView>({ url: `/crm/leads/${leadId}/follow-ups`, method: 'post', data });
+}
 export function convertLead(id: string) {
   return request<string>({ url: `/crm/leads/${id}/convert`, method: 'post' });
 }
@@ -5075,4 +5434,70 @@ export function submitKpiApproval(employeeId: string, period: string) {
     method: 'post',
     params: { period }
   });
+}
+
+export interface AppReleaseView {
+  id: string;
+  platform: string;
+  versionCode: number;
+  versionName: string;
+  fileName: string;
+  fileSize: number;
+  md5: string;
+  notes: string;
+  force: boolean;
+  published: boolean;
+  downloadCount: number;
+  createdBy: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  downloadUrl: string;
+}
+
+export function fetchAppReleases(platform = 'android') {
+  return request<AppReleaseView[]>({ url: '/system/app-releases', method: 'get', params: { platform } });
+}
+
+export async function uploadAppRelease(params: {
+  file: File;
+  versionCode: number;
+  versionName: string;
+  notes?: string;
+  force?: boolean;
+  publish?: boolean;
+}) {
+  const data = new FormData();
+  data.append('file', params.file);
+  data.append('versionCode', String(params.versionCode));
+  data.append('versionName', params.versionName);
+  if (params.notes) data.append('notes', params.notes);
+  data.append('force', String(Boolean(params.force)));
+  data.append('publish', String(Boolean(params.publish)));
+  const token = localStg.get('token');
+  try {
+    const response = await fetch(`${import.meta.env.VITE_SERVICE_BASE_URL}/system/app-releases`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: data
+    });
+    const json = await response.json();
+    if (json.code !== '0000') {
+      return { data: null, error: json as { code: string; msg?: string } };
+    }
+    return { data: json.data as AppReleaseView, error: null };
+  } catch {
+    return { data: null, error: { code: 'NETWORK', msg: '上传失败，请检查网络或文件大小' } };
+  }
+}
+
+export function publishAppRelease(id: string) {
+  return request<void>({ url: `/system/app-releases/${id}/publish`, method: 'post' });
+}
+
+export function unpublishAppRelease(id: string) {
+  return request<void>({ url: `/system/app-releases/${id}/unpublish`, method: 'post' });
+}
+
+export function deleteAppRelease(id: string) {
+  return request<void>({ url: `/system/app-releases/${id}`, method: 'delete' });
 }

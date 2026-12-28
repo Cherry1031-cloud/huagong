@@ -285,6 +285,7 @@ const local: App.I18n.Schema = {
     manage_session: 'Online Users',
     'manage_permission-template': 'Permission Templates',
     'system_field-permission': 'Field permissions',
+    'system_app-version': 'APP Versions',
     system_webhook: 'Webhook Integrations',
     system_open_api: 'Open Platform',
     system_company: 'Companies',

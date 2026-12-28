@@ -334,6 +334,7 @@ const routeMap: RouteMap = {
   "sales_quotation": "/sales/quotation",
   "sales_return": "/sales/return",
   "system": "/system",
+  "system_app-version": "/system/app-version",
   "system_company": "/system/company",
   "system_field-permission": "/system/field-permission",
   "system_open": "/system/open",

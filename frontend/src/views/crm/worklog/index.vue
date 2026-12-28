@@ -5,7 +5,7 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
 import { fetchUserPage, fetchWorkLogs, workLogExportUrl } from '@/service/api';
-import type { EmployeeActivity, UserView, WorkLogSummary, WorkLogView } from '@/service/api';
+import type { EmployeeActivity, LeadFollowView, UserView, WorkLogSummary, WorkLogView } from '@/service/api';
 import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
@@ -17,6 +17,7 @@ const rows = ref<WorkLogView[]>([]);
 const total = ref(0);
 const summary = ref<WorkLogSummary | null>(null);
 const employees = ref<EmployeeActivity[]>([]);
+const leadFollowUps = ref<LeadFollowView[]>([]);
 
 const query = reactive({
   current: 1,
@@ -110,6 +111,8 @@ const activityColumns: DataTableColumns<EmployeeActivity> = [
     width: 140,
     render: row => `¥${Number(row.contractAmount || 0).toFixed(2)}`
   },
+  { title: '线索跟进', key: 'leadFollowUpCount', width: 90 },
+  { title: '新增线索', key: 'newLeadCount', width: 90 },
   { title: '提交审批', key: 'approvalCount', width: 90 },
   { title: '收款笔数', key: 'receiptCount', width: 90 },
   {
@@ -118,7 +121,26 @@ const activityColumns: DataTableColumns<EmployeeActivity> = [
     width: 130,
     render: row => `¥${Number(row.receiptAmount || 0).toFixed(2)}`
   },
+  {
+    title: '上下班',
+    key: 'clock',
+    width: 130,
+    render: row => (row.clockIn || row.clockOut ? `${row.clockIn || '--:--'} ~ ${row.clockOut || '--:--'}` : '-')
+  },
   { title: '考勤异常', key: 'attendanceIssueCount', width: 90 }
+];
+
+const leadFollowColumns: DataTableColumns<LeadFollowView> = [
+  { title: '时间', key: 'createdAt', width: 150, render: row => (row.createdAt ? row.createdAt.replace('T', ' ').slice(0, 16) : '-') },
+  { title: '员工', key: 'ownerName', width: 100, render: row => row.ownerName || '-' },
+  { title: '线索', key: 'leadName', minWidth: 160, render: row => row.leadName || '-' },
+  { title: '跟进内容', key: 'content', minWidth: 320 },
+  {
+    title: '下次跟进',
+    key: 'nextFollowTime',
+    width: 150,
+    render: row => (row.nextFollowTime ? row.nextFollowTime.replace('T', ' ').slice(0, 16) : '-')
+  }
 ];
 
 const dateText = computed(() => (query.date ? dayjs(query.date).format('YYYY-MM-DD') : ''));
@@ -157,6 +179,7 @@ async function load() {
   if (error || !data) return;
   summary.value = data.summary;
   employees.value = data.employees || [];
+  leadFollowUps.value = data.leadFollowUps || [];
   rows.value = data.records.records;
   total.value = data.records.total;
 }
@@ -267,6 +290,12 @@ onMounted(() => {
       <NCard :bordered="false" size="small" class="card-wrapper">
         <NStatistic label="收款金额" :value="`¥${Number(summary?.receiptAmount || 0).toFixed(2)}`" />
       </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="线索跟进" :value="summary?.leadFollowUpCount ?? 0" />
+      </NCard>
+      <NCard :bordered="false" size="small" class="card-wrapper">
+        <NStatistic label="新增线索" :value="summary?.newLeadCount ?? 0" />
+      </NCard>
     </div>
 
     <NCard :bordered="false" size="small" class="card-wrapper">
@@ -285,6 +314,11 @@ onMounted(() => {
           })
         "
       />
+    </NCard>
+
+    <NCard v-if="leadFollowUps.length" :bordered="false" size="small" class="card-wrapper">
+      <div class="mb-8px text-14px font-500">线索跟进记录</div>
+      <NDataTable :columns="leadFollowColumns" :data="leadFollowUps" :row-key="(row: LeadFollowView) => row.id" />
     </NCard>
 
     <NDataTable

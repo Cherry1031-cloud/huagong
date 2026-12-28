@@ -137,6 +137,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   "sales_price-policy": () => import("@/views/sales/price-policy/index.vue"),
   sales_quotation: () => import("@/views/sales/quotation/index.vue"),
   sales_return: () => import("@/views/sales/return/index.vue"),
+  "system_app-version": () => import("@/views/system/app-version/index.vue"),
   system_company: () => import("@/views/system/company/index.vue"),
   "system_field-permission": () => import("@/views/system/field-permission/index.vue"),
   system_open_api: () => import("@/views/system/open_api/index.vue"),
