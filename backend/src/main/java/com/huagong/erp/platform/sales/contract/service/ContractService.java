@@ -251,7 +251,16 @@ public class ContractService {
 
     @Transactional
     public void submit(Long id) {
-        transition(id, DRAFT, PENDING);
+        SalContract contract = requireVisible(id);
+        if (!DRAFT.equals(contract.getStatus())) {
+            throw BizException.conflict("当前状态不允许该操作");
+        }
+        contract.setStatus(PENDING);
+        contractMapper.updateById(contract);
+        // 配置了 CONTRACT 审批流程时进入审批，老板审批通过后自动生效。
+        approvalService.start("CONTRACT", contract.getId(), contract.getCode(),
+                "合同审批：" + (contract.getTitle() == null ? contract.getCode() : contract.getTitle()),
+                contract.getTotalAmount(), null);
     }
 
     @Transactional
@@ -260,6 +269,8 @@ public class ContractService {
         if (!PENDING.equals(contract.getStatus())) {
             throw BizException.conflict("当前状态不允许该操作");
         }
+        // 老板手动生效时关闭待审批的合同提交记录，避免残留待办。
+        approvalService.cancel("CONTRACT", contract.getId());
         creditService.assertAvailable(contract.getCustomerId(), contract.getTotalAmount(), contract.getCode());
         BigDecimal discount = contract.getDiscountAmount() == null ? BigDecimal.ZERO : contract.getDiscountAmount();
         if (discount.signum() > 0) {
@@ -279,6 +290,22 @@ public class ContractService {
     @EventListener
     @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {
+        if ("CONTRACT".equals(event.bizType())) {
+            SalContract contract = contractMapper.selectById(event.bizId());
+            if (contract == null || !PENDING.equals(contract.getStatus())) {
+                return;
+            }
+            if (event.approved()) {
+                activate(contract.getId());
+            } else {
+                contract.setStatus(DRAFT);
+                if (event.comment() != null) {
+                    contract.setRemark(event.comment());
+                }
+                contractMapper.updateById(contract);
+            }
+            return;
+        }
         if (!"CONTRACT_DISCOUNT".equals(event.bizType())) {
             return;
         }

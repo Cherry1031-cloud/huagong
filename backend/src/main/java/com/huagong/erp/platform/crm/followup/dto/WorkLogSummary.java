@@ -13,6 +13,8 @@ public record WorkLogSummary(
         long contractCount,
         BigDecimal contractAmount,
         long receiptCount,
-        BigDecimal receiptAmount
+        BigDecimal receiptAmount,
+        long leadFollowUpCount,
+        long newLeadCount
 ) {
 }

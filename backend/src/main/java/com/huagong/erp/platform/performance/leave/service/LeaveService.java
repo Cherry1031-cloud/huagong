@@ -7,6 +7,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceDayService;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceSettingService;
 import com.huagong.erp.platform.performance.leave.dto.LeaveQuery;
 import com.huagong.erp.platform.performance.leave.dto.LeaveRequestPayload;
@@ -42,6 +43,7 @@ public class LeaveService {
     private final HrLeaveTypeMapper typeMapper;
     private final HrLeaveRequestMapper requestMapper;
     private final AttendanceSettingService settingService;
+    private final AttendanceDayService attendanceDayService;
     private final ApprovalService approvalService;
     private final SysUserMapper userMapper;
 
@@ -170,6 +172,9 @@ public class LeaveService {
             request.setApprovalInstanceId(approvalId);
         }
         requestMapper.updateById(request);
+        if (approvalId == null) {
+            recalculateAttendance(request);
+        }
         return toView(request, userMapper.selectById(userId));
     }
 
@@ -185,6 +190,9 @@ public class LeaveService {
         }
         request.setStatus(event.approved() ? HrLeaveRequest.APPROVED : HrLeaveRequest.REJECTED);
         requestMapper.updateById(request);
+        if (event.approved()) {
+            recalculateAttendance(request);
+        }
     }
 
     @Transactional
@@ -197,9 +205,25 @@ public class LeaveService {
                 && !HrLeaveRequest.APPROVED.equals(request.getStatus())) {
             throw BizException.conflict("当前状态不可撤销");
         }
+        boolean wasApproved = HrLeaveRequest.APPROVED.equals(request.getStatus());
         request.setStatus(HrLeaveRequest.CANCELLED);
         requestMapper.updateById(request);
         approvalService.cancel(BIZ_TYPE, id);
+        if (wasApproved) {
+            recalculateAttendance(request);
+        }
+    }
+
+    /** 请假审批/撤销后重算已过去日期（含今天）的考勤日结果，避免工资单沿用旧的旷工/缺卡记录。 */
+    private void recalculateAttendance(HrLeaveRequest request) {
+        if (request.getUserId() == null || request.getStartDate() == null || request.getEndDate() == null) {
+            return;
+        }
+        LocalDate end = request.getEndDate().isAfter(LocalDate.now()) ? LocalDate.now() : request.getEndDate();
+        if (request.getStartDate().isAfter(end)) {
+            return;
+        }
+        attendanceDayService.recalculateRange(request.getUserId(), request.getStartDate(), end);
     }
 
     /**

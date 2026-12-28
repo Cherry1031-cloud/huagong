@@ -166,11 +166,10 @@ public class NotificationService {
     }
 
     private void markSharedRead(Long notificationId, Long userId) {
-        jdbc.update("""
-                INSERT IGNORE INTO sys_notification_read (id, tenant_id, notification_id, user_id, read_at)
-                VALUES (?, ?, ?, ?, NOW(3))
-                """, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
-                com.huagong.erp.common.tenant.TenantContext.getOrDefault(), notificationId, userId);
+        notificationMapper.insertSharedRead(
+                com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
+                com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                notificationId, userId);
     }
 
     private Set<Long> sharedReadIds(Set<Long> notificationIds, Long userId) {

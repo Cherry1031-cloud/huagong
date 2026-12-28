@@ -2,6 +2,7 @@ package com.huagong.erp.platform.dashboard.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.huagong.erp.platform.auth.security.DataScopeService;
+import com.huagong.erp.platform.auth.security.PermissionChecker;
 import com.huagong.erp.platform.company.CompanyContext;
 import com.huagong.erp.platform.company.dto.CompanyView;
 import com.huagong.erp.platform.company.service.CompanyService;
@@ -180,7 +181,8 @@ public class DashboardService {
         dataScopeService.apply(newCustomerWrapper, CrmCustomer::getDeptId, CrmCustomer::getOwnerId);
         long newCustomerCount = customerMapper.selectCount(newCustomerWrapper);
 
-        var contractWrapper = Wrappers.<SalContract>lambdaQuery();
+        var contractWrapper = Wrappers.<SalContract>lambdaQuery()
+                .select(SalContract::getId, SalContract::getBaseTotalAmount, SalContract::getTotalAmount);
         applyCompanyFilter(contractWrapper, SalContract::getCompanyId);
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
@@ -197,6 +199,9 @@ public class DashboardService {
         BigDecimal overdue = BigDecimal.ZERO;
         if (!contractIds.isEmpty() || !visibleCustomerIds.isEmpty()) {
             List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
+                    .select(SalPaymentPlan::getContractId, SalPaymentPlan::getSourceType,
+                            SalPaymentPlan::getCustomerId, SalPaymentPlan::getAmount,
+                            SalPaymentPlan::getReceivedAmount, SalPaymentPlan::getPlanDate)
                     .and(w -> {
                         if (!contractIds.isEmpty()) {
                             w.in(SalPaymentPlan::getContractId, contractIds);
@@ -238,16 +243,29 @@ public class DashboardService {
                 .mapToObj(i -> current.minusMonths(5 - i).toString())
                 .toList();
 
-        var contractWrapper = Wrappers.<SalContract>lambdaQuery();
+        LocalDate windowStart = current.minusMonths(5).atDay(1);
+        var contractWrapper = Wrappers.<SalContract>lambdaQuery()
+                .select(SalContract::getId, SalContract::getSignDate, SalContract::getCreatedAt,
+                        SalContract::getBaseTotalAmount, SalContract::getTotalAmount,
+                        SalContract::getBaseGrossProfit, SalContract::getGrossProfit)
+                .and(w -> w.ge(SalContract::getSignDate, windowStart)
+                        .or(x -> x.isNull(SalContract::getSignDate)
+                                .ge(SalContract::getCreatedAt, windowStart.atStartOfDay())));
         applyCompanyFilter(contractWrapper, SalContract::getCompanyId);
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
+
+        // 应收账龄覆盖全部历史合同，只取 id 降低查询负载。
+        var agingContractWrapper = Wrappers.<SalContract>lambdaQuery().select(SalContract::getId);
+        applyCompanyFilter(agingContractWrapper, SalContract::getCompanyId);
+        dataScopeService.apply(agingContractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
+        Set<Long> contractIds = contractMapper.selectList(agingContractWrapper).stream()
+                .map(SalContract::getId).collect(Collectors.toSet());
 
         Map<String, BigDecimal> salesByMonth = zeroMonths(months);
         Map<String, BigDecimal> grossByMonth = zeroMonths(months);
         BigDecimal monthSales = BigDecimal.ZERO;
         BigDecimal monthGross = BigDecimal.ZERO;
-        Set<Long> contractIds = contracts.stream().map(SalContract::getId).collect(Collectors.toSet());
         for (SalContract contract : contracts) {
             LocalDate contractDate = contract.getSignDate() != null
                     ? contract.getSignDate()
@@ -279,11 +297,17 @@ public class DashboardService {
 
         Map<String, BigDecimal> purchaseByMonth = zeroMonths(months);
         BigDecimal monthPurchase = BigDecimal.ZERO;
-        var purchaseWrapper = Wrappers.<PurOrder>lambdaQuery()
-                .ne(PurOrder::getStatus, "CANCELLED")
-                .isNotNull(PurOrder::getOrderDate);
-        applyCompanyFilter(purchaseWrapper, PurOrder::getCompanyId);
-        List<PurOrder> orders = purchaseOrderMapper.selectList(purchaseWrapper);
+        // 采购数据仅对有采购权限的角色展示（老板/采购），避免销售看到全公司采购额。
+        List<PurOrder> orders = List.of();
+        if (PermissionChecker.has("pur:order:query")) {
+            var purchaseWrapper = Wrappers.<PurOrder>lambdaQuery()
+                    .select(PurOrder::getId, PurOrder::getOrderDate, PurOrder::getTotalAmount)
+                    .ne(PurOrder::getStatus, "CANCELLED")
+                    .isNotNull(PurOrder::getOrderDate)
+                    .ge(PurOrder::getOrderDate, windowStart);
+            applyCompanyFilter(purchaseWrapper, PurOrder::getCompanyId);
+            orders = purchaseOrderMapper.selectList(purchaseWrapper);
+        }
         for (PurOrder order : orders) {
             String month = YearMonth.from(order.getOrderDate()).toString();
             BigDecimal amount = order.getTotalAmount() == null ? BigDecimal.ZERO : order.getTotalAmount();
@@ -294,9 +318,11 @@ public class DashboardService {
                 monthPurchase = monthPurchase.add(amount);
             }
         }
-        List<TrendPoint> purchaseTrend = months.stream()
-                .map(month -> new TrendPoint(month, scale(purchaseByMonth.get(month)), ZERO))
-                .toList();
+        List<TrendPoint> purchaseTrend = PermissionChecker.has("pur:order:query")
+                ? months.stream()
+                        .map(month -> new TrendPoint(month, scale(purchaseByMonth.get(month)), ZERO))
+                        .toList()
+                : List.of();
 
         BigDecimal notDue = BigDecimal.ZERO;
         BigDecimal overdue30 = BigDecimal.ZERO;
@@ -309,6 +335,9 @@ public class DashboardService {
                 .map(CrmCustomer::getId).collect(Collectors.toSet());
         if (!contractIds.isEmpty() || !visibleCustomerIds.isEmpty()) {
             List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
+                    .select(SalPaymentPlan::getContractId, SalPaymentPlan::getSourceType,
+                            SalPaymentPlan::getCustomerId, SalPaymentPlan::getAmount,
+                            SalPaymentPlan::getReceivedAmount, SalPaymentPlan::getPlanDate)
                     .and(w -> {
                         if (!contractIds.isEmpty()) {
                             w.in(SalPaymentPlan::getContractId, contractIds);
@@ -349,13 +378,19 @@ public class DashboardService {
                 new AgingBucket("逾期 31-60 天", scale(overdue60)),
                 new AgingBucket("逾期 60 天以上", scale(overdue90)));
 
-        List<InvInventory> inventories = inventoryMapper.selectList(Wrappers.<InvInventory>lambdaQuery());
+        List<InvInventory> inventories = PermissionChecker.has("inv:stock:query")
+                ? inventoryMapper.selectList(Wrappers.<InvInventory>lambdaQuery()
+                        .select(InvInventory::getProductId, InvInventory::getQuantity, InvInventory::getAvgCost))
+                : List.of();
         Set<Long> productIds = inventories.stream().map(InvInventory::getProductId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, InvProduct> products = productIds.isEmpty()
                 ? Map.of()
-                : productMapper.selectBatchIds(productIds).stream()
-                        .collect(Collectors.toMap(InvProduct::getId, product -> product));
+                : productMapper.selectList(Wrappers.<InvProduct>lambdaQuery()
+                                .in(InvProduct::getId, productIds)
+                                .select(InvProduct::getId, InvProduct::getCode,
+                                        InvProduct::getName, InvProduct::getSafetyStock))
+                        .stream().collect(Collectors.toMap(InvProduct::getId, product -> product));
         Map<Long, BigDecimal> quantityByProduct = inventories.stream()
                 .filter(inventory -> inventory.getProductId() != null)
                 .collect(Collectors.toMap(InvInventory::getProductId,
@@ -387,12 +422,14 @@ public class DashboardService {
             lowStock = lowStock.subList(0, 10);
         }
 
-        BigDecimal monthCommission = commissionMapper.selectList(Wrappers.<FinCommission>lambdaQuery()
-                        .eq(FinCommission::getPeriod, current.toString()))
-                .stream()
-                .map(FinCommission::getAmount)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal monthCommission = PermissionChecker.has("fin:commission:query")
+                ? commissionMapper.selectList(Wrappers.<FinCommission>lambdaQuery()
+                                .eq(FinCommission::getPeriod, current.toString()))
+                        .stream()
+                        .map(FinCommission::getAmount)
+                        .filter(Objects::nonNull)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                : BigDecimal.ZERO;
 
         return new DashboardInsights(
                 salesTrend,

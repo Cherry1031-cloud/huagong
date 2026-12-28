@@ -4,6 +4,8 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.api.Result;
 import com.huagong.erp.platform.audit.AuditLog;
 import com.huagong.erp.platform.auth.security.RequiresPermission;
+import com.huagong.erp.platform.crm.lead.dto.LeadFollowRequest;
+import com.huagong.erp.platform.crm.lead.dto.LeadFollowView;
 import com.huagong.erp.platform.crm.lead.dto.LeadQuery;
 import com.huagong.erp.platform.crm.lead.dto.LeadRequest;
 import com.huagong.erp.platform.crm.lead.dto.LeadView;
@@ -18,6 +20,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/crm/leads")
@@ -59,6 +63,20 @@ public class LeadController {
     public Result<Void> delete(@PathVariable Long id) {
         leadService.delete(id);
         return Result.success();
+    }
+
+    @GetMapping("/{id}/follow-ups")
+    @RequiresPermission("crm:lead:query")
+    public Result<List<LeadFollowView>> followUps(@PathVariable Long id) {
+        return Result.success(leadService.followUps(id));
+    }
+
+    @PostMapping("/{id}/follow-ups")
+    @AuditLog(module = "lead", action = "follow-up")
+    @RequiresPermission("crm:lead:update")
+    public Result<LeadFollowView> addFollowUp(@PathVariable Long id,
+                                              @Valid @RequestBody LeadFollowRequest request) {
+        return Result.success(leadService.addFollowUp(id, request));
     }
 
     @PostMapping("/{id}/convert")

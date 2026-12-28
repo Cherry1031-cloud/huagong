@@ -97,7 +97,7 @@ public class ContractController {
 
     @PostMapping("/{id}/activate")
     @AuditLog(module = "contract", action = "activate")
-    @RequiresPermission("sal:contract:status")
+    @RequiresPermission("sal:contract:approve")
     public Result<Void> activate(@PathVariable Long id) {
         contractService.activate(id);
         return Result.success();
@@ -105,7 +105,7 @@ public class ContractController {
 
     @PostMapping("/{id}/complete")
     @AuditLog(module = "contract", action = "complete")
-    @RequiresPermission("sal:contract:status")
+    @RequiresPermission("sal:contract:approve")
     public Result<Void> complete(@PathVariable Long id) {
         contractService.complete(id);
         return Result.success();
@@ -113,7 +113,7 @@ public class ContractController {
 
     @PostMapping("/{id}/close")
     @AuditLog(module = "contract", action = "close")
-    @RequiresPermission("sal:contract:status")
+    @RequiresPermission("sal:contract:approve")
     public Result<Void> close(@PathVariable Long id) {
         contractService.close(id);
         return Result.success();
@@ -121,7 +121,7 @@ public class ContractController {
 
     @PostMapping("/{id}/reopen")
     @AuditLog(module = "contract", action = "reopen")
-    @RequiresPermission("sal:contract:status")
+    @RequiresPermission("sal:contract:approve")
     public Result<Void> reopen(@PathVariable Long id) {
         contractService.reopen(id);
         return Result.success();

@@ -20,6 +20,10 @@ public record EmployeeActivity(
         long approvalCount,
         long receiptCount,
         BigDecimal receiptAmount,
-        long attendanceIssueCount
+        long attendanceIssueCount,
+        long leadFollowUpCount,
+        long newLeadCount,
+        String clockIn,
+        String clockOut
 ) {
 }

@@ -13,10 +13,14 @@ import com.huagong.erp.platform.company.mapper.SysCompanyMapper;
 import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.crm.customer.dto.CustomerRequest;
 import com.huagong.erp.platform.crm.customer.service.CustomerService;
+import com.huagong.erp.platform.crm.lead.dto.LeadFollowRequest;
+import com.huagong.erp.platform.crm.lead.dto.LeadFollowView;
 import com.huagong.erp.platform.crm.lead.dto.LeadQuery;
 import com.huagong.erp.platform.crm.lead.dto.LeadRequest;
 import com.huagong.erp.platform.crm.lead.dto.LeadView;
 import com.huagong.erp.platform.crm.lead.entity.CrmLead;
+import com.huagong.erp.platform.crm.lead.entity.CrmLeadFollow;
+import com.huagong.erp.platform.crm.lead.mapper.CrmLeadFollowMapper;
 import com.huagong.erp.platform.crm.lead.mapper.CrmLeadMapper;
 import com.huagong.erp.platform.dept.entity.SysDept;
 import com.huagong.erp.platform.dept.mapper.SysDeptMapper;
@@ -28,6 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,6 +45,7 @@ import java.util.stream.Collectors;
 public class LeadService {
 
     private final CrmLeadMapper leadMapper;
+    private final CrmLeadFollowMapper followMapper;
     private final CustomerService customerService;
     private final CompanyService companyService;
     private final DataScopeService dataScopeService;
@@ -139,6 +146,63 @@ public class LeadService {
                 CompanyContext.set(previousCompany);
             }
         }
+    }
+
+    public List<LeadFollowView> followUps(Long id) {
+        requireVisible(id);
+        return toFollowViews(followMapper.selectList(Wrappers.<CrmLeadFollow>lambdaQuery()
+                .eq(CrmLeadFollow::getLeadId, id)
+                .orderByDesc(CrmLeadFollow::getCreatedAt)
+                .orderByDesc(CrmLeadFollow::getId)));
+    }
+
+    @Transactional
+    public LeadFollowView addFollowUp(Long id, LeadFollowRequest request) {
+        CrmLead lead = requireVisible(id);
+        LoginUser owner = CurrentUser.require();
+        CrmLeadFollow follow = new CrmLeadFollow();
+        follow.setLeadId(id);
+        follow.setContent(request.content().trim());
+        follow.setNextFollowTime(request.nextFollowTime());
+        follow.setOwnerId(owner.id());
+        follow.setDeptId(owner.deptId());
+        followMapper.insert(follow);
+        if (request.nextFollowTime() != null) {
+            lead.setNextFollowTime(request.nextFollowTime());
+        }
+        if (!StringUtils.hasText(lead.getStatus()) || "NEW".equals(lead.getStatus())) {
+            lead.setStatus("FOLLOWING");
+        }
+        leadMapper.updateById(lead);
+        return toFollowViews(List.of(follow)).get(0);
+    }
+
+    private List<LeadFollowView> toFollowViews(List<CrmLeadFollow> rows) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> leadIds = rows.stream().map(CrmLeadFollow::getLeadId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> leadNames = new HashMap<>();
+        if (!leadIds.isEmpty()) {
+            for (CrmLead lead : leadMapper.selectBatchIds(leadIds)) {
+                leadNames.put(lead.getId(), lead.getName());
+            }
+        }
+        Set<Long> ownerIds = rows.stream().map(CrmLeadFollow::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> ownerNames = new HashMap<>();
+        if (!ownerIds.isEmpty()) {
+            for (SysUser user : userMapper.selectBatchIds(ownerIds)) {
+                ownerNames.put(user.getId(), StringUtils.hasText(user.getRealName())
+                        ? user.getRealName() : user.getUsername());
+            }
+        }
+        return rows.stream().map(follow -> new LeadFollowView(
+                follow.getId(), follow.getLeadId(), leadNames.get(follow.getLeadId()),
+                follow.getContent(), follow.getNextFollowTime(), follow.getOwnerId(),
+                follow.getOwnerId() == null ? null : ownerNames.get(follow.getOwnerId()),
+                follow.getCreatedAt())).toList();
     }
 
     private CrmLead requireVisible(Long id) {

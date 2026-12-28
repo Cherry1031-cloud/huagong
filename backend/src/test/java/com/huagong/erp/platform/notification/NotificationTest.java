@@ -55,6 +55,11 @@ class NotificationTest {
                 .getResponse()
                 .getContentAsString();
         token = objectMapper.readTree(response).path("data").path("token").asText();
+        // Trigger alert refresh before marking all read so later refresh() calls do not
+        // create new unread alerts from data left by other test classes.
+        mvc.perform(get("/api/v1/notifications/unread-count")
+                        .header(AUTH, "Bearer " + token))
+                .andExpect(jsonPath("$.code").value("0000"));
         mvc.perform(post("/api/v1/notifications/read-all")
                         .header(AUTH, "Bearer " + token))
                 .andExpect(jsonPath("$.code").value("0000"));

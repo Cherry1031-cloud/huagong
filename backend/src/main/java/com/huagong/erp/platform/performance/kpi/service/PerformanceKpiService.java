@@ -6,6 +6,9 @@ import com.huagong.erp.common.tenant.TenantContext;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
 import com.huagong.erp.platform.approval.service.ApprovalService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.performance.attendance.entity.HrAttendanceGroup;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceGroupService;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceReportService;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetRequest;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceTargetView;
 import com.huagong.erp.platform.performance.kpi.dto.PerformanceMetricRequest;
@@ -33,6 +36,8 @@ public class PerformanceKpiService {
 
     private final JdbcTemplate jdbc;
     private final ApprovalService approvalService;
+    private final AttendanceReportService attendanceReportService;
+    private final AttendanceGroupService attendanceGroupService;
 
     public List<PerformanceMetricView> metrics() {
         long tenantId = TenantContext.getOrDefault();
@@ -71,7 +76,7 @@ public class PerformanceKpiService {
         if (!StringUtils.hasText(period) || !period.matches("\\d{4}-\\d{2}")) {
             throw BizException.badRequest("考核周期格式应为 yyyy-MM");
         }
-        YearMonth.of(Integer.parseInt(period.substring(0, 4)), Integer.parseInt(period.substring(5)));
+        YearMonth month = YearMonth.of(Integer.parseInt(period.substring(0, 4)), Integer.parseInt(period.substring(5)));
         long tenantId = TenantContext.getOrDefault();
         List<MetricRow> metrics = jdbc.query("""
                 SELECT * FROM hr_performance_metric
@@ -101,6 +106,8 @@ public class PerformanceKpiService {
 
         int changed = 0;
         for (EmployeeRow employee : employees) {
+            AttendanceReportService.MonthlyStat attendance = employee.userId() == null
+                    ? null : attendanceReportService.monthlyStat(employee.userId(), month);
             List<PerformanceScoreView> scores = new ArrayList<>();
             BigDecimal total = BigDecimal.ZERO;
             java.util.Map<String, BigDecimal> overrides = new java.util.HashMap<>();
@@ -111,7 +118,7 @@ public class PerformanceKpiService {
                 overrides.put(rs.getString("metric_code"), rs.getBigDecimal("target_value"));
             }, tenantId, employee.id(), period);
             for (MetricRow metric : metrics) {
-                BigDecimal actual = actual(metric.dataSource(), tenantId, employee, period);
+                BigDecimal actual = actual(metric.dataSource(), tenantId, employee, period, attendance);
                 BigDecimal target = overrides.getOrDefault(metric.code(),
                         metric.defaultTarget() == null ? BigDecimal.ZERO : metric.defaultTarget());
                 BigDecimal score = score(actual, target, metric.direction());
@@ -327,7 +334,8 @@ public class PerformanceKpiService {
         }
     }
 
-    private BigDecimal actual(String dataSource, long tenantId, EmployeeRow employee, String period) {
+    private BigDecimal actual(String dataSource, long tenantId, EmployeeRow employee, String period,
+                             AttendanceReportService.MonthlyStat attendance) {
         return switch (dataSource) {
             case "CUSTOMER_COUNT" -> count("crm_customer", "created_at", tenantId, employee.id(), period);
             case "LEAD_COUNT" -> count("crm_lead", "created_at", tenantId, employee.id(), period);
@@ -337,9 +345,29 @@ public class PerformanceKpiService {
             case "RECEIPT_AMOUNT" -> sum("sal_receipt_record", "amount", "receive_date",
                     tenantId, employee.id(), period);
             case "COMMISSION_AMOUNT" -> commissionAmount(tenantId, employee.id(), period);
-            case "ABSENT_DAYS" -> absentDays(tenantId, employee.userId(), period);
+            // Attendance metrics are derived from the daily settlement engine (hr_attendance_day).
+            case "ABSENT_DAYS" -> attendance == null ? ZERO : BigDecimal.valueOf(attendance.absentDays());
+            case "ATTENDANCE_DAYS" -> attendance == null ? ZERO : attendance.actualDays();
+            // 已启用迟到扣款的员工不再通过绩效指标重复惩罚。
+            case "LATE_COUNT" -> lateDeducted(employee) || attendance == null
+                    ? ZERO : BigDecimal.valueOf(attendance.lateCount());
+            case "LATE_MINUTES" -> lateDeducted(employee) || attendance == null
+                    ? ZERO : BigDecimal.valueOf(attendance.lateMinutes());
+            case "EARLY_COUNT" -> attendance == null ? ZERO : BigDecimal.valueOf(attendance.earlyCount());
+            case "EARLY_MINUTES" -> attendance == null ? ZERO : BigDecimal.valueOf(attendance.earlyMinutes());
+            case "MISSING_COUNT" -> attendance == null ? ZERO : BigDecimal.valueOf(attendance.missingCount());
+            case "LEAVE_DAYS" -> attendance == null ? ZERO : attendance.leaveDays();
+            case "OVERTIME_HOURS" -> attendance == null ? ZERO : attendance.overtimeHours();
             default -> ZERO;
         };
+    }
+
+    private boolean lateDeducted(EmployeeRow employee) {
+        if (employee.userId() == null) {
+            return false;
+        }
+        HrAttendanceGroup group = attendanceGroupService.getUserGroup(employee.userId());
+        return group != null && Boolean.TRUE.equals(group.getLateDeductEnabled());
     }
 
     private BigDecimal count(String table, String dateColumn, long tenantId, long employeeId, String period) {
@@ -382,17 +410,6 @@ public class PerformanceKpiService {
                 SELECT COALESCE(SUM(amount), 0) FROM fin_commission
                 WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
                 """, BigDecimal.class, tenantId, employeeId, period);
-        return value == null ? ZERO : value;
-    }
-
-    private BigDecimal absentDays(long tenantId, Long userId, String period) {
-        if (userId == null) {
-            return ZERO;
-        }
-        BigDecimal value = jdbc.queryForObject("""
-                SELECT COALESCE(SUM(absent_days), 0) FROM hr_attendance
-                WHERE tenant_id = ? AND user_id = ? AND period = ? AND deleted_at IS NULL
-                """, BigDecimal.class, tenantId, userId, period);
         return value == null ? ZERO : value;
     }
 

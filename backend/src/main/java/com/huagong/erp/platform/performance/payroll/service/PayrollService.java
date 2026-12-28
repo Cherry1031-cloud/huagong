@@ -10,6 +10,9 @@ import com.huagong.erp.platform.company.service.CompanyService;
 import com.huagong.erp.platform.hr.employee.entity.HrEmployee;
 import com.huagong.erp.platform.hr.employee.mapper.HrEmployeeMapper;
 import com.huagong.erp.platform.performance.attendance.entity.HrAttendance;
+import com.huagong.erp.platform.performance.attendance.entity.HrAttendanceGroup;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceAggregateService;
+import com.huagong.erp.platform.performance.attendance.service.AttendanceGroupService;
 import com.huagong.erp.platform.performance.attendance.service.AttendanceService;
 import com.huagong.erp.platform.performance.commission.service.CommissionService;
 import com.huagong.erp.platform.performance.payroll.dto.PayrollQuery;
@@ -54,6 +57,8 @@ public class PayrollService {
     private final SalaryConfigService salaryConfigService;
     private final CommissionService commissionService;
     private final AttendanceService attendanceService;
+    private final AttendanceAggregateService attendanceAggregateService;
+    private final AttendanceGroupService attendanceGroupService;
     private final IncomeTaxService incomeTaxService;
     private final SysUserMapper userMapper;
     private final HrEmployeeMapper employeeMapper;
@@ -73,7 +78,10 @@ public class PayrollService {
             }
             BigDecimal commission = money(commissionService.sumByUserAndPeriod(config.getUserId(), period));
             BigDecimal base = money(config.getBaseSalary());
-            HrAttendance attendance = attendanceService.find(period, config.getUserId());
+            HrAttendance attendance = attendanceAggregateService.effectiveAttendance(period, config.getUserId());
+            if (attendance == null) {
+                attendance = attendanceService.find(period, config.getUserId());
+            }
             if (payroll == null) {
                 payroll = new HrPayroll();
                 payroll.setCompanyId(companyForUser(config.getUserId()));
@@ -83,6 +91,7 @@ public class PayrollService {
                 applyPerformance(payroll);
                 payroll.setBonusAmount(ZERO);
                 payroll.setDeductionAmount(ZERO);
+                payroll.setLateDeduction(ZERO);
                 payroll.setStatus(DRAFT);
                 applyGenerated(payroll, config, attendance, base, commission);
                 payrollMapper.insert(payroll);
@@ -100,7 +109,7 @@ public class PayrollService {
         HrPayroll payroll = require(id);
         assertCompany(payroll);
         SysUser user = payroll.getUserId() == null ? null : userMapper.selectById(payroll.getUserId());
-        return toView(payroll, user);
+        return toView(payroll, user, attendanceChanged(payroll));
     }
 
     public PageResult<PayrollView> myPage(Long userId, PageParam query) {
@@ -111,7 +120,7 @@ public class PayrollService {
                         .orderByDesc(HrPayroll::getId));
         SysUser user = userMapper.selectById(userId);
         return new PageResult<>(page.getRecords().stream()
-                .map(payroll -> toView(payroll, user)).toList(),
+                .map(payroll -> toView(payroll, user, attendanceChanged(payroll))).toList(),
                 page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -234,6 +243,7 @@ public class PayrollService {
                 ? base.divide(standard, 4, RoundingMode.HALF_UP).multiply(absent)
                         .setScale(2, RoundingMode.HALF_UP)
                 : ZERO;
+        BigDecimal lateDeduction = calculateLateDeduction(payroll, config.getUserId(), attendance);
         BigDecimal social = money2(nz(config.getSocialBase()).multiply(nz(config.getSocialRate())));
         BigDecimal fund = money2(nz(config.getFundBase()).multiply(nz(config.getFundRate())));
 
@@ -241,6 +251,7 @@ public class PayrollService {
         payroll.setStandardDays(standard);
         payroll.setAttendanceDays(actual);
         payroll.setAttendanceDeduction(attendanceDeduction);
+        payroll.setLateDeduction(lateDeduction);
         payroll.setCommissionAmount(commission);
         payroll.setSocialInsurance(social);
         payroll.setHousingFund(fund);
@@ -253,13 +264,14 @@ public class PayrollService {
         BigDecimal performance = money(payroll.getPerformanceAmount());
         BigDecimal bonus = money(payroll.getBonusAmount());
         BigDecimal attendanceDeduction = money(payroll.getAttendanceDeduction());
+        BigDecimal lateDeduction = money(payroll.getLateDeduction());
         BigDecimal social = money(payroll.getSocialInsurance());
         BigDecimal fund = money(payroll.getHousingFund());
         BigDecimal otherDeduction = money(payroll.getDeductionAmount());
 
         BigDecimal gross = base.add(commission).add(performance).add(bonus);
         BigDecimal special = money(payroll.getSpecialDeduction());
-        BigDecimal currentTaxable = gross.subtract(attendanceDeduction).subtract(social)
+        BigDecimal currentTaxable = gross.subtract(attendanceDeduction).subtract(lateDeduction).subtract(social)
                 .subtract(fund).subtract(special).subtract(new BigDecimal("5000")).max(BigDecimal.ZERO);
         BigDecimal ytdTaxable = ZERO;
         BigDecimal ytdTaxPaid = ZERO;
@@ -273,6 +285,7 @@ public class PayrollService {
             for (HrPayroll row : prior) {
                 BigDecimal rowTaxable = money(row.getGrossAmount())
                         .subtract(money(row.getAttendanceDeduction()))
+                        .subtract(money(row.getLateDeduction()))
                         .subtract(money(row.getSocialInsurance()))
                         .subtract(money(row.getHousingFund()))
                         .subtract(money(row.getSpecialDeduction()))
@@ -282,12 +295,82 @@ public class PayrollService {
             }
         }
         BigDecimal tax = incomeTaxService.cumulativeTax(ytdTaxable, currentTaxable, ytdTaxPaid);
-        BigDecimal net = gross.subtract(attendanceDeduction).subtract(social).subtract(fund)
+        BigDecimal net = gross.subtract(attendanceDeduction).subtract(lateDeduction).subtract(social).subtract(fund)
                 .subtract(tax).subtract(otherDeduction);
 
         payroll.setGrossAmount(money(gross));
         payroll.setIncomeTax(tax);
         payroll.setNetAmount(money(net));
+    }
+
+    /**
+     * 迟到扣款按工资单上的规则快照计算；首次生成时读取员工当前考勤组规则并写入快照，
+     * 之后修改考勤组规则不会改写已生成工资单（历史月份重算仍按当时规则）。
+     */
+    private BigDecimal calculateLateDeduction(HrPayroll payroll, Long userId, HrAttendance attendance) {
+        if (payroll == null || attendance == null) {
+            return ZERO;
+        }
+        String mode = payroll.getLateDeductMode();
+        BigDecimal amount = payroll.getLateDeductAmount();
+        if (mode == null) {
+            HrAttendanceGroup group = userId == null ? null : attendanceGroupService.getUserGroup(userId);
+            if (group == null || !Boolean.TRUE.equals(group.getLateDeductEnabled())) {
+                mode = "NONE";
+                amount = ZERO;
+                payroll.setLateDeductFreeCount(0);
+                payroll.setLateDeductCap(ZERO);
+            } else {
+                mode = "PER_MINUTE".equalsIgnoreCase(group.getLateDeductMode()) ? "PER_MINUTE" : "PER_TIME";
+                amount = nz(group.getLateDeductAmount());
+                payroll.setLateDeductFreeCount(group.getLateDeductFreeCount() == null
+                        ? 0 : Math.max(0, group.getLateDeductFreeCount()));
+                payroll.setLateDeductCap(nz(group.getLateDeductCap()));
+            }
+            payroll.setLateDeductMode(mode);
+            payroll.setLateDeductAmount(amount);
+        }
+        int lateCount = attendance.getLateCount() == null ? 0 : Math.max(0, attendance.getLateCount());
+        int lateMinutes = attendance.getLateMinutes() == null ? 0 : Math.max(0, attendance.getLateMinutes());
+        payroll.setLateCountSnapshot(lateCount);
+        payroll.setLateMinutesSnapshot(lateMinutes);
+        if ("NONE".equals(mode) || amount == null || amount.signum() <= 0) {
+            return ZERO;
+        }
+        int freeCount = payroll.getLateDeductFreeCount() == null
+                ? 0 : Math.max(0, payroll.getLateDeductFreeCount());
+        BigDecimal raw;
+        if ("PER_MINUTE".equalsIgnoreCase(mode)) {
+            raw = amount.multiply(BigDecimal.valueOf(lateMinutes));
+        } else {
+            raw = amount.multiply(BigDecimal.valueOf(Math.max(0, lateCount - freeCount)));
+        }
+        BigDecimal cap = nz(payroll.getLateDeductCap());
+        if (cap.signum() > 0 && raw.compareTo(cap) > 0) {
+            raw = cap;
+        }
+        return raw.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** 工资单生成后考勤日结算又发生变化时，提示重新生成工资单。 */
+    private boolean attendanceChanged(HrPayroll payroll) {
+        if (payroll == null || payroll.getUserId() == null || payroll.getPeriod() == null
+                || payroll.getLateCountSnapshot() == null) {
+            return false;
+        }
+        HrAttendance current = attendanceAggregateService.effectiveAttendance(
+                payroll.getPeriod(), payroll.getUserId());
+        if (current == null) {
+            return false;
+        }
+        int currentCount = current.getLateCount() == null ? 0 : current.getLateCount();
+        int currentMinutes = current.getLateMinutes() == null ? 0 : current.getLateMinutes();
+        if (currentCount != payroll.getLateCountSnapshot()
+                || currentMinutes != (payroll.getLateMinutesSnapshot() == null ? 0 : payroll.getLateMinutesSnapshot())) {
+            return true;
+        }
+        return current.getAttendanceDays() != null && payroll.getAttendanceDays() != null
+                && current.getAttendanceDays().compareTo(payroll.getAttendanceDays()) != 0;
     }
 
     private static BigDecimal nz(BigDecimal value) {
@@ -310,14 +393,16 @@ public class PayrollService {
         return payroll;
     }
 
-    private PayrollView toView(HrPayroll payroll, SysUser user) {
+    private PayrollView toView(HrPayroll payroll, SysUser user, boolean attendanceChanged) {
         return new PayrollView(payroll.getId(), payroll.getPeriod(), payroll.getUserId(),
                 user == null ? null : user.getUsername(),
                 payroll.getEmployeeName() != null ? payroll.getEmployeeName()
                         : (user == null ? null : user.getRealName()),
                 payroll.getEmployeeNo(),
                 payroll.getBaseSalary(), payroll.getStandardDays(), payroll.getAttendanceDays(),
-                payroll.getAttendanceDeduction(), payroll.getCommissionAmount(),
+                payroll.getAttendanceDeduction(), payroll.getLateDeduction(),
+                payroll.getLateCountSnapshot(), payroll.getLateMinutesSnapshot(), attendanceChanged,
+                payroll.getCommissionAmount(),
                 payroll.getPerformanceCoefficient(), payroll.getPerformanceAmount(),
                 payroll.getSocialInsurance(), payroll.getHousingFund(),
                 payroll.getSpecialDeduction(), payroll.getIncomeTax(),
@@ -335,6 +420,7 @@ public class PayrollService {
                 ? Map.of()
                 : userMapper.selectBatchIds(userIds).stream()
                         .collect(Collectors.toMap(SysUser::getId, user -> user));
-        return records.stream().map(payroll -> toView(payroll, users.get(payroll.getUserId()))).toList();
+        return records.stream()
+                .map(payroll -> toView(payroll, users.get(payroll.getUserId()), false)).toList();
     }
 }

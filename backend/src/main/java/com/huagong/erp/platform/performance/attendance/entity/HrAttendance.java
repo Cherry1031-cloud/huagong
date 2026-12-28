@@ -28,5 +28,7 @@ public class HrAttendance extends BaseEntity {
 
     private Integer lateCount;
 
+    private Integer lateMinutes;
+
     private String remark;
 }

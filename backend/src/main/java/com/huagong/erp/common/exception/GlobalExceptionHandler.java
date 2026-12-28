@@ -84,6 +84,12 @@ public class GlobalExceptionHandler {
         return Result.fail(ErrorCode.METHOD_NOT_ALLOWED);
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public Result<Void> handleUploadTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        log.warn("upload too large: {}", ex.getMessage());
+        return Result.fail(ErrorCode.BAD_REQUEST, "上传文件超过大小限制");
+    }
+
     @ExceptionHandler(Exception.class)
     public Result<Void> handleUnexpected(Exception ex) {
         log.error("unexpected error", ex);

@@ -32,6 +32,20 @@ public class HrPayroll extends BaseEntity implements EmployeeSnapshot {
 
     private BigDecimal attendanceDeduction;
 
+    private BigDecimal lateDeduction;
+
+    private String lateDeductMode;
+
+    private BigDecimal lateDeductAmount;
+
+    private Integer lateDeductFreeCount;
+
+    private BigDecimal lateDeductCap;
+
+    private Integer lateCountSnapshot;
+
+    private Integer lateMinutesSnapshot;
+
     private BigDecimal commissionAmount;
 
     private BigDecimal performanceCoefficient;

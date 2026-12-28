@@ -42,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -65,15 +66,9 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest request, String ip, String ua) {
         String username = request.userName().trim();
-        String tenantCode = StringUtils.hasText(request.tenantCode())
-                ? request.tenantCode().trim().toLowerCase() : "default";
-        SysTenant tenant = tenantMapper.selectOne(Wrappers.<SysTenant>lambdaQuery()
-                .eq(SysTenant::getCode, tenantCode)
-                .last("limit 1"));
-        if (tenant == null || !Integer.valueOf(1).equals(tenant.getStatus())
-                || (tenant.getExpireAt() != null && tenant.getExpireAt().isBefore(LocalDate.now()))) {
-            throw new BizException(ErrorCode.FORBIDDEN, "租户不存在、已停用或已到期");
-        }
+        SysTenant tenant = StringUtils.hasText(request.tenantCode())
+                ? requireActiveTenant(request.tenantCode().trim().toLowerCase())
+                : resolveTenantByCredentials(username, request.password());
         TenantContext.set(tenant.getId());
         try {
             loginRateLimitService.assertAllowed(ip);
@@ -119,6 +114,62 @@ public class AuthService {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private SysTenant requireActiveTenant(String code) {
+        SysTenant tenant = tenantMapper.selectOne(Wrappers.<SysTenant>lambdaQuery()
+                .eq(SysTenant::getCode, code)
+                .last("limit 1"));
+        if (!isTenantActive(tenant)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "租户不存在、已停用或已到期");
+        }
+        return tenant;
+    }
+
+    private SysTenant requireActiveTenantById(Long tenantId) {
+        SysTenant tenant = tenantId == null ? null : tenantMapper.selectById(tenantId);
+        if (!isTenantActive(tenant)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "租户不存在、已停用或已到期");
+        }
+        return tenant;
+    }
+
+    private static boolean isTenantActive(SysTenant tenant) {
+        return tenant != null
+                && Integer.valueOf(1).equals(tenant.getStatus())
+                && (tenant.getExpireAt() == null || !tenant.getExpireAt().isBefore(LocalDate.now()));
+    }
+
+    /**
+     * Mobile clients sign in with only username and password. Match the
+     * credentials against same-named accounts in any active tenant; when
+     * nothing matches, fall back to the default tenant so lockout and error
+     * messaging stay identical to the explicit-tenant path.
+     */
+    private SysTenant resolveTenantByCredentials(String username, String password) {
+        List<SysUser> candidates = userMapper.selectByUsernameAcrossTenants(username);
+        if (candidates.isEmpty()) {
+            return requireActiveTenant("default");
+        }
+        List<SysUser> matched = new ArrayList<>();
+        for (SysUser candidate : candidates) {
+            if (passwordEncoder.matches(password, candidate.getPasswordHash())) {
+                matched.add(candidate);
+            }
+        }
+        if (matched.size() == 1) {
+            return requireActiveTenantById(matched.get(0).getTenantId());
+        }
+        if (matched.size() > 1) {
+            for (SysUser candidate : matched) {
+                SysTenant tenant = tenantMapper.selectById(candidate.getTenantId());
+                if (isTenantActive(tenant) && "default".equalsIgnoreCase(tenant.getCode())) {
+                    return tenant;
+                }
+            }
+            throw new BizException(ErrorCode.FORBIDDEN, "该账号存在于多个租户，请使用租户编码登录");
+        }
+        return requireActiveTenant("default");
     }
 
     public LoginResponse verifyMfa(MfaVerifyRequest request, String ip, String ua) {

@@ -18,6 +18,25 @@ public record ClockStatusView(
         Integer flexMinutes,
         boolean canClockIn,
         boolean canClockOut,
-        List<ClockView> records
+        List<ClockView> records,
+        String groupName,
+        String shiftName,
+        String shiftType,
+        List<SegmentView> segments,
+        NextPunchView nextPunch,
+        boolean canPunch,
+        String punchHint,
+        boolean locationMatched,
+        String locationLabel,
+        List<ClockLocation> locations,
+        boolean fieldEnabled,
+        boolean fieldNeedReason,
+        boolean allowMakeup,
+        boolean freeClock,
+        String todayStatus,
+        int lateMinutes,
+        int earlyMinutes,
+        int missingCount,
+        int overtimeMinutes
 ) {
 }

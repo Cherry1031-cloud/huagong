@@ -71,10 +71,10 @@ class RouteControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0000"))
                 .andExpect(jsonPath("$.data.routes[0].name").value("home"))
-                .andExpect(jsonPath("$.data.routes[1].name").value("crm"))
-                .andExpect(jsonPath("$.data.routes[2].name").value("sales"))
-                .andExpect(jsonPath("$.data.routes[3].name").value("inventory"))
-                .andExpect(jsonPath("$.data.routes[4].name").value("user-center"))
+                .andExpect(jsonPath("$.data.routes[1].name").value("system"))
+                .andExpect(jsonPath("$.data.routes[2].name").value("crm"))
+                .andExpect(jsonPath("$.data.routes[3].name").value("sales"))
+                .andExpect(jsonPath("$.data.routes[4].name").value("finance"))
                 .andExpect(jsonPath("$.data.home").value("home"));
     }
 

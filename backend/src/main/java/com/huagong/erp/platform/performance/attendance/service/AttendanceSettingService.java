@@ -6,10 +6,14 @@ import com.huagong.erp.platform.performance.attendance.dto.AttendanceSettingRequ
 import com.huagong.erp.platform.performance.attendance.dto.AttendanceSettingView;
 import com.huagong.erp.platform.performance.attendance.dto.HolidayRequest;
 import com.huagong.erp.platform.performance.attendance.dto.HolidayView;
+import com.huagong.erp.platform.performance.attendance.entity.HrAttendanceGroup;
 import com.huagong.erp.platform.performance.attendance.entity.HrAttendanceSetting;
 import com.huagong.erp.platform.performance.attendance.entity.HrHoliday;
+import com.huagong.erp.platform.performance.attendance.entity.HrShift;
+import com.huagong.erp.platform.performance.attendance.mapper.HrAttendanceGroupMapper;
 import com.huagong.erp.platform.performance.attendance.mapper.HrAttendanceSettingMapper;
 import com.huagong.erp.platform.performance.attendance.mapper.HrHolidayMapper;
+import com.huagong.erp.platform.performance.attendance.mapper.HrShiftMapper;
 import com.huagong.erp.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -31,6 +35,8 @@ public class AttendanceSettingService {
 
     private final HrAttendanceSettingMapper settingMapper;
     private final HrHolidayMapper holidayMapper;
+    private final HrAttendanceGroupMapper groupMapper;
+    private final HrShiftMapper shiftMapper;
 
     public AttendanceSettingView view() {
         return toView(getOrCreate());
@@ -50,7 +56,35 @@ public class AttendanceSettingService {
         setting.setAllowedSsids(trimToNull(request.allowedSsids()));
         setting.setAllowedBssids(trimToNull(request.allowedBssids()));
         settingMapper.updateById(setting);
+        syncDefaultGroup(setting);
         return toView(setting);
+    }
+
+    /**
+     * Keeps the legacy setting page compatible with the new attendance group
+     * model: edits are mirrored to the default group and the seeded shift.
+     */
+    private void syncDefaultGroup(HrAttendanceSetting setting) {
+        HrAttendanceGroup group = groupMapper.selectOne(Wrappers.<HrAttendanceGroup>lambdaQuery()
+                .eq(HrAttendanceGroup::getIsDefault, true)
+                .orderByAsc(HrAttendanceGroup::getId)
+                .last("limit 1"));
+        if (group == null) {
+            return;
+        }
+        group.setAllowedIpCidrs(trimToNull(setting.getAllowedIpCidrs()));
+        group.setWifiSsids(trimToNull(setting.getAllowedSsids()));
+        group.setWifiBssids(trimToNull(setting.getAllowedBssids()));
+        groupMapper.updateById(group);
+        if (Long.valueOf(1L).equals(group.getShiftId())) {
+            HrShift shift = shiftMapper.selectById(1L);
+            if (shift != null) {
+                shift.setWorkStart(setting.getWorkStart());
+                shift.setWorkEnd(setting.getWorkEnd());
+                shift.setFlexStartMinutes(setting.getFlexMinutes());
+                shiftMapper.updateById(shift);
+            }
+        }
     }
 
     public HrAttendanceSetting getOrCreate() {
