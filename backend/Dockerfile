@@ -1,10 +1,21 @@
+# syntax=docker/dockerfile:1
 FROM eclipse-temurin:17-jdk-jammy AS build
 WORKDIR /build
+# 国内 Maven 镜像（服务器在阿里云，直连 Maven Central 很慢）
+RUN mkdir -p /root/.m2 \
+    && printf '%s\n' \
+       '<?xml version="1.0" encoding="UTF-8"?>' \
+       '<settings><mirrors><mirror><id>aliyun</id><mirrorOf>central</mirrorOf>' \
+       '<url>https://maven.aliyun.com/repository/public</url></mirror></mirrors></settings>' \
+       > /root/.m2/settings.xml
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -q -DskipTests dependency:go-offline
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
+# 依赖层独立缓存：源码变化不会重新下载依赖
+RUN --mount=type=cache,target=/root/.m2/repository ./mvnw -B -q -DskipTests dependency:go-offline
 COPY src src
-RUN ./mvnw -q -DskipTests package && cp target/*.jar /build/app.jar
+RUN --mount=type=cache,target=/root/.m2/repository ./mvnw -B -q -DskipTests package \
+    && cp target/*.jar /build/app.jar
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
