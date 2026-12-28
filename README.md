@@ -8,11 +8,12 @@
 - 多租户已实现 SHARED（共享库 + `tenant_id`）与 SCHEMA（每租户独立 Schema）
   两种隔离，共享租户随单体 Flyway 迁移，独立 Schema 租户由 identity 开通、
   备份与升级；DATABASE 模式预留，尚未实现路由；
-- 当前阶段：2026-12-09 完成序列号追溯、库位库存上架/拣货/移库、所有者权益
-  变动表、经营/投资/筹资现金流分类与原生安卓应用内更新检查；此前已完成品牌
-  更名、工作日志/员工动态、客户意向、公司管理、业务附件、通知按人投递、
-  产品价格台账、各公司概览、已发货未收款与按单选公司。服务器仍为已验收的
-  `327bb55`，本轮代码尚未部署生产。
+- 当前阶段：2026-12-28 完成钉钉式考勤闭环（多段班次/弹性宽限/补卡加班外出出差/
+  月度日结算汇总/迟到扣款规则与工资单快照/WiFi 与定位打卡校验修复）、线索跟进
+  记录、合同提交审批流与生效权限拆分、角色菜单权限修复（收回销售采购库存权限、
+  补线索与员工档案权限、销售可进审批中心）、APP 自更新与免租户编码登录、全 App
+  与表单控件视觉升级；后端本地全量测试 298 个用例通过。服务器仍为已验收版本，
+  本轮代码尚未部署生产。
 
 ## 文档
 
@@ -143,6 +144,13 @@ docker compose up -d mysql redis
 如使用本机 MySQL，自行创建数据库 `huagong_erp`（utf8mb4）并修改
 `backend/.env`。
 
+本机已安装免 Docker 的绿色版依赖到 D 盘（MySQL 8.0.44 + Redis 5.0.14.1）：
+
+```text
+D://env//start-dev-services.bat   # 启动 MySQL(3306, root/root, 库 huagong_erp) 与 Redis(6379)
+D://env//stop-dev-services.bat    # 停止
+```
+
 ### 2. 后端
 
 ```bash
@@ -174,8 +182,17 @@ pnpm dev
 ## 测试
 
 ```bash
-# 单体后端（218 个用例）
-JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.20.1" ./backend/mvnw -f backend/pom.xml test
+# 单体后端全量（298 个用例；需 MySQL 8 + Redis，见下方环境变量）
+cd backend
+DB_URL="jdbc:mysql://127.0.0.1:3306/huagong_erp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false" \
+DB_USERNAME=root DB_PASSWORD=root REDIS_HOST=127.0.0.1 REDIS_PORT=6379 \
+JWT_SECRET=ci-test-secret-at-least-32-bytes-long FLYWAY_ENABLED=true \
+PAYMENT_CHANNEL=mock PAYMENT_SECRET=e2e-payment-secret ./mvnw -o test
+
+# 仅不依赖数据库的单元测试（15 个测试类 47 个用例）
+grep -rL "@SpringBootTest" src/test/java --include="*Test.java" | \
+  sed 's#src/test/java/##; s#\.java$##; s#/#.#g' | paste -sd, - | \
+  xargs -I{} ./mvnw -o test -Dtest="{}"
 
 # identity / gateway
 ./backend/mvnw -f services/identity/pom.xml test   # 58
@@ -194,6 +211,23 @@ permission-templates 5、roles-users 5、session-admin 8
 ```
 
 具体命令见 `docs/ops/session-e2e.md`。
+
+## 上线检查清单
+
+- [ ] 修改所有默认账号密码（admin / sales01 等），删除演示账号
+- [ ] `deploy/.env.prod` 中替换全部 `REPLACE_ME_*`：数据库密码、`JWT_SECRET`、
+      `MFA_SECRET_KEY`（`openssl rand -base64 48`，不能相同）
+- [ ] 后端与前端重新部署，确认 Flyway 已执行到最新版本（当前 V181）
+- [ ] 全站 HTTPS；安卓 Release 包已改为禁止明文 HTTP（仅 Debug 包允许）
+- [ ] Nginx 参考 `deploy/nginx.conf.example`：`client_max_body_size 200m`、
+      gzip、静态资源长缓存、SSE 关闭缓冲
+- [ ] 安卓 Release 正式签名：`android-native/keystore.properties` 或环境变量
+      `ANDROID_KEYSTORE_PATH/PASSWORD/ALIAS/KEY_PASSWORD`（该文件已被 gitignore，
+      请妥善备份 keystore，丢失后无法发布覆盖升级）
+- [ ] 考勤组确认：WiFi 打卡至少配置 SSID/BSSID/出口 IP 之一；不需要外勤的
+      考勤组关闭「外勤打卡」；迟到扣款规则与绩效 LATE_COUNT 指标二选一
+- [ ] 权限确认：老板账号使用 `R_SUPER`；销售角色已收回采购/库存权限；合同审批
+      流程「合同提交审批」的审批角色与实际审批人一致
 
 ## 约定
 
@@ -232,6 +266,10 @@ permission-templates 5、roles-users 5、session-admin 8
 - [x] approval-service 单体兼容路由、条件/会签、远程发起、持久化回调、
   幂等接收、FAILED 查看/重放与 Prometheus 指标
 - [x] 原生 Android 审批远程开关（构建参数，真机/模拟器尚未执行）
+- [x] 钉钉式考勤闭环、迟到扣款规则与工资单快照、WiFi/定位打卡修复（V175–V178）
+- [x] 线索跟进记录、合同提交审批流、角色菜单权限修复（V179–V181）
+- [x] 安卓 1.0.5：自更新、免租户编码登录、线索/工作日志入口、全 App 视觉与表单升级
+- [x] 本机 D 盘绿色版 MySQL/Redis 与后端全量 298 个测试通过
 - [x] Playwright E2E：标准 27 + approval-service 3 + remote 1，新增模板打印
   与图表超限用例
 - [ ] 自定义报表多关联/跨数据源组合

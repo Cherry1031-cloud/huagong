@@ -82,3 +82,7 @@ android-native/.kotlin/
 
 # Frontend hot-update bundle
 frontend/frontend-dist.tgz
+
+# Android release signing (local only)
+android-native/keystore/
+android-native/keystore.properties
