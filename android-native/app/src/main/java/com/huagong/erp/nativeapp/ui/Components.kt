@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.text.DecimalFormat
 
@@ -37,10 +39,18 @@ fun LoadingBox() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.primary,
-            strokeWidth = AppSizes.progressStrokeLarge
-        )
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                color = AppAccent.Blue.copy(alpha = 0.18f),
+                strokeWidth = 5.dp,
+                modifier = Modifier.size(46.dp)
+            )
+            CircularProgressIndicator(
+                color = AppAccent.Blue,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(30.dp)
+            )
+        }
         Spacer(Modifier.height(AppSpacing.md))
         Text(
             "加载中…",
@@ -57,17 +67,19 @@ fun ErrorBox(message: String, onRetry: (() -> Unit)? = null) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
+        AccentIcon(
             Icons.Outlined.ErrorOutline,
-            contentDescription = null,
-            modifier = Modifier.size(AppSizes.iconLg),
-            tint = MaterialTheme.colorScheme.error
+            MaterialTheme.colorScheme.error,
+            size = 62.dp,
+            iconSize = 30.dp,
+            shape = androidx.compose.foundation.shape.CircleShape
         )
         Spacer(Modifier.height(AppSpacing.md))
         Text(
             message,
             color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
         )
         if (onRetry != null) {
             Spacer(Modifier.height(AppSpacing.lg))
@@ -78,23 +90,8 @@ fun ErrorBox(message: String, onRetry: (() -> Unit)? = null) {
 
 @Composable
 fun EmptyBox(text: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(AppSpacing.xxl),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            Icons.Outlined.Inbox,
-            contentDescription = null,
-            modifier = Modifier.size(AppSizes.iconLg),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(AppSpacing.md))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        RichEmptyState(title = text)
     }
 }
 
@@ -102,20 +99,23 @@ fun EmptyBox(text: String) {
 fun StatusChip(text: String, color: Color = MaterialTheme.colorScheme.primaryContainer) {
     Surface(
         color = color,
-        shape = MaterialTheme.shapes.small
+        shape = RoundedCornerShape(50)
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = AppSpacing.xs),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
         )
     }
 }
 
+private val moneyFormat = ThreadLocal.withInitial { DecimalFormat("#,##0.00") }
+
 fun money(value: Double?): String {
     if (value == null) return "-"
-    return "¥" + DecimalFormat("#,##0.00").format(value)
+    return "¥" + moneyFormat.get()!!.format(value)
 }
 
 fun approvalStatusText(status: String?): String = when (status) {

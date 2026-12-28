@@ -2,22 +2,30 @@
 
 package com.huagong.erp.nativeapp.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,11 +40,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Notification
 import com.huagong.erp.nativeapp.data.Receivable
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 
 @Composable
 fun ReceivablesScreen() {
@@ -85,38 +99,39 @@ fun ReceivablesScreen() {
     var receiving by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-        ) {
-            listOf(
+        SegmentedPills(
+            options = listOf(
                 "" to "全部",
                 "PENDING" to "待收",
                 "PARTIAL" to "部分",
                 "OVERDUE" to "逾期",
                 "PAID" to "已收"
-            ).forEach { (value, label) ->
-                FilterChip(
-                    selected = status == value,
-                    onClick = { status = value },
-                    label = { Text(label) }
-                )
-            }
-        }
+            ),
+            selected = status,
+            onSelect = { status = it },
+            modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm)
+        )
 
         notice?.let {
-            Text(
-                it,
-                modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
+            NoticeCard(
+                text = it,
+                icon = Icons.Outlined.CheckCircle,
+                accent = AppAccent.Emerald,
+                modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs)
             )
         }
 
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
-            items.isEmpty() -> EmptyBox("暂无应收记录")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                RichEmptyState(
+                    title = "暂无应收记录",
+                    subtitle = if (status.isBlank()) "合同产生应收后会显示在这里" else "当前筛选条件下没有记录",
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    accent = AppAccent.Teal
+                )
+            }
             else -> AppPullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -131,69 +146,129 @@ fun ReceivablesScreen() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.screen,
+                        end = AppSpacing.screen,
+                        top = AppSpacing.xs,
+                        bottom = AppSpacing.xxl
+                    ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     items(items, key = { it.id }) { item ->
-                        AppCard() {
-                            Column(Modifier.padding(AppSpacing.lg)) {
+                        val accent = when (item.status) {
+                            "OVERDUE" -> AppAccent.Rose
+                            "PAID" -> AppAccent.Emerald
+                            "PARTIAL" -> AppAccent.Amber
+                            else -> AppAccent.Blue
+                        }
+                        Appear {
+                            PressableCard(contentPadding = PaddingValues(AppSpacing.lg)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        item.contractTitle ?: item.contractCode ?: "应收",
-                                        modifier = Modifier.weight(1f),
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.titleMedium
+                                    AccentIcon(
+                                        Icons.AutoMirrored.Outlined.ReceiptLong,
+                                        accent,
+                                        size = 40.dp,
+                                        iconSize = 20.dp
                                     )
-                                    StatusChip(
-                                        receivableStatusText(item.status),
-                                        if (item.status == "OVERDUE") MaterialTheme.colorScheme.errorContainer
-                                        else MaterialTheme.colorScheme.primaryContainer
-                                    )
-                                }
-                                Spacer(Modifier.height(AppSpacing.xs))
-                                Text(
-                                    listOfNotNull(
-                                        item.customerName,
-                                        item.contractCode,
-                                        item.planDate
-                                    ).joinToString("  ·  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(AppSpacing.sm))
-                                Row(Modifier.fillMaxWidth()) {
+                                    Spacer(Modifier.width(AppSpacing.sm))
                                     Column(Modifier.weight(1f)) {
-                                        Text("应收", style = MaterialTheme.typography.labelSmall)
+                                        Text(
+                                            item.contractTitle ?: item.contractCode ?: "应收",
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 2
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            listOfNotNull(
+                                                item.customerName,
+                                                item.contractCode,
+                                                item.planDate
+                                            ).joinToString("  ·  "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(AppSpacing.xs))
+                                    StatusChip(receivableStatusText(item.status), accent.copy(alpha = 0.16f))
+                                }
+
+                                Spacer(Modifier.height(AppSpacing.md))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(accent.copy(alpha = 0.08f))
+                                        .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm)
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("应收", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(money(item.amount), fontWeight = FontWeight.SemiBold)
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        Text("已收", style = MaterialTheme.typography.labelSmall)
+                                        Text("已收", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(money(item.receivedAmount), fontWeight = FontWeight.SemiBold)
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        Text("未收", style = MaterialTheme.typography.labelSmall)
+                                        Text("未收", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(
                                             money(item.outstandingAmount),
                                             fontWeight = FontWeight.Bold,
-                                            color = if (item.status == "OVERDUE") {
-                                                MaterialTheme.colorScheme.error
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            }
+                                            color = accent
+                                        )
+                                    }
+                                }
+                                val amount = item.amount ?: 0.0
+                                if (amount > 0) {
+                                    Spacer(Modifier.height(AppSpacing.sm))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        ThinProgress(
+                                            progress = ((item.receivedAmount ?: 0.0) / amount).toFloat(),
+                                            color = accent,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(AppSpacing.sm))
+                                        Text(
+                                            "已收 ${((item.receivedAmount ?: 0.0) / amount * 100).toInt()}%",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
                                 if (item.status != "PAID" && session.can("fin:receivable:receive")) {
+                                    Spacer(Modifier.height(AppSpacing.md))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.End
                                     ) {
-                                        TextButton(onClick = {
-                                            receiveTarget = item
-                                            receiveAmount = (item.outstandingAmount ?: 0.0).toString()
-                                            receiveRemark = ""
-                                            receiveError = null
-                                        }) { Text("登记收款") }
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(accent.copy(alpha = 0.14f))
+                                                .clickable {
+                                                    receiveTarget = item
+                                                    receiveAmount = (item.outstandingAmount ?: 0.0).toString()
+                                                    receiveRemark = ""
+                                                    receiveError = null
+                                                }
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Payments,
+                                                contentDescription = null,
+                                                tint = accent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                "登记收款",
+                                                color = accent,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 13.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -220,79 +295,79 @@ fun ReceivablesScreen() {
     }
 
     receiveTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { if (!receiving) receiveTarget = null },
-            title = { Text("登记收款") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Text(
-                        target.contractTitle ?: target.contractCode ?: "应收",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "未收：${money(target.outstandingAmount)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = receiveAmount,
-                        onValueChange = { receiveAmount = it; receiveError = null },
-                        label = { Text("收款金额") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = receiveRemark,
-                        onValueChange = { receiveRemark = it },
-                        label = { Text("备注（可选）") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    receiveError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !receiving,
-                    onClick = {
-                        val amount = receiveAmount.toDoubleOrNull()
-                        val outstanding = target.outstandingAmount ?: 0.0
-                        if (amount == null || amount <= 0) {
-                            receiveError = "请输入正确的收款金额"
-                            return@Button
-                        }
-                        if (amount > outstanding) {
-                            receiveError = "收款金额不能超过未收金额"
-                            return@Button
-                        }
-                        receiving = true
-                        receiveError = null
-                        scope.launch {
-                            try {
-                                val result = api.receiveReceivable(target.id, amount, receiveRemark.trim().ifBlank { null })
-                                notice = if (result.status == "PENDING_APPROVAL") {
-                                    "已提交收款审批，通过后自动入账"
-                                } else {
-                                    "收款已登记"
-                                }
-                                receiveTarget = null
-                                reload++
-                            } catch (e: Exception) {
-                                receiveError = e.message ?: "收款失败"
-                            } finally {
-                                receiving = false
-                            }
-                        }
-                    }
-                ) {
-                    Text(if (receiving) "提交中…" else "确认收款")
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !receiving, onClick = { receiveTarget = null }) { Text("取消") }
+        FormSheet(
+            title = "登记收款",
+            subtitle = target.contractTitle ?: target.contractCode ?: "应收",
+            icon = Icons.Outlined.Payments,
+            accent = AppAccent.Emerald,
+            onDismiss = { if (!receiving) receiveTarget = null }
+        ) {
+            FormSection {
+                InfoRow("应收金额", money(target.amount))
+                InfoRow("未收金额", money(target.outstandingAmount), AppAccent.Rose)
             }
-        )
+            Spacer(Modifier.height(AppSpacing.md))
+            AppTextField(
+                value = receiveAmount,
+                onChange = { receiveAmount = it; receiveError = null },
+                label = "本次收款金额 *",
+                placeholder = "请输入收款金额（元）",
+                leadingIcon = Icons.Outlined.Payments,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                accent = AppAccent.Emerald,
+                isError = receiveError != null,
+                supportingText = receiveError,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(AppSpacing.xs))
+            AppTextField(
+                value = receiveRemark,
+                onChange = { receiveRemark = it },
+                label = "备注",
+                placeholder = "收款方式、流水号等（选填）",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
+                accent = AppAccent.Emerald,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(AppSpacing.lg))
+            PrimaryButton(
+                text = if (receiving) "提交中…" else "确认收款",
+                loading = receiving,
+                enabled = !receiving,
+                onClick = {
+                    val amount = receiveAmount.toDoubleOrNull()
+                    val outstanding = target.outstandingAmount ?: 0.0
+                    if (amount == null || amount <= 0) {
+                        receiveError = "请输入正确的收款金额"
+                        return@PrimaryButton
+                    }
+                    if (amount > outstanding) {
+                        receiveError = "收款金额不能超过未收金额"
+                        return@PrimaryButton
+                    }
+                    receiving = true
+                    receiveError = null
+                    scope.launch {
+                        try {
+                            val result = api.receiveReceivable(target.id, amount, receiveRemark.trim().ifBlank { null })
+                            notice = if (result.status == "PENDING_APPROVAL") {
+                                "已提交收款审批，通过后自动入账"
+                            } else {
+                                "收款已登记"
+                            }
+                            receiveTarget = null
+                            reload++
+                        } catch (e: Exception) {
+                            receiveError = e.message ?: "收款失败"
+                        } finally {
+                            receiving = false
+                        }
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -334,17 +409,19 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
     }
 
     Column(Modifier.fillMaxSize()) {
+        val unread = items.count { it.readFlag == 0 }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val unread = items.count { it.readFlag == 0 }
             Text(
-                if (unread > 0) "$unread 条未读" else "全部已读",
+                if (unread > 0) "$unread 条未读消息" else "全部已读",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.weight(1f))
             TextButton(
                 enabled = unread > 0,
                 onClick = {
@@ -359,7 +436,14 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
-            items.isEmpty() -> EmptyBox("暂无通知")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                RichEmptyState(
+                    title = "暂无通知",
+                    subtitle = "审批、应收、库存等提醒会出现在这里",
+                    icon = Icons.Outlined.Notifications,
+                    accent = AppAccent.Blue
+                )
+            }
             else -> AppPullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -374,46 +458,76 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.screen,
+                        end = AppSpacing.screen,
+                        top = AppSpacing.xs,
+                        bottom = AppSpacing.xxl
+                    ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     items(items, key = { it.id }) { item ->
-                        AppCard(Modifier.clickable {
-                            if (item.readFlag == 0) {
-                                scope.launch {
-                                    runCatching { api.markNotificationRead(item.id) }
-                                    reload++
-                                }
-                            }
-                            notificationRoute(item)?.let(onOpen)
-                        }) {
-                            Column(Modifier.padding(AppSpacing.lg)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        item.title ?: "通知",
-                                        modifier = Modifier.weight(1f),
-                                        fontWeight = if (item.readFlag == 0) FontWeight.Bold else FontWeight.Normal,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
+                        val isUnread = item.readFlag == 0
+                        val accent = if (isUnread) AppAccent.Blue else AppAccent.Slate
+                        Appear {
+                            PressableCard(
+                                onClick = {
                                     if (item.readFlag == 0) {
-                                        StatusChip("未读", MaterialTheme.colorScheme.errorContainer)
+                                        scope.launch {
+                                            runCatching { api.markNotificationRead(item.id) }
+                                            reload++
+                                        }
                                     }
+                                    notificationRoute(item)?.let(onOpen)
+                                },
+                                borderColor = if (isUnread) {
+                                    accent.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                                 }
-                                item.content?.takeIf { it.isNotBlank() }?.let {
-                                    Spacer(Modifier.height(AppSpacing.xs))
-                                    Text(
-                                        it,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                item.createdAt?.let {
-                                    Spacer(Modifier.height(AppSpacing.sm))
-                                    Text(
-                                        it.replace('T', ' ').take(16),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                            ) {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Box(contentAlignment = Alignment.TopEnd) {
+                                        AccentIcon(
+                                            Icons.Outlined.Notifications,
+                                            accent,
+                                            size = 40.dp,
+                                            iconSize = 20.dp
+                                        )
+                                        if (isUnread) {
+                                            Box(
+                                                Modifier
+                                                    .size(9.dp)
+                                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                                    .background(AppAccent.Rose)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(AppSpacing.md))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            item.title ?: "通知",
+                                            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        item.content?.takeIf { it.isNotBlank() }?.let {
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                it,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        item.createdAt?.let {
+                                            Spacer(Modifier.height(AppSpacing.sm))
+                                            Text(
+                                                it.replace('T', ' ').take(16),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

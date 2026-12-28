@@ -1,12 +1,30 @@
 package com.huagong.erp.nativeapp.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccessTime
@@ -18,14 +36,14 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TextButton
@@ -39,9 +57,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateColorAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -72,6 +97,8 @@ private fun titleFor(route: String): String = when (route) {
     "attendance" -> "考勤打卡"
     "customers" -> "客户"
     "followups" -> "客户跟进"
+    "leads" -> "线索"
+    "worklog" -> "工作日志"
     "performance_report" -> "业绩上报"
     "me" -> "我的"
     "contracts" -> "合同"
@@ -99,7 +126,7 @@ fun MainScreen() {
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val notificationStream = remember(session) { NotificationStreamClient(session) }
-    val visibleTabs = tabs.filter { session.can(it.permission) }
+    val visibleTabs = remember(session.roles, session.permissions) { tabs.filter { session.can(it.permission) } }
     val isTab = visibleTabs.any { it.route == route }
     val currentCompanyName = if (session.companyId == "ALL") {
         "全部公司"
@@ -115,6 +142,8 @@ fun MainScreen() {
                 session.saveCompany("ALL")
             }
         }
+        // 打开 App 自动检查新版本，有更新时弹出安装提示
+        runCatching { AppGraph.updater.checkAuto() }
     }
 
     // App 在前台时接后台 SSE，新通知立即用 Snackbar 提示；
@@ -151,9 +180,15 @@ fun MainScreen() {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(titleFor(route), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+                title = {
+                    Text(
+                        titleFor(route),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 ),
                 navigationIcon = {
                     if (!isTab) {
@@ -196,46 +231,137 @@ fun MainScreen() {
         },
         bottomBar = {
             if (isTab) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 0.dp
-                ) {
-                    visibleTabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = { route = tab.route },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
-                        )
-                    }
-                }
+                AppBottomBar(
+                    tabs = visibleTabs,
+                    current = route,
+                    onSelect = { route = it }
+                )
             }
         }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
-            when (route) {
-                "home" -> HomeScreen(onOpen = { route = it })
-                "approvals" -> ApprovalsScreen()
-                "attendance" -> AttendanceScreen()
-                "customers" -> CustomersScreen()
-                "followups" -> FollowUpsScreen()
-                "performance_report" -> PerformanceReportScreen(onDone = { route = "home" })
-                "me" -> MeScreen(
-                    onOpenPayroll = { route = "payroll" },
-                    onOpenLeave = { route = "leave" }
-                )
-                "contracts" -> ContractsScreen()
-                "leave" -> LeaveScreen()
-                "stock" -> StockScreen()
-                "payroll" -> PayrollScreen()
-                "receivables" -> ReceivablesScreen()
-                "notifications" -> NotificationsScreen(
-                    onOpen = { route = it },
-                    refreshKey = notificationVersion
-                )
-                "insights" -> InsightsScreen()
-                "documents" -> DocumentDraftScreen()
-                "invoices" -> InvoicesScreen()
+            AnimatedContent(
+                targetState = route,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 28 })
+                        .togetherWith(fadeOut(tween(120)))
+                },
+                label = "route"
+            ) { current ->
+                when (current) {
+                    "home" -> HomeScreen(onOpen = { route = it })
+                    "approvals" -> ApprovalsScreen()
+                    "attendance" -> AttendanceScreen(onOpen = { route = it })
+                    "customers" -> CustomersScreen()
+                    "followups" -> FollowUpsScreen()
+                    "leads" -> LeadsScreen()
+                    "worklog" -> WorkLogScreen()
+                    "performance_report" -> PerformanceReportScreen(onDone = { route = "home" })
+                    "me" -> MeScreen(
+                        onOpenPayroll = { route = "payroll" },
+                        onOpenLeave = { route = "leave" }
+                    )
+                    "contracts" -> ContractsScreen()
+                    "leave" -> LeaveScreen()
+                    "stock" -> StockScreen()
+                    "payroll" -> PayrollScreen()
+                    "receivables" -> ReceivablesScreen()
+                    "notifications" -> NotificationsScreen(
+                        onOpen = { route = it },
+                        refreshKey = notificationVersion
+                    )
+                    "insights" -> InsightsScreen()
+                    "documents" -> DocumentDraftScreen()
+                    "invoices" -> InvoicesScreen()
+                }
+            }
+        }
+    }
+
+    AppUpdateHost()
+}
+
+/** 自定义底部导航：选中项有胶囊底色 + 图标轻微放大，切换更灵动。 */
+@Composable
+private fun AppBottomBar(tabs: List<Tab>, current: String, onSelect: (String) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp
+    ) {
+        Column(Modifier.navigationBarsPadding()) {
+            HorizontalDivider(
+                thickness = AppSizes.hairline,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppSpacing.sm)
+                    .padding(top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEach { tab ->
+                    val selected = current == tab.route
+                    val pillColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            Color.Transparent
+                        },
+                        animationSpec = tween(220),
+                        label = "tabPill"
+                    )
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(220),
+                        label = "tabTint"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1f,
+                        animationSpec = tween(220),
+                        label = "tabScale"
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSelect(tab.route) }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(52.dp)
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(pillColor),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                tab.icon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            tab.label,
+                            fontSize = 11.sp,
+                            color = tint,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                }
             }
         }
     }

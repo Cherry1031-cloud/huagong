@@ -11,6 +11,8 @@ class SessionStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences("huagong_native_session", Context.MODE_PRIVATE)
 
+    private val secure = SecureStore(prefs)
+
     // 正式包固定用打包时内置的服务器，避免员工看到/改到测试地址；
     // Debug 包保留本地保存的地址，方便实施切环境。
     private val initialServerUrl: String = run {
@@ -30,17 +32,15 @@ class SessionStore(context: Context) {
 
     var serverUrl by mutableStateOf(initialServerUrl)
         private set
-    var token by mutableStateOf(prefs.getString(KEY_TOKEN, "").orEmpty())
+    var token by mutableStateOf(secure.getString(KEY_TOKEN))
         private set
-    var refreshToken by mutableStateOf(prefs.getString(KEY_REFRESH, "").orEmpty())
+    var refreshToken by mutableStateOf(secure.getString(KEY_REFRESH))
         private set
     var userName by mutableStateOf(prefs.getString(KEY_USER_NAME, "").orEmpty())
         private set
-    var tenantCode by mutableStateOf(prefs.getString(KEY_TENANT_CODE, "").orEmpty())
+    var roles by mutableStateOf(prefs.getStringSet(KEY_ROLES, null)?.toSet() ?: emptySet())
         private set
-    var roles by mutableStateOf<Set<String>>(emptySet())
-        private set
-    var permissions by mutableStateOf<Set<String>?>(null)
+    var permissions by mutableStateOf(prefs.getStringSet(KEY_PERMISSIONS, null)?.toSet())
         private set
     var companyId by mutableStateOf(prefs.getString(KEY_COMPANY, "ALL").orEmpty().ifBlank { "ALL" })
         private set
@@ -52,6 +52,10 @@ class SessionStore(context: Context) {
     fun saveUserInfo(info: UserInfo) {
         roles = info.roles.toSet()
         permissions = info.buttons.toSet()
+        prefs.edit()
+            .putStringSet(KEY_ROLES, roles)
+            .putStringSet(KEY_PERMISSIONS, permissions)
+            .apply()
     }
 
     /** Returns true while permissions are still loading, and for R_SUPER. */
@@ -85,11 +89,6 @@ class SessionStore(context: Context) {
         prefs.edit().putString(KEY_COMPANY, companyId).apply()
     }
 
-    fun saveTenantCode(value: String) {
-        tenantCode = value.trim()
-        prefs.edit().putString(KEY_TENANT_CODE, tenantCode).apply()
-    }
-
     fun saveLogin(result: LoginResult, fallbackUserName: String? = null) {
         val newToken = result.token ?: return
         token = newToken
@@ -97,9 +96,9 @@ class SessionStore(context: Context) {
         if (!fallbackUserName.isNullOrBlank()) {
             userName = fallbackUserName
         }
+        secure.putString(KEY_TOKEN, token)
+        secure.putString(KEY_REFRESH, refreshToken)
         prefs.edit()
-            .putString(KEY_TOKEN, token)
-            .putString(KEY_REFRESH, refreshToken)
             .putString(KEY_USER_NAME, userName)
             .apply()
     }
@@ -107,10 +106,8 @@ class SessionStore(context: Context) {
     fun updateTokens(newToken: String, newRefreshToken: String?) {
         token = newToken
         if (!newRefreshToken.isNullOrBlank()) refreshToken = newRefreshToken
-        prefs.edit()
-            .putString(KEY_TOKEN, token)
-            .putString(KEY_REFRESH, refreshToken)
-            .apply()
+        secure.putString(KEY_TOKEN, token)
+        secure.putString(KEY_REFRESH, refreshToken)
     }
 
     fun clearLogin() {
@@ -118,9 +115,11 @@ class SessionStore(context: Context) {
         refreshToken = ""
         roles = emptySet()
         permissions = null
+        secure.remove(KEY_TOKEN)
+        secure.remove(KEY_REFRESH)
         prefs.edit()
-            .remove(KEY_TOKEN)
-            .remove(KEY_REFRESH)
+            .remove(KEY_ROLES)
+            .remove(KEY_PERMISSIONS)
             .apply()
     }
 
@@ -145,7 +144,8 @@ class SessionStore(context: Context) {
         const val KEY_TOKEN = "access_token"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_USER_NAME = "user_name"
-        const val KEY_TENANT_CODE = "tenant_code"
         const val KEY_COMPANY = "company_id"
+        const val KEY_ROLES = "user_roles"
+        const val KEY_PERMISSIONS = "user_permissions"
     }
 }

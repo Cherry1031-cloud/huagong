@@ -2,6 +2,8 @@ package com.huagong.erp.nativeapp.data
 
 import com.huagong.erp.nativeapp.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -16,6 +18,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class ApiException(val code: String, override val message: String) : Exception(message)
@@ -30,25 +33,28 @@ class ApiClient(private val session: SessionStore) {
 
     private val mediaType = "application/json; charset=utf-8".toMediaType()
 
+    /** 刷新令牌只允许一个请求执行，其余并发请求等它完成后直接复用新 token。 */
+    private val refreshMutex = Mutex()
+    private val flushMutex = Mutex()
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     suspend fun login(
         userName: String,
         password: String,
-        rememberMe: Boolean = true,
-        tenantCode: String? = null
+        rememberMe: Boolean = true
     ): LoginResult {
         val body = json.encodeToString(
             LoginBody.serializer(),
             LoginBody(
                 userName = userName,
                 password = password,
-                rememberMe = rememberMe,
-                tenantCode = tenantCode?.takeIf { it.isNotBlank() }
+                rememberMe = rememberMe
             )
         )
         return decode(execute("POST", "auth/login", body, auth = false))
@@ -65,12 +71,91 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun profile(): Profile = decode(execute("GET", "auth/profile"))
 
-    suspend fun dashboard(): DashboardSummary = withCache("dashboard") {
+    suspend fun dashboard(): DashboardSummary = withCache("dashboard", offlineFlag = true) {
         execute("GET", "dashboard/summary")
     }
 
     suspend fun appVersion(): AppVersion =
         decode(execute("GET", "public/app-version/android", auth = false))
+
+    /**
+     * Downloads an update APK to [dest] with progress, verifying MD5 when the
+     * server provides one. Relative download URLs are resolved against the
+     * configured server root so the backend can host the file itself.
+     */
+    suspend fun downloadApk(
+        rawUrl: String,
+        dest: File,
+        expectedMd5: String = "",
+        onProgress: (Float) -> Unit = {}
+    ) = withContext(Dispatchers.IO) {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank()) {
+            throw ApiException("NO_DOWNLOAD_URL", "服务端未配置安装包下载地址")
+        }
+        val url = if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            val base = session.serverUrl.trim().trimEnd('/')
+            if (trimmed.startsWith("/")) base + trimmed else "$base/$trimmed"
+        }
+        val request = Request.Builder().url(url).get().build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw ApiException("HTTP_${response.code}", "下载失败：服务器返回 HTTP ${response.code}")
+                }
+                val body = response.body ?: throw ApiException("DOWNLOAD_EMPTY", "下载失败：安装包为空")
+                val total = body.contentLength()
+                val tmp = File(dest.parentFile, dest.name + ".part")
+                val digest = java.security.MessageDigest.getInstance("MD5")
+                var downloaded = 0L
+                var lastFraction = -1f
+                body.byteStream().use { input ->
+                    tmp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
+                            downloaded += read
+                            if (total > 0) {
+                                val fraction = (downloaded.toFloat() / total).coerceIn(0f, 1f)
+                                if (fraction - lastFraction >= 0.01f || fraction >= 1f) {
+                                    lastFraction = fraction
+                                    onProgress(fraction)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (total > 0 && downloaded != total) {
+                    tmp.delete()
+                    throw ApiException("DOWNLOAD_INCOMPLETE", "安装包下载不完整，请重试")
+                }
+                if (expectedMd5.isNotBlank()) {
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actual.equals(expectedMd5.trim(), ignoreCase = true)) {
+                        tmp.delete()
+                        throw ApiException("DOWNLOAD_MD5", "安装包校验失败，请重新下载")
+                    }
+                }
+                if (dest.exists()) dest.delete()
+                if (!tmp.renameTo(dest)) {
+                    tmp.copyTo(dest, overwrite = true)
+                    tmp.delete()
+                }
+                onProgress(1f)
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            throw ApiException("NETWORK_ERROR", "下载失败：${e.message ?: "网络异常"}")
+        }
+    }
 
     suspend fun dashboardInsights(): DashboardInsights = decode(execute("GET", "dashboard/insights"))
 
@@ -95,17 +180,21 @@ class ApiClient(private val session: SessionStore) {
      * Network errors fall back to the last successful payload; authorization
      * and business errors are surfaced so stale data cannot mask them.
      */
-    private inline fun <reified T> withCache(key: String, request: () -> String): T {
+    private inline fun <reified T> withCache(
+        key: String,
+        offlineFlag: Boolean = false,
+        request: () -> String
+    ): T {
         return try {
             val text = request()
-            session.markCacheHit(false)
+            if (offlineFlag) session.markCacheHit(false)
             session.saveCache(key, text)
             decode<T>(text)
         } catch (e: ApiException) {
             throw e
         } catch (e: Exception) {
             val cached = session.readCache(key) ?: throw e
-            session.markCacheHit(true)
+            if (offlineFlag) session.markCacheHit(true)
             decode<T>(cached)
         }
     }
@@ -402,22 +491,42 @@ class ApiClient(private val session: SessionStore) {
         }
     }
 
-    suspend fun clockStatus(wifi: WifiSnapshot): ClockStatus {
+    suspend fun clockStatus(
+        wifi: WifiSnapshot,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ): ClockStatus {
         val params = buildList {
             if (!wifi.ssid.isNullOrBlank()) add("wifiSsid" to wifi.ssid)
             if (!wifi.bssid.isNullOrBlank()) add("wifiBssid" to wifi.bssid)
+            if (latitude != null) add("latitude" to latitude.toString())
+            if (longitude != null) add("longitude" to longitude.toString())
         }
         return decode(execute("GET", "hr/attendance/clock/status", params = params))
     }
 
-    suspend fun clock(type: String, reason: String?, wifi: WifiSnapshot): ClockRecord {
+    suspend fun clock(
+        type: String,
+        reason: String?,
+        wifi: WifiSnapshot,
+        slotNo: Int? = null,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        address: String? = null,
+        device: String? = null
+    ): ClockRecord {
         val body = json.encodeToString(
             ClockBody.serializer(),
             ClockBody(
                 clockType = type,
                 reason = reason,
                 wifiSsid = wifi.ssid,
-                wifiBssid = wifi.bssid
+                wifiBssid = wifi.bssid,
+                slotNo = slotNo,
+                latitude = latitude,
+                longitude = longitude,
+                address = address,
+                device = device
             )
         )
         return decode(execute("POST", "hr/attendance/clock", body))
@@ -426,6 +535,28 @@ class ApiClient(private val session: SessionStore) {
     suspend fun myClocks(month: String? = null): List<ClockRecord> {
         val params = buildList { if (!month.isNullOrBlank()) add("month" to month) }
         return decode(execute("GET", "hr/attendance/clocks/mine", params = params))
+    }
+
+    suspend fun attendanceSummary(month: String): AttendanceSummary {
+        return decode(execute("GET", "hr/attendance/mine/summary", params = listOf("month" to month)))
+    }
+
+    suspend fun attendanceCalendar(month: String): List<AttendanceDay> {
+        return decode(execute("GET", "hr/attendance/mine/calendar", params = listOf("month" to month)))
+    }
+
+    suspend fun myAttendanceApplies(): PageData<AttendanceApplyView> {
+        val params = listOf("current" to "1", "size" to "30")
+        return decode(execute("GET", "hr/attendance/applies/my", params = params))
+    }
+
+    suspend fun submitAttendanceApply(body: AttendanceApplyBody): AttendanceApplyView {
+        val jsonBody = json.encodeToString(AttendanceApplyBody.serializer(), body)
+        return decode(execute("POST", "hr/attendance/applies", jsonBody))
+    }
+
+    suspend fun cancelAttendanceApply(id: String) {
+        ensureOk(execute("POST", "hr/attendance/applies/$id/cancel"))
     }
 
     suspend fun logout() {
@@ -453,6 +584,37 @@ class ApiClient(private val session: SessionStore) {
         }
     }
 
+    suspend fun leads(keyword: String? = null, status: String? = null): PageData<Lead> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to "50")
+            if (!keyword.isNullOrBlank()) add("keyword" to keyword)
+            if (!status.isNullOrBlank()) add("status" to status)
+        }
+        return decode(execute("GET", "crm/leads", params = params))
+    }
+
+    suspend fun createLead(body: LeadBody): String {
+        val jsonBody = json.encodeToString(LeadBody.serializer(), body)
+        return decode(execute("POST", "crm/leads", jsonBody))
+    }
+
+    suspend fun convertLead(id: String): String =
+        decode(execute("POST", "crm/leads/$id/convert"))
+
+    suspend fun leadFollowUps(leadId: String): List<LeadFollow> =
+        decode(execute("GET", "crm/leads/$leadId/follow-ups"))
+
+    suspend fun addLeadFollowUp(leadId: String, content: String, nextFollowTime: String? = null): LeadFollow {
+        val body = json.encodeToString(LeadFollowBody.serializer(), LeadFollowBody(content, nextFollowTime))
+        return decode(execute("POST", "crm/leads/$leadId/follow-ups", body))
+    }
+
+    suspend fun workLogs(date: String): WorkLogReport {
+        val params = listOf("date" to date, "current" to "1", "size" to "50")
+        return decode(execute("GET", "crm/work-logs", params = params))
+    }
+
     private suspend fun execute(
         method: String,
         path: String,
@@ -461,7 +623,8 @@ class ApiClient(private val session: SessionStore) {
         allowRefresh: Boolean = true,
         params: List<Pair<String, String>> = emptyList(),
         baseUrl: String? = null,
-        allowQueue: Boolean = true
+        allowQueue: Boolean = true,
+        idempotencyKey: String? = null
     ): String = withContext(Dispatchers.IO) {
         val url = (baseUrl ?: session.apiBase()).toHttpUrl().newBuilder().apply {
             path.trim('/').split('/').filter { it.isNotBlank() }.forEach { addPathSegment(it) }
@@ -475,8 +638,13 @@ class ApiClient(private val session: SessionStore) {
         if (auth && session.companyId.isNotBlank() && session.companyId != "ALL") {
             builder.header("X-Company-Id", session.companyId)
         }
-        if (method == "POST" || method == "PUT" || method == "DELETE") {
-            builder.header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+        val writeKey = if (method == "POST" || method == "PUT" || method == "DELETE") {
+            idempotencyKey ?: java.util.UUID.randomUUID().toString()
+        } else {
+            null
+        }
+        if (writeKey != null) {
+            builder.header("Idempotency-Key", writeKey)
         }
 
         val requestBody = body?.toRequestBody(mediaType)
@@ -488,24 +656,25 @@ class ApiClient(private val session: SessionStore) {
             else -> error("Unsupported method $method")
         }
 
+        val sentToken = session.token
         try {
             client.newCall(builder.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     throw ApiException("HTTP_${response.code}", "服务器返回 HTTP ${response.code}")
                 }
-                if (auth && allowRefresh && isExpired(text) && refreshTokens()) {
+                if (auth && allowRefresh && isExpired(text) && refreshTokens(sentToken)) {
                     return@withContext execute(
-                        method, path, body, auth = true, allowRefresh = false, params = params
+                        method, path, body, auth = true, allowRefresh = false,
+                        params = params, baseUrl = baseUrl, allowQueue = allowQueue,
+                        idempotencyKey = writeKey
                     )
                 }
                 return@withContext text
             }
         } catch (e: java.io.IOException) {
-            if (allowQueue && auth && method in setOf("POST", "PUT", "DELETE") &&
-                !path.startsWith("auth/")
-            ) {
-                OfflineQueue.enqueue(method, path, body, params)
+            if (allowQueue && auth && writeKey != null && !path.startsWith("auth/")) {
+                OfflineQueue.enqueue(method, path, body, params, idempotencyKey = writeKey)
                 throw ApiException("OFFLINE_QUEUED", "网络不可用，操作已排队，恢复网络后自动重试")
             }
             throw ApiException("NETWORK_ERROR", "网络不可用：${e.message ?: "连接失败"}")
@@ -513,20 +682,21 @@ class ApiClient(private val session: SessionStore) {
     }
 
     /** Replays queued writes in order; stops on the first network failure. */
-    suspend fun flushQueue() {
+    suspend fun flushQueue() = flushMutex.withLock {
         for (item in OfflineQueue.snapshot()) {
             try {
                 execute(
                     item.method, item.path, item.body, auth = true,
                     allowRefresh = false,
                     params = item.params.map { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } },
-                    allowQueue = false
+                    allowQueue = false,
+                    idempotencyKey = item.idempotencyKey
                 )
                 OfflineQueue.remove(item.id)
             } catch (e: ApiException) {
                 if (e.code == "NETWORK_ERROR" || e.code == "OFFLINE_QUEUED") {
                     OfflineQueue.markError("仍有待重试操作：${e.message}")
-                    return
+                    return@withLock
                 }
                 OfflineQueue.remove(item.id)
                 OfflineQueue.markError("排队操作失败（${item.method} ${item.path}）：${e.message}")
@@ -539,10 +709,15 @@ class ApiClient(private val session: SessionStore) {
         json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull == "8888"
     }.getOrDefault(false)
 
-    private suspend fun refreshTokens(): Boolean {
+    /**
+     * 并发请求同时拿到 8888 时，只让第一个真正去刷新，其余请求等锁释放后
+     * 发现 token 已变化就直接重试，避免重复使用一次性 refreshToken 导致互踢。
+     */
+    private suspend fun refreshTokens(failedToken: String): Boolean = refreshMutex.withLock {
+        if (session.token != failedToken && session.token.isNotBlank()) return@withLock true
         val refresh = session.refreshToken
-        if (refresh.isBlank()) return false
-        return runCatching {
+        if (refresh.isBlank()) return@withLock false
+        runCatching {
             val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(refresh))
             val text = execute(
                 "POST", "auth/refreshToken", body, auth = false, allowRefresh = false

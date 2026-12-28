@@ -14,7 +14,9 @@ data class QueuedRequest(
     val method: String,
     val path: String,
     val body: String? = null,
-    val params: List<List<String>> = emptyList()
+    val params: List<List<String>> = emptyList(),
+    /** 重放时复用同一个幂等键，避免“请求其实已到达服务端”时重复入账。 */
+    val idempotencyKey: String? = null
 )
 
 /**
@@ -37,19 +39,41 @@ object OfflineQueue {
     fun init(context: Context) {
         prefs = context.applicationContext
             .getSharedPreferences("huagong_offline_queue", Context.MODE_PRIVATE)
-        count = read().size
+        synchronized(this) { count = read().size }
     }
 
-    fun enqueue(method: String, path: String, body: String?, params: List<Pair<String, String>>) {
+    @Synchronized
+    fun enqueue(
+        method: String,
+        path: String,
+        body: String?,
+        params: List<Pair<String, String>>,
+        idempotencyKey: String? = null
+    ) {
         val items = read().toMutableList()
-        items.add(QueuedRequest(System.currentTimeMillis(), method, path, body,
-            params.map { listOf(it.first, it.second) }))
+        if (items.size >= MAX_ITEMS) {
+            lastError = "待同步操作过多，请联网后重试"
+            return
+        }
+        val nextId = (items.maxOfOrNull { it.id } ?: 0L) + 1
+        items.add(
+            QueuedRequest(
+                id = nextId,
+                method = method,
+                path = path,
+                body = body,
+                params = params.map { listOf(it.first, it.second) },
+                idempotencyKey = idempotencyKey
+            )
+        )
         write(items)
         lastError = null
     }
 
+    @Synchronized
     fun snapshot(): List<QueuedRequest> = read()
 
+    @Synchronized
     fun remove(id: Long) {
         write(read().filterNot { it.id == id })
     }
@@ -68,4 +92,5 @@ object OfflineQueue {
     }
 
     private const val KEY = "requests"
+    private const val MAX_ITEMS = 50
 }

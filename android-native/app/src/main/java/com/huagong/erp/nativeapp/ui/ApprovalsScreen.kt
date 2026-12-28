@@ -2,23 +2,34 @@
 
 package com.huagong.erp.nativeapp.ui
 
-import androidx.compose.foundation.clickable
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Done
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,15 +44,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import android.content.Intent
-import com.huagong.erp.nativeapp.data.Attachment
-import java.io.File
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Approval
+import com.huagong.erp.nativeapp.data.Attachment
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun ApprovalsScreen() {
@@ -123,26 +137,38 @@ fun ApprovalsScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
+        // ---- 筛选项 + 数量 ----
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = status == "PENDING",
-                onClick = { status = "PENDING" },
-                label = { Text("待审批") }
+            SegmentedPills(
+                options = listOf("PENDING" to "待审批", "" to "全部"),
+                selected = status,
+                onSelect = { status = it },
+                modifier = Modifier.weight(1f)
             )
-            FilterChip(
-                selected = status == "",
-                onClick = { status = "" },
-                label = { Text("全部") }
+            Spacer(Modifier.width(AppSpacing.sm))
+            Text(
+                "共 $total 条",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
-            items.isEmpty() -> EmptyBox(if (status == "PENDING") "暂无待审批事项" else "暂无审批记录")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                RichEmptyState(
+                    title = if (status == "PENDING") "暂无待审批事项" else "暂无审批记录",
+                    subtitle = if (status == "PENDING") "所有审批都已处理完毕，休息一下吧" else "提交或收到的审批会出现在这里",
+                    icon = if (status == "PENDING") Icons.Outlined.CheckCircle else Icons.Outlined.Inbox,
+                    accent = if (status == "PENDING") AppAccent.Emerald else AppAccent.Blue
+                )
+            }
             else -> AppPullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -157,53 +183,95 @@ fun ApprovalsScreen() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = AppSpacing.screen,
+                        end = AppSpacing.screen,
+                        top = AppSpacing.xs,
+                        bottom = AppSpacing.xxl
+                    ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     items(items, key = { it.id }) { item ->
-                        AppCard(Modifier.clickable { openDetail(item) }) {
-                            Column(Modifier.padding(AppSpacing.lg)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        item.title ?: item.bizNo ?: "审批单",
-                                        modifier = Modifier.weight(1f),
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.titleMedium
+                        val accent = approvalAccent(item.status)
+                        Appear {
+                            PressableCard(onClick = { openDetail(item) }) {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    AccentIcon(
+                                        Icons.Outlined.Description,
+                                        accent,
+                                        size = 42.dp,
+                                        iconSize = 22.dp
                                     )
-                                    StatusChip(approvalStatusText(item.status))
+                                    Spacer(Modifier.width(AppSpacing.md))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            item.title ?: item.bizNo ?: "审批单",
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 2
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            listOfNotNull(item.bizNo, item.applicantName)
+                                                .joinToString("  ·  "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(AppSpacing.sm))
+                                    StatusChip(approvalStatusText(item.status), accent.copy(alpha = 0.16f))
                                 }
-                                Spacer(Modifier.height(AppSpacing.sm))
-                                Text(
-                                    listOfNotNull(
-                                        item.bizNo,
-                                        item.applicantName,
-                                        item.amount?.let { money(it) }
-                                    ).joinToString("  ·  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (item.amount != null) {
+                                    Spacer(Modifier.height(AppSpacing.sm))
+                                    Text(
+                                        money(item.amount),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent
+                                    )
+                                }
                                 if (item.canApprove && item.status == "PENDING") {
                                     Spacer(Modifier.height(AppSpacing.md))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                                        Button(
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                                        PrimaryButton(
+                                            text = "通过",
+                                            icon = Icons.Outlined.Done,
                                             onClick = {
                                                 acting = item
                                                 approveAction = true
                                                 comment = ""
                                                 actionError = null
-                                            }
-                                        ) { Text("通过") }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         OutlinedButton(
                                             onClick = {
                                                 acting = item
                                                 approveAction = false
                                                 comment = ""
                                                 actionError = null
-                                            }
-                                        ) { Text("驳回") }
+                                            },
+                                            modifier = Modifier.weight(1f).heightIn(min = AppSizes.buttonHeight),
+                                            shape = RoundedCornerShape(AppRadius.md),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                                            )
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Close,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(AppSpacing.xs))
+                                            Text(
+                                                "驳回",
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -230,101 +298,156 @@ fun ApprovalsScreen() {
         }
     }
 
+    // ---- 审批详情 ----
     val viewed = detail
     if (viewed != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { Text(viewed.title ?: viewed.bizNo ?: "审批详情") },
-            text = {
-                Column {
-                    Text("单号：${viewed.bizNo ?: "-"}")
-                    Text("申请人：${viewed.applicantName ?: "-"}")
-                    Text("金额：${money(viewed.amount)}")
-                    Text("状态：${approvalStatusText(viewed.status)}")
-                    val totalSteps = viewed.totalSteps ?: 0
-                    if (totalSteps > 0) {
-                        Text("进度：${viewed.currentStep ?: 0}/$totalSteps")
-                    }
-                    Spacer(Modifier.height(AppSpacing.sm))
-                    Text("附件", fontWeight = FontWeight.SemiBold)
-                    attachmentError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (approvalAttachments.isEmpty()) {
-                        Text("暂无附件", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    approvalAttachments.forEach { attachment ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(attachment.name ?: "附件", modifier = Modifier.weight(1f))
-                            TextButton(onClick = { downloadAttachment(attachment) }) { Text("下载") }
-                        }
-                    }
-                    if (viewed.tasks.isNotEmpty()) {
-                        Spacer(Modifier.height(AppSpacing.sm))
-                        Text("审批记录", fontWeight = FontWeight.SemiBold)
-                        viewed.tasks.forEach { task ->
-                            Text(
-                                "第 ${task.stepNo ?: "-"} 步  ${task.approverName ?: task.roleCode ?: "-"}  " +
-                                    "${approvalStatusText(task.status)}" +
-                                    (task.comment?.takeIf { it.isNotBlank() }?.let { "  $it" } ?: "")
-                            )
-                        }
-                    }
+        val accent = approvalAccent(viewed.status)
+        FormSheet(
+            title = viewed.title ?: viewed.bizNo ?: "审批详情",
+            subtitle = viewed.bizNo,
+            icon = Icons.Outlined.Description,
+            accent = accent,
+            onDismiss = { detail = null }
+        ) {
+            FormSection {
+                InfoRow("申请人", viewed.applicantName ?: "-")
+                InfoRow("金额", money(viewed.amount))
+                InfoRow("状态", approvalStatusText(viewed.status), accent)
+                val totalSteps = viewed.totalSteps ?: 0
+                if (totalSteps > 0) {
+                    InfoRow("进度", "${viewed.currentStep ?: 0} / $totalSteps 步")
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { detail = null }) { Text("关闭") }
             }
-        )
-    }
-
-    val current = acting
-    if (current != null) {
-        AlertDialog(
-            onDismissRequest = { if (!submitting) acting = null },
-            title = { Text(if (approveAction) "通过审批" else "驳回审批") },
-            text = {
-                Column {
-                    Text(current.title ?: current.bizNo ?: "审批单")
-                    Spacer(Modifier.height(AppSpacing.md))
-                    OutlinedTextField(
-                        value = comment,
-                        onValueChange = { comment = it; actionError = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (approveAction) "审批意见（可选）" else "驳回原因（建议填写）") },
-                        minLines = 2,
-                        maxLines = 4
-                    )
-                    if (actionError != null) {
-                        Spacer(Modifier.height(AppSpacing.sm))
-                        Text(actionError!!, color = MaterialTheme.colorScheme.error)
-                    }
+            Spacer(Modifier.height(AppSpacing.md))
+            Text("附件", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(AppSpacing.xs))
+            attachmentError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (approvalAttachments.isEmpty()) {
+                Text(
+                    "暂无附件",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            approvalAttachments.forEach { attachment ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(attachment.name ?: "附件", modifier = Modifier.weight(1f))
+                    TextButton(onClick = { downloadAttachment(attachment) }) { Text("下载") }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !submitting,
-                    onClick = {
-                        submitting = true
-                        actionError = null
-                        scope.launch {
-                            try {
-                                api.decideApproval(current.id, approveAction, comment)
-                                acting = null
-                                reload++
-                            } catch (e: Exception) {
-                                actionError = e.message ?: "操作失败"
-                            } finally {
-                                submitting = false
+            }
+            if (viewed.tasks.isNotEmpty()) {
+                Spacer(Modifier.height(AppSpacing.md))
+                Text("审批记录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(AppSpacing.sm))
+                viewed.tasks.forEachIndexed { index, task ->
+                    Row(Modifier.fillMaxWidth()) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier
+                                    .padding(top = 4.dp)
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(approvalAccent(task.status))
+                            )
+                            if (index != viewed.tasks.lastIndex) {
+                                Box(
+                                    Modifier
+                                        .padding(vertical = 2.dp)
+                                        .width(2.dp)
+                                        .height(30.dp)
+                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                )
                             }
                         }
+                        Spacer(Modifier.width(AppSpacing.md))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "第 ${task.stepNo ?: "-"} 步 · ${task.approverName ?: task.roleCode ?: "-"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                listOfNotNull(
+                                    approvalStatusText(task.status),
+                                    task.comment?.takeIf { it.isNotBlank() }
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(AppSpacing.sm))
+                        }
                     }
-                ) { Text(if (submitting) "提交中…" else if (approveAction) "确认通过" else "确认驳回") }
-            },
-            dismissButton = {
-                TextButton(enabled = !submitting, onClick = { acting = null }) { Text("取消") }
+                }
             }
-        )
+            Spacer(Modifier.height(AppSpacing.md))
+            TextButton(
+                onClick = { detail = null },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("关闭") }
+        }
     }
+
+    // ---- 通过/驳回操作 ----
+    val current = acting
+    if (current != null) {
+        val accent = if (approveAction) AppAccent.Emerald else AppAccent.Rose
+        FormSheet(
+            title = if (approveAction) "通过审批" else "驳回审批",
+            subtitle = current.title ?: current.bizNo ?: "审批单",
+            icon = if (approveAction) Icons.Outlined.CheckCircle else Icons.Outlined.Close,
+            accent = accent,
+            onDismiss = { if (!submitting) acting = null }
+        ) {
+            AppTextField(
+                value = comment,
+                onChange = { comment = it; actionError = null },
+                modifier = Modifier.fillMaxWidth(),
+                label = if (approveAction) "审批意见（选填）" else "驳回原因 *",
+                placeholder = if (approveAction) "可补充通过说明" else "请说明驳回原因，便于申请人修改",
+                singleLine = false,
+                minLines = 3,
+                maxLines = 5,
+                accent = accent,
+                isError = actionError != null,
+                supportingText = actionError
+            )
+            Spacer(Modifier.height(AppSpacing.lg))
+            PrimaryButton(
+                text = if (approveAction) "确认通过" else "确认驳回",
+                loading = submitting,
+                onClick = {
+                    submitting = true
+                    actionError = null
+                    scope.launch {
+                        try {
+                            api.decideApproval(current.id, approveAction, comment)
+                            acting = null
+                            reload++
+                        } catch (e: Exception) {
+                            actionError = e.message ?: "操作失败"
+                        } finally {
+                            submitting = false
+                        }
+                    }
+                }
+            )
+            TextButton(
+                onClick = { acting = null },
+                enabled = !submitting,
+                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.xs)
+            ) { Text("取消") }
+        }
+    }
+}
+
+private fun approvalAccent(status: String?): Color = when (status) {
+    "PENDING" -> AppAccent.Amber
+    "APPROVED" -> AppAccent.Emerald
+    "REJECTED" -> AppAccent.Rose
+    else -> AppAccent.Slate
 }

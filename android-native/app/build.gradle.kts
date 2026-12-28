@@ -1,3 +1,4 @@
+import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,9 +6,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
 val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
-val appVersionName = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
+    ?: keystoreProps.getProperty("storeFile")?.let { rootProject.file(it).absolutePath }
+val keystoreStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    ?: keystoreProps.getProperty("storePassword")
+val keystoreAlias = System.getenv("ANDROID_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+val keystoreKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    ?: keystoreProps.getProperty("keyPassword")
+val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "6").toInt()
+val appVersionName = System.getenv("APP_VERSION_NAME") ?: "1.0.5"
 // 公司自用 App：生产服务器内置，首次打开直接登录。
 // 需要临时切测试服务器时，用 APP_SERVER_URL 环境变量重新打包，不要做在用户界面里。
 val appServerUrl = System.getenv("APP_SERVER_URL") ?: "https://59.110.41.207"
@@ -43,21 +54,22 @@ android {
         create("release") {
             if (keystorePath != null) {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                storePassword = keystoreStorePassword
+                keyAlias = keystoreAlias
+                keyPassword = keystoreKeyPassword
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePath != null) {
+            signingConfig = if (keystorePath != null && !keystoreStorePassword.isNullOrBlank()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

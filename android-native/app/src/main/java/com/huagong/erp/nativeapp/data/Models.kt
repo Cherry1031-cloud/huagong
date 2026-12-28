@@ -22,8 +22,7 @@ data class PageData<T>(
 data class LoginBody(
     val userName: String,
     val password: String,
-    val rememberMe: Boolean = true,
-    val tenantCode: String? = null
+    val rememberMe: Boolean = true
 )
 
 @Serializable
@@ -238,9 +237,22 @@ data class Payroll(
     val period: String? = null,
     val realName: String? = null,
     val baseSalary: Double? = null,
+    val standardDays: Double? = null,
     val attendanceDays: Double? = null,
+    val attendanceDeduction: Double? = null,
+    val lateDeduction: Double? = null,
+    val lateCount: Int? = null,
+    val lateMinutes: Int? = null,
+    val attendanceChanged: Boolean? = null,
     val commissionAmount: Double? = null,
+    val performanceCoefficient: Double? = null,
+    val performanceAmount: Double? = null,
+    val socialInsurance: Double? = null,
+    val housingFund: Double? = null,
+    val incomeTax: Double? = null,
     val grossAmount: Double? = null,
+    val bonusAmount: Double? = null,
+    val deductionAmount: Double? = null,
     val netAmount: Double? = null,
     val status: String? = null
 )
@@ -297,7 +309,10 @@ data class AppVersion(
     val versionName: String = "",
     val downloadUrl: String = "",
     val notes: String = "",
-    val force: Boolean = false
+    val force: Boolean = false,
+    val fileSize: Long = 0,
+    val md5: String = "",
+    val publishedAt: String? = null
 )
 
 @Serializable
@@ -313,7 +328,26 @@ data class ClockStatus(
     val flexMinutes: Int? = null,
     val canClockIn: Boolean = false,
     val canClockOut: Boolean = false,
-    val records: List<ClockRecord> = emptyList()
+    val records: List<ClockRecord> = emptyList(),
+    val groupName: String? = null,
+    val shiftName: String? = null,
+    val shiftType: String? = null,
+    val segments: List<ClockSegment> = emptyList(),
+    val nextPunch: NextPunch? = null,
+    val canPunch: Boolean = false,
+    val punchHint: String? = null,
+    val locationMatched: Boolean = false,
+    val locationLabel: String? = null,
+    val locations: List<ClockLocation> = emptyList(),
+    val fieldEnabled: Boolean = false,
+    val fieldNeedReason: Boolean = true,
+    val allowMakeup: Boolean = true,
+    val freeClock: Boolean = false,
+    val todayStatus: String? = null,
+    val lateMinutes: Int = 0,
+    val earlyMinutes: Int = 0,
+    val missingCount: Int = 0,
+    val overtimeMinutes: Int = 0
 )
 
 @Serializable
@@ -325,7 +359,46 @@ data class ClockRecord(
     val method: String? = null,
     val status: String? = null,
     val reason: String? = null,
-    val wifiSsid: String? = null
+    val wifiSsid: String? = null,
+    val slotNo: Int? = null,
+    val slotLabel: String? = null,
+    val source: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val address: String? = null,
+    val device: String? = null
+)
+
+@Serializable
+data class ClockSegment(
+    val slotNo: Int = 1,
+    val label: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val inTime: String? = null,
+    val outTime: String? = null,
+    val inStatus: String? = null,
+    val outStatus: String? = null,
+    val complete: Boolean = false,
+    val missing: Boolean = false
+)
+
+@Serializable
+data class NextPunch(
+    val slotNo: Int = 1,
+    val clockType: String? = null,
+    val label: String? = null,
+    val start: String? = null,
+    val end: String? = null
+)
+
+@Serializable
+data class ClockLocation(
+    val name: String? = null,
+    val address: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radius: Int? = null
 )
 
 @Serializable
@@ -333,7 +406,71 @@ data class ClockBody(
     val clockType: String,
     val reason: String? = null,
     val wifiSsid: String? = null,
-    val wifiBssid: String? = null
+    val wifiBssid: String? = null,
+    val slotNo: Int? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val address: String? = null,
+    val device: String? = null
+)
+
+@Serializable
+data class AttendanceDay(
+    val workDate: String? = null,
+    val dayType: String? = null,
+    val status: String? = null,
+    val inTime: String? = null,
+    val outTime: String? = null,
+    val lateMinutes: Int = 0,
+    val earlyMinutes: Int = 0,
+    val workMinutes: Int = 0,
+    val overtimeMinutes: Int = 0,
+    val missingCount: Int = 0,
+    val leaveDays: Double = 0.0,
+    val remark: String? = null
+)
+
+@Serializable
+data class AttendanceSummary(
+    val month: String? = null,
+    val shouldDays: Int = 0,
+    val actualDays: Double = 0.0,
+    val lateCount: Int = 0,
+    val lateMinutes: Int = 0,
+    val earlyCount: Int = 0,
+    val earlyMinutes: Int = 0,
+    val missingCount: Int = 0,
+    val absentDays: Int = 0,
+    val leaveDays: Double = 0.0,
+    val overtimeHours: Double = 0.0
+)
+
+@Serializable
+data class AttendanceApplyView(
+    val id: String,
+    val code: String? = null,
+    val applyType: String? = null,
+    val applyDate: String? = null,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val slotNo: Int? = null,
+    val clockType: String? = null,
+    val duration: Double? = null,
+    val reason: String? = null,
+    val status: String? = null,
+    val createdAt: String? = null
+)
+
+@Serializable
+data class AttendanceApplyBody(
+    val applyType: String,
+    val applyDate: String,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val slotNo: Int? = null,
+    val clockType: String? = null,
+    val duration: Double? = null,
+    val reason: String
 )
 
 data class WifiSnapshot(
@@ -407,4 +544,104 @@ data class InvoiceSummary(
     val currency: String? = null,
     val status: String? = null,
     val direction: String? = null
+)
+
+
+@kotlinx.serialization.Serializable
+data class Lead(
+    val id: String,
+    val name: String? = null,
+    val contact: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val source: String? = null,
+    val status: String? = null,
+    val companyName: String? = null,
+    val ownerName: String? = null,
+    val nextFollowTime: String? = null,
+    val remark: String? = null,
+    val createdAt: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class LeadBody(
+    val name: String,
+    val contact: String? = null,
+    val phone: String? = null,
+    val source: String? = null,
+    val status: String? = "NEW",
+    val remark: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class LeadFollow(
+    val id: String,
+    val leadId: String? = null,
+    val leadName: String? = null,
+    val content: String? = null,
+    val nextFollowTime: String? = null,
+    val ownerName: String? = null,
+    val createdAt: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class LeadFollowBody(
+    val content: String,
+    val nextFollowTime: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class WorkLogReport(
+    val summary: WorkLogSummary? = null,
+    val records: PageData<WorkLogView>? = null,
+    val employees: List<EmployeeActivity> = emptyList(),
+    val leadFollowUps: List<LeadFollow> = emptyList()
+)
+
+@kotlinx.serialization.Serializable
+data class WorkLogSummary(
+    val date: String? = null,
+    val followUpCount: Long = 0,
+    val visitCount: Long = 0,
+    val customerCount: Long = 0,
+    val highIntentCustomerCount: Long = 0,
+    val newCustomerCount: Long = 0,
+    val contractCount: Long = 0,
+    val contractAmount: Double? = null,
+    val receiptCount: Long = 0,
+    val receiptAmount: Double? = null,
+    val leadFollowUpCount: Long = 0,
+    val newLeadCount: Long = 0
+)
+
+@kotlinx.serialization.Serializable
+data class EmployeeActivity(
+    val ownerId: String? = null,
+    val ownerName: String? = null,
+    val employeeNo: String? = null,
+    val followUpCount: Long = 0,
+    val visitCount: Long = 0,
+    val customerCount: Long = 0,
+    val newCustomerCount: Long = 0,
+    val contractCount: Long = 0,
+    val contractAmount: Double? = null,
+    val approvalCount: Long = 0,
+    val receiptCount: Long = 0,
+    val receiptAmount: Double? = null,
+    val attendanceIssueCount: Long = 0,
+    val leadFollowUpCount: Long = 0,
+    val newLeadCount: Long = 0,
+    val clockIn: String? = null,
+    val clockOut: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class WorkLogView(
+    val id: String,
+    val customerName: String? = null,
+    val type: String? = null,
+    val content: String? = null,
+    val ownerName: String? = null,
+    val nextTime: String? = null,
+    val createdAt: String? = null
 )

@@ -5,30 +5,34 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +46,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import com.huagong.erp.nativeapp.AppGraph
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Attachment
 import com.huagong.erp.nativeapp.data.Contract
 import com.huagong.erp.nativeapp.data.Customer
@@ -164,21 +172,35 @@ fun CustomersScreen() {
 
     Column(Modifier.fillMaxSize()) {
         SearchBar(keyword, { keyword = it }, { reload++ })
-        if (session.can("crm:customer:create")) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen),
-                horizontalArrangement = Arrangement.End
-            ) {
-                Button(onClick = { creating = true }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Text("新增客户")
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (total > 0) "共 $total 位客户" else "客户列表",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (session.can("crm:customer:create")) {
+                AddPillButton("新增客户") { creating = true }
             }
         }
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
-            items.isEmpty() -> EmptyBox("暂无客户")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                RichEmptyState(
+                    title = "暂无客户",
+                    subtitle = "新增客户后可在这里查看详情与附件",
+                    icon = Icons.Outlined.People,
+                    accent = AppAccent.Blue,
+                    actionLabel = if (session.can("crm:customer:create")) "新增客户" else null,
+                    onAction = { creating = true }
+                )
+            }
             else -> AppPullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -193,48 +215,90 @@ fun CustomersScreen() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.screen,
+                        end = AppSpacing.screen,
+                        bottom = AppSpacing.xxl
+                    ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     items(items, key = { it.id }) { customer ->
-                        AppCard(Modifier.clickable {
-                            selected = customer
-                            scope.launch { loadAttachments(customer) }
-                        }) {
-                            Column(Modifier.padding(AppSpacing.lg)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        customer.name ?: "-",
-                                        modifier = Modifier.weight(1f),
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    StatusChip(customer.level ?: "未分级")
+                        val accent = when (customer.level) {
+                            "A" -> AppAccent.Amber
+                            "B" -> AppAccent.Blue
+                            else -> AppAccent.Slate
+                        }
+                        Appear {
+                            PressableCard(
+                                onClick = {
+                                    selected = customer
+                                    scope.launch { loadAttachments(customer) }
                                 }
-                                Spacer(Modifier.height(AppSpacing.xs))
-                                Text(
-                                    listOfNotNull(
-                                        customer.code,
-                                        customer.phone,
-                                        customer.ownerName
-                                    ).joinToString("  ·  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                customer.address?.takeIf { it.isNotBlank() }?.let {
-                                    Spacer(Modifier.height(AppSpacing.xs))
-                                    Text(
-                                        it,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                            ) {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(accent, accent.copy(alpha = 0.7f))
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            (customer.name ?: "客").take(1),
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp
+                                        )
+                                    }
+                                    Spacer(Modifier.width(AppSpacing.md))
+                                    Column(Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                customer.name ?: "-",
+                                                modifier = Modifier.weight(1f),
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                maxLines = 2
+                                            )
+                                            Spacer(Modifier.width(AppSpacing.xs))
+                                            StatusChip(
+                                                customer.level ?: "未分级",
+                                                accent.copy(alpha = 0.16f)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            listOfNotNull(
+                                                customer.code,
+                                                customer.phone,
+                                                customer.ownerName
+                                            ).joinToString("  ·  "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        customer.address?.takeIf { it.isNotBlank() }?.let {
+                                            Spacer(Modifier.height(AppSpacing.xs))
+                                            Text(
+                                                it,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2
+                                            )
+                                        }
+                                        Spacer(Modifier.height(AppSpacing.sm))
+                                        Text(
+                                            "查看详情 / 附件",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = accent,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
-                                Spacer(Modifier.height(AppSpacing.sm))
-                                Text(
-                                    "查看详情 / 附件",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
                             }
                         }
                     }
@@ -267,51 +331,86 @@ fun CustomersScreen() {
     }
 
     selected?.let { customer ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(customer.name ?: "客户详情") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Text("客户编号：${customer.code ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("等级：${customer.level ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("负责人：${customer.ownerName ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("电话：${customer.phone ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("地址：${customer.address ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "状态：${if (customer.status == 0) "停用" else "正常"}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Text("附件", fontWeight = FontWeight.SemiBold)
-                    if (attachmentBusy) Text("处理中…", style = MaterialTheme.typography.bodySmall)
-                    attachmentError?.let {
-                        Text(
-                            it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    if (attachments.isEmpty() && !attachmentBusy) {
-                        Text("暂无附件", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    attachments.forEach { attachment ->
-                        Text(
-                            attachment.name ?: "附件",
-                            modifier = Modifier.clickable { openAttachment(attachment) },
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { pickFile.launch(arrayOf("*/*")) }) {
-                    Text("上传附件")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { selected = null }) { Text("关闭") }
+        val accent = when (customer.level) {
+            "A" -> AppAccent.Amber
+            "B" -> AppAccent.Blue
+            else -> AppAccent.Slate
+        }
+        FormSheet(
+            title = customer.name ?: "客户详情",
+            subtitle = customer.code?.let { "客户编号 $it" },
+            icon = Icons.Outlined.People,
+            accent = accent,
+            onDismiss = { selected = null }
+        ) {
+            FormSection {
+                InfoRow("等级", customer.level ?: "-", accent)
+                InfoRow("负责人", customer.ownerName ?: "-")
+                InfoRow("电话", customer.phone ?: "-")
+                InfoRow("地址", customer.address ?: "-")
+                InfoRow("状态", if (customer.status == 0) "停用" else "正常")
             }
-        )
+            Spacer(Modifier.height(AppSpacing.lg))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "附件",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (attachmentBusy) {
+                    Text(
+                        "处理中…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.xs))
+            attachmentError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (attachments.isEmpty() && !attachmentBusy) {
+                Text(
+                    "暂无附件",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            attachments.forEach { attachment ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { openAttachment(attachment) }
+                        .padding(vertical = AppSpacing.sm, horizontal = AppSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(AppSpacing.sm))
+                    Text(
+                        attachment.name ?: "附件",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.lg))
+            PrimaryButton(
+                text = "上传附件",
+                icon = Icons.Outlined.Add,
+                onClick = { pickFile.launch(arrayOf("*/*")) }
+            )
+            TextButton(
+                onClick = { selected = null },
+                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.xs)
+            ) { Text("关闭") }
+        }
     }
 }
 
@@ -424,21 +523,35 @@ fun ContractsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         SearchBar(keyword, { keyword = it }, { reload++ })
-        if (session.can("sal:contract:create")) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen),
-                horizontalArrangement = Arrangement.End
-            ) {
-                Button(onClick = { creating = true }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Text("新增合同")
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (total > 0) "共 $total 份合同" else "合同列表",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (session.can("sal:contract:create")) {
+                AddPillButton("新增合同") { creating = true }
             }
         }
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
-            items.isEmpty() -> EmptyBox("暂无合同")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                RichEmptyState(
+                    title = "暂无合同",
+                    subtitle = "新增合同后可在这里查看金额与附件",
+                    icon = Icons.Outlined.Description,
+                    accent = AppAccent.Violet,
+                    actionLabel = if (session.can("sal:contract:create")) "新增合同" else null,
+                    onAction = { creating = true }
+                )
+            }
             else -> AppPullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -453,46 +566,69 @@ fun ContractsScreen() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.screen,
+                        end = AppSpacing.screen,
+                        bottom = AppSpacing.xxl
+                    ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     items(items, key = { it.id }) { contract ->
-                        AppCard(Modifier.clickable {
-                            selected = contract
-                            scope.launch { loadAttachments(contract) }
-                        }) {
-                            Column(Modifier.padding(AppSpacing.lg)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        contract.title ?: contract.code ?: "-",
-                                        modifier = Modifier.weight(1f),
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    StatusChip(contractStatusText(contract.status))
+                        val accent = contractAccent(contract.status)
+                        Appear {
+                            PressableCard(
+                                onClick = {
+                                    selected = contract
+                                    scope.launch { loadAttachments(contract) }
                                 }
-                                Spacer(Modifier.height(AppSpacing.xs))
-                                Text(
-                                    listOfNotNull(
-                                        contract.code,
-                                        contract.customerName,
-                                        contract.signDate
-                                    ).joinToString("  ·  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(AppSpacing.sm))
-                                Text(
-                                    money(contract.totalAmount),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.height(AppSpacing.sm))
-                                Text(
-                                    "查看详情 / 附件",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AccentIcon(Icons.Outlined.Description, accent, size = 42.dp, iconSize = 22.dp)
+                                    Spacer(Modifier.width(AppSpacing.md))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            contract.title ?: contract.code ?: "-",
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 2
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            listOfNotNull(
+                                                contract.code,
+                                                contract.customerName,
+                                                contract.signDate
+                                            ).joinToString("  ·  "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(AppSpacing.sm))
+                                    StatusChip(contractStatusText(contract.status), accent.copy(alpha = 0.16f))
+                                }
+                                Spacer(Modifier.height(AppSpacing.md))
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "合同金额",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            money(contract.totalAmount),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accent
+                                        )
+                                    }
+                                    Text(
+                                        "查看详情 / 附件",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = accent,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -525,50 +661,81 @@ fun ContractsScreen() {
     }
 
     selected?.let { contract ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(contract.title ?: contract.code ?: "合同详情") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Text("合同编号：${contract.code ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("客户：${contract.customerName ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("签订日期：${contract.signDate ?: "-"}", style = MaterialTheme.typography.bodySmall)
-                    Text("状态：${contractStatusText(contract.status)}", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "合同金额：${money(contract.totalAmount)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Text("附件", fontWeight = FontWeight.SemiBold)
-                    if (attachmentBusy) Text("处理中…", style = MaterialTheme.typography.bodySmall)
-                    attachmentError?.let {
-                        Text(
-                            it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    if (attachments.isEmpty() && !attachmentBusy) {
-                        Text("暂无附件", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    attachments.forEach { attachment ->
-                        Text(
-                            attachment.name ?: "附件",
-                            modifier = Modifier.clickable { openAttachment(attachment) },
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { pickFile.launch(arrayOf("*/*")) }) {
-                    Text("上传附件")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { selected = null }) { Text("关闭") }
+        val accent = contractAccent(contract.status)
+        FormSheet(
+            title = contract.title ?: contract.code ?: "合同详情",
+            subtitle = contract.code?.let { "合同编号 $it" },
+            icon = Icons.Outlined.Description,
+            accent = accent,
+            onDismiss = { selected = null }
+        ) {
+            FormSection {
+                InfoRow("客户", contract.customerName ?: "-")
+                InfoRow("签订日期", contract.signDate ?: "-")
+                InfoRow("状态", contractStatusText(contract.status), accent)
+                InfoRow("合同金额", money(contract.totalAmount), accent)
             }
-        )
+            Spacer(Modifier.height(AppSpacing.lg))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "附件",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (attachmentBusy) {
+                    Text(
+                        "处理中…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.xs))
+            attachmentError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (attachments.isEmpty() && !attachmentBusy) {
+                Text(
+                    "暂无附件",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            attachments.forEach { attachment ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { openAttachment(attachment) }
+                        .padding(vertical = AppSpacing.sm, horizontal = AppSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(AppSpacing.sm))
+                    Text(
+                        attachment.name ?: "附件",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.lg))
+            PrimaryButton(
+                text = "上传附件",
+                icon = Icons.Outlined.Add,
+                onClick = { pickFile.launch(arrayOf("*/*")) }
+            )
+            TextButton(
+                onClick = { selected = null },
+                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.xs)
+            ) { Text("关闭") }
+        }
     }
 }
 
@@ -612,10 +779,25 @@ fun StockScreen() {
 
     Column(Modifier.fillMaxSize()) {
         SearchBar(keyword, { keyword = it }, { reload++ })
+        if (total > 0) {
+            Text(
+                "共 $total 条库存记录",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm)
+            )
+        }
         when {
             loading -> LoadingBox()
             error != null -> ErrorBox(error!!) { reload++ }
-            items.isEmpty() -> EmptyBox("暂无库存数据")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                RichEmptyState(
+                    title = "暂无库存数据",
+                    subtitle = "商品入库后库存会显示在这里",
+                    icon = Icons.Outlined.Inventory2,
+                    accent = AppAccent.Teal
+                )
+            }
             else -> AppPullToRefresh(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -630,32 +812,61 @@ fun StockScreen() {
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.screen,
+                        end = AppSpacing.screen,
+                        bottom = AppSpacing.xxl
+                    ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     items(items, key = { it.id }) { stock ->
-                        AppCard() {
-                            Column(Modifier.padding(AppSpacing.lg)) {
-                                Text(
-                                    stock.productName ?: "-",
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Spacer(Modifier.height(AppSpacing.xs))
-                                Text(
-                                    listOfNotNull(
-                                        stock.productCode,
-                                        stock.spec,
-                                        stock.warehouseName
-                                    ).joinToString("  ·  "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Appear {
+                            PressableCard(contentPadding = PaddingValues(AppSpacing.md)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AccentIcon(Icons.Outlined.Inventory2, AppAccent.Teal)
+                                    Spacer(Modifier.width(AppSpacing.md))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            stock.productName ?: "-",
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 2
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            listOfNotNull(
+                                                stock.productCode,
+                                                stock.spec,
+                                                stock.warehouseName
+                                            ).joinToString("  ·  "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.height(AppSpacing.sm))
-                                Text(
-                                    "库存 ${stock.quantity ?: 0.0} ${stock.unit ?: ""}",
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(AppAccent.Teal.copy(alpha = 0.10f))
+                                        .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "当前库存",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        "${stock.quantity ?: 0.0} ${stock.unit ?: ""}",
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppAccent.Teal,
+                                        fontSize = 17.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -721,7 +932,14 @@ fun PayrollScreen() {
     when {
         loading -> LoadingBox()
         error != null -> ErrorBox(error!!) { reload++ }
-        items.isEmpty() -> EmptyBox("暂无工资条")
+        items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            RichEmptyState(
+                title = "暂无工资条",
+                subtitle = "工资单生成后会显示在这里",
+                icon = Icons.Outlined.Payments,
+                accent = AppAccent.Emerald
+            )
+        }
         else -> AppPullToRefresh(
             isRefreshing = refreshing,
             onRefresh = {
@@ -736,34 +954,74 @@ fun PayrollScreen() {
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(AppSpacing.lg),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = AppSpacing.screen,
+                    end = AppSpacing.screen,
+                    top = AppSpacing.sm,
+                    bottom = AppSpacing.xxl
+                ),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
             ) {
                 items(items, key = { it.id }) { payroll ->
-                    AppCard() {
-                        Column(Modifier.padding(AppSpacing.lg)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                    val paid = payroll.status == "PAID"
+                    val accent = if (paid) AppAccent.Emerald else AppAccent.Amber
+                    Appear {
+                        AppCard {
+                            Column(Modifier.padding(AppSpacing.lg)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AccentIcon(Icons.Outlined.Payments, accent, size = 38.dp, iconSize = 20.dp)
+                                    Spacer(Modifier.width(AppSpacing.sm))
+                                    Text(
+                                        payroll.period ?: "-",
+                                        modifier = Modifier.weight(1f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    StatusChip(payrollStatusText(payroll.status), accent.copy(alpha = 0.16f))
+                                }
+                                Spacer(Modifier.height(AppSpacing.md))
                                 Text(
-                                    payroll.period ?: "-",
-                                    modifier = Modifier.weight(1f),
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
+                                    "实发工资",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                StatusChip(payrollStatusText(payroll.status))
+                                Text(
+                                    money(payroll.netAmount),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent
+                                )
+                                Spacer(Modifier.height(AppSpacing.md))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                                Spacer(Modifier.height(AppSpacing.sm))
+                                InfoRow("应发工资", money(payroll.grossAmount))
+                                InfoRow("提成", money(payroll.commissionAmount))
+                                InfoRow(
+                                    "绩效工资",
+                                    "${money(payroll.performanceAmount)}（系数 ${payroll.performanceCoefficient ?: 0.0}）"
+                                )
+                                InfoRow(
+                                    "出勤天数",
+                                    "${payroll.attendanceDays ?: 0.0} / ${payroll.standardDays ?: 0.0} 天"
+                                )
+                                InfoRow("考勤扣款", money(payroll.attendanceDeduction))
+                                if ((payroll.lateDeduction ?: 0.0) > 0.0) {
+                                    InfoRow("迟到扣款", money(payroll.lateDeduction))
+                                }
+                                if ((payroll.lateCount ?: 0) > 0 || (payroll.lateMinutes ?: 0) > 0) {
+                                    InfoRow("迟到统计", "${payroll.lateCount ?: 0} 次 / ${payroll.lateMinutes ?: 0} 分钟")
+                                }
+                                InfoRow("个人所得税", money(payroll.incomeTax))
+                                if (payroll.attendanceChanged == true) {
+                                    Spacer(Modifier.height(AppSpacing.sm))
+                                    NoticeCard(
+                                        "考勤数据在工资单生成后已发生变化，建议重新生成后核对",
+                                        Icons.Outlined.Warning,
+                                        AppAccent.Amber
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(AppSpacing.sm))
-                            Text(
-                                "实发 ${money(payroll.netAmount)}",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.height(AppSpacing.sm))
-                            Text(
-                                "应发 ${money(payroll.grossAmount)}  ·  提成 ${money(payroll.commissionAmount)}  ·  出勤 ${payroll.attendanceDays ?: 0.0} 天",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 }
@@ -794,10 +1052,39 @@ private fun SearchBar(value: String, onChange: (String) -> Unit, onSearch: () ->
         value = value,
         onChange = onChange,
         onSearch = onSearch,
-        modifier = Modifier.padding(horizontal = AppSpacing.screen)
+        modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.sm)
     )
 }
 
+/** 小巧的渐变色“新增”胶囊按钮。 */
+@Composable
+private fun AddPillButton(text: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Brush.horizontalGradient(AppGradients.primary))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Outlined.Add,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(text, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    }
+}
+
+private fun contractAccent(status: String?): Color = when (status) {
+    "ACTIVE" -> AppAccent.Emerald
+    "PENDING", "PENDING_APPROVAL" -> AppAccent.Amber
+    "COMPLETED" -> AppAccent.Blue
+    "CLOSED" -> AppAccent.Slate
+    else -> AppAccent.Violet
+}
 
 private fun contractStatusText(status: String?): String = when (status) {
     "DRAFT" -> "草稿"

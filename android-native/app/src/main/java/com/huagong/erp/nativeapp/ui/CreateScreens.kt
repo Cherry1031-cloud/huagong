@@ -1,7 +1,11 @@
 package com.huagong.erp.nativeapp.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,18 +13,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,8 +43,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.data.Company
 import com.huagong.erp.nativeapp.data.ContractBody
@@ -69,46 +87,56 @@ fun CustomerCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
             ?: companies.firstOrNull()
     }
 
-    FormSheet(title = "新增客户", onDismiss = onDismiss) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("客户名称 *") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = phone,
-            onValueChange = { phone = it },
-            label = { Text("联系电话") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = address,
-            onValueChange = { address = it },
-            label = { Text("地址") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        FormPickerRow("客户等级", level) { picker = "level" }
-        if (companies.size > 1) {
-            FormPickerRow("归属公司", company?.name ?: "不指定") { picker = "company" }
-        }
-        OutlinedTextField(
-            value = remark,
-            onValueChange = { remark = it },
-            label = { Text("备注") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(AppSpacing.md))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = onDismiss) { Text("取消") }
-            Spacer(Modifier.width(AppSpacing.sm))
-            Button(
+    FormSheet(
+        title = "新增客户",
+        subtitle = "填写基础资料，保存后即可查看详情与附件",
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+            AppTextField(
+                value = name,
+                onChange = { name = it },
+                label = "客户名称 *",
+                placeholder = "请输入客户名称或公司全称",
+                leadingIcon = Icons.Outlined.Person,
+                modifier = Modifier.fillMaxWidth()
+            )
+            AppTextField(
+                value = phone,
+                onChange = { phone = it },
+                label = "联系电话",
+                placeholder = "手机号或座机号",
+                leadingIcon = Icons.Outlined.Phone,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth()
+            )
+            AppTextField(
+                value = address,
+                onChange = { address = it },
+                label = "地址",
+                placeholder = "请输入详细地址（选填）",
+                leadingIcon = Icons.Outlined.Place,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FormPickerRow("客户等级", level, accent = AppAccent.Amber) { picker = "level" }
+            if (companies.size > 1) {
+                FormPickerRow("归属公司", company?.name ?: "不指定") { picker = "company" }
+            }
+            AppTextField(
+                value = remark,
+                onChange = { remark = it },
+                label = "备注",
+                placeholder = "补充说明（选填）",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth()
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            Spacer(Modifier.height(AppSpacing.xs))
+            PrimaryButton(
+                text = if (saving) "保存中…" else "保存客户",
+                loading = saving,
                 enabled = name.isNotBlank() && !saving,
                 onClick = {
                     saving = true
@@ -134,9 +162,8 @@ fun CustomerCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
                         }
                     }
                 }
-            ) {
-                Text(if (saving) "保存中…" else "保存")
-            }
+            )
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("取消") }
         }
     }
 
@@ -179,46 +206,58 @@ fun ContractCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
             ?: companies.firstOrNull()
     }
 
-    FormSheet(title = "新增合同", onDismiss = onDismiss) {
-        FormPickerRow("客户 *", customer?.name ?: "请选择") { picker = "customer" }
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("合同主题 *") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        FormPickerRow("产品", product?.name ?: "不指定产品") { picker = "product" }
-        OutlinedTextField(
-            value = amount,
-            onValueChange = { amount = it },
-            label = { Text("合同金额 *") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (companies.size > 1) {
-            FormPickerRow("归属公司", company?.name ?: "不指定") { picker = "company" }
-        }
-        Text(
-            "提交后生成草稿合同，可在网页端继续完善并提交审批。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(AppSpacing.md))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = onDismiss) { Text("取消") }
-            Spacer(Modifier.width(AppSpacing.sm))
-            Button(
+    FormSheet(
+        title = "新增合同",
+        subtitle = "提交后生成草稿合同，可在网页端继续完善",
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+            FormPickerRow(
+                label = "客户 *",
+                value = customer?.name,
+                placeholder = "请选择客户"
+            ) { picker = "customer" }
+            AppTextField(
+                value = title,
+                onChange = { title = it },
+                label = "合同主题 *",
+                placeholder = "例如：XX 公司年度采购合同",
+                modifier = Modifier.fillMaxWidth()
+            )
+            FormPickerRow(
+                label = "产品",
+                value = product?.name,
+                placeholder = "不指定产品",
+                accent = AppAccent.Teal
+            ) { picker = "product" }
+            AppTextField(
+                value = amount,
+                onChange = { amount = it },
+                label = "合同金额 *",
+                placeholder = "请输入合同金额（元）",
+                leadingIcon = Icons.Outlined.Payments,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (companies.size > 1) {
+                FormPickerRow("归属公司", company?.name ?: "不指定") { picker = "company" }
+            }
+            Text(
+                "提交后生成草稿合同，可在网页端继续完善并提交审批。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            Spacer(Modifier.height(AppSpacing.xs))
+            PrimaryButton(
+                text = if (saving) "保存中…" else "保存合同",
+                loading = saving,
                 enabled = customer != null && title.isNotBlank() && amount.toDoubleOrNull() != null && !saving,
                 onClick = {
                     val price = amount.toDoubleOrNull()
                     if (price == null || price <= 0) {
                         error = "请填写正确的合同金额"
-                        return@Button
+                        return@PrimaryButton
                     }
                     saving = true
                     error = null
@@ -249,9 +288,8 @@ fun ContractCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
                         }
                     }
                 }
-            ) {
-                Text(if (saving) "保存中…" else "保存")
-            }
+            )
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("取消") }
         }
     }
 
@@ -292,7 +330,6 @@ fun LeaveScreen() {
     var endDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var halfDay by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
-    var picker by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var cancelTarget by remember { mutableStateOf<LeaveRequestView?>(null) }
@@ -320,157 +357,274 @@ fun LeaveScreen() {
         return
     }
 
-    androidx.compose.foundation.lazy.LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = AppSpacing.screen),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = AppSpacing.screen,
+            end = AppSpacing.screen,
+            top = AppSpacing.sm,
+            bottom = AppSpacing.xxl
+        ),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         item {
-            AppCard(Modifier.padding(top = AppSpacing.md)) {
-                Column(Modifier.padding(AppSpacing.lg), verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    Text("请假申请", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    FormPickerRow(
-                        "请假类型 *",
-                        type?.let { "${it.name ?: it.code ?: "类型"}  剩余 ${it.remainingDays ?: "-"} 天" }
-                            ?: "请选择"
-                    ) { picker = "type" }
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                        OutlinedTextField(
-                            value = startDate,
-                            onValueChange = { startDate = it },
-                            label = { Text("开始日期") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = endDate,
-                            onValueChange = { endDate = it },
-                            label = { Text("结束日期") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    FormPickerRow(
-                        "时长",
-                        when (halfDay) {
-                            "AM" -> "上午半天"
-                            "PM" -> "下午半天"
-                            else -> "全天"
-                        }
-                    ) { picker = "halfDay" }
-                    OutlinedTextField(
-                        value = reason,
-                        onValueChange = { reason = it },
-                        label = { Text("请假理由 *") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    Button(
-                        enabled = !saving && type != null && reason.isNotBlank(),
-                        onClick = {
-                            val typeId = type?.id?.toLongOrNull()
-                            if (typeId == null) {
-                                formError = "请假类型无效"
-                                return@Button
-                            }
-                            val start = runCatching { LocalDate.parse(startDate.trim()) }.getOrNull()
-                            val end = runCatching { LocalDate.parse(endDate.trim()) }.getOrNull()
-                            if (start == null || end == null) {
-                                formError = "日期格式应为 yyyy-MM-dd"
-                                return@Button
-                            }
-                            if (end.isBefore(start)) {
-                                formError = "结束日期不能早于开始日期"
-                                return@Button
-                            }
-                            saving = true
-                            formError = null
-                            scope.launch {
-                                try {
-                                    api.submitLeave(
-                                        LeaveBody(
-                                            typeId = typeId,
-                                            startDate = start.toString(),
-                                            endDate = end.toString(),
-                                            halfDay = halfDay,
-                                            reason = reason.trim()
-                                        )
-                                    )
-                                    reason = ""
-                                    halfDay = null
-                                    reload++
-                                } catch (e: Exception) {
-                                    formError = e.message ?: "提交失败"
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (saving) "提交中…" else "提交请假")
-                    }
-                }
-            }
-        }
-
-        item { SectionTitle("我的请假记录") }
-
-        if (requests.isEmpty()) {
-            item { Text("暂无请假记录", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            items(requests) { item ->
-                AppCard() {
-                    Column(Modifier.padding(AppSpacing.lg)) {
-                        Row {
+            Appear {
+                GradientHero(colors = AppGradients.violet) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                item.typeName ?: item.code ?: "请假",
-                                modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.SemiBold
+                                "请假申请",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f)
                             )
-                            StatusChip(
-                                leaveStatusText(item.status),
-                                if (item.status == "APPROVED") MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
+                            GlassTag("审批通过后自动同步考勤")
                         }
                         Spacer(Modifier.height(AppSpacing.xs))
                         Text(
-                            "${item.startDate ?: "-"} 至 ${item.endDate ?: "-"}  ·  ${item.days ?: 0} 天",
+                            "提前安排工作，安心休假",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color.White.copy(alpha = 0.86f)
                         )
-                        if (!item.reason.isNullOrBlank()) {
-                            Spacer(Modifier.height(AppSpacing.xs))
-                            Text(item.reason, style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (item.status == "PENDING") {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { cancelTarget = item }) { Text("撤销") }
+                        type?.let { selected ->
+                            Spacer(Modifier.height(AppSpacing.md))
+                            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                                GlassTag("${selected.name ?: selected.code ?: "假期"} 剩余 ${selected.remainingDays ?: "-"} 天")
+                                halfDay?.let {
+                                    GlassTag(
+                                        when (it) {
+                                            "AM" -> "上午半天"
+                                            "PM" -> "下午半天"
+                                            else -> "全天"
+                                        }
+                                    )
+                                } ?: GlassTag("全天")
                             }
                         }
                     }
                 }
             }
         }
-        item { Spacer(Modifier.height(AppSpacing.xl)) }
-    }
 
-    if (picker != null) {
-        val options = when (picker) {
-            "type" -> types.map { item ->
-                ("${item.name ?: item.code ?: "类型"}  剩余 ${item.remainingDays ?: "-"} 天") to { type = item }
+        item {
+            Appear(delayMillis = 60) {
+                AppCard {
+                    Column(
+                        Modifier.padding(AppSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                    ) {
+                        AppFieldLabel("请假类型 *")
+                        if (types.isEmpty()) {
+                            Text(
+                                "暂无可选请假类型",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                            ) {
+                                types.forEach { item ->
+                                    val selected = type?.id == item.id
+                                    val accent = AppAccent.Violet
+                                    Column(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (selected) accent.copy(alpha = 0.14f)
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
+                                                RoundedCornerShape(14.dp)
+                                            )
+                                            .clickable { type = item }
+                                            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm)
+                                    ) {
+                                        Text(
+                                            item.name ?: item.code ?: "假期",
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 14.sp
+                                        )
+                                        Text(
+                                            "剩余 ${item.remainingDays ?: "-"} 天",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        AppDateField(
+                            label = "开始日期 *",
+                            value = startDate,
+                            onValueChange = { picked ->
+                                startDate = picked
+                                formError = null
+                                val s = runCatching { LocalDate.parse(picked) }.getOrNull()
+                                val e = runCatching { LocalDate.parse(endDate) }.getOrNull()
+                                if (s != null && e != null && e.isBefore(s)) {
+                                    endDate = picked
+                                }
+                            },
+                            accent = AppAccent.Violet,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        AppDateField(
+                            label = "结束日期 *",
+                            value = endDate,
+                            onValueChange = { picked ->
+                                endDate = picked
+                                formError = null
+                                val s = runCatching { LocalDate.parse(startDate) }.getOrNull()
+                                val e = runCatching { LocalDate.parse(picked) }.getOrNull()
+                                if (s != null && e != null && e.isBefore(s)) {
+                                    startDate = picked
+                                }
+                            },
+                            accent = AppAccent.Violet,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        AppFieldLabel("请假时长")
+                        AppChoiceChips(
+                            options = listOf(
+                                "" to "全天",
+                                "AM" to "上午半天",
+                                "PM" to "下午半天"
+                            ),
+                            selected = halfDay ?: "",
+                            onSelect = { halfDay = it.ifEmpty { null } },
+                            accent = AppAccent.Violet
+                        )
+
+                        AppTextField(
+                            value = reason,
+                            onChange = { reason = it },
+                            label = "请假理由 *",
+                            placeholder = "请简要说明请假原因",
+                            singleLine = false,
+                            minLines = 3,
+                            maxLines = 5,
+                            accent = AppAccent.Violet,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        formError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
+                        PrimaryButton(
+                            text = if (saving) "提交中…" else "提交请假",
+                            icon = Icons.AutoMirrored.Outlined.Send,
+                            loading = saving,
+                            enabled = !saving && type != null && reason.isNotBlank(),
+                            onClick = {
+                                val typeId = type?.id?.toLongOrNull()
+                                if (typeId == null) {
+                                    formError = "请假类型无效"
+                                    return@PrimaryButton
+                                }
+                                val start = runCatching { LocalDate.parse(startDate.trim()) }.getOrNull()
+                                val end = runCatching { LocalDate.parse(endDate.trim()) }.getOrNull()
+                                if (start == null || end == null) {
+                                    formError = "日期格式应为 yyyy-MM-dd"
+                                    return@PrimaryButton
+                                }
+                                if (end.isBefore(start)) {
+                                    formError = "结束日期不能早于开始日期"
+                                    return@PrimaryButton
+                                }
+                                saving = true
+                                formError = null
+                                scope.launch {
+                                    try {
+                                        api.submitLeave(
+                                            LeaveBody(
+                                                typeId = typeId,
+                                                startDate = start.toString(),
+                                                endDate = end.toString(),
+                                                halfDay = halfDay,
+                                                reason = reason.trim()
+                                            )
+                                        )
+                                        reason = ""
+                                        halfDay = null
+                                        reload++
+                                    } catch (e: Exception) {
+                                        formError = e.message ?: "提交失败"
+                                    } finally {
+                                        saving = false
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
             }
-            else -> listOf(
-                "全天" to { halfDay = null },
-                "上午半天" to { halfDay = "AM" },
-                "下午半天" to { halfDay = "PM" }
-            )
         }
-        OptionPicker(
-            title = if (picker == "type") "请假类型" else "请假时长",
-            options = options,
-            onDismiss = { picker = null }
-        )
+
+        item {
+            SectionHeader("我的请假记录", if (requests.isEmpty()) "暂无记录" else "共 ${requests.size} 条")
+        }
+
+        if (requests.isEmpty()) {
+            item {
+                AppCard {
+                    RichEmptyState(
+                        title = "暂无请假记录",
+                        subtitle = "提交后审批进度会显示在这里",
+                        icon = Icons.Outlined.EventBusy,
+                        accent = AppAccent.Violet
+                    )
+                }
+            }
+        } else {
+            items(requests, key = { it.id }) { item ->
+                val accent = leaveAccent(item.status)
+                Appear {
+                    PressableCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(AppSpacing.md)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            AccentIcon(Icons.Outlined.EventBusy, accent)
+                            Spacer(Modifier.width(AppSpacing.md))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        item.typeName ?: item.code ?: "请假",
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatusChip(leaveStatusText(item.status), accent.copy(alpha = 0.16f))
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "${item.startDate ?: "-"} 至 ${item.endDate ?: "-"}  ·  ${item.days ?: 0} 天",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (!item.reason.isNullOrBlank()) {
+                                    Spacer(Modifier.height(AppSpacing.xs))
+                                    Text(item.reason, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (item.status == "PENDING") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(onClick = { cancelTarget = item }) { Text("撤销") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(AppSpacing.lg)) }
     }
 
     cancelTarget?.let { item ->
@@ -506,45 +660,83 @@ private fun leaveStatusText(status: String?): String = when (status) {
     else -> status ?: "-"
 }
 
+private fun leaveAccent(status: String?): Color = when (status) {
+    "PENDING" -> AppAccent.Amber
+    "APPROVED" -> AppAccent.Emerald
+    "REJECTED" -> AppAccent.Rose
+    else -> AppAccent.Slate
+}
+
 @Composable
 fun OptionPicker(
     title: String,
     options: List<Pair<String, () -> Unit>>,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                options.forEach { (label, action) ->
+    FormSheet(title = title, subtitle = "点击选择", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+            options.forEach { (label, action) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable {
+                            action()
+                            onDismiss()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AppAccent.Blue.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label.take(1),
+                            color = AppAccent.Blue,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         label,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                action()
-                                onDismiss()
-                            }
-                            .padding(vertical = AppSpacing.md)
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
                     )
-                    HorizontalDivider()
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } }
-    )
+        }
+    }
 }
 
 @Composable
-fun FormPickerRow(label: String, value: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = AppSpacing.xs))
-        HorizontalDivider(Modifier.padding(top = AppSpacing.sm))
-    }
+fun FormPickerRow(
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    placeholder: String = "请选择",
+    accent: Color = AppAccent.Blue,
+    onClick: () -> Unit
+) {
+    AppSelectField(
+        label = label,
+        value = value,
+        onClick = onClick,
+        modifier = modifier,
+        placeholder = placeholder,
+        accent = accent
+    )
 }

@@ -3,6 +3,7 @@ package com.huagong.erp.nativeapp.util
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import androidx.core.content.ContextCompat
@@ -23,7 +24,15 @@ fun hasWifiPermissions(context: Context): Boolean =
 @Suppress("DEPRECATION")
 fun readWifi(context: Context): WifiSnapshot {
     if (!hasWifiPermissions(context)) {
-        return WifiSnapshot(label = "未授予 Wi-Fi / 定位权限")
+        return WifiSnapshot(label = "未授予精确位置/Wi-Fi 权限，无法读取 Wi-Fi 名称")
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val locationEnabled = runCatching {
+            (context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.isLocationEnabled ?: true
+        }.getOrDefault(true)
+        if (!locationEnabled) {
+            return WifiSnapshot(label = "系统定位服务未开启，无法读取 Wi-Fi 名称")
+        }
     }
     val manager = context.applicationContext
         .getSystemService(Context.WIFI_SERVICE) as? WifiManager
