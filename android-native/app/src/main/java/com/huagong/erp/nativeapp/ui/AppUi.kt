@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -240,6 +242,7 @@ fun PrimaryButton(
     icon: ImageVector? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val lastClickTs = remember { longArrayOf(0L) }
     val pressed by interaction.collectIsPressedAsState()
     val active = enabled && !loading
     val scale by animateFloatAsState(
@@ -273,7 +276,13 @@ fun PrimaryButton(
                 enabled = active,
                 interactionSource = interaction,
                 indication = LocalIndication.current,
-                onClick = onClick
+                onClick = {
+                    val now = System.currentTimeMillis()
+                    if (now - lastClickTs[0] >= 600L) {
+                        lastClickTs[0] = now
+                        onClick()
+                    }
+                }
             )
             .padding(horizontal = AppSpacing.xl),
         contentAlignment = Alignment.Center
@@ -294,7 +303,9 @@ fun PrimaryButton(
                 text,
                 color = contentColor,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -334,7 +345,8 @@ fun StatTile(
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -342,6 +354,8 @@ fun StatTile(
                 label,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = caption == null)
             )
             if (caption != null) {
@@ -365,8 +379,14 @@ fun SegmentedPills(
     ) {
         options.forEach { (value, label) ->
             val active = value == selected
-            val bg = if (active) AppAccent.Blue else MaterialTheme.colorScheme.surfaceContainerLow
-            val fg = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+            val bg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (active) AppAccent.Blue else MaterialTheme.colorScheme.surfaceContainerLow,
+                label = "pillBg"
+            )
+            val fg by androidx.compose.animation.animateColorAsState(
+                targetValue = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                label = "pillFg"
+            )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
@@ -510,7 +530,9 @@ fun InfoRow(label: String, value: String, valueColor: Color = MaterialTheme.colo
             label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(76.dp)
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.widthIn(min = 76.dp).padding(end = AppSpacing.sm)
         )
         Text(
             value,

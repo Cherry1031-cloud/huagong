@@ -59,8 +59,12 @@ data class UserInfo(
     val userId: String? = null,
     val userName: String? = null,
     val roles: List<String> = emptyList(),
-    val buttons: List<String> = emptyList()
+    val buttons: List<String> = emptyList(),
+    val mustChangePassword: Boolean = false
 )
+
+@kotlinx.serialization.Serializable
+data class ChangePasswordBody(val oldPassword: String, val newPassword: String)
 
 @Serializable
 data class Profile(

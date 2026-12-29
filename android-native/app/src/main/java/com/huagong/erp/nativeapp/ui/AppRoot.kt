@@ -19,6 +19,10 @@ fun AppRoot() {
             onSaved = { editingServer = false }
         )
         !session.isLoggedIn -> LoginScreen(onChangeServer = { editingServer = true })
+        session.mustChangePassword -> ChangePasswordScreen(
+            forced = true,
+            onDone = { session.updateMustChangePassword(false) }
+        )
         else -> key(session.companyId) { MainScreen() }
     }
 }

@@ -263,7 +263,8 @@ fun CustomersScreen() {
                                                 modifier = Modifier.weight(1f),
                                                 fontWeight = FontWeight.SemiBold,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                maxLines = 2
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                             )
                                             Spacer(Modifier.width(AppSpacing.xs))
                                             StatusChip(
@@ -279,7 +280,9 @@ fun CustomersScreen() {
                                                 customer.ownerName
                                             ).joinToString("  ·  "),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                         customer.address?.takeIf { it.isNotBlank() }?.let {
                                             Spacer(Modifier.height(AppSpacing.xs))
@@ -294,7 +297,7 @@ fun CustomersScreen() {
                                         Text(
                                             "查看详情 / 附件",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = accent,
+                                            color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -603,7 +606,9 @@ fun ContractsScreen() {
                                                 contract.signDate
                                             ).joinToString("  ·  "),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                     }
                                     Spacer(Modifier.width(AppSpacing.sm))
@@ -872,7 +877,9 @@ fun StockScreen() {
                                                 stock.warehouseName
                                             ).joinToString("  ·  "),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                     }
                                 }

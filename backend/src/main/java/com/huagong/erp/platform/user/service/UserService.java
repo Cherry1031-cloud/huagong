@@ -122,6 +122,7 @@ public class UserService {
     @Transactional
     public void update(Long id, UserUpdateRequest request) {
         SysUser user = requireUser(id);
+        assertSuperManageAllowed(user);
         user.setRealName(request.realName());
         user.setNickname(request.nickname());
         user.setPhone(request.phone());
@@ -158,6 +159,7 @@ public class UserService {
     @Transactional
     public void updateStatus(Long id, Integer status) {
         SysUser user = requireUser(id);
+        assertSuperManageAllowed(user);
         LoginUser current = CurrentUser.require();
         if (Objects.equals(id, current.id()) && Integer.valueOf(0).equals(status)) {
             throw BizException.conflict("不能停用当前登录用户");
@@ -168,6 +170,8 @@ public class UserService {
 
     @Transactional
     public void resetPassword(Long id, ResetPasswordRequest request) {
+        SysUser target = requireUser(id);
+        assertSuperManageAllowed(target);
         PasswordPolicy.validate(request.password());
         SysUser user = requireUser(id);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
@@ -188,15 +192,41 @@ public class UserService {
         return user;
     }
 
+    private void assertSuperManageAllowed(SysUser target) {
+        boolean targetIsSuper = "admin".equals(target.getUsername()) || hasSuperRole(target.getId());
+        if (targetIsSuper && !CurrentUser.require().roles().contains("R_SUPER")) {
+            throw new BizException(com.huagong.erp.common.exception.ErrorCode.FORBIDDEN,
+                    "超级管理员账号仅允许超管维护，请本人登录后修改密码");
+        }
+    }
+
+    private boolean hasSuperRole(Long userId) {
+        List<Long> ids = userRoleMapper.selectRoleIds(userId);
+        if (ids == null || ids.isEmpty()) {
+            return false;
+        }
+        return roleMapper.selectBatchIds(ids).stream().anyMatch(r -> "R_SUPER".equals(r.getCode()));
+    }
+
     private void assignRoles(Long userId, List<Long> roleIds) {
-        userRoleMapper.deleteByUserId(userId);
         if (roleIds == null || roleIds.isEmpty()) {
+            userRoleMapper.deleteByUserId(userId);
             return;
         }
         List<Long> distinct = roleIds.stream().filter(Objects::nonNull).distinct().toList();
         if (distinct.isEmpty()) {
+            userRoleMapper.deleteByUserId(userId);
             return;
         }
+        if (!CurrentUser.require().roles().contains("R_SUPER")) {
+            boolean grantsSuper = roleMapper.selectBatchIds(distinct).stream()
+                    .anyMatch(r -> "R_SUPER".equals(r.getCode()));
+            if (grantsSuper) {
+                throw new BizException(com.huagong.erp.common.exception.ErrorCode.FORBIDDEN,
+                        "只有超级管理员可以授予超级管理员角色");
+            }
+        }
+        userRoleMapper.deleteByUserId(userId);
         List<SysRole> roles = roleMapper.selectBatchIds(distinct);
         if (roles.size() != distinct.size()) {
             throw BizException.badRequest("存在无效的角色");

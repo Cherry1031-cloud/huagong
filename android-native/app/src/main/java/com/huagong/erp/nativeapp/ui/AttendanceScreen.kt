@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -105,6 +107,13 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var messageOk by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun notifyMessage(text: String, ok: Boolean) {
+        message = text
+        messageOk = ok
+        if (ok) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+    }
     var reload by remember { mutableIntStateOf(0) }
 
     var now by remember { mutableStateOf(LocalTime.now()) }
@@ -185,13 +194,13 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                 )
                 pendingPunch = null
                 fieldReason = ""
-                message = if ("IN" == type) "上班打卡成功" else "下班打卡成功"
+                notifyMessage(if ("IN" == type) "上班打卡成功，考勤已同步" else "下班打卡成功，辛苦了", true)
                 reload++
             } catch (e: Exception) {
                 if (pendingPunch != null) {
                     fieldError = e.message ?: "打卡失败"
                 } else {
-                    message = e.message ?: "打卡失败"
+                    notifyMessage(e.message ?: "打卡失败", false)
                 }
             } finally {
                 submitting = false
@@ -206,7 +215,7 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
         if (current.onCompanyNetwork) {
             submitClock(next.clockType ?: "IN", next.slotNo, null)
         } else if (!current.fieldEnabled) {
-            message = "当前不在打卡范围，且考勤组未开启外勤打卡"
+            notifyMessage("当前不在打卡范围，且考勤组未开启外勤打卡", false)
         } else {
             pendingPunch = next
             fieldReason = ""
@@ -261,7 +270,7 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                 val saved = api.submitAttendanceApply(body)
                 applyType = null
                 applyReason = ""
-                message = if (saved.status == "APPROVED") "申请已自动通过并生效" else "申请已提交，等待老板审批"
+                notifyMessage(if (saved.status == "APPROVED") "申请已自动通过并生效" else "申请已提交，等待老板审批", true)
                 reload++
             } catch (e: Exception) {
                 applyError = e.message ?: "提交失败"
@@ -375,7 +384,7 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
 
         // ---- Punch button ----
         item {
-            val enabled = current.workday && current.canPunch && next != null && !submitting
+            val enabled = current.canPunch && next != null && !submitting
             val ringColor = when {
                 !enabled -> MaterialTheme.colorScheme.outlineVariant
                 current.onCompanyNetwork -> AppAccent.Blue
@@ -383,7 +392,7 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
             }
             val textColor = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
             val ringText = if (submitting) "打卡中…" else when {
-                !current.workday -> "休息"
+                next != null && !current.workday -> (if (next.clockType == "IN") "加班上班" else "加班下班")
                 next != null -> next.label ?: "打卡"
                 else -> "已完成"
             }
@@ -476,15 +485,11 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                     textAlign = TextAlign.Center
                 )
                 if (message != null) {
-                    Spacer(Modifier.height(AppSpacing.xs))
-                    Text(
-                        message!!,
-                        color = if (message!!.contains("成功") || message!!.contains("提交")) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                        style = MaterialTheme.typography.bodySmall
+                    Spacer(Modifier.height(AppSpacing.md))
+                    BannerCard(
+                        text = message!!,
+                        icon = if (messageOk) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+                        accent = if (messageOk) AppAccent.Emerald else MaterialTheme.colorScheme.error
                     )
                 }
             }

@@ -67,6 +67,11 @@ class ApiClient(private val session: SessionStore) {
 
     suspend fun userInfo(): UserInfo = decode(execute("GET", "auth/getUserInfo"))
 
+    suspend fun changePassword(oldPassword: String, newPassword: String) {
+        val body = json.encodeToString(ChangePasswordBody.serializer(), ChangePasswordBody(oldPassword, newPassword))
+        ensureOk(execute("PUT", "auth/password", body))
+    }
+
     suspend fun companies(): List<Company> = decode(execute("GET", "system/companies/my"))
 
     suspend fun profile(): Profile = decode(execute("GET", "auth/profile"))
@@ -689,6 +694,9 @@ class ApiClient(private val session: SessionStore) {
                         idempotencyKey = writeKey
                     )
                 }
+                if (auth && path != "auth/password" && isMustChangePassword(text)) {
+                    session.updateMustChangePassword(true)
+                }
                 return@withContext text
             }
         } catch (e: java.io.IOException) {
@@ -726,6 +734,10 @@ class ApiClient(private val session: SessionStore) {
 
     private fun isExpired(text: String): Boolean = runCatching {
         json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull == "8888"
+    }.getOrDefault(false)
+
+    private fun isMustChangePassword(text: String): Boolean = runCatching {
+        json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull == "A0412"
     }.getOrDefault(false)
 
     /**

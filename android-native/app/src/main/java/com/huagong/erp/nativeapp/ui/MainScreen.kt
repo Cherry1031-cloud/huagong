@@ -24,14 +24,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -64,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
@@ -92,7 +98,7 @@ private val tabs = listOf(
 )
 
 private fun titleFor(route: String): String = when (route) {
-    "home" -> "山东宇硕化工有限公司"
+    "home" -> "工作台"
     "approvals" -> "审批中心"
     "attendance" -> "考勤打卡"
     "customers" -> "客户"
@@ -111,7 +117,7 @@ private fun titleFor(route: String): String = when (route) {
     "insights" -> "经营分析"
     "documents" -> "单据草稿"
     "invoices" -> "发票"
-    else -> "山东宇硕化工有限公司"
+    else -> "工作台"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,6 +129,7 @@ fun MainScreen() {
     var companies by remember { mutableStateOf<List<Company>>(emptyList()) }
     var companyMenu by remember { mutableStateOf(false) }
     var notificationVersion by remember { mutableIntStateOf(0) }
+    var unreadCount by remember { mutableStateOf(0L) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -173,6 +180,14 @@ fun MainScreen() {
         }
     }
 
+    LaunchedEffect(notificationVersion, route) {
+        if (route == "notifications") {
+            unreadCount = 0L
+        } else {
+            runCatching { api.unreadNotificationCount() }.onSuccess { unreadCount = it }
+        }
+    }
+
     BackHandler(enabled = !isTab) { route = "home" }
 
     Scaffold(
@@ -183,9 +198,11 @@ fun MainScreen() {
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        titleFor(route),
+                        if (route == "home" && companies.size <= 1) currentCompanyName else titleFor(route),
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -199,10 +216,50 @@ fun MainScreen() {
                     }
                 },
                 actions = {
+                    if (route != "home" && route != "notifications") {
+                        IconButton(onClick = { route = "notifications" }) {
+                            BadgedBox(
+                                badge = {
+                                    if (unreadCount > 0) {
+                                        Badge {
+                                            Text(
+                                                if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                                fontSize = 10.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Outlined.Notifications, contentDescription = "消息通知")
+                            }
+                        }
+                    }
                     if (companies.size > 1) {
                         Box {
-                            TextButton(onClick = { companyMenu = true }) {
-                                Text(currentCompanyName)
+                            Surface(
+                                onClick = { companyMenu = true },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.widthIn(max = 136.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        currentCompanyName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Icon(
+                                        Icons.Filled.ArrowDropDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             DropdownMenu(
                                 expanded = companyMenu,
@@ -260,7 +317,8 @@ fun MainScreen() {
                     "performance_report" -> PerformanceReportScreen(onDone = { route = "home" })
                     "me" -> MeScreen(
                         onOpenPayroll = { route = "payroll" },
-                        onOpenLeave = { route = "leave" }
+                        onOpenLeave = { route = "leave" },
+                        onOpenKpi = { route = "kpi" }
                     )
                     "contracts" -> ContractsScreen()
                     "leave" -> LeaveScreen()

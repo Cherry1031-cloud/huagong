@@ -96,7 +96,24 @@ fun EmptyBox(text: String) {
 }
 
 @Composable
-fun StatusChip(text: String, color: Color = MaterialTheme.colorScheme.primaryContainer) {
+fun StatusChip(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color? = null
+) {
+    val fg = contentColor ?: when {
+        color.alpha < 0.35f -> {
+            val base = color.copy(alpha = 1f)
+            val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+            if (!darkTheme && base.red > 0.85f && base.green > 0.5f && base.blue < 0.35f) {
+                Color(0xFFB45309) // 琥珀/橙色浅底加深文字，避免白底上看不清
+            } else {
+                base
+            }
+        }
+        color == MaterialTheme.colorScheme.primaryContainer -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Surface(
         color = color,
         shape = RoundedCornerShape(50)
@@ -105,8 +122,10 @@ fun StatusChip(text: String, color: Color = MaterialTheme.colorScheme.primaryCon
             text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall,
+            color = fg,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

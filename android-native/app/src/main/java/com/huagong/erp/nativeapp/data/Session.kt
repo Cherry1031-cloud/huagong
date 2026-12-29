@@ -46,16 +46,25 @@ class SessionStore(context: Context) {
         private set
     var cacheHit by mutableStateOf(false)
         private set
+    var mustChangePassword by mutableStateOf(prefs.getBoolean(KEY_MUST_CHANGE_PWD, false))
+        private set
 
     val isLoggedIn: Boolean get() = token.isNotBlank()
 
     fun saveUserInfo(info: UserInfo) {
         roles = info.roles.toSet()
         permissions = info.buttons.toSet()
+        mustChangePassword = info.mustChangePassword
         prefs.edit()
             .putStringSet(KEY_ROLES, roles)
             .putStringSet(KEY_PERMISSIONS, permissions)
+            .putBoolean(KEY_MUST_CHANGE_PWD, info.mustChangePassword)
             .apply()
+    }
+
+    fun updateMustChangePassword(value: Boolean) {
+        mustChangePassword = value
+        prefs.edit().putBoolean(KEY_MUST_CHANGE_PWD, value).apply()
     }
 
     /** Returns true while permissions are still loading, and for R_SUPER. */
@@ -115,11 +124,13 @@ class SessionStore(context: Context) {
         refreshToken = ""
         roles = emptySet()
         permissions = null
+        mustChangePassword = false
         secure.remove(KEY_TOKEN)
         secure.remove(KEY_REFRESH)
         prefs.edit()
             .remove(KEY_ROLES)
             .remove(KEY_PERMISSIONS)
+            .putBoolean(KEY_MUST_CHANGE_PWD, false)
             .apply()
     }
 
@@ -147,5 +158,6 @@ class SessionStore(context: Context) {
         const val KEY_COMPANY = "company_id"
         const val KEY_ROLES = "user_roles"
         const val KEY_PERMISSIONS = "user_permissions"
+        const val KEY_MUST_CHANGE_PWD = "must_change_password"
     }
 }

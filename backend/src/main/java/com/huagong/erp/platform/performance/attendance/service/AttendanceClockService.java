@@ -74,15 +74,16 @@ public class AttendanceClockService {
                 ? matchLocation(locations, latitude, longitude) : LocationMatch.none();
         boolean onCompanyNetwork = wifiMatched || location.matched();
 
-        NextPunchView next = workday ? nextPunch(rule, records, nowTime) : null;
-        boolean canPunch = workday && next != null && Integer.valueOf(1).equals(group.getStatus());
+        NextPunchView next = nextPunch(rule, records, nowTime);
+        boolean canPunch = next != null && Integer.valueOf(1).equals(group.getStatus());
         List<SegmentView> segments = segmentViews(rule, group, records, workday, nowTime);
 
         HrAttendanceDay day = dayService.calculate(userId, today, false);
 
         String punchHint;
         if (!workday) {
-            punchHint = holidayName != null ? "今日" + holidayName + "，无需打卡" : "今日休息，无需打卡";
+            punchHint = (holidayName != null ? "今日" + holidayName + "，休息" : "今日休息")
+                    + (next != null ? "；如需加班可直接打卡，工时将计入加班" : "（今日加班打卡已完成）");
         } else if (next == null) {
             punchHint = "今日已完成打卡";
         } else if (onCompanyNetwork) {
@@ -129,9 +130,7 @@ public class AttendanceClockService {
         boolean workday = holiday != null
                 ? HrHoliday.WORKDAY.equals(holiday.getType())
                 : rule.isWorkday(today.getDayOfWeek());
-        if (!workday) {
-            throw BizException.badRequest("今天不是工作日，无需打卡");
-        }
+        // 非工作日允许加班打卡（上班/下班卡按顺序记录，日结中工时将自动计为加班且不算迟到/缺卡）。
         if (!Integer.valueOf(1).equals(group.getStatus())) {
             throw BizException.badRequest("考勤组已停用，无法打卡");
         }
@@ -188,11 +187,13 @@ public class AttendanceClockService {
             source = HrAttendanceClock.SOURCE_NETWORK.equals(network.source())
                     ? HrAttendanceClock.SOURCE_NETWORK : HrAttendanceClock.SOURCE_WIFI;
             method = HrAttendanceClock.METHOD_COMPANY;
-            status = punchStatus(rule, group, slotNo, clockType, now.toLocalTime());
+            status = workday ? punchStatus(rule, group, slotNo, clockType, now.toLocalTime())
+                    : HrAttendanceClock.STATUS_NORMAL;
         } else if (location.matched()) {
             source = HrAttendanceClock.SOURCE_LOCATION;
             method = HrAttendanceClock.METHOD_COMPANY;
-            status = punchStatus(rule, group, slotNo, clockType, now.toLocalTime());
+            status = workday ? punchStatus(rule, group, slotNo, clockType, now.toLocalTime())
+                    : HrAttendanceClock.STATUS_NORMAL;
         } else {
             boolean hasLocation = methods.contains(HrAttendanceGroup.METHOD_LOCATION);
             String scope = hasLocation ? "打卡范围" : "公司 Wi-Fi";

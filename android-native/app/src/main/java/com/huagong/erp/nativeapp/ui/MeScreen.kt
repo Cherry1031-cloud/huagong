@@ -3,6 +3,7 @@
 package com.huagong.erp.nativeapp.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -48,7 +51,7 @@ import com.huagong.erp.nativeapp.data.Profile
 import kotlinx.coroutines.launch
 
 @Composable
-fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
+fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit, onOpenKpi: () -> Unit = {}) {
     val api = AppGraph.api
     val session = AppGraph.session
     val scope = rememberCoroutineScope()
@@ -60,6 +63,7 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
 
     LaunchedEffect(reload) {
         loading = true
@@ -71,6 +75,11 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
         } finally {
             loading = false
         }
+    }
+
+    if (showChangePassword) {
+        ChangePasswordScreen(forced = false, onDone = { showChangePassword = false })
+        return
     }
 
     val displayName = profile?.realName?.takeIf { it.isNotBlank() }
@@ -122,12 +131,18 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
                         )
                     }
                     if (error != null) {
-                        Spacer(Modifier.height(AppSpacing.sm))
-                        Text(
-                            error!!,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFFFD7D7)
-                        )
+                        Spacer(Modifier.height(AppSpacing.xs))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                error!!,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFFD7D7),
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { reload++ }) {
+                                Text("重试", color = Color.White, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }
@@ -149,6 +164,17 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 )
                 SettingsRow(
+                    icon = Icons.Outlined.Analytics,
+                    title = "我的绩效",
+                    subtitle = "业绩与考勤得分、绩效工资明细",
+                    accent = AppAccent.Violet
+                ) { onOpenKpi() }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = AppSpacing.lg),
+                    thickness = AppSizes.hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+                SettingsRow(
                     icon = Icons.Outlined.Payments,
                     title = "我的工资条",
                     subtitle = "查看历史工资与个税",
@@ -160,7 +186,12 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
         Appear(delayMillis = 120) {
             AppCard {
                 Row(
-                    modifier = Modifier.padding(AppSpacing.lg),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !updateState.checking && !updateState.downloading) {
+                            scope.launch { updater.checkManual() }
+                        }
+                        .padding(AppSpacing.lg),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AccentIcon(Icons.Outlined.Refresh, AppAccent.Blue)
@@ -208,6 +239,14 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
                     InfoRow("当前版本", BuildConfig.VERSION_NAME)
                 }
             }
+            AppCard {
+                SettingsRow(
+                    icon = Icons.Outlined.Lock,
+                    title = "修改登录密码",
+                    subtitle = "建议定期更换，保护账号与数据安全",
+                    accent = AppAccent.Teal
+                ) { showChangePassword = true }
+            }
         }
 
         Spacer(Modifier.height(AppSpacing.xs))
@@ -241,7 +280,7 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit) {
                                 session.clearLogin()
                             }
                         }
-                    ) { Text("确定退出") }
+                    ) { Text("确定退出", color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
                     TextButton(onClick = { confirmLogout = false }) { Text("取消") }
