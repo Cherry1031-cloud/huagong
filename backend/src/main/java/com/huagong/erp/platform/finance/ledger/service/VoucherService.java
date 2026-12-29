@@ -22,6 +22,7 @@ import com.huagong.erp.platform.finance.ledger.mapper.FinVoucherMapper;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.number.service.NumberRuleService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -63,6 +64,7 @@ public class VoucherService {
     private final AccountService accountService;
     private final NumberRuleService numberRuleService;
     private final PeriodService periodService;
+    private final JdbcTemplate jdbc;
 
     public PageResult<VoucherView> page(VoucherQuery query) {
         var wrapper = Wrappers.<FinVoucher>lambdaQuery();
@@ -188,18 +190,32 @@ public class VoucherService {
     }
 
     /**
-     * 发票登记后自动生成并过账凭证：
-     * 销售：借应收账款，贷主营业务收入/应交税费；采购：借库存商品/应交税费，贷应付账款。
+     * 发票登记后自动生成并过账凭证（口径 A：出库即确认收入/应收）：
+     * 销售出库确认时已按出库金额记收入与应收；发票登记时，若关联合同已有确认出库，
+     * 仅对“累计开票超出已确认出库”的差额部分补记收入与应收，避免重复确认；
+     * 未关联出库（纯开票未发货）时仍全额记账，保证账实不断链。
      */
     @Transactional
     public void autoPostInvoice(FinInvoice invoice) {
         if (existsFor(SOURCE_INVOICE, invoice.getId())) {
             return;
         }
-        List<Line> lines = new ArrayList<>();
         BigDecimal excl = baseOr(invoice.getBaseAmountExclTax(), invoice.getAmountExclTax());
         BigDecimal tax = baseOr(invoice.getBaseTaxAmount(), invoice.getTaxAmount());
         BigDecimal total = baseOr(invoice.getBaseTotalAmount(), invoice.getTotalAmount());
+        if ("SALES".equals(invoice.getDirection()) && total.signum() > 0) {
+            BigDecimal toBook = salesInvoiceUnbookedAmount(invoice, total);
+            if (toBook.signum() <= 0) {
+                return;
+            }
+            if (toBook.compareTo(total) < 0) {
+                BigDecimal scaleExcl = excl.multiply(toBook).divide(total, 4, RoundingMode.HALF_UP);
+                excl = scaleExcl;
+                tax = toBook.subtract(scaleExcl);
+                total = toBook;
+            }
+        }
+        List<Line> lines = new ArrayList<>();
         FinAccount ar = accountService.requireByCode(AR);
         FinAccount ap = accountService.requireByCode(AP);
         FinAccount inventory = accountService.requireByCode(INVENTORY);
@@ -232,6 +248,31 @@ public class VoucherService {
         createPosted(lines, invoice.getInvoiceDate() == null ? LocalDate.now() : invoice.getInvoiceDate(),
                 SOURCE_INVOICE, invoice.getId(), invoice.getInvoiceNo(), "发票登记自动生成",
                 invoice.getCompanyId());
+    }
+
+    /**
+     * 计算关联合同下尚未通过出库确认收入、需要由本次发票补记的含税金额。
+     */
+    private BigDecimal salesInvoiceUnbookedAmount(FinInvoice invoice, BigDecimal invoiceTotal) {
+        Long contractId = invoice.getContractId();
+        if (contractId == null) {
+            return invoiceTotal;
+        }
+        BigDecimal deliveredTotal = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(total_amount), 0) FROM sal_delivery
+                WHERE contract_id = ? AND status = 'CONFIRMED' AND deleted_at IS NULL
+                """, BigDecimal.class, contractId);
+        if (deliveredTotal == null || deliveredTotal.signum() <= 0) {
+            return invoiceTotal;
+        }
+        BigDecimal otherInvoiced = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(total_amount), 0) FROM fin_invoice
+                WHERE contract_id = ? AND direction = 'SALES' AND status <> 'VOID'
+                  AND deleted_at IS NULL AND id <> ?
+                """, BigDecimal.class, contractId, invoice.getId());
+        BigDecimal covered = deliveredTotal.subtract(otherInvoiced == null ? ZERO : otherInvoiced)
+                .max(ZERO).min(invoiceTotal);
+        return invoiceTotal.subtract(covered).max(ZERO);
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.huagong.erp.platform.report.handler;
 
 import com.huagong.erp.common.tenant.TenantContext;
+import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.report.dto.ReportDtos;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -24,9 +25,11 @@ public class SalesCustomerSummaryReportHandler implements ReportHandler {
     private static final String GROUP_BY = " GROUP BY cu.id, cu.name ";
 
     private final JdbcTemplate jdbc;
+    private final DataScopeService dataScopeService;
 
-    public SalesCustomerSummaryReportHandler(JdbcTemplate jdbc) {
+    public SalesCustomerSummaryReportHandler(JdbcTemplate jdbc, DataScopeService dataScopeService) {
         this.jdbc = jdbc;
+        this.dataScopeService = dataScopeService;
     }
 
     @Override
@@ -82,6 +85,10 @@ public class SalesCustomerSummaryReportHandler implements ReportHandler {
         if (StringUtils.hasText(params.get("endDate"))) {
             where.append(" AND c.sign_date <= ?");
             args.add(LocalDate.parse(params.get("endDate").trim()));
+        }
+        String scope = dataScopeService.conditionSql("c.dept_id", "c.owner_id");
+        if (scope != null) {
+            where.append(" AND (").append(scope).append(")");
         }
         return where.toString();
     }

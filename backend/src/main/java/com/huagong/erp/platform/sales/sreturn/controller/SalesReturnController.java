@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -75,6 +76,24 @@ public class SalesReturnController {
     @RequiresPermission("sal:return:confirm")
     public Result<Void> confirm(@PathVariable Long id) {
         returnService.confirm(id);
+        return Result.success();
+    }
+
+    @GetMapping("/refunds/list")
+    @RequiresPermission("sal:return:query")
+    public Result<PageResult<com.huagong.erp.platform.sales.sreturn.dto.RefundView>> refunds(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) Integer current,
+            @RequestParam(required = false) Integer size) {
+        return Result.success(returnService.refunds(status, customerId, current, size));
+    }
+
+    @PostMapping("/refunds/{id}/pay")
+    @AuditLog(module = "sales_return", action = "refund_pay")
+    @RequiresPermission("sal:refund:pay")
+    public Result<Void> payRefund(@PathVariable Long id) {
+        returnService.payRefund(id);
         return Result.success();
     }
 }

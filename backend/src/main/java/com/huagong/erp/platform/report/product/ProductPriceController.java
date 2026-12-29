@@ -25,13 +25,16 @@ public class ProductPriceController {
     private final JdbcTemplate jdbc;
 
     @GetMapping("/product-price-ledger")
-    @RequiresPermission("report:query")
+    @RequiresPermission({"report:price:query", "report:query"})
     public Result<ProductPriceDtos.Ledger> ledger(
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) Integer year) {
         int targetYear = year == null ? LocalDate.now().getYear() : year;
+        boolean canViewPurchaseCost = com.huagong.erp.platform.auth.security.PermissionChecker.has("pur:order:query");
         List<ProductPriceDtos.Entry> entries = new ArrayList<>();
-        entries.addAll(entries("PURCHASE", productId, targetYear));
+        if (canViewPurchaseCost) {
+            entries.addAll(entries("PURCHASE", productId, targetYear));
+        }
         entries.addAll(saleEntries(productId, targetYear));
         entries.sort((a, b) -> {
             int byDate = b.date().compareTo(a.date());

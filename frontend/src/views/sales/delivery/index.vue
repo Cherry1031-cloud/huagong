@@ -148,10 +148,10 @@ const columns: DataTableColumns<DeliveryView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'success', ghost: true, disabled: !has('sal:delivery:update') },
+                          { size: 'small', type: 'success', ghost: true, disabled: !has('sal:delivery:confirm') },
                           { default: () => '确认出库' }
                         ),
-                      default: () => '确认后将扣减库存并归集实际成本，是否继续？'
+                      default: () => '确认后将扣减库存、确认销售收入与应收并归集实际成本，是否继续？'
                     }
                   )
                 : null,

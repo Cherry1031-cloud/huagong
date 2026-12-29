@@ -2,6 +2,8 @@ package com.huagong.erp.platform.report.service;
 
 import com.huagong.erp.common.excel.ExcelExportUtil;
 import com.huagong.erp.common.exception.BizException;
+import com.huagong.erp.common.exception.ErrorCode;
+import com.huagong.erp.platform.auth.security.PermissionChecker;
 import com.huagong.erp.platform.report.dto.ReportDtos;
 import com.huagong.erp.platform.report.handler.ReportHandler;
 import jakarta.servlet.http.HttpServletResponse;
@@ -52,10 +54,13 @@ public class ReportService {
                 SELECT * FROM sys_report_definition
                 WHERE tenant_id = ? AND status = 1 AND deleted_at IS NULL
                 ORDER BY category, sort, id
-                """, (rs, rowNum) -> new ReportDtos.DefinitionView(
+                """, (rs, rowNum) -> new DefinitionRow(rs.getString("permission"), new ReportDtos.DefinitionView(
                 rs.getString("code"), rs.getString("name"), rs.getString("category"),
-                rs.getString("description"), parameters(rs.getString("param_schema"))),
-                tenantId());
+                rs.getString("description"), parameters(rs.getString("param_schema")))),
+                tenantId()).stream()
+                .filter(row -> canAccessPermission(row.permission()))
+                .map(DefinitionRow::view)
+                .toList();
     }
 
     public ReportDtos.ReportResult query(String code, ReportDtos.QueryRequest request) {
@@ -98,12 +103,24 @@ public class ReportService {
                 SELECT * FROM sys_report_definition
                 WHERE tenant_id = ? AND code = ? AND status = 1 AND deleted_at IS NULL
                 """, (rs, rowNum) -> new Definition(rs.getString("name"),
-                rs.getString("handler_key"), parameters(rs.getString("param_schema"))),
+                rs.getString("handler_key"), parameters(rs.getString("param_schema")),
+                rs.getString("permission")),
                 tenantId(), code);
         if (rows.isEmpty()) {
             throw BizException.notFound("报表不存在或已停用");
         }
-        return rows.get(0);
+        Definition def = rows.get(0);
+        if (!canAccessPermission(def.permission())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权查看该业务报表");
+        }
+        return def;
+    }
+
+    private boolean canAccessPermission(String permission) {
+        return permission == null || permission.isBlank() || PermissionChecker.has(permission);
+    }
+
+    private record DefinitionRow(String permission, ReportDtos.DefinitionView view) {
     }
 
     private ReportHandler handler(String key) {
@@ -169,6 +186,7 @@ public class ReportService {
     }
 
     private record Definition(String name, String handlerKey,
-                              List<ReportDtos.ParameterView> parameters) {
+                              List<ReportDtos.ParameterView> parameters,
+                              String permission) {
     }
 }

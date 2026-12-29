@@ -2470,6 +2470,30 @@ export function confirmSalesReturn(id: string) {
   return request<void>({ url: `/sales/returns/${id}/confirm`, method: 'post' });
 }
 
+export interface RefundView {
+  id: string;
+  code: string;
+  returnId: string;
+  returnCode: string | null;
+  contractId: string | null;
+  contractCode: string | null;
+  customerId: string;
+  customerName: string | null;
+  amount: number;
+  status: string;
+  refundedAt: string | null;
+  remark: string | null;
+  createdAt: string;
+}
+
+export function fetchSalesRefunds(params: { status?: string; customerId?: string; current?: number; size?: number }) {
+  return request<PageResult<RefundView>>({ url: '/sales/returns/refunds/list', method: 'get', params });
+}
+
+export function paySalesRefund(id: string) {
+  return request<void>({ url: `/sales/returns/refunds/${id}/pay`, method: 'post' });
+}
+
 export interface QuotationItemPayload {
   productId?: string | null;
   productName: string;

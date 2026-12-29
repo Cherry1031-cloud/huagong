@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NButton, NCard, NPopconfirm, NSelect, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import {
@@ -11,15 +11,18 @@ import {
   fetchCustomerPage,
   fetchProductPage,
   fetchReturnableItems,
+  fetchSalesRefunds,
   fetchSalesReturn,
   fetchSalesReturnPage,
   fetchWarehousePage,
+  paySalesRefund,
   updateSalesReturn
 } from '@/service/api';
 import type {
   ContractView,
   CustomerView,
   Product,
+  RefundView,
   ReturnableItemView,
   SalesReturnItemView,
   SalesReturnPayload,
@@ -165,10 +168,10 @@ const columns: DataTableColumns<SalesReturnView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'success', ghost: true, disabled: !has('sal:return:update') },
+                          { size: 'small', type: 'success', ghost: true, disabled: !has('sal:return:confirm') },
                           { default: () => '确认' }
                         ),
-                      default: () => '确认退货后商品退回库存并冲减未收款计划，是否继续？'
+                      default: () => '确认退货后商品退回库存并冲减未收款计划（客户已付款部分将生成应退款单），是否继续？'
                     }
                   )
                 : null,
@@ -419,8 +422,67 @@ async function submit() {
 async function runConfirm(row: SalesReturnView) {
   const res = await confirmSalesReturn(row.id);
   if (res.error) return;
-  message.success('退货已确认，库存与应收已更新');
-  await load();
+  const detail = await fetchSalesReturn(row.id);
+  if (detail.data?.status === 'PENDING_APPROVAL') {
+    message.success('已提交退货审批，老板审批通过后自动回库生效');
+  } else {
+    message.success('退货已确认，库存与应收已更新');
+  }
+  await Promise.all([load(), loadRefunds()]);
+}
+
+const refundStatus = ref<string | undefined>('PENDING');
+const refunds = ref<RefundView[]>([]);
+const refundLoading = ref(false);
+
+const refundColumns: DataTableColumns<RefundView> = [
+  { title: '退款单号', key: 'code', width: 160 },
+  { title: '客户', key: 'customerName', minWidth: 140, render: row => row.customerName || '-' },
+  { title: '原退货单号', key: 'returnCode', width: 150, render: row => row.returnCode || '-' },
+  { title: '关联合同', key: 'contractCode', width: 150, render: row => row.contractCode || '-' },
+  { title: '应退金额', key: 'amount', width: 120, render: row => `¥${Number(row.amount || 0).toFixed(2)}` },
+  {
+    title: '状态',
+    key: 'status',
+    width: 100,
+    render: row => h(NTag, { size: 'small', type: row.status === 'REFUNDED' ? 'success' : 'warning' }, { default: () => (row.status === 'REFUNDED' ? '已退款' : '待退款') })
+  },
+  { title: '备注', key: 'remark', minWidth: 220, render: row => row.remark || '-' },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 110,
+    render: row =>
+      row.status === 'PENDING'
+        ? h(
+            NPopconfirm,
+            { onPositiveClick: () => runPayRefund(row) },
+            {
+              trigger: () =>
+                h(
+                  NButton,
+                  { size: 'small', type: 'primary', ghost: true, disabled: !has('sal:refund:pay') },
+                  { default: () => '退款付款' }
+                ),
+              default: () => `确认已通过银行转账退还客户 ¥${Number(row.amount || 0).toFixed(2)}？将记账银行支出。`
+            }
+          )
+        : h('span', { class: 'text-12px text-gray-400' }, row.refundedAt ? dayjs(row.refundedAt).format('MM-DD HH:mm') : '-')
+  }
+];
+
+async function loadRefunds() {
+  refundLoading.value = true;
+  const { data, error } = await fetchSalesRefunds({ status: refundStatus.value, current: 1, size: 50 });
+  refundLoading.value = false;
+  if (!error && data) refunds.value = data.records || [];
+}
+
+async function runPayRefund(row: RefundView) {
+  const res = await paySalesRefund(row.id);
+  if (res.error) return;
+  message.success('退款已完成，已生成退款记账凭证');
+  await loadRefunds();
 }
 
 async function remove(row: SalesReturnView) {
@@ -444,7 +506,7 @@ onActivated(() => {
 });
 
 onMounted(async () => {
-  await Promise.all([load(), loadOptions()]);
+  await Promise.all([load(), loadOptions(), loadRefunds()]);
 });
 </script>
 
@@ -494,6 +556,31 @@ onMounted(async () => {
           @update:page-size="onPageSizeChange"
         />
       </div>
+    </NCard>
+
+    <NCard :bordered="false" title="客户应退款（客户已付款部分的退货款）" class="card-wrapper mt-16px">
+      <template #header-extra>
+        <NSelect
+          v-model:value="refundStatus"
+          class="w-130px"
+          :options="[
+            { label: '待退款', value: 'PENDING' },
+            { label: '已退款', value: 'REFUNDED' },
+            { label: '全部', value: undefined }
+          ]"
+          placeholder="状态"
+          @update:value="loadRefunds"
+        />
+      </template>
+      <NDataTable
+        :columns="refundColumns"
+        :data="refunds"
+        :loading="refundLoading"
+        :row-key="row => row.id"
+        :pagination="false"
+        size="small"
+        :scroll-x="1250"
+      />
     </NCard>
 
     <NModal

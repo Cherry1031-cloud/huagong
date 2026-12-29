@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
+import { NAlert, NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
@@ -51,7 +51,7 @@ const props = defineProps<{
 const message = useMessage();
 
 const isIn = computed(() => props.kind === 'in');
-const title = computed(() => (isIn.value ? '入库单' : '出库单'));
+const title = computed(() => (isIn.value ? '其他入库单' : '其他出库单'));
 const priceLabel = computed(() => (isIn.value ? '采购价' : '销售价'));
 
 const api = computed(() =>
@@ -575,6 +575,9 @@ onMounted(async () => {
 
 <template>
   <div class="p-16px">
+    <NAlert type="info" :bordered="false" class="mb-12px">
+      {{ isIn ? '此处用于非采购订单的其他入库（期初库存、赠品、盘盈等），不会更新采购订单收货进度或生成采购暂估应付；采购收货请到「采购管理 → 采购订单 → 收货」。' : '此处用于非销售合同的其他出库（内部领用、样品赠送、损耗等），不会更新合同已发货数量；销售发货请到「销售管理 → 销售出库」，以免重复发货或漏算合同进度。' }}
+    </NAlert>
     <NCard :bordered="false" class="card-wrapper">
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput

@@ -8,6 +8,7 @@ import com.huagong.erp.platform.purchase.preturn.entity.PurReturn;
 import com.huagong.erp.platform.sales.contract.entity.SalContract;
 import com.huagong.erp.platform.sales.delivery.entity.SalDelivery;
 import com.huagong.erp.platform.sales.payment.entity.SalReceiptRecord;
+import com.huagong.erp.platform.sales.sreturn.entity.SalRefund;
 import com.huagong.erp.platform.sales.sreturn.entity.SalReturn;
 import com.huagong.erp.platform.sales.sreturn.entity.SalReturnItem;
 import lombok.RequiredArgsConstructor;
@@ -108,6 +109,39 @@ public class LedgerPostingService {
                 delivery.getId(), delivery.getCode(), "销售出库成本",
                 List.of(new SystemVoucherLine(COST, "销售出库成本", cost, ZERO),
                         new SystemVoucherLine(INVENTORY, "销售出库成本", ZERO, cost)), companyId);
+    }
+
+    /** Revenue recognition on outbound delivery: Dr Accounts Receivable (tax-incl), Cr Revenue + Output VAT. */
+    public void postSalesDeliveryRevenue(SalDelivery delivery, SalContract contract) {
+        BigDecimal total = nz(delivery.getTotalAmount());
+        if (total.signum() <= 0 || contract == null) {
+            return;
+        }
+        BigDecimal taxRate = nz(contract.getTaxRate());
+        BigDecimal excl = total.divide(BigDecimal.ONE.add(taxRate), 4, RoundingMode.HALF_UP);
+        BigDecimal tax = total.subtract(excl);
+        List<SystemVoucherLine> lines = new ArrayList<>();
+        lines.add(new SystemVoucherLine(AR, "销售出库确认应收", total, ZERO));
+        if (excl.signum() > 0) {
+            lines.add(new SystemVoucherLine(REVENUE, "销售出库确认收入", ZERO, excl));
+        }
+        if (tax.signum() > 0) {
+            lines.add(new SystemVoucherLine(TAX, "销售出库销项税额", ZERO, tax));
+        }
+        voucherService.postSystemVoucher(date(delivery.getDeliveryDate()), "SALES_DELIVERY_REVENUE",
+                delivery.getId(), delivery.getCode(), "销售出库确认收入与应收", lines, contract.getCompanyId());
+    }
+
+    /** Payout to a customer who already paid for returned goods: Dr AR (offset credit balance), Cr Bank. */
+    public void postCustomerRefund(SalRefund refund, Long companyId) {
+        BigDecimal amount = nz(refund.getAmount());
+        if (amount.signum() <= 0) {
+            return;
+        }
+        voucherService.postSystemVoucher(LocalDate.now(), "SALES_REFUND_PAY", refund.getId(),
+                refund.getCode(), "客户退货退款",
+                List.of(new SystemVoucherLine(AR, "客户退货退款", amount, ZERO),
+                        new SystemVoucherLine(BANK, "客户退货退款", ZERO, amount)), companyId);
     }
 
     public void postSalesReturn(SalReturn doc, List<SalReturnItem> items, SalContract contract) {

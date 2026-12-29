@@ -6,6 +6,7 @@ import com.huagong.erp.common.api.PageResult;
 import com.huagong.erp.common.exception.BizException;
 import com.huagong.erp.platform.finance.ledger.service.LedgerPostingService;
 import com.huagong.erp.platform.auth.security.CurrentUser;
+import com.huagong.erp.platform.auth.security.DataScopeService;
 import com.huagong.erp.platform.hr.employee.service.EmployeeDirectory;
 import com.huagong.erp.platform.finance.period.service.PeriodService;
 import com.huagong.erp.platform.inventory.stock.service.StockLedgerService;
@@ -61,9 +62,11 @@ public class DeliveryService {
     private final com.huagong.erp.platform.inventory.location.service.LocationStockService locationStockService;
     private final LedgerPostingService ledgerPostingService;
     private final PeriodService periodService;
+    private final DataScopeService dataScopeService;
 
     public PageResult<DeliveryView> page(DeliveryQuery query) {
         var wrapper = Wrappers.<SalDelivery>lambdaQuery();
+        dataScopeService.apply(wrapper, SalDelivery::getEmployeeDeptId, SalDelivery::getCreatedBy);
         if (StringUtils.hasText(query.getKeyword())) {
             wrapper.like(SalDelivery::getCode, query.getKeyword().trim());
         }
@@ -86,7 +89,7 @@ public class DeliveryService {
     }
 
     public DeliveryView view(Long id) {
-        return toViews(List.of(require(id)), true).get(0);
+        return toViews(List.of(requireAccessible(id)), true).get(0);
     }
 
     @Transactional
@@ -115,7 +118,7 @@ public class DeliveryService {
 
     @Transactional
     public void update(Long id, DeliveryRequest request) {
-        SalDelivery delivery = require(id);
+        SalDelivery delivery = requireAccessible(id);
         if (!DRAFT.equals(delivery.getStatus())) {
             throw BizException.conflict("只有草稿出库单可以修改");
         }
@@ -135,7 +138,7 @@ public class DeliveryService {
 
     @Transactional
     public void delete(Long id) {
-        SalDelivery delivery = require(id);
+        SalDelivery delivery = requireAccessible(id);
         if (!DRAFT.equals(delivery.getStatus())) {
             throw BizException.conflict("只有草稿出库单可以删除");
         }
@@ -145,7 +148,13 @@ public class DeliveryService {
 
     @Transactional
     public void ship(Long id, String logisticsCompany, String trackingNo) {
-        SalDelivery delivery = require(id);
+        SalDelivery delivery = requireAccessible(id);
+        if (!CONFIRMED.equals(delivery.getStatus())) {
+            throw BizException.conflict("出库单确认出库后才能发货");
+        }
+        if (!"PENDING".equals(delivery.getLogisticsStatus())) {
+            throw BizException.conflict("当前物流状态不允许重复发货");
+        }
         delivery.setLogisticsCompany(logisticsCompany);
         delivery.setTrackingNo(trackingNo);
         delivery.setShippedAt(java.time.LocalDateTime.now());
@@ -155,7 +164,10 @@ public class DeliveryService {
 
     @Transactional
     public void receive(Long id, String receiver) {
-        SalDelivery delivery = require(id);
+        SalDelivery delivery = requireAccessible(id);
+        if (!"SHIPPED".equals(delivery.getLogisticsStatus())) {
+            throw BizException.conflict("只有已发货的单据可以签收");
+        }
         delivery.setReceiver(receiver);
         delivery.setReceivedAt(java.time.LocalDateTime.now());
         delivery.setLogisticsStatus("RECEIVED");
@@ -165,6 +177,7 @@ public class DeliveryService {
     @Transactional
     public void confirm(Long id) {
         SalDelivery delivery = requireForUpdate(id);
+        dataScopeService.assertCanAccess(delivery.getEmployeeDeptId(), delivery.getCreatedBy());
         if (!DRAFT.equals(delivery.getStatus())) {
             throw BizException.conflict("出库单已确认");
         }
@@ -177,16 +190,24 @@ public class DeliveryService {
         if (items.isEmpty()) {
             throw BizException.conflict("出库单没有明细");
         }
+        // Aggregate by contract item and lock rows in a stable order to prevent overshipment (same-doc duplicates or concurrent confirms).
+        Map<Long, BigDecimal> requestedByContractItem = new java.util.TreeMap<>();
         for (SalDeliveryItem item : items) {
-            SalContractItem contractItem = contractItemMapper.selectById(item.getContractItemId());
+            requestedByContractItem.merge(item.getContractItemId(), item.getQuantity(), BigDecimal::add);
+        }
+        Map<Long, SalContractItem> lockedContractItems = new java.util.HashMap<>();
+        for (Map.Entry<Long, BigDecimal> entry : requestedByContractItem.entrySet()) {
+            SalContractItem contractItem = contractItemMapper.selectOne(Wrappers.<SalContractItem>lambdaQuery()
+                    .eq(SalContractItem::getId, entry.getKey()).last("FOR UPDATE"));
             if (contractItem == null) {
                 throw BizException.conflict("合同明细不存在");
             }
             BigDecimal delivered = nz(contractItem.getDeliveredQuantity());
             BigDecimal remaining = nz(contractItem.getQuantity()).subtract(delivered);
-            if (item.getQuantity().compareTo(remaining) > 0) {
-                throw BizException.conflict("产品【" + item.getProductName() + "】出库数量超过未出库数量");
+            if (entry.getValue().compareTo(remaining) > 0) {
+                throw BizException.conflict("产品【" + contractItem.getProductName() + "】出库数量超过未出库数量");
             }
+            lockedContractItems.put(contractItem.getId(), contractItem);
         }
         BigDecimal totalCost = ZERO;
         for (SalDeliveryItem item : items) {
@@ -204,7 +225,7 @@ public class DeliveryService {
             itemMapper.updateById(item);
             totalCost = totalCost.add(costAmount);
 
-            SalContractItem contractItem = contractItemMapper.selectById(item.getContractItemId());
+            SalContractItem contractItem = lockedContractItems.get(item.getContractItemId());
             contractItem.setDeliveredQuantity(nz(contractItem.getDeliveredQuantity()).add(item.getQuantity()));
             contractItemMapper.updateById(contractItem);
         }
@@ -216,10 +237,18 @@ public class DeliveryService {
             throw BizException.conflict("出库单已被其他操作修改，请刷新后重试");
         }
         ledgerPostingService.postSalesDelivery(delivery, contract.getCompanyId());
+        ledgerPostingService.postSalesDeliveryRevenue(delivery, contract);
+    }
+
+    private SalDelivery requireAccessible(Long id) {
+        SalDelivery delivery = require(id);
+        dataScopeService.assertCanAccess(delivery.getEmployeeDeptId(), delivery.getCreatedBy());
+        return delivery;
     }
 
     private Built buildItems(DeliveryRequest request) {
-        requireContract(request.contractId());
+        SalContract contract = requireContract(request.contractId());
+        dataScopeService.assertCanAccess(contract.getDeptId(), contract.getOwnerId());
         if (warehouseMapper.selectById(request.warehouseId()) == null) {
             throw BizException.badRequest("仓库不存在");
         }
@@ -227,11 +256,17 @@ public class DeliveryService {
                         Wrappers.<SalContractItem>lambdaQuery()
                                 .eq(SalContractItem::getContractId, request.contractId()))
                 .stream().collect(Collectors.toMap(SalContractItem::getId, item -> item));
+        // Merge duplicate contractItemId lines so validation and item rows are one-per-contract-item.
+        Map<Long, BigDecimal> mergedQty = new java.util.LinkedHashMap<>();
+        for (DeliveryItemRequest itemRequest : request.items()) {
+            mergedQty.merge(itemRequest.contractItemId(), itemRequest.quantity(), BigDecimal::add);
+        }
         List<SalDeliveryItem> items = new ArrayList<>();
         BigDecimal totalQuantity = ZERO;
         BigDecimal totalAmount = ZERO;
-        for (DeliveryItemRequest itemRequest : request.items()) {
-            SalContractItem contractItem = contractItems.get(itemRequest.contractItemId());
+        for (Map.Entry<Long, BigDecimal> merged : mergedQty.entrySet()) {
+            BigDecimal mergedQuantity = merged.getValue();
+            SalContractItem contractItem = contractItems.get(merged.getKey());
             if (contractItem == null) {
                 throw BizException.badRequest("合同明细不存在");
             }
@@ -239,26 +274,26 @@ public class DeliveryService {
                 throw BizException.conflict("合同明细缺少产品，无法出库");
             }
             BigDecimal remaining = nz(contractItem.getQuantity()).subtract(nz(contractItem.getDeliveredQuantity()));
-            if (itemRequest.quantity().compareTo(remaining) > 0) {
+            if (mergedQuantity.compareTo(remaining) > 0) {
                 throw BizException.conflict("产品【" + contractItem.getProductName() + "】出库数量超过未出库数量");
             }
             BigDecimal price = nz(contractItem.getUnitPrice())
                     .multiply(BigDecimal.ONE.subtract(nz(contractItem.getDiscountRate())))
                     .setScale(4, RoundingMode.HALF_UP);
-            BigDecimal amount = itemRequest.quantity().multiply(price).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal amount = mergedQuantity.multiply(price).setScale(4, RoundingMode.HALF_UP);
             SalDeliveryItem item = new SalDeliveryItem();
             item.setContractItemId(contractItem.getId());
             item.setProductId(contractItem.getProductId());
             item.setProductName(contractItem.getProductName());
             item.setUnit(contractItem.getUnit());
-            item.setQuantity(itemRequest.quantity());
+            item.setQuantity(mergedQuantity);
             item.setUnitPrice(price);
             item.setAmount(amount);
             item.setUnitCost(ZERO);
             item.setCostAmount(ZERO);
-            item.setRemark(itemRequest.remark());
+            item.setRemark(null);
             items.add(item);
-            totalQuantity = totalQuantity.add(itemRequest.quantity());
+            totalQuantity = totalQuantity.add(mergedQuantity);
             totalAmount = totalAmount.add(amount);
         }
         return new Built(items, totalQuantity, totalAmount);

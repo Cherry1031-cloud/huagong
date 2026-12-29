@@ -86,6 +86,28 @@ public class LocationStockService {
         }
     }
 
+    /**
+     * Restores location quantities on sales return so warehouse-level, batch and location sub-ledgers stay aligned.
+     * Replenishes existing locations in id order; skips when the warehouse has no location records.
+     */
+    @Transactional
+    public void increaseAcrossLocations(Long productId, Long warehouseId, BigDecimal quantity) {
+        if (quantity == null || quantity.signum() <= 0) {
+            return;
+        }
+        java.util.List<java.util.Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT location_id FROM inv_location_stock
+                WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ?
+                ORDER BY location_id
+                LIMIT 1
+                """, TenantContext.getOrDefault(), productId, warehouseId);
+        if (rows.isEmpty()) {
+            return;
+        }
+        Long locationId = ((Number) rows.get(0).get("location_id")).longValue();
+        increase(productId, warehouseId, locationId, quantity);
+    }
+
     @Transactional
     public void upbin(LocationMoveRequest request) {
         requireLocation(request.toLocationId(), request.warehouseId());

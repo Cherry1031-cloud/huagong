@@ -5,11 +5,14 @@ import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { fetchProductPage, fetchProductPriceLedger } from '@/service/api';
 import type { Product, ProductPriceEntry, ProductPriceLedger } from '@/service/api';
+import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
   name: 'ReportProductPrice'
 });
 
+const { has } = usePermission();
+const canViewPurchaseCost = computed(() => has('pur:order:query'));
 const loading = ref(false);
 const ledger = ref<ProductPriceLedger | null>(null);
 const products = ref<SelectOption[]>([]);
@@ -24,19 +27,23 @@ const yearOptions: SelectOption[] = Array.from({ length: 4 }, (_, index) => {
   return { label: `${year} 年`, value: year };
 });
 
-const columns: DataTableColumns<ProductPriceEntry> = [
+const columns = computed<DataTableColumns<ProductPriceEntry>>(() => [
   { title: '日期', key: 'date', width: 110, render: row => row.date || '-' },
-  {
-    title: '类型',
-    key: 'type',
-    width: 90,
-    render: row =>
-      h(
-        NTag,
-        { size: 'small', type: row.type === 'PURCHASE' ? 'warning' : 'success' },
-        { default: () => (row.type === 'PURCHASE' ? '采购' : '销售') }
-      )
-  },
+  ...(canViewPurchaseCost.value
+    ? [
+        {
+          title: '类型',
+          key: 'type',
+          width: 90,
+          render: (row: ProductPriceEntry) =>
+            h(
+              NTag,
+              { size: 'small', type: row.type === 'PURCHASE' ? 'warning' : 'success' },
+              { default: () => (row.type === 'PURCHASE' ? '采购' : '销售') }
+            )
+        }
+      ]
+    : []),
   { title: '单号', key: 'code', width: 150 },
   { title: '批次', key: 'batchNo', width: 120, render: row => row.batchNo || '-' },
   { title: '产品', key: 'productName', minWidth: 180, render: row => row.productName || '-' },
@@ -58,7 +65,7 @@ const columns: DataTableColumns<ProductPriceEntry> = [
     width: 140,
     render: row => Number(row.amount || 0).toFixed(2)
   }
-];
+]);
 
 const summary = computed(() => ledger.value?.summary);
 
@@ -104,20 +111,24 @@ onMounted(async () => {
           @update:value="load"
         />
         <NSelect v-model:value="query.year" class="w-130px" :options="yearOptions" @update:value="load" />
-        <span class="text-12px text-gray-500">按入库/出库单据的批次与单价统计，均价为金额÷数量</span>
+        <span class="text-12px text-gray-500">
+          {{ canViewPurchaseCost ? '按入库/出库单据的批次与单价统计，均价为金额÷数量' : '展示产品销售成交价格台账（不含采购进价成本）' }}
+        </span>
       </div>
     </NCard>
 
-    <div class="grid grid-cols-2 gap-12px md:grid-cols-3 xl:grid-cols-6">
-      <NCard :bordered="false" size="small" class="card-wrapper">
-        <NStatistic label="采购数量" :value="`${Number(summary?.purchaseQuantity || 0).toFixed(2)}`" />
-      </NCard>
-      <NCard :bordered="false" size="small" class="card-wrapper">
-        <NStatistic label="采购金额" :value="`¥${Number(summary?.purchaseAmount || 0).toFixed(2)}`" />
-      </NCard>
-      <NCard :bordered="false" size="small" class="card-wrapper">
-        <NStatistic label="采购均价" :value="`¥${Number(summary?.purchaseAverage || 0).toFixed(2)}`" />
-      </NCard>
+    <div class="grid grid-cols-2 gap-12px md:grid-cols-3" :class="canViewPurchaseCost ? 'xl:grid-cols-6' : ''">
+      <template v-if="canViewPurchaseCost">
+        <NCard :bordered="false" size="small" class="card-wrapper">
+          <NStatistic label="采购数量" :value="`${Number(summary?.purchaseQuantity || 0).toFixed(2)}`" />
+        </NCard>
+        <NCard :bordered="false" size="small" class="card-wrapper">
+          <NStatistic label="采购金额" :value="`¥${Number(summary?.purchaseAmount || 0).toFixed(2)}`" />
+        </NCard>
+        <NCard :bordered="false" size="small" class="card-wrapper">
+          <NStatistic label="采购均价" :value="`¥${Number(summary?.purchaseAverage || 0).toFixed(2)}`" />
+        </NCard>
+      </template>
       <NCard :bordered="false" size="small" class="card-wrapper">
         <NStatistic label="销售数量" :value="`${Number(summary?.saleQuantity || 0).toFixed(2)}`" />
       </NCard>
@@ -131,6 +142,7 @@ onMounted(async () => {
 
     <NDataTable
       :columns="columns"
+
       :data="ledger?.entries || []"
       :loading="loading"
       :row-key="(row: ProductPriceEntry) => `${row.type}-${row.id}`"

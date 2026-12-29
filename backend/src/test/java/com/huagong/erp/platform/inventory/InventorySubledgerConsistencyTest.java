@@ -126,7 +126,7 @@ class InventorySubledgerConsistencyTest {
 
         assertThat(inventory()).isEqualByComparingTo("4");
         assertThat(batchTotal()).isEqualByComparingTo("4");
-        assertThat(locationTotal()).isEqualByComparingTo("3");
+        assertThat(locationTotal()).isEqualByComparingTo("4");
         assertThat(serialCount("IN_STOCK")).isEqualTo(4);
         assertThat(serialCount("OUTBOUND")).isEqualTo(1);
     }
