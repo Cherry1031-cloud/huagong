@@ -65,8 +65,10 @@ class AttendanceReportServiceTest {
 
     @Test
     void halfDayLeaveCountsHalfAttendanceAndFullLeaveCountsLeaveOnly() {
-        HrAttendanceDay halfDayNoClock = day(HrAttendanceDay.TYPE_WORKDAY, HrAttendanceDay.STATUS_NORMAL,
+        // AM half-day leave but employee never showed up for the worked half -> no worked attendance credited.
+        HrAttendanceDay halfDayNoClock = day(HrAttendanceDay.TYPE_WORKDAY, HrAttendanceDay.STATUS_MISSING,
                 null, "0.5", "半天事假");
+        halfDayNoClock.setMissingCount(2);
         HrAttendanceDay halfDayWithClock = day(HrAttendanceDay.TYPE_WORKDAY, HrAttendanceDay.STATUS_NORMAL,
                 "09:00", "0.5", "半天事假");
         HrAttendanceDay fullDayLeave = day(HrAttendanceDay.TYPE_LEAVE, HrAttendanceDay.STATUS_LEAVE,
@@ -86,8 +88,8 @@ class AttendanceReportServiceTest {
 
         assertThat(stat).isNotNull();
         assertThat(stat.shouldDays()).isEqualTo(5);
-        // 0.5 + 0.5 + 0 (full leave) + 1 + 1
-        assertThat(stat.actualDays()).isEqualByComparingTo("3.00");
+        // 0 (half leave no-show) + 0.5 + 0 (full leave) + 1 + 1
+        assertThat(stat.actualDays()).isEqualByComparingTo("2.50");
         assertThat(stat.leaveDays()).isEqualByComparingTo("2.00");
         assertThat(stat.lateCount()).isEqualTo(1);
         assertThat(stat.lateMinutes()).isEqualTo(25);

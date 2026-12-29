@@ -138,7 +138,11 @@ public class LeaveService {
                 .eq(HrLeaveRequest::getUserId, userId)
                 .in(HrLeaveRequest::getStatus, HrLeaveRequest.PENDING, HrLeaveRequest.APPROVED)
                 .le(HrLeaveRequest::getStartDate, payload.endDate())
-                .ge(HrLeaveRequest::getEndDate, payload.startDate()));
+                .ge(HrLeaveRequest::getEndDate, payload.startDate())
+                // 同一天的上午半天和下午半天不重叠，可同时分开申请
+                .and(org.springframework.util.StringUtils.hasText(payload.halfDay()),
+                        w -> w.isNull(HrLeaveRequest::getHalfDay)
+                                .or().eq(HrLeaveRequest::getHalfDay, payload.halfDay())));
         if (overlap != null && overlap > 0) {
             throw BizException.conflict("请假区间与已有申请重叠");
         }

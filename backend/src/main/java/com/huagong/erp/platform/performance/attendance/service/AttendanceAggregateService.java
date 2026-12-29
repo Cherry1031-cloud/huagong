@@ -33,15 +33,11 @@ public class AttendanceAggregateService {
     private final HrAttendanceClockMapper clockMapper;
     private final HrAttendanceMapper attendanceMapper;
     private final AttendanceReportService reportService;
+    private final AttendanceDayService dayService;
 
     @Transactional
     public int aggregate(String period, Long userId) {
-        YearMonth month;
-        try {
-            month = YearMonth.parse(period);
-        } catch (Exception ex) {
-            throw BizException.badRequest("月份格式应为 YYYY-MM");
-        }
+        YearMonth month = parseMonth(period);
         LocalDate start = month.atDay(1);
         LocalDate end = month.atEndOfMonth();
 
@@ -61,34 +57,19 @@ public class AttendanceAggregateService {
 
         int changed = 0;
         for (Long target : userIds) {
-            AttendanceReportService.MonthlyStat stat = reportService.monthlyStat(target, month);
-            if (stat == null) {
+            // Explicit aggregate action always recomputes complete daily rows first.
+            dayService.recalculateMonth(target, period);
+            HrAttendance row = toAttendance(target, month);
+            if (row == null) {
                 continue;
             }
-            HrAttendance attendance = attendanceMapper.selectOne(
-                    Wrappers.<HrAttendance>lambdaQuery()
-                            .eq(HrAttendance::getUserId, target)
-                            .eq(HrAttendance::getPeriod, period)
-                            .last("limit 1"));
-            if (attendance == null) {
-                attendance = new HrAttendance();
-                attendance.setUserId(target);
-                attendance.setPeriod(period);
-            }
-            attendance.setStandardDays(BigDecimal.valueOf(stat.shouldDays())
-                    .setScale(2, RoundingMode.HALF_UP));
-            attendance.setAttendanceDays(stat.actualDays().setScale(2, RoundingMode.HALF_UP));
-            attendance.setLeaveDays(stat.leaveDays());
-            attendance.setAbsentDays(BigDecimal.valueOf(stat.absentDays())
-                    .setScale(2, RoundingMode.HALF_UP));
-            attendance.setOvertimeHours(stat.overtimeHours());
-            attendance.setLateCount(stat.lateCount());
-            attendance.setLateMinutes(stat.lateMinutes());
-            attendance.setRemark("按日结算汇总");
-            if (attendance.getId() == null) {
-                attendanceMapper.insert(attendance);
+            row.setRemark("按日结算汇总");
+            HrAttendance stored = findStored(period, target);
+            if (stored == null) {
+                attendanceMapper.insert(row);
             } else {
-                attendanceMapper.updateById(attendance);
+                row.setId(stored.getId());
+                attendanceMapper.updateById(row);
             }
             changed++;
         }
@@ -96,31 +77,72 @@ public class AttendanceAggregateService {
     }
 
     /**
-     * Effective monthly attendance for payroll: prefers fresh day-settlement data when the
-     * employee has day rows in that month, otherwise falls back to the stored/manual row.
+     * Effective monthly attendance for payroll: for employees on daily clock-in
+     * (or previously aggregated from day settlement), backfill missing day rows
+     * so zero-punch days count as absent. Employees with no punches who have a
+     * manually maintained monthly row (or none at all) keep the manual/default
+     * fallback in PayrollService.
      */
     public HrAttendance effectiveAttendance(String period, Long userId) {
-        YearMonth month;
-        try {
-            month = YearMonth.parse(period);
-        } catch (Exception ex) {
+        YearMonth month = parseMonth(period);
+        HrAttendance stored = findStored(period, userId);
+        boolean hasClocks = clockMapper.selectCount(Wrappers.<HrAttendanceClock>lambdaQuery()
+                .eq(HrAttendanceClock::getUserId, userId)
+                .between(HrAttendanceClock::getWorkDate, month.atDay(1), month.atEndOfMonth())) > 0;
+        boolean dayBased = hasClocks || (stored != null && "按日结算汇总".equals(stored.getRemark()));
+        if (!dayBased) {
+            return null;
+        }
+        dayService.recalculateMonth(userId, month.toString());
+        return toAttendance(userId, month);
+    }
+
+    private HrAttendance toAttendance(Long userId, YearMonth month) {
+        List<HrAttendanceDay> days = dayService.days(userId, month.atDay(1), month.atEndOfMonth());
+        if (days.isEmpty()) {
             return null;
         }
         AttendanceReportService.MonthlyStat stat = reportService.monthlyStatIfPresent(userId, month);
         if (stat == null) {
             return null;
         }
+        int fullWorkdays = dayService.fullMonthWorkdays(userId, month);
+        int standardDays = fullWorkdays > 0 ? fullWorkdays : stat.shouldDays();
+        int standardDailyMinutes = dayService.standardDailyMinutes(userId);
+        long absentMinutes = days.stream()
+                .mapToLong(d -> d.getAbsentMinutes() == null ? 0 : Math.max(0, d.getAbsentMinutes()))
+                .sum();
+        BigDecimal absentDays = standardDailyMinutes > 0
+                ? BigDecimal.valueOf(absentMinutes)
+                        .divide(BigDecimal.valueOf(standardDailyMinutes), 2, RoundingMode.HALF_UP)
+                : BigDecimal.valueOf(stat.absentDays());
+
         HrAttendance attendance = new HrAttendance();
         attendance.setUserId(userId);
-        attendance.setPeriod(period);
-        attendance.setStandardDays(BigDecimal.valueOf(stat.shouldDays()).setScale(2, RoundingMode.HALF_UP));
+        attendance.setPeriod(month.toString());
+        attendance.setStandardDays(BigDecimal.valueOf(standardDays).setScale(2, RoundingMode.HALF_UP));
         attendance.setAttendanceDays(stat.actualDays().setScale(2, RoundingMode.HALF_UP));
         attendance.setLeaveDays(stat.leaveDays());
-        attendance.setAbsentDays(BigDecimal.valueOf(stat.absentDays()).setScale(2, RoundingMode.HALF_UP));
+        attendance.setAbsentDays(absentDays);
         attendance.setOvertimeHours(stat.overtimeHours());
         attendance.setLateCount(stat.lateCount());
         attendance.setLateMinutes(stat.lateMinutes());
         attendance.setRemark("按日结算汇总");
         return attendance;
+    }
+
+    private HrAttendance findStored(String period, Long userId) {
+        return attendanceMapper.selectOne(Wrappers.<HrAttendance>lambdaQuery()
+                .eq(HrAttendance::getUserId, userId)
+                .eq(HrAttendance::getPeriod, period)
+                .last("limit 1"));
+    }
+
+    private static YearMonth parseMonth(String period) {
+        try {
+            return YearMonth.parse(period);
+        } catch (Exception ex) {
+            throw BizException.badRequest("月份格式应为 YYYY-MM");
+        }
     }
 }

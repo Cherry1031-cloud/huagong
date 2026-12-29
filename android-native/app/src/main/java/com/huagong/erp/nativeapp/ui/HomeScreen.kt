@@ -221,53 +221,67 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 }
             }
 
-            item {
-                SectionHeader("数据概览", "经营数据实时同步")
+            val canCustomers = session.can("crm:customer:query")
+            val canContracts = session.can("sal:contract:query")
+            val canReceivables = session.can("fin:receivable:query")
+
+            if (canCustomers || canContracts || canReceivables) {
+                item {
+                    SectionHeader("数据概览", "经营数据实时同步")
+                }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                    Appear(delayMillis = 40, modifier = Modifier.weight(1f)) {
-                        StatTile(
-                            value = data.customerCount.toString(),
-                            label = "客户总数",
-                            icon = Icons.Outlined.People,
-                            accent = AppAccent.Blue,
-                            onClick = { onOpen("customers") }
-                        )
-                    }
-                    Appear(delayMillis = 90, modifier = Modifier.weight(1f)) {
-                        StatTile(
-                            value = data.contractCount.toString(),
-                            label = "合同总数",
-                            icon = Icons.Outlined.Description,
-                            accent = AppAccent.Violet,
-                            onClick = { onOpen("contracts") }
-                        )
+            if (canCustomers || canContracts) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                        if (canCustomers) {
+                            Appear(delayMillis = 40, modifier = Modifier.weight(1f)) {
+                                StatTile(
+                                    value = data.customerCount.toString(),
+                                    label = "客户总数",
+                                    icon = Icons.Outlined.People,
+                                    accent = AppAccent.Blue,
+                                    onClick = { onOpen("customers") }
+                                )
+                            }
+                        }
+                        if (canContracts) {
+                            Appear(delayMillis = 90, modifier = Modifier.weight(1f)) {
+                                StatTile(
+                                    value = data.contractCount.toString(),
+                                    label = "合同总数",
+                                    icon = Icons.Outlined.Description,
+                                    accent = AppAccent.Violet,
+                                    onClick = { onOpen("contracts") }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
-                    Appear(delayMillis = 140, modifier = Modifier.weight(1f)) {
-                        StatTile(
-                            value = money(data.receivableAmount),
-                            label = "应收余额",
-                            icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                            accent = AppAccent.Teal,
-                            onClick = { onOpen("receivables") }
-                        )
-                    }
-                    Appear(delayMillis = 190, modifier = Modifier.weight(1f)) {
-                        StatTile(
-                            value = money(data.overdueAmount),
-                            label = "逾期应收",
-                            icon = Icons.Outlined.Warning,
-                            accent = if ((data.overdueAmount ?: 0.0) > 0) AppAccent.Rose else AppAccent.Slate,
-                            caption = if ((data.overdueAmount ?: 0.0) > 0) "需关注" else null,
-                            onClick = { onOpen("receivables") }
-                        )
+            if (canReceivables) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                        Appear(delayMillis = 140, modifier = Modifier.weight(1f)) {
+                            StatTile(
+                                value = money(data.receivableAmount),
+                                label = "应收余额",
+                                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                accent = AppAccent.Teal,
+                                onClick = { onOpen("receivables") }
+                            )
+                        }
+                        Appear(delayMillis = 190, modifier = Modifier.weight(1f)) {
+                            StatTile(
+                                value = money(data.overdueAmount),
+                                label = "逾期应收",
+                                icon = Icons.Outlined.Warning,
+                                accent = if ((data.overdueAmount ?: 0.0) > 0) AppAccent.Rose else AppAccent.Slate,
+                                caption = if ((data.overdueAmount ?: 0.0) > 0) "需关注" else null,
+                                onClick = { onOpen("receivables") }
+                            )
+                        }
                     }
                 }
             }

@@ -185,7 +185,9 @@ public class FollowUpService {
     }
 
     private List<SalContract> contractsSignedOn(LocalDate date, Long ownerId) {
-        var wrapper = Wrappers.<SalContract>lambdaQuery().eq(SalContract::getSignDate, date);
+        var wrapper = Wrappers.<SalContract>lambdaQuery()
+                .eq(SalContract::getSignDate, date)
+                .in(SalContract::getStatus, "ACTIVE", "COMPLETED");
         if (ownerId != null) {
             wrapper.eq(SalContract::getOwnerId, ownerId);
         }
@@ -200,6 +202,7 @@ public class FollowUpService {
         if (ownerId != null) {
             wrapper.eq(SysApprovalInstance::getApplicantId, ownerId);
         }
+        dataScopeService.apply(wrapper, SysApprovalInstance::getEmployeeDeptId, SysApprovalInstance::getApplicantId);
         return approvalInstanceMapper.selectList(wrapper);
     }
 
@@ -210,6 +213,7 @@ public class FollowUpService {
         if (ownerId != null) {
             wrapper.eq(SalReceiptRecord::getReceivedBy, ownerId);
         }
+        dataScopeService.apply(wrapper, SalReceiptRecord::getEmployeeDeptId, SalReceiptRecord::getReceivedBy);
         return receiptRecordMapper.selectList(wrapper);
     }
 
@@ -218,6 +222,12 @@ public class FollowUpService {
                 .eq(HrAttendanceClock::getWorkDate, date);
         if (ownerId != null) {
             wrapper.eq(HrAttendanceClock::getUserId, ownerId);
+        }
+        String userScope = dataScopeService.conditionSql("dept_id", "id");
+        if (userScope != null) {
+            long tenant = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+            wrapper.inSql(HrAttendanceClock::getUserId, "select id from sys_user where tenant_id = "
+                    + tenant + " and deleted_at is null and " + userScope);
         }
         return attendanceClockMapper.selectList(wrapper);
     }

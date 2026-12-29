@@ -295,6 +295,15 @@ public class AttendanceClockService {
                 index = count - 1;
             }
         }
+        // 跨段时优先补打前面已开始但未打下班卡的时段（如午休补打上午下班卡）。
+        for (int i = 0; i < index; i++) {
+            int slot = i + 1;
+            if (has(records, slot, HrAttendanceClock.IN) && !has(records, slot, HrAttendanceClock.OUT)) {
+                ShiftSegment seg = rule.segments().get(i);
+                return new NextPunchView(slot, HrAttendanceClock.OUT,
+                        slotLabel(slot, count, HrAttendanceClock.OUT), seg.start(), seg.end());
+            }
+        }
         for (int i = index; i < count; i++) {
             int slot = i + 1;
             ShiftSegment seg = rule.segments().get(i);

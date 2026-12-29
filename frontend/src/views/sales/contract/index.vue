@@ -128,8 +128,8 @@ async function openTemplatePrint(row: ContractView) {
 
 const statusLabels: Record<string, string> = {
   DRAFT: '草稿',
-  PENDING: '待生效',
-  PENDING_APPROVAL: '待审批',
+  PENDING: '审批中',
+  PENDING_APPROVAL: '折扣审批中',
   ACTIVE: '生效执行',
   COMPLETED: '已完成',
   CLOSED: '已关闭'

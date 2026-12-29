@@ -353,6 +353,10 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("POST", "sales/contracts", jsonBody))
     }
 
+    suspend fun submitContract(id: String) {
+        ensureOk(execute("POST", "sales/contracts/$id/submit"))
+    }
+
     suspend fun contracts(
         keyword: String? = null,
         page: Int = 1,
@@ -610,8 +614,13 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("POST", "crm/leads/$leadId/follow-ups", body))
     }
 
-    suspend fun workLogs(date: String): WorkLogReport {
-        val params = listOf("date" to date, "current" to "1", "size" to "50")
+    suspend fun workLogs(date: String, ownerId: String? = null): WorkLogReport {
+        val params = buildList {
+            add("date" to date)
+            add("current" to "1")
+            add("size" to "50")
+            if (!ownerId.isNullOrBlank()) add("ownerId" to ownerId)
+        }
         return decode(execute("GET", "crm/work-logs", params = params))
     }
 

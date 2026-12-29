@@ -201,20 +201,72 @@ class AttendanceDayServiceTest {
     }
 
     @Test
-    void halfDayLeaveDoesNotMarkMissing() {
+    void halfDayAmLeaveWithAfternoonPunchesIsNormal() {
         useSingleShift();
-        HrLeaveRequest leave = new HrLeaveRequest();
-        leave.setUserId(USER_ID);
-        leave.setStatus(HrLeaveRequest.APPROVED);
-        leave.setTypeName("事假");
-        leave.setHalfDay("AM");
-        when(leaveRequestMapper.selectList(any())).thenReturn(List.of(leave));
+        when(leaveRequestMapper.selectList(any())).thenReturn(List.of(halfLeave("AM", "事假")));
+        when(clockMapper.selectList(any())).thenReturn(List.of(
+                clock(WORKDAY, 1, HrAttendanceClock.IN, "13:30"),
+                clock(WORKDAY, 1, HrAttendanceClock.OUT, "18:00")));
 
         HrAttendanceDay day = service.calculate(USER_ID, WORKDAY, false);
 
         assertThat(day.getLeaveDays()).isEqualByComparingTo("0.5");
+        assertThat(day.getLateMinutes()).isZero();
+        assertThat(day.getLateCount()).isZero();
+        assertThat(day.getEarlyMinutes()).isZero();
         assertThat(day.getMissingCount()).isZero();
         assertThat(day.getStatus()).isEqualTo(HrAttendanceDay.STATUS_NORMAL);
         assertThat(day.getRemark()).isEqualTo("半天事假");
+    }
+
+    @Test
+    void halfDayAmLeaveWithoutAfternoonPunchesMarksMissingHalfDay() {
+        useSingleShift();
+        when(leaveRequestMapper.selectList(any())).thenReturn(List.of(halfLeave("AM", "事假")));
+
+        HrAttendanceDay day = service.calculate(USER_ID, WORKDAY, false);
+
+        assertThat(day.getLeaveDays()).isEqualByComparingTo("0.5");
+        assertThat(day.getMissingCount()).isGreaterThan(0);
+        assertThat(day.getStatus()).isEqualTo(HrAttendanceDay.STATUS_MISSING);
+        assertThat(day.getAbsentMinutes()).isEqualTo(270);
+    }
+
+    @Test
+    void halfDayPmLeaveClockOutAtAfternoonBoundaryIsNotEarly() {
+        useSingleShift();
+        when(leaveRequestMapper.selectList(any())).thenReturn(List.of(halfLeave("PM", "年假")));
+        when(clockMapper.selectList(any())).thenReturn(List.of(
+                clock(WORKDAY, 1, HrAttendanceClock.IN, "09:00"),
+                clock(WORKDAY, 1, HrAttendanceClock.OUT, "13:30")));
+
+        HrAttendanceDay day = service.calculate(USER_ID, WORKDAY, false);
+
+        assertThat(day.getLateMinutes()).isZero();
+        assertThat(day.getEarlyMinutes()).isZero();
+        assertThat(day.getMissingCount()).isZero();
+        assertThat(day.getStatus()).isEqualTo(HrAttendanceDay.STATUS_NORMAL);
+    }
+
+    @Test
+    void pastRestDayIsNeverCountedAsAbsentOrMissing() {
+        useSingleShift();
+        LocalDate saturday = LocalDate.of(2026, 12, 19);
+
+        HrAttendanceDay day = service.calculate(USER_ID, saturday, false);
+
+        assertThat(day.getDayType()).isEqualTo(HrAttendanceDay.TYPE_REST);
+        assertThat(day.getStatus()).isEqualTo(HrAttendanceDay.STATUS_NORMAL);
+        assertThat(day.getMissingCount()).isZero();
+        assertThat(day.getAbsentMinutes()).isZero();
+    }
+
+    private static HrLeaveRequest halfLeave(String halfDay, String typeName) {
+        HrLeaveRequest leave = new HrLeaveRequest();
+        leave.setUserId(USER_ID);
+        leave.setStatus(HrLeaveRequest.APPROVED);
+        leave.setTypeName(typeName);
+        leave.setHalfDay(halfDay);
+        return leave;
     }
 }

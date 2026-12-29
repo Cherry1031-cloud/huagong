@@ -72,6 +72,49 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
 
     val estimatedTotal = (quantity.toDoubleOrNull() ?: 0.0) * (unitPrice.toDoubleOrNull() ?: 0.0)
 
+    fun submitReport(submitNow: Boolean) {
+        val quantityValue = quantity.toDoubleOrNull()
+        val priceValue = unitPrice.toDoubleOrNull()
+        if (quantityValue == null || quantityValue <= 0 || priceValue == null) {
+            error = "请填写正确的数量和单价"
+            return
+        }
+        val selectedCustomer = customer ?: return
+        val selectedProduct = product ?: return
+        val selectedCompany = company ?: return
+        saving = true
+        error = null
+        scope.launch {
+            try {
+                val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
+                val contractId = api.createContract(
+                    ContractBody(
+                        customerId = selectedCustomer.id,
+                        title = "手机上报-${selectedCustomer.name ?: "客户"}-$today",
+                        companyId = selectedCompany.id,
+                        items = listOf(
+                            ContractItemBody(
+                                productId = selectedProduct.id,
+                                productName = selectedProduct.name ?: "产品",
+                                unit = selectedProduct.unit,
+                                quantity = quantityValue,
+                                unitPrice = priceValue
+                            )
+                        )
+                    )
+                )
+                if (submitNow) {
+                    api.submitContract(contractId)
+                }
+                onDone()
+            } catch (e: Exception) {
+                error = e.message ?: "提交失败"
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -94,7 +137,7 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
                     }
                     Spacer(Modifier.height(AppSpacing.xs))
                     Text(
-                        "每张单子可以选择归属公司；提交后生成草稿合同，可在网页端继续完善。",
+                        "提交审批后进入老板待办，通过后自动生效；也可先存草稿，稍后在合同详情中提交审批。",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.86f)
                     )
@@ -176,47 +219,20 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
 
                     PrimaryButton(
-                        text = if (saving) "提交中…" else "提交业绩",
+                        text = if (saving) "提交中…" else "提交老板审批",
                         icon = Icons.AutoMirrored.Outlined.Send,
                         loading = saving,
                         enabled = !saving && customer != null && product != null && company != null,
-                        onClick = {
-                            val quantityValue = quantity.toDoubleOrNull()
-                            val priceValue = unitPrice.toDoubleOrNull()
-                            if (quantityValue == null || quantityValue <= 0 || priceValue == null) {
-                                error = "请填写正确的数量和单价"
-                                return@PrimaryButton
-                            }
-                            saving = true
-                            error = null
-                            scope.launch {
-                                try {
-                                    val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
-                                    api.createContract(
-                                        ContractBody(
-                                            customerId = customer!!.id,
-                                            title = "手机上报-${customer!!.name ?: "客户"}-$today",
-                                            companyId = company!!.id,
-                                            items = listOf(
-                                                ContractItemBody(
-                                                    productId = product!!.id,
-                                                    productName = product!!.name ?: "产品",
-                                                    unit = product!!.unit,
-                                                    quantity = quantityValue,
-                                                    unitPrice = priceValue
-                                                )
-                                            )
-                                        )
-                                    )
-                                    onDone()
-                                } catch (e: Exception) {
-                                    error = e.message ?: "提交失败"
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        }
+                        onClick = { submitReport(true) },
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { submitReport(false) },
+                        enabled = !saving && customer != null && product != null && company != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("仅保存草稿")
+                    }
                 }
             }
         }

@@ -128,8 +128,8 @@ public class ExpenseService {
     @Transactional
     public void update(Long id, ExpenseRequest request) {
         FinExpense expense = requireVisible(id);
-        if (!DRAFT.equals(expense.getStatus())) {
-            throw BizException.conflict("只有草稿报销单可以修改");
+        if (!DRAFT.equals(expense.getStatus()) && !REJECTED.equals(expense.getStatus())) {
+            throw BizException.conflict("只有草稿或被驳回的报销单可以修改");
         }
         Built built = buildItems(request);
         expense.setTitle(request.title());

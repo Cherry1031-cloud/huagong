@@ -384,14 +384,14 @@ public class ApprovalService {
                 return task;
             }
         }
-        boolean superUser = user.roles().contains("R_SUPER");
+        boolean adminApprover = user.roles().contains("R_SUPER") || user.roles().contains("R_ADMIN");
         for (SysApprovalTask task : pending) {
             if (task.getApproverId() == null
-                    && (superUser || user.roles().contains(task.getRoleCode()))) {
+                    && (adminApprover || user.roles().contains(task.getRoleCode()))) {
                 return task;
             }
         }
-        return superUser && !pending.isEmpty() ? pending.get(0) : null;
+        return adminApprover && !pending.isEmpty() ? pending.get(0) : null;
     }
 
     /**
@@ -531,7 +531,7 @@ public class ApprovalService {
         LoginUser actor = CurrentUser.get();
         Long actorId = actor == null ? null : actor.id();
         Set<String> roles = actor == null ? Set.of() : Set.copyOf(actor.roles());
-        boolean superUser = roles.contains("R_SUPER");
+        boolean superUser = roles.contains("R_SUPER") || roles.contains("R_ADMIN");
         return instances.stream().map(instance -> {
             List<SysApprovalTask> instanceTasks = byInstance.getOrDefault(instance.getId(), List.of());
             SysUser applicant = instance.getApplicantId() == null ? null : users.get(instance.getApplicantId());

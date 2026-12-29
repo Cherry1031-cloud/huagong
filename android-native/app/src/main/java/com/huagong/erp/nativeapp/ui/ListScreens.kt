@@ -433,6 +433,8 @@ fun ContractsScreen() {
     var attachmentBusy by remember { mutableStateOf(false) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var submittingApproval by remember { mutableStateOf(false) }
+    var submitError by remember { mutableStateOf<String?>(null) }
     val session = AppGraph.session
 
     suspend fun loadAttachments(contract: Contract) {
@@ -674,6 +676,35 @@ fun ContractsScreen() {
                 InfoRow("签订日期", contract.signDate ?: "-")
                 InfoRow("状态", contractStatusText(contract.status), accent)
                 InfoRow("合同金额", money(contract.totalAmount), accent)
+            }
+            if (contract.status == "DRAFT" && session.can("sal:contract:status")) {
+                Spacer(Modifier.height(AppSpacing.lg))
+                submitError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(AppSpacing.xs))
+                }
+                PrimaryButton(
+                    text = if (submittingApproval) "提交中…" else "提交审批",
+                    icon = Icons.Outlined.Add,
+                    loading = submittingApproval,
+                    enabled = !submittingApproval,
+                    onClick = {
+                        scope.launch {
+                            submittingApproval = true
+                            submitError = null
+                            try {
+                                api.submitContract(contract.id)
+                                selected = null
+                                reload++
+                            } catch (e: Exception) {
+                                submitError = e.message ?: "提交审批失败"
+                            } finally {
+                                submittingApproval = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             Spacer(Modifier.height(AppSpacing.lg))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1088,8 +1119,8 @@ private fun contractAccent(status: String?): Color = when (status) {
 
 private fun contractStatusText(status: String?): String = when (status) {
     "DRAFT" -> "草稿"
-    "PENDING" -> "待生效"
-    "PENDING_APPROVAL" -> "待审批"
+    "PENDING" -> "审批中"
+    "PENDING_APPROVAL" -> "折扣审批中"
     "ACTIVE" -> "生效执行"
     "COMPLETED" -> "已完成"
     "CLOSED" -> "已关闭"

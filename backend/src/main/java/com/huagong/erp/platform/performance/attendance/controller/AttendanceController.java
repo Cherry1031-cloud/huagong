@@ -304,21 +304,55 @@ public class AttendanceController {
         return user;
     }
 
-    private static String clientIp(HttpServletRequest request) {
+    static String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (StringUtils.hasText(forwarded)) {
+            // Walk from the proxy-nearest end and skip trusted private proxies; X-Real-IP may
+            // have been overwritten by an inner nginx container.
+            String[] parts = forwarded.split(",");
+            String firstNonBlank = null;
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String value = parts[i].trim();
+                if (!StringUtils.hasText(value)) {
+                    continue;
+                }
+                if (firstNonBlank == null) {
+                    firstNonBlank = value;
+                }
+                if (!isPrivateProxyAddress(value)) {
+                    return value;
+                }
+            }
+            if (firstNonBlank != null) {
+                return firstNonBlank;
+            }
+        }
         String realIp = request.getHeader("X-Real-IP");
         if (StringUtils.hasText(realIp)) {
             return realIp.trim();
         }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(forwarded)) {
-            // Nginx appends the real peer to the end; the first entry is client-controlled.
-            String[] parts = forwarded.split(",");
-            for (int i = parts.length - 1; i >= 0; i--) {
-                if (StringUtils.hasText(parts[i])) {
-                    return parts[i].trim();
-                }
+        return request.getRemoteAddr();
+    }
+
+    private static boolean isPrivateProxyAddress(String ip) {
+        String v = ip.toLowerCase(java.util.Locale.ROOT);
+        if (v.startsWith("::") || v.startsWith("0:0:")) {
+            return v.equals("::1") || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80:");
+        }
+        if (v.startsWith("fe80:") || v.startsWith("fc") || v.startsWith("fd")) {
+            return true;
+        }
+        if (v.startsWith("10.") || v.startsWith("127.") || v.startsWith("192.168.")) {
+            return true;
+        }
+        if (v.startsWith("172.")) {
+            try {
+                int second = Integer.parseInt(v.split("\\.")[1]);
+                return second >= 16 && second <= 31;
+            } catch (RuntimeException ex) {
+                return false;
             }
         }
-        return request.getRemoteAddr();
+        return false;
     }
 }

@@ -108,7 +108,7 @@ const columns: DataTableColumns<ExpenseView> = [
                 { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
                 { default: () => '详情' }
               ),
-              row.status === 'DRAFT'
+              row.status === 'DRAFT' || row.status === 'REJECTED'
                 ? h(
                     NButton,
                     {
@@ -129,7 +129,7 @@ const columns: DataTableColumns<ExpenseView> = [
                       type: 'success',
                       ghost: true,
                       onClick: () => runSubmit(row),
-                      disabled: !has('fin:expense:update')
+                      disabled: !has('fin:expense:submit')
                     },
                     { default: () => '提交' }
                   )
@@ -142,7 +142,7 @@ const columns: DataTableColumns<ExpenseView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:expense:update') },
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:expense:pay') },
                           { default: () => '付款' }
                         ),
                       default: () => '确认已完成付款？'
@@ -348,7 +348,7 @@ async function submit() {
 async function runSubmit(row: ExpenseView) {
   const res = await submitExpense(row.id);
   if (res.error) return;
-  message.success('已提交，等待审批');
+  message.success('报销单已提交');
   await load();
 }
 

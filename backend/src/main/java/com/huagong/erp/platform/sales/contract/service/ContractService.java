@@ -257,7 +257,8 @@ public class ContractService {
         }
         contract.setStatus(PENDING);
         contractMapper.updateById(contract);
-        // 配置了 CONTRACT 审批流程时进入审批，老板审批通过后自动生效。
+        // 配置了 CONTRACT 审批流程时进入审批，老板审批通过后自动生效；
+        // 未配置审批流时保持 PENDING，由有 sal:contract:approve 权限的老板手动“生效”兜底。
         approvalService.start("CONTRACT", contract.getId(), contract.getCode(),
                 "合同审批：" + (contract.getTitle() == null ? contract.getCode() : contract.getTitle()),
                 contract.getTotalAmount(), null);

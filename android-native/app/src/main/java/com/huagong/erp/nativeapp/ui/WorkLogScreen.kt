@@ -48,12 +48,13 @@ fun WorkLogScreen() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var selectedOwner by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    LaunchedEffect(date, reload) {
+    LaunchedEffect(date, reload, selectedOwner) {
         loading = true
         error = null
         try {
-            report = api.workLogs(date.toString())
+            report = api.workLogs(date.toString(), selectedOwner?.first)
         } catch (e: Exception) {
             error = e.message ?: "加载工作日志失败"
         } finally {
@@ -154,7 +155,19 @@ fun WorkLogScreen() {
             }
         }
 
-        item { SectionHeader("员工动态", "按员工汇总当日跟进、客户、合同与考勤异常") }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    SectionHeader(
+                        if (selectedOwner != null) "当前筛选：${selectedOwner!!.second}" else "员工动态",
+                        if (selectedOwner != null) "下方显示该员工当日的线索跟进与客户跟进明细" else "点击员工可查看其当日跟进明细"
+                    )
+                }
+                if (selectedOwner != null) {
+                    TextButton(onClick = { selectedOwner = null }) { Text("返回全员") }
+                }
+            }
+        }
 
         if (employees.isEmpty()) {
             item {
@@ -168,7 +181,16 @@ fun WorkLogScreen() {
         } else {
             items(employees, key = { it.ownerId ?: it.ownerName ?: "-" }) { item ->
                 Appear {
-                    PressableCard(contentPadding = PaddingValues(AppSpacing.md)) {
+                    PressableCard(
+                        contentPadding = PaddingValues(AppSpacing.md),
+                        onClick = {
+                            val id = item.ownerId
+                            if (id != null) {
+                                selectedOwner = if (selectedOwner?.first == id) null
+                                else Pair(id, item.ownerName ?: "员工")
+                            }
+                        }
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AccentIcon(Icons.Outlined.Person, AppAccent.forKey(item.ownerName ?: "员工"))
                             Spacer(Modifier.width(AppSpacing.md))

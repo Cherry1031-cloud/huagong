@@ -87,6 +87,8 @@ public class AttendanceDayService {
 
         BigDecimal leaveDays = ZERO;
         String leaveRemark = null;
+        boolean amLeave = false;
+        boolean pmLeave = false;
         if (workday) {
             List<HrLeaveRequest> leaves = leaveRequestMapper.selectList(
                     Wrappers.<HrLeaveRequest>lambdaQuery()
@@ -95,8 +97,15 @@ public class AttendanceDayService {
                             .le(HrLeaveRequest::getStartDate, date)
                             .ge(HrLeaveRequest::getEndDate, date));
             for (HrLeaveRequest leave : leaves) {
-                leaveDays = leaveDays.add(StringUtils.hasText(leave.getHalfDay())
-                        ? new BigDecimal("0.5") : BigDecimal.ONE);
+                if ("AM".equalsIgnoreCase(leave.getHalfDay())) {
+                    amLeave = true;
+                    leaveDays = leaveDays.add(new BigDecimal("0.5"));
+                } else if ("PM".equalsIgnoreCase(leave.getHalfDay())) {
+                    pmLeave = true;
+                    leaveDays = leaveDays.add(new BigDecimal("0.5"));
+                } else {
+                    leaveDays = leaveDays.add(BigDecimal.ONE);
+                }
                 leaveRemark = leave.getTypeName();
             }
             if (leaveDays.compareTo(BigDecimal.ONE) >= 0) {
@@ -137,12 +146,15 @@ public class AttendanceDayService {
         int graceEarly = group.getEarlyGraceMinutes() == null ? 0 : group.getEarlyGraceMinutes();
         int flexStart = rule.flexStartMinutes();
         int flexEnd = rule.flexEndMinutes();
+        // 半天假按工时中点把班次切成上午/下午两半，只对未请假部分计迟到、早退和缺卡。
+        LocalTime leaveBoundary = (amLeave || pmLeave) ? halfDayBoundary(rule) : null;
 
         int lateMinutes = 0;
         int lateCount = 0;
         int earlyMinutes = 0;
         int missing = 0;
         int workMinutes = 0;
+        long weightedMissingMinutes = 0;
         LocalDateTime inTime = null;
         LocalDateTime outTime = null;
 
@@ -150,51 +162,76 @@ public class AttendanceDayService {
             int slot = i + 1;
             LocalTime segStart = rule.start(i);
             LocalTime segEnd = rule.end(i);
+
+            LocalTime effStart = segStart;
+            LocalTime effEnd = segEnd;
+            if (amLeave && leaveBoundary != null && leaveBoundary.isAfter(segStart)) {
+                effStart = leaveBoundary.isBefore(segEnd) ? leaveBoundary : segEnd;
+            }
+            if (pmLeave && leaveBoundary != null && leaveBoundary.isBefore(segEnd)) {
+                effEnd = leaveBoundary.isAfter(segStart) ? leaveBoundary : segStart;
+            }
+            boolean uncovered = effEnd.isAfter(effStart);
+
             HrAttendanceClock in = find(clocks, slot, HrAttendanceClock.IN);
             HrAttendanceClock out = find(clocks, slot, HrAttendanceClock.OUT);
 
+            if (in != null && (inTime == null || in.getClockTime().isBefore(inTime))) {
+                inTime = in.getClockTime();
+            }
+            if (out != null && (outTime == null || out.getClockTime().isAfter(outTime))) {
+                outTime = out.getClockTime();
+            }
+            if (in != null && out != null && out.getClockTime().isAfter(in.getClockTime())) {
+                workMinutes += (int) Duration.between(in.getClockTime(), out.getClockTime()).toMinutes();
+            }
+
+            // 休息日不做迟到/早退/缺卡判定；半天假已覆盖的部分同样豁免。
+            if (!workday || !uncovered) {
+                continue;
+            }
+
+            int segMissing = 0;
             if (in != null) {
-                if (inTime == null || in.getClockTime().isBefore(inTime)) {
-                    inTime = in.getClockTime();
-                }
                 if (!rule.free()) {
-                    LocalTime latest = segStart.plusMinutes(flexStart + graceLate);
+                    LocalTime latest = effStart.plusMinutes(flexStart + graceLate);
                     if (in.getClockTime().toLocalTime().isAfter(latest)) {
                         lateCount++;
                         lateMinutes += minutes(latest, in.getClockTime().toLocalTime());
                     }
                 }
-            } else if (!isToday || nowTime.isAfter(segStart.plusMinutes(flexStart + graceLate))) {
-                missing++;
+            } else if (!isToday || nowTime.isAfter(effStart.plusMinutes(flexStart + graceLate))) {
+                segMissing++;
             }
 
             if (out != null) {
-                if (outTime == null || out.getClockTime().isAfter(outTime)) {
-                    outTime = out.getClockTime();
-                }
                 if (!rule.free()) {
-                    LocalTime earliest = segEnd.minusMinutes(flexEnd + graceEarly);
+                    LocalTime earliest = effEnd.minusMinutes(flexEnd + graceEarly);
                     if (out.getClockTime().toLocalTime().isBefore(earliest)) {
                         earlyMinutes += minutes(out.getClockTime().toLocalTime(), earliest);
                     }
                 }
-            } else if (!isToday || nowTime.isAfter(segEnd)) {
-                missing++;
+            } else if (!isToday || nowTime.isAfter(effEnd)) {
+                segMissing++;
             }
 
-            if (in != null && out != null && out.getClockTime().isAfter(in.getClockTime())) {
-                workMinutes += (int) Duration.between(in.getClockTime(), out.getClockTime()).toMinutes();
-            }
+            missing += segMissing;
+            int segUncoveredMinutes = (int) Duration.between(effStart, effEnd).toMinutes();
+            weightedMissingMinutes += (long) Math.round(segUncoveredMinutes * (segMissing / 2.0));
         }
 
-        // 已批准外出/出差/请假只豁免缺卡，不抹掉当天已发生的迟到/早退。
-        if (excused || leaveDays.compareTo(ZERO) > 0) {
+        // 已批准外出/出差豁免缺卡，不抹掉已发生的迟到/早退。
+        if (excused) {
             missing = 0;
+            weightedMissingMinutes = 0;
         }
 
+        int standardMinutes = standardMinutes(rule);
         boolean hasClock = inTime != null || outTime != null;
         String status;
-        if (missing > 0 && !hasClock) {
+        if (!workday) {
+            status = HrAttendanceDay.STATUS_NORMAL;
+        } else if (missing > 0 && !hasClock) {
             status = leaveDays.compareTo(ZERO) > 0 ? HrAttendanceDay.STATUS_MISSING : HrAttendanceDay.STATUS_ABSENT;
         } else if (missing > 0) {
             status = HrAttendanceDay.STATUS_MISSING;
@@ -220,12 +257,12 @@ public class AttendanceDayService {
         }
         overtime = Math.max(overtime, applyOvertime);
 
-        int standardMinutes = standardMinutes(rule);
         int absentMinutes = 0;
-        if (HrAttendanceDay.STATUS_ABSENT.equals(status)) {
+        if (workday && HrAttendanceDay.STATUS_ABSENT.equals(status)) {
             absentMinutes = standardMinutes;
-        } else if (missing > 0) {
-            absentMinutes = (int) Math.round(standardMinutes * (missing / (2.0 * Math.max(1, rule.segmentCount()))));
+        } else if (workday && leaveDays.compareTo(ZERO) > 0 && missing > 0) {
+            // 仅整天旷工和半天假未出勤的剩余半天折算工资扣减；普通漏打卡走补卡审批，不直接扣薪。
+            absentMinutes = Math.min(standardMinutes, (int) weightedMissingMinutes);
         }
 
         HrAttendanceDay day = baseDay(userId, date, group, rule, dayType);
@@ -372,6 +409,63 @@ public class AttendanceDayService {
 
     private static int minutes(LocalTime from, LocalTime to) {
         return (int) Math.max(0, Duration.between(from, to).toMinutes());
+    }
+
+    /** Standard full-day shift minutes for the user (denominator when converting absent minutes to days). */
+    public int standardDailyMinutes(Long userId) {
+        HrAttendanceGroup group = groupService.getUserGroup(userId);
+        return standardMinutes(shiftService.rule(group.getShiftId()));
+    }
+
+    /** Full-month workdays for the user's shift/holiday calendar (hire-date aware), used as payroll divisor. */
+    public int fullMonthWorkdays(Long userId, YearMonth month) {
+        HrAttendanceGroup group = groupService.getUserGroup(userId);
+        ShiftRule rule = shiftService.rule(group.getShiftId());
+        HrEmployee employee = employeeMapper.selectOne(Wrappers.<HrEmployee>lambdaQuery()
+                .eq(HrEmployee::getUserId, userId)
+                .last("limit 1"));
+        LocalDate hireDate = employee != null ? employee.getHireDate() : null;
+        java.util.Map<LocalDate, String> holidayTypes = new java.util.HashMap<>();
+        for (HrHoliday h : holidayMapper.selectList(Wrappers.<HrHoliday>lambdaQuery()
+                .between(HrHoliday::getHolidayDate, month.atDay(1), month.atEndOfMonth()))) {
+            holidayTypes.put(h.getHolidayDate(), h.getType());
+        }
+        int count = 0;
+        for (LocalDate d = month.atDay(1); !d.isAfter(month.atEndOfMonth()); d = d.plusDays(1)) {
+            if (hireDate != null && d.isBefore(hireDate)) {
+                continue;
+            }
+            String type = holidayTypes.get(d);
+            boolean work = type != null ? HrHoliday.WORKDAY.equals(type) : rule.isWorkday(d.getDayOfWeek());
+            if (work) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Boundary time separating AM and PM half-day leave, chosen near half of total work minutes. */
+    private static LocalTime halfDayBoundary(ShiftRule rule) {
+        if (rule.segmentCount() <= 1) {
+            if (rule.segmentCount() == 0) {
+                return LocalTime.NOON;
+            }
+            int span = (int) Duration.between(rule.start(0), rule.end(0)).toMinutes();
+            return rule.start(0).plusMinutes(span / 2);
+        }
+        int totalWork = standardMinutes(rule);
+        int cum = 0;
+        LocalTime best = rule.end(0);
+        double bestDiff = Double.MAX_VALUE;
+        for (int i = 0; i < rule.segmentCount() - 1; i++) {
+            cum += (int) Duration.between(rule.start(i), rule.end(i)).toMinutes();
+            double diff = Math.abs(cum - totalWork / 2.0);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                best = rule.end(i);
+            }
+        }
+        return best;
     }
 
     private static int standardMinutes(ShiftRule rule) {

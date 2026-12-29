@@ -26,7 +26,7 @@ public class PostController {
     private final PostService postService;
 
     @GetMapping
-    @RequiresPermission("system:post:query")
+    @RequiresPermission({"system:post:query", "system:user:query", "hr:employee:query"})
     public Result<List<SysPost>> list() {
         return Result.success(postService.list());
     }

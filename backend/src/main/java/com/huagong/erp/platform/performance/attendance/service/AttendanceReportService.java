@@ -168,15 +168,19 @@ public class AttendanceReportService {
             if (work) {
                 should++;
             }
-            if (HrAttendanceDay.STATUS_ABSENT.equals(day.getStatus())) {
+            if (work && HrAttendanceDay.STATUS_ABSENT.equals(day.getStatus())) {
                 absent++;
             }
             if (work && !HrAttendanceDay.STATUS_LEAVE.equals(day.getStatus())
                     && !HrAttendanceDay.STATUS_ABSENT.equals(day.getStatus())) {
                 BigDecimal leave = day.getLeaveDays() == null ? ZERO : day.getLeaveDays();
                 if (leave.compareTo(ZERO) > 0 && leave.compareTo(BigDecimal.ONE) < 0) {
-                    // Half-day leave: 0.5 day attendance and 0.5 day leave.
-                    actual = actual.add(BigDecimal.ONE.subtract(leave).max(ZERO));
+                    // Half-day leave credits worked half only when the employee actually attended that half.
+                    boolean attended = day.getInTime() != null || day.getOutTime() != null
+                            || "出差".equals(day.getRemark()) || "外出".equals(day.getRemark());
+                    if (attended) {
+                        actual = actual.add(BigDecimal.ONE.subtract(leave).max(ZERO));
+                    }
                 } else {
                     boolean excused = "出差".equals(day.getRemark()) || "外出".equals(day.getRemark());
                     if (day.getInTime() != null || excused) {

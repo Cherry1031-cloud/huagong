@@ -332,6 +332,7 @@ fun LeaveScreen() {
     var reason by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
+    var leaveNotice by remember { mutableStateOf<String?>(null) }
     var cancelTarget by remember { mutableStateOf<LeaveRequestView?>(null) }
 
     LaunchedEffect(reload) {
@@ -517,6 +518,9 @@ fun LeaveScreen() {
                         formError?.let {
                             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                         }
+                        leaveNotice?.let {
+                            Text(it, color = AppAccent.Emerald, fontSize = 12.sp)
+                        }
                         PrimaryButton(
                             text = if (saving) "提交中…" else "提交请假",
                             icon = Icons.AutoMirrored.Outlined.Send,
@@ -542,7 +546,7 @@ fun LeaveScreen() {
                                 formError = null
                                 scope.launch {
                                     try {
-                                        api.submitLeave(
+                                        val submitted = api.submitLeave(
                                             LeaveBody(
                                                 typeId = typeId,
                                                 startDate = start.toString(),
@@ -551,6 +555,7 @@ fun LeaveScreen() {
                                                 reason = reason.trim()
                                             )
                                         )
+                                        leaveNotice = if (submitted.status == "APPROVED") "请假已自动通过并生效" else "请假申请已提交，等待老板审批"
                                         reason = ""
                                         halfDay = null
                                         reload++

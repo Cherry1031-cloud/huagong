@@ -258,10 +258,10 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                         reason = applyReason.trim()
                     )
                 }
-                api.submitAttendanceApply(body)
+                val saved = api.submitAttendanceApply(body)
                 applyType = null
                 applyReason = ""
-                message = "申请已提交，等待审批"
+                message = if (saved.status == "APPROVED") "申请已自动通过并生效" else "申请已提交，等待老板审批"
                 reload++
             } catch (e: Exception) {
                 applyError = e.message ?: "提交失败"
