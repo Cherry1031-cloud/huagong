@@ -15,6 +15,7 @@ public record PerformanceMetricView(
         BigDecimal defaultTarget,
         String direction,
         Integer status,
-        String remark
+        String remark,
+        Boolean salesOnly
 ) {
 }

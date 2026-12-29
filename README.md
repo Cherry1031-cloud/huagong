@@ -217,7 +217,7 @@ permission-templates 5、roles-users 5、session-admin 8
 - [ ] 修改所有默认账号密码（admin / sales01 等），删除演示账号
 - [ ] `deploy/.env.prod` 中替换全部 `REPLACE_ME_*`：数据库密码、`JWT_SECRET`、
       `MFA_SECRET_KEY`（`openssl rand -base64 48`，不能相同）
-- [ ] 后端与前端重新部署，确认 Flyway 已执行到最新版本（当前 V183）
+- [ ] 后端与前端重新部署，确认 Flyway 已执行到最新版本（当前 V184）
 - [ ] V182 起自动补齐请假/考勤申请/报销默认审批流（审批人 R_SUPER），收回非财务报销付款权限；
       合同与折扣审批默认由 R_SUPER 审批。升级后通知所有用户重新登录以刷新角色权限缓存。
 - [ ] 全站 HTTPS；安卓 Release 包已改为禁止明文 HTTP（仅 Debug 包允许）
@@ -272,6 +272,7 @@ permission-templates 5、roles-users 5、session-admin 8
 - [x] 线索跟进记录、合同提交审批流、角色菜单权限修复（V179–V181）
 - [x] 默认请假/考勤/报销审批流、采购入库与报销付款权限收紧、半天假 AM/PM 日结与周末不计旷工、工资自动补齐日结、工作日志数据隔离（V182）
 - [x] 补卡/请假审批明细透传、考勤后台直接审批补卡、跨天打卡修正、管理员手工调整日结考勤状态且不被重算冲掉（V183）
+- [x] 绩效业绩+考勤口径修正（草稿合同不计业绩、回款归合同负责人、非销售剔除业绩指标、锁定防重算覆盖）、默认绩效审批流与员工自查（V184）
 - [x] 安卓 1.0.5：自更新、免租户编码登录、线索/工作日志入口、全 App 视觉与表单升级
 - [x] 本机 D 盘绿色版 MySQL/Redis 与后端全量 298 个测试通过
 - [x] Playwright E2E：标准 27 + approval-service 3 + remote 1，新增模板打印

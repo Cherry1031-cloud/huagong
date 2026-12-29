@@ -5356,6 +5356,7 @@ export interface PerformanceMetric {
   direction: string;
   status: number;
   remark: string | null;
+  salesOnly?: boolean;
 }
 
 export interface PerformanceMetricPayload {
@@ -5448,6 +5449,22 @@ export function confirmKpiSummary(employeeId: string, period: string) {
 export function lockKpiSummary(employeeId: string, period: string) {
   return request<void>({
     url: `/performance/kpi/summary/${employeeId}/lock`,
+    method: 'post',
+    params: { period }
+  });
+}
+
+export function confirmAllKpiSummaries(period: string) {
+  return request<number>({
+    url: '/performance/kpi/summaries/confirm-all',
+    method: 'post',
+    params: { period }
+  });
+}
+
+export function lockAllKpiSummaries(period: string) {
+  return request<number>({
+    url: '/performance/kpi/summaries/lock-all',
     method: 'post',
     params: { period }
   });

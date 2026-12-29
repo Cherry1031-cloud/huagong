@@ -603,6 +603,16 @@ class ApiClient(private val session: SessionStore) {
         return decode(execute("POST", "crm/leads", jsonBody))
     }
 
+    suspend fun myKpiSummary(period: String): KpiSummaryItem? {
+        val text = execute("GET", "performance/kpi/my", params = listOf("period" to period))
+        val envelope = json.decodeFromString<Envelope<KpiSummaryItem?>>(text)
+        if (envelope.code != "0000") {
+            if (envelope.code == "8888") session.clearLogin()
+            throw ApiException(envelope.code, envelope.msg ?: "请求失败")
+        }
+        return envelope.data
+    }
+
     suspend fun convertLead(id: String): String =
         decode(execute("POST", "crm/leads/$id/convert"))
 

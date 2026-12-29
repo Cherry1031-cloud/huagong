@@ -565,6 +565,32 @@ data class Lead(
 )
 
 @kotlinx.serialization.Serializable
+data class KpiScoreItem(
+    val metricCode: String,
+    val metricName: String,
+    val actualValue: Double = 0.0,
+    val targetValue: Double = 0.0,
+    val score: Double = 0.0,
+    val weight: Double = 0.0,
+    val weightedScore: Double = 0.0
+)
+
+@kotlinx.serialization.Serializable
+data class KpiSummaryItem(
+    val employeeId: String? = null,
+    val employeeName: String? = null,
+    val deptName: String? = null,
+    val period: String? = null,
+    val totalScore: Double = 0.0,
+    val grade: String? = null,
+    val coefficient: Double = 0.0,
+    val performanceBase: Double = 0.0,
+    val performanceAmount: Double = 0.0,
+    val status: String? = null,
+    val scores: List<KpiScoreItem> = emptyList()
+)
+
+@kotlinx.serialization.Serializable
 data class LeadBody(
     val name: String,
     val contact: String? = null,

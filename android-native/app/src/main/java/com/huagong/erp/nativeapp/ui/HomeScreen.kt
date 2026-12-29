@@ -120,6 +120,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             if (session.can("inv:stock:query")) add(WorkbenchEntry("库存", Icons.Outlined.Inventory2, "stock"))
             if (session.can("sal:contract:create")) add(WorkbenchEntry("报业绩", Icons.Outlined.Description, "performance_report"))
             add(WorkbenchEntry("工资条", Icons.Outlined.Payments, "payroll"))
+            add(WorkbenchEntry("绩效", Icons.Outlined.Analytics, "kpi"))
             add(WorkbenchEntry("通知", Icons.Outlined.Notifications, "notifications", badge = unread))
             if (session.can("sal:contract:query") || session.can("fin:receivable:query")) {
                 add(WorkbenchEntry("分析", Icons.Outlined.Analytics, "insights"))

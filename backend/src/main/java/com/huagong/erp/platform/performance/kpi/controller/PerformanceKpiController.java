@@ -95,4 +95,22 @@ public class PerformanceKpiController {
                                                   @RequestParam String period) {
         return Result.success(service.summary(employeeId, period));
     }
+
+    /** Any logged-in employee can view their own KPI result without seeing colleagues. */
+    @GetMapping("/my")
+    public Result<PerformanceSummaryView> mySummary(@RequestParam(required = false) String period) {
+        return Result.success(service.mySummary(period));
+    }
+
+    @PostMapping("/summaries/confirm-all")
+    @RequiresPermission("hr:performance:update")
+    public Result<Integer> confirmAll(@RequestParam String period) {
+        return Result.success(service.confirmAll(period));
+    }
+
+    @PostMapping("/summaries/lock-all")
+    @RequiresPermission("hr:performance:update")
+    public Result<Integer> lockAll(@RequestParam String period) {
+        return Result.success(service.lockAll(period));
+    }
 }

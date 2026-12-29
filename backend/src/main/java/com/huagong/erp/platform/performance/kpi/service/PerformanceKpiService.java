@@ -38,11 +38,13 @@ public class PerformanceKpiService {
     private final ApprovalService approvalService;
     private final AttendanceReportService attendanceReportService;
     private final AttendanceGroupService attendanceGroupService;
+    private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
+    private final tools.jackson.databind.ObjectMapper objectMapper;
 
     public List<PerformanceMetricView> metrics() {
         long tenantId = TenantContext.getOrDefault();
         return jdbc.query("""
-                SELECT id, code, name, data_source, unit, weight, default_target, direction, status, remark
+                SELECT id, code, name, data_source, unit, weight, default_target, direction, status, remark, sales_only
                 FROM hr_performance_metric
                 WHERE tenant_id = ? AND deleted_at IS NULL
                 ORDER BY id
@@ -50,7 +52,8 @@ public class PerformanceKpiService {
                 rs.getLong("id"), rs.getString("code"), rs.getString("name"),
                 rs.getString("data_source"), rs.getString("unit"),
                 rs.getBigDecimal("weight"), rs.getBigDecimal("default_target"),
-                rs.getString("direction"), rs.getInt("status"), rs.getString("remark")), tenantId);
+                rs.getString("direction"), rs.getInt("status"), rs.getString("remark"),
+                rs.getInt("sales_only") == 1), tenantId);
     }
 
     @Transactional
@@ -84,13 +87,13 @@ public class PerformanceKpiService {
                 """, (rs, rowNum) -> new MetricRow(
                 rs.getString("code"), rs.getString("name"), rs.getString("data_source"),
                 rs.getBigDecimal("weight"), rs.getBigDecimal("default_target"),
-                rs.getString("direction")), tenantId);
+                rs.getString("direction"), rs.getInt("sales_only") == 1), tenantId);
         if (metrics.isEmpty()) {
             throw BizException.badRequest("请先配置绩效指标");
         }
-        BigDecimal weightTotal = metrics.stream().map(MetricRow::weight)
+        BigDecimal globalWeight = metrics.stream().map(MetricRow::weight)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (weightTotal.signum() <= 0) {
+        if (globalWeight.signum() <= 0) {
             throw BizException.badRequest("绩效指标权重不能全部为 0");
         }
 
@@ -106,6 +109,26 @@ public class PerformanceKpiService {
 
         int changed = 0;
         for (EmployeeRow employee : employees) {
+            List<String> statusRows = jdbc.queryForList("""
+                    SELECT status FROM hr_performance_summary
+                    WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
+                    """, String.class, tenantId, employee.id(), period);
+            if (!statusRows.isEmpty()
+                    && ("LOCKED".equals(statusRows.get(0)) || "PENDING_APPROVAL".equals(statusRows.get(0)))) {
+                // 已锁定或审批中的绩效不能被重算覆盖，否则工资单取数会被清空。
+                continue;
+            }
+            List<MetricRow> applicable = metrics.stream()
+                    .filter(m -> !m.salesOnly() || isSalesEligible(employee, tenantId, period))
+                    .toList();
+            if (applicable.isEmpty()) {
+                applicable = metrics;
+            }
+            BigDecimal weightTotal = applicable.stream().map(MetricRow::weight)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (weightTotal.signum() <= 0) {
+                continue;
+            }
             AttendanceReportService.MonthlyStat attendance = employee.userId() == null
                     ? null : attendanceReportService.monthlyStat(employee.userId(), month);
             List<PerformanceScoreView> scores = new ArrayList<>();
@@ -117,7 +140,7 @@ public class PerformanceKpiService {
                     """, rs -> {
                 overrides.put(rs.getString("metric_code"), rs.getBigDecimal("target_value"));
             }, tenantId, employee.id(), period);
-            for (MetricRow metric : metrics) {
+            for (MetricRow metric : applicable) {
                 BigDecimal actual = actual(metric.dataSource(), tenantId, employee, period, attendance);
                 BigDecimal target = overrides.getOrDefault(metric.code(),
                         metric.defaultTarget() == null ? BigDecimal.ZERO : metric.defaultTarget());
@@ -178,7 +201,11 @@ public class PerformanceKpiService {
                       coefficient = VALUES(coefficient),
                       performance_base = VALUES(performance_base),
                       performance_amount = VALUES(performance_amount),
-                      status = 'CALCULATED'
+                      status = 'CALCULATED',
+                      confirmed_at = NULL,
+                      confirmed_by = NULL,
+                      locked_at = NULL,
+                      locked_by = NULL
                     """, IdWorker.getId(), tenantId, employee.id(), employee.employeeNo(),
                     employee.name(), employee.deptId(), period, total, grade, coefficient,
                     performanceBase, performanceAmount);
@@ -189,13 +216,14 @@ public class PerformanceKpiService {
 
     public List<PerformanceSummaryView> summaries(String period) {
         long tenantId = TenantContext.getOrDefault();
-        return jdbc.query("""
-                SELECT s.*, d.name AS dept_name
-                FROM hr_performance_summary s
-                LEFT JOIN sys_dept d ON d.tenant_id = s.tenant_id AND d.id = s.dept_id AND d.deleted_at IS NULL
-                WHERE s.tenant_id = ? AND s.period = ? AND s.deleted_at IS NULL
-                ORDER BY s.total_score DESC, s.employee_id
-                """, (rs, rowNum) -> new PerformanceSummaryView(
+        String scope = dataScopeService.conditionSql("s.dept_id", "e.user_id");
+        String sql = "SELECT s.*, d.name AS dept_name FROM hr_performance_summary s"
+                + " LEFT JOIN sys_dept d ON d.tenant_id = s.tenant_id AND d.id = s.dept_id AND d.deleted_at IS NULL"
+                + " LEFT JOIN hr_employee e ON e.id = s.employee_id AND e.tenant_id = s.tenant_id AND e.deleted_at IS NULL"
+                + " WHERE s.tenant_id = ? AND s.period = ? AND s.deleted_at IS NULL"
+                + (scope != null ? " AND (" + scope + ")" : "")
+                + " ORDER BY s.total_score DESC, s.employee_id";
+        return jdbc.query(sql, (rs, rowNum) -> new PerformanceSummaryView(
                 rs.getLong("employee_id"), rs.getString("employee_no"),
                 rs.getString("employee_name"), rs.getString("dept_name"),
                 rs.getString("period"), rs.getBigDecimal("total_score"),
@@ -205,13 +233,48 @@ public class PerformanceKpiService {
     }
 
     public PerformanceSummaryView summary(Long employeeId, String period) {
+        PerformanceSummaryView row = doSummary(employeeId, period, true);
+        if (row == null) {
+            throw BizException.notFound("该员工本期绩效未生成");
+        }
+        return row;
+    }
+
+    /** Employee self-service: only returns the caller's own KPI summary, or null if not generated. */
+    public PerformanceSummaryView mySummary(String period) {
+        LoginUserSelf user = currentUserRef();
+        if (user == null) {
+            return null;
+        }
+        String p = StringUtils.hasText(period) ? period : YearMonth.now().toString();
+        List<Long> employeeIds = jdbc.queryForList("""
+                SELECT id FROM hr_employee
+                WHERE tenant_id = ? AND user_id = ? AND deleted_at IS NULL
+                ORDER BY id LIMIT 1
+                """, Long.class, TenantContext.getOrDefault(), user.id());
+        if (employeeIds.isEmpty()) {
+            return null;
+        }
+        return doSummary(employeeIds.get(0), p, false);
+    }
+
+    private record LoginUserSelf(Long id) {
+    }
+
+    private static LoginUserSelf currentUserRef() {
+        var user = com.huagong.erp.platform.auth.security.CurrentUser.get();
+        return user == null ? null : new LoginUserSelf(user.id());
+    }
+
+    private PerformanceSummaryView doSummary(Long employeeId, String period, boolean scoped) {
         long tenantId = TenantContext.getOrDefault();
-        List<PerformanceSummaryView> rows = jdbc.query("""
-                SELECT s.*, d.name AS dept_name
-                FROM hr_performance_summary s
-                LEFT JOIN sys_dept d ON d.tenant_id = s.tenant_id AND d.id = s.dept_id AND d.deleted_at IS NULL
-                WHERE s.tenant_id = ? AND s.employee_id = ? AND s.period = ? AND s.deleted_at IS NULL
-                """, (rs, rowNum) -> new PerformanceSummaryView(
+        String scope = scoped ? dataScopeService.conditionSql("s.dept_id", "e.user_id") : null;
+        String sql = "SELECT s.*, d.name AS dept_name FROM hr_performance_summary s"
+                + " LEFT JOIN sys_dept d ON d.tenant_id = s.tenant_id AND d.id = s.dept_id AND d.deleted_at IS NULL"
+                + " LEFT JOIN hr_employee e ON e.id = s.employee_id AND e.tenant_id = s.tenant_id AND e.deleted_at IS NULL"
+                + " WHERE s.tenant_id = ? AND s.employee_id = ? AND s.period = ? AND s.deleted_at IS NULL"
+                + (scope != null ? " AND (" + scope + ")" : "");
+        List<PerformanceSummaryView> rows = jdbc.query(sql, (rs, rowNum) -> new PerformanceSummaryView(
                 rs.getLong("employee_id"), rs.getString("employee_no"),
                 rs.getString("employee_name"), rs.getString("dept_name"),
                 rs.getString("period"), rs.getBigDecimal("total_score"),
@@ -219,7 +282,7 @@ public class PerformanceKpiService {
                 rs.getBigDecimal("performance_base"), rs.getBigDecimal("performance_amount"),
                 rs.getString("status"), List.of()), tenantId, employeeId, period);
         if (rows.isEmpty()) {
-            throw BizException.notFound("该员工本期绩效未生成");
+            return null;
         }
         List<PerformanceScoreView> scores = jdbc.query("""
                 SELECT metric_code, metric_name, actual_value, target_value, score, weight, weighted_score
@@ -239,11 +302,12 @@ public class PerformanceKpiService {
 
     public List<PerformanceTargetView> targets(Long employeeId, String period) {
         long tenantId = TenantContext.getOrDefault();
-        return jdbc.query("""
-                SELECT employee_id, metric_code, target_value FROM hr_performance_target
-                WHERE tenant_id = ? AND employee_id = ? AND period = ? AND deleted_at IS NULL
-                ORDER BY metric_code
-                """, (rs, rowNum) -> new PerformanceTargetView(
+        String scope = dataScopeService.conditionSql("e.dept_id", "e.user_id");
+        String sql = "SELECT t.employee_id, t.metric_code, t.target_value FROM hr_performance_target t"
+                + " JOIN hr_employee e ON e.id = t.employee_id AND e.tenant_id = t.tenant_id AND e.deleted_at IS NULL"
+                + " WHERE t.tenant_id = ? AND t.employee_id = ? AND t.period = ? AND t.deleted_at IS NULL"
+                + (scope != null ? " AND (" + scope + ")" : "") + " ORDER BY t.metric_code";
+        return jdbc.query(sql, (rs, rowNum) -> new PerformanceTargetView(
                 rs.getLong("employee_id"), rs.getString("metric_code"),
                 rs.getBigDecimal("target_value")), tenantId, employeeId, period);
     }
@@ -267,11 +331,14 @@ public class PerformanceKpiService {
     public void submitApproval(Long employeeId, String period) {
         long tenantId = TenantContext.getOrDefault();
         java.util.List<Object[]> rows = jdbc.query("""
-                SELECT id, employee_name, performance_amount FROM hr_performance_summary
+                SELECT id, employee_name, performance_amount, total_score, grade, coefficient, performance_base
+                FROM hr_performance_summary
                 WHERE tenant_id = ? AND employee_id = ? AND period = ?
                   AND status IN ('CALCULATED', 'CONFIRMED') AND deleted_at IS NULL
                 """, (rs, rowNum) -> new Object[]{
-                        rs.getLong("id"), rs.getString("employee_name"), rs.getBigDecimal("performance_amount")},
+                        rs.getLong("id"), rs.getString("employee_name"), rs.getBigDecimal("performance_amount"),
+                        rs.getBigDecimal("total_score"), rs.getString("grade"),
+                        rs.getBigDecimal("coefficient"), rs.getBigDecimal("performance_base")},
                 tenantId, employeeId, period);
         if (rows.isEmpty()) {
             throw BizException.conflict("没有可提交审批的绩效");
@@ -280,8 +347,21 @@ public class PerformanceKpiService {
         Long summaryId = (Long) row[0];
         String name = (String) row[1];
         BigDecimal amount = (BigDecimal) row[2];
+        String payload;
+        try {
+            java.util.Map<String, Object> detailMap = new java.util.LinkedHashMap<>();
+            detailMap.put("考核周期", period);
+            detailMap.put("考核总分", row[3]);
+            detailMap.put("绩效等级", row[4]);
+            detailMap.put("绩效系数", row[5]);
+            detailMap.put("绩效基数（元）", row[6]);
+            detailMap.put("绩效工资（元）", amount);
+            payload = objectMapper.writeValueAsString(detailMap);
+        } catch (RuntimeException ex) {
+            payload = "{}";
+        }
         Long instanceId = approvalService.start("PERFORMANCE", summaryId, period,
-                "绩效工资-" + name + "-" + period, amount, "{}");
+                "绩效工资-" + name + "-" + period, amount, payload);
         if (instanceId == null) {
             throw BizException.badRequest("未配置 PERFORMANCE 审批流程，请先在审批流程中配置");
         }
@@ -337,13 +417,12 @@ public class PerformanceKpiService {
     private BigDecimal actual(String dataSource, long tenantId, EmployeeRow employee, String period,
                              AttendanceReportService.MonthlyStat attendance) {
         return switch (dataSource) {
-            case "CUSTOMER_COUNT" -> count("crm_customer", "created_at", tenantId, employee.id(), period);
-            case "LEAD_COUNT" -> count("crm_lead", "created_at", tenantId, employee.id(), period);
-            case "FOLLOW_UP_COUNT" -> count("crm_follow_up", "created_at", tenantId, employee.id(), period);
-            case "CONTRACT_COUNT" -> countContract(tenantId, employee.id(), period);
-            case "CONTRACT_AMOUNT" -> sumContract(tenantId, employee.id(), period);
-            case "RECEIPT_AMOUNT" -> sum("sal_receipt_record", "amount", "receive_date",
-                    tenantId, employee.id(), period);
+            case "CUSTOMER_COUNT" -> countOwned("crm_customer", "created_at", tenantId, employee, period);
+            case "LEAD_COUNT" -> countOwned("crm_lead", "created_at", tenantId, employee, period);
+            case "FOLLOW_UP_COUNT" -> countOwned("crm_follow_up", "created_at", tenantId, employee, period);
+            case "CONTRACT_COUNT" -> contractCount(tenantId, employee, period, false);
+            case "CONTRACT_AMOUNT" -> contractCount(tenantId, employee, period, true);
+            case "RECEIPT_AMOUNT" -> receiptAmount(tenantId, employee, period);
             case "COMMISSION_AMOUNT" -> commissionAmount(tenantId, employee.id(), period);
             // Attendance metrics are derived from the daily settlement engine (hr_attendance_day).
             case "ABSENT_DAYS" -> attendance == null ? ZERO : BigDecimal.valueOf(attendance.absentDays());
@@ -370,39 +449,82 @@ public class PerformanceKpiService {
         return group != null && Boolean.TRUE.equals(group.getLateDeductEnabled());
     }
 
-    private BigDecimal count(String table, String dateColumn, long tenantId, long employeeId, String period) {
+    private BigDecimal countOwned(String table, String dateColumn, long tenantId, EmployeeRow employee, String period) {
+        String ownerCond = employee.userId() != null ? "owner_id = ?" : "employee_id = ?";
+        Long ownerKey = employee.userId() != null ? employee.userId() : employee.id();
         Long value = jdbc.queryForObject("SELECT COUNT(*) FROM " + table
-                        + " WHERE tenant_id = ? AND employee_id = ? AND deleted_at IS NULL"
+                        + " WHERE tenant_id = ? AND " + ownerCond + " AND deleted_at IS NULL"
                         + " AND DATE_FORMAT(" + dateColumn + ", '%Y-%m') = ?",
-                Long.class, tenantId, employeeId, period);
+                Long.class, tenantId, ownerKey, period);
         return value == null ? ZERO : BigDecimal.valueOf(value);
     }
 
-    private BigDecimal countContract(long tenantId, long employeeId, String period) {
-        Long value = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM sal_contract
-                WHERE tenant_id = ? AND employee_id = ? AND deleted_at IS NULL
-                  AND DATE_FORMAT(COALESCE(sign_date, DATE(created_at)), '%Y-%m') = ?
-                """, Long.class, tenantId, employeeId, period);
-        return value == null ? ZERO : BigDecimal.valueOf(value);
+    /** Only ACTIVE / COMPLETED contracts count as sales achievement (drafts and closed do not). */
+    private BigDecimal contractCount(long tenantId, EmployeeRow employee, String period, boolean sumAmount) {
+        String ownerCond = employee.userId() != null ? "owner_id = ?" : "employee_id = ?";
+        Long ownerKey = employee.userId() != null ? employee.userId() : employee.id();
+        String sql = "SELECT " + (sumAmount ? "COALESCE(SUM(total_amount), 0)" : "COUNT(*)") + " FROM sal_contract"
+                + " WHERE tenant_id = ? AND " + ownerCond + " AND deleted_at IS NULL"
+                + " AND status IN ('ACTIVE', 'COMPLETED')"
+                + " AND DATE_FORMAT(COALESCE(sign_date, DATE(created_at)), '%Y-%m') = ?";
+        BigDecimal value = jdbc.queryForObject(sql, BigDecimal.class, tenantId, ownerKey, period);
+        return value == null ? ZERO : value;
     }
 
-    private BigDecimal sumContract(long tenantId, long employeeId, String period) {
+    /** Receipt credit goes to the contract owner (who owns the customer), not the finance clerk entering it. */
+    private BigDecimal receiptAmount(long tenantId, EmployeeRow employee, String period) {
+        Long ownerKey = employee.userId() != null ? employee.userId() : employee.id();
         BigDecimal value = jdbc.queryForObject("""
-                SELECT COALESCE(SUM(total_amount), 0) FROM sal_contract
-                WHERE tenant_id = ? AND employee_id = ? AND deleted_at IS NULL
-                  AND DATE_FORMAT(COALESCE(sign_date, DATE(created_at)), '%Y-%m') = ?
-                """, BigDecimal.class, tenantId, employeeId, period);
+                SELECT COALESCE(SUM(r.amount), 0)
+                FROM sal_receipt_record r
+                LEFT JOIN sal_payment_plan p ON p.id = r.plan_id
+                LEFT JOIN sal_contract c ON c.id = COALESCE(r.contract_id, p.contract_id) AND c.deleted_at IS NULL
+                WHERE r.tenant_id = ? AND r.deleted_at IS NULL
+                  AND DATE_FORMAT(COALESCE(r.receive_date, DATE(r.received_at)), '%Y-%m') = ?
+                  AND COALESCE(c.owner_id, r.received_by) = ?
+                """, BigDecimal.class, tenantId, period, ownerKey);
         return value == null ? ZERO : value;
     }
 
-    private BigDecimal sum(String table, String amountColumn, String dateColumn,
-                           long tenantId, long employeeId, String period) {
-        BigDecimal value = jdbc.queryForObject("SELECT COALESCE(SUM(" + amountColumn + "), 0) FROM " + table
-                        + " WHERE tenant_id = ? AND employee_id = ? AND deleted_at IS NULL"
-                        + " AND DATE_FORMAT(" + dateColumn + ", '%Y-%m') = ?",
-                BigDecimal.class, tenantId, employeeId, period);
-        return value == null ? ZERO : value;
+    /** Non-sales roles skip sales-result metrics unless admin explicitly set sales targets for them. */
+    private boolean isSalesEligible(EmployeeRow employee, long tenantId, String period) {
+        if (employee.userId() != null) {
+            Long salesRoles = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM sys_user_role ur
+                    JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id
+                    WHERE ur.tenant_id = ? AND ur.user_id = ? AND r.code LIKE 'R_SALES%'
+                    """, Long.class, tenantId, employee.userId());
+            if (salesRoles != null && salesRoles > 0) {
+                return true;
+            }
+        }
+        Long customTargets = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM hr_performance_target t
+                JOIN hr_performance_metric m ON m.code = t.metric_code AND m.tenant_id = t.tenant_id
+                WHERE t.tenant_id = ? AND t.employee_id = ? AND t.period = ? AND t.deleted_at IS NULL
+                  AND m.sales_only = 1
+                """, Long.class, tenantId, employee.id(), period);
+        return customTargets != null && customTargets > 0;
+    }
+
+    @Transactional
+    public int confirmAll(String period) {
+        Long userId = CurrentUser.get() == null ? null : CurrentUser.get().id();
+        return jdbc.update("""
+                UPDATE hr_performance_summary
+                SET status = 'CONFIRMED', confirmed_at = NOW(3), confirmed_by = ?
+                WHERE tenant_id = ? AND period = ? AND status = 'CALCULATED' AND deleted_at IS NULL
+                """, userId, TenantContext.getOrDefault(), period);
+    }
+
+    @Transactional
+    public int lockAll(String period) {
+        Long userId = CurrentUser.get() == null ? null : CurrentUser.get().id();
+        return jdbc.update("""
+                UPDATE hr_performance_summary
+                SET status = 'LOCKED', locked_at = NOW(3), locked_by = ?
+                WHERE tenant_id = ? AND period = ? AND status = 'CONFIRMED' AND deleted_at IS NULL
+                """, userId, TenantContext.getOrDefault(), period);
     }
 
     private BigDecimal commissionAmount(long tenantId, long employeeId, String period) {
@@ -435,7 +557,7 @@ public class PerformanceKpiService {
     }
 
     private record MetricRow(String code, String name, String dataSource, BigDecimal weight,
-                             BigDecimal defaultTarget, String direction) {
+                             BigDecimal defaultTarget, String direction, boolean salesOnly) {
     }
 
     private record EmployeeRow(Long id, String employeeNo, String name, Long deptId, Long userId) {
