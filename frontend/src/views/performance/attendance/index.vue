@@ -4,7 +4,9 @@ import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import {
+  adjustAttendanceDay,
   aggregateAttendance,
+  approveAttendanceApply,
   cancelAttendanceApply,
   createAttendance,
   createAttendanceGroup,
@@ -23,12 +25,14 @@ import {
   fetchShifts,
   fetchUserPage,
   recalculateAttendance,
+  rejectAttendanceApply,
   updateAttendance,
   updateAttendanceGroup,
   updateShift
 } from '@/service/api';
 import type {
   AttendanceApplyView,
+  AttendanceDayAdjustPayload,
   AttendanceDayView,
   AttendanceGroupPayload,
   AttendanceGroupView,
@@ -193,8 +197,98 @@ const detailColumns: DataTableColumns<AttendanceDayView> = [
   { title: '缺卡', key: 'missingCount', width: 70, align: 'right', render: row => row.missingCount || '-' },
   { title: '加班(分)', key: 'overtimeMinutes', width: 90, align: 'right', render: row => row.overtimeMinutes || '-' },
   { title: '请假', key: 'leaveDays', width: 70, align: 'right', render: row => Number(row.leaveDays || 0) },
-  { title: '备注', key: 'remark', minWidth: 140, render: row => row.remark || '-' }
+  {
+    title: '来源',
+    key: 'manualOverride',
+    width: 90,
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.manualOverride ? 'warning' : 'default', ghost: !!row.manualOverride },
+        { default: () => (row.manualOverride ? '手工调整' : '系统结算') }
+      )
+  },
+  { title: '备注', key: 'remark', minWidth: 160, ellipsis: { tooltip: true }, render: row => row.remark || '-' },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 90,
+    fixed: 'right',
+    render: row =>
+      has('hr:attendance:update')
+        ? h(
+            NButton,
+            { size: 'small', type: 'primary', ghost: true, onClick: () => openAdjust(row) },
+            { default: () => '调整考勤' }
+          )
+        : null
+  }
 ];
+
+const detailUserId = ref('');
+const detailPeriod = ref('');
+const adjustModal = ref(false);
+const adjustSaving = ref(false);
+const adjustTarget = ref<AttendanceDayView | null>(null);
+const adjustForm = reactive({
+  action: 'NORMAL' as AttendanceDayAdjustPayload['action'],
+  slotNo: 1,
+  inTime: '',
+  outTime: '',
+  reason: ''
+});
+const adjustActionOptions: SelectOption[] = [
+  { label: '设为正常出勤（清除迟到/缺卡/旷工）', value: 'NORMAL' },
+  { label: '补录 / 修改上下班打卡时间', value: 'CLOCK' },
+  { label: '设为旷工', value: 'ABSENT' },
+  { label: '恢复系统自动结算', value: 'RESET' }
+];
+
+function openAdjust(row: AttendanceDayView) {
+  adjustTarget.value = row;
+  adjustForm.action = row.manualOverride ? 'RESET' : 'NORMAL';
+  adjustForm.slotNo = 1;
+  adjustForm.inTime = row.inTime ? dayjs(row.inTime).format('HH:mm') : '';
+  adjustForm.outTime = row.outTime ? dayjs(row.outTime).format('HH:mm') : '';
+  adjustForm.reason = '';
+  adjustModal.value = true;
+}
+
+async function reloadDetail() {
+  if (!detailUserId.value) return;
+  detailLoading.value = true;
+  const { data, error } = await fetchAttendanceReportDetail(detailUserId.value, detailPeriod.value);
+  detailLoading.value = false;
+  if (!error && data) detailRows.value = data;
+}
+
+async function submitAdjust() {
+  if (!adjustTarget.value) return;
+  if (!adjustForm.reason.trim()) {
+    message.warning('请填写调整原因（必填，留痕审计）');
+    return;
+  }
+  if (adjustForm.action === 'CLOCK' && !adjustForm.inTime.trim() && !adjustForm.outTime.trim()) {
+    message.warning('补录/修改打卡时请至少填写上班时间或下班时间');
+    return;
+  }
+  adjustSaving.value = true;
+  const { error } = await adjustAttendanceDay({
+    userId: detailUserId.value,
+    workDate: adjustTarget.value.workDate,
+    action: adjustForm.action,
+    slotNo: adjustForm.slotNo,
+    inTime: adjustForm.inTime.trim() || null,
+    outTime: adjustForm.outTime.trim() || null,
+    reason: adjustForm.reason.trim()
+  });
+  adjustSaving.value = false;
+  if (!error) {
+    message.success('考勤状态已更新，月报与工资考勤数据已同步');
+    adjustModal.value = false;
+    await Promise.all([reloadDetail(), loadReport()]);
+  }
+}
 
 async function loadReport() {
   reportLoading.value = true;
@@ -247,9 +341,12 @@ async function recalculate() {
 
 async function openDetail(row: AttendanceReportRow) {
   const period = reportQuery.period || dayjs().format('YYYY-MM');
+  detailUserId.value = row.userId;
+  detailPeriod.value = period;
   detailTitle.value = `${row.realName || row.username || ''} · ${period} 考勤明细`;
   detailVisible.value = true;
   detailLoading.value = true;
+  detailRows.value = [];
   const { data, error } = await fetchAttendanceReportDetail(row.userId, period);
   detailLoading.value = false;
   if (!error && data) detailRows.value = data;
@@ -863,8 +960,69 @@ const applyColumns: DataTableColumns<AttendanceApplyView> = [
     key: 'createdAt',
     width: 160,
     render: row => (row.createdAt ? dayjs(row.createdAt).format('YYYY-MM-DD HH:mm') : '-')
+  },
+  {
+    title: '审批操作',
+    key: 'decision',
+    width: 150,
+    render: row => {
+      if (row.status !== 'PENDING') return '-';
+      if (!row.canApprove) {
+        return h('span', { style: 'color:#9ca3af;font-size:12px' }, '待指定审批人处理');
+      }
+      return h(
+        NSpace,
+        { size: 6 },
+        {
+          default: () => [
+            h(
+              NButton,
+              { size: 'small', type: 'success', onClick: () => openApplyDecision(row, true) },
+              { default: () => '通过' }
+            ),
+            h(
+              NButton,
+              { size: 'small', type: 'error', ghost: true, onClick: () => openApplyDecision(row, false) },
+              { default: () => '驳回' }
+            )
+          ]
+        }
+      );
+    }
   }
 ];
+
+const applyDecideModal = ref(false);
+const applyDecideSaving = ref(false);
+const applyDecideTarget = ref<AttendanceApplyView | null>(null);
+const applyDecideApproved = ref(true);
+const applyDecideComment = ref('');
+
+function openApplyDecision(row: AttendanceApplyView, approved: boolean) {
+  applyDecideTarget.value = row;
+  applyDecideApproved.value = approved;
+  applyDecideComment.value = '';
+  applyDecideModal.value = true;
+}
+
+async function submitApplyDecision() {
+  if (!applyDecideTarget.value) return;
+  if (!applyDecideApproved.value && !applyDecideComment.value.trim()) {
+    message.warning('驳回时请填写驳回原因');
+    return;
+  }
+  applyDecideSaving.value = true;
+  const id = applyDecideTarget.value.id;
+  const { error } = applyDecideApproved.value
+    ? await approveAttendanceApply(id, applyDecideComment.value.trim())
+    : await rejectAttendanceApply(id, applyDecideComment.value.trim());
+  applyDecideSaving.value = false;
+  if (!error) {
+    message.success(applyDecideApproved.value ? '已通过，考勤结果已自动重算' : '已驳回该申请');
+    applyDecideModal.value = false;
+    await Promise.all([loadApplies(), loadReport()]);
+  }
+}
 
 async function loadApplies() {
   applyLoading.value = true;
@@ -1356,7 +1514,7 @@ onMounted(async () => {
     </NTabs>
 
     <!-- Report detail -->
-    <NModal v-model:show="detailVisible" preset="card" :title="detailTitle" style="width: 900px">
+    <NModal v-model:show="detailVisible" preset="card" :title="detailTitle" style="width: 1120px">
       <NDataTable
         :columns="detailColumns"
         :data="detailRows"
@@ -1364,8 +1522,77 @@ onMounted(async () => {
         :row-key="row => row.workDate"
         :pagination="false"
         size="small"
-        :scroll-x="1000"
+        :scroll-x="1260"
       />
+    </NModal>
+
+    <!-- Admin adjust daily attendance -->
+    <NModal v-model:show="adjustModal" preset="card" title="调整员工考勤状态" style="width: 560px">
+      <NForm label-placement="left" label-width="100">
+        <NFormItem label="员工 / 日期">
+          <span>{{ detailTitle.split(' · ')[0] }} · {{ adjustTarget?.workDate }}</span>
+        </NFormItem>
+        <NFormItem label="调整方式">
+          <NSelect v-model:value="adjustForm.action" :options="adjustActionOptions" />
+        </NFormItem>
+        <template v-if="adjustForm.action === 'CLOCK'">
+          <NFormItem label="打卡时段">
+            <NInputNumber v-model:value="adjustForm.slotNo" :min="1" :max="3" style="width: 100%" />
+          </NFormItem>
+          <NFormItem label="上班时间">
+            <NInput v-model:value="adjustForm.inTime" placeholder="格式 HH:mm，如 09:00（可留空）" clearable />
+          </NFormItem>
+          <NFormItem label="下班时间">
+            <NInput v-model:value="adjustForm.outTime" placeholder="格式 HH:mm，如 18:00（凌晨自动算次日）" clearable />
+          </NFormItem>
+          <NAlert type="info" :bordered="false" class="mb-12px">
+            保存后会写入管理员修正打卡并按班次重新计算当天的迟到、早退与缺卡状态。
+          </NAlert>
+        </template>
+        <NFormItem label="调整原因">
+          <NInput
+            v-model:value="adjustForm.reason"
+            type="textarea"
+            :rows="3"
+            placeholder="必填，例如：客户现场出差已由行政核实 / 指纹机故障统一修正"
+          />
+        </NFormItem>
+      </NForm>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="adjustModal = false">取消</NButton>
+          <NButton type="primary" :loading="adjustSaving" @click="submitAdjust">确认保存</NButton>
+        </NSpace>
+      </template>
+    </NModal>
+
+    <!-- Admin decide attendance apply -->
+    <NModal
+      v-model:show="applyDecideModal"
+      preset="card"
+      :title="applyDecideApproved ? '通过考勤申请' : '驳回考勤申请'"
+      style="width: 520px"
+    >
+      <div v-if="applyDecideTarget" class="mb-16px text-14px">
+        <div>
+          员工：{{ applyDecideTarget.realName || applyDecideTarget.username }} · 日期：{{ applyDecideTarget.applyDate }}
+        </div>
+        <div class="mt-6px">理由：{{ applyDecideTarget.reason }}</div>
+      </div>
+      <NInput
+        v-model:value="applyDecideComment"
+        type="textarea"
+        :rows="3"
+        :placeholder="applyDecideApproved ? '审批意见（选填）' : '请填写驳回原因（必填）'"
+      />
+      <template #footer>
+        <NSpace justify="end">
+          <NButton @click="applyDecideModal = false">取消</NButton>
+          <NButton :type="applyDecideApproved ? 'success' : 'error'" :loading="applyDecideSaving" @click="submitApplyDecision">
+            {{ applyDecideApproved ? '确认通过' : '确认驳回' }}
+          </NButton>
+        </NSpace>
+      </template>
     </NModal>
 
     <!-- Shift modal -->

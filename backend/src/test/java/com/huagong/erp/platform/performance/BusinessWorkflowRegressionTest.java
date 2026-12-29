@@ -169,6 +169,116 @@ class BusinessWorkflowRegressionTest {
         assertThat(bossView.path("data").path("summary").path("receiptCount").asInt()).isGreaterThanOrEqualTo(1);
     }
 
+    @Test
+    void makeupAdminApprovalUpdatesExistingClockAndExposesPayload() throws Exception {
+        String adminToken = login("admin", "Admin@123");
+        Long salesUserId = createSalesUser("sales_fix");
+        String salesToken = loginUsername(salesUserId);
+
+        LocalDate date = LocalDate.now().minusDays(35)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.THURSDAY));
+        insertClock(salesUserId, date, LocalDateTime.of(date, java.time.LocalTime.of(9, 45)));
+        insertOutClock(salesUserId, date, LocalDateTime.of(date, java.time.LocalTime.of(18, 0)));
+
+        String applyBody = mvc.perform(post("/api/v1/hr/attendance/applies")
+                        .header(AUTH, "Bearer " + salesToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "applyType", "MAKEUP", "applyDate", date.toString(),
+                                "startTime", date + "T09:05:00", "slotNo", 1, "clockType", "IN",
+                                "reason", "前台打卡机故障核实补卡"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andReturn().getResponse().getContentAsString();
+        String applyId = objectMapper.readTree(applyBody).path("data").path("id").asText();
+        Long instanceId = pendingInstance("ATTENDANCE_APPLY", applyId);
+
+        JsonNode detail = getJson(adminToken, "/api/v1/approvals/" + instanceId).path("data");
+        assertThat(detail.path("payload").asText()).contains("补卡时间").contains("申请理由");
+        assertThat(detail.path("title").asText()).contains("上班卡");
+
+        // Admin attendance page list marks this row as approvable for boss.
+        JsonNode adminList = getJson(adminToken,
+                "/api/v1/hr/attendance/applies?applyType=MAKEUP&status=PENDING&size=50").path("data").path("records");
+        boolean foundCanApprove = false;
+        for (JsonNode row : adminList) {
+            if (applyId.equals(row.path("id").asText()) && row.path("canApprove").asBoolean()) {
+                foundCanApprove = true;
+            }
+        }
+        assertThat(foundCanApprove).isTrue();
+
+        // Approve from the attendance admin page endpoint.
+        mvc.perform(post("/api/v1/hr/attendance/applies/" + applyId + "/approve")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("comment", "核实通过"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        List<String> times = jdbc.queryForList("""
+                SELECT DATE_FORMAT(clock_time, '%H:%i') FROM hr_attendance_clock
+                WHERE user_id = ? AND work_date = ? AND clock_type = 'IN' AND slot_no = 1 AND deleted_at IS NULL
+                """, String.class, salesUserId, date);
+        assertThat(times).containsExactly("09:05");
+        String dayStatus = jdbc.queryForObject(
+                "SELECT status FROM hr_attendance_day WHERE user_id = ? AND work_date = ? AND deleted_at IS NULL",
+                String.class, salesUserId, date);
+        assertThat(dayStatus).isEqualTo("NORMAL");
+    }
+
+    @Test
+    void adminAdjustDayStatusSurvivesRecalculateAndPayrollAggregation() throws Exception {
+        String adminToken = login("admin", "Admin@123");
+        Long userId = createSalesUser("sales_adj");
+        LocalDate date = LocalDate.of(2026, 11, 10); // Tuesday
+        insertClock(userId, date, LocalDateTime.of(date, java.time.LocalTime.of(10, 30)));
+        insertOutClock(userId, date, LocalDateTime.of(date, java.time.LocalTime.of(18, 0)));
+
+        dayService.recalculateMonth(userId, "2026-11");
+        String before = jdbc.queryForObject(
+                "SELECT status FROM hr_attendance_day WHERE user_id = ? AND work_date = ? AND deleted_at IS NULL",
+                String.class, userId, date);
+        assertThat(before).isEqualTo("LATE");
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/hr/attendance/days/adjust")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userId", userId, "workDate", date.toString(),
+                                "action", "NORMAL", "reason", "外出拜访客户已由老板确认"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+
+        // Even payroll generation backfill + manual recalculate must keep the manual override.
+        dayService.recalculateMonth(userId, "2026-11");
+        var eff = aggregateService.effectiveAttendance("2026-11", userId);
+        assertThat(eff).isNotNull();
+        assertThat(eff.getLateCount()).isEqualTo(0);
+        assertThat(eff.getLateMinutes()).isEqualTo(0);
+
+        Integer manualFlag = jdbc.queryForObject(
+                "SELECT manual_override FROM hr_attendance_day WHERE user_id = ? AND work_date = ? AND deleted_at IS NULL",
+                Integer.class, userId, date);
+        assertThat(manualFlag).isEqualTo(1);
+
+        // Reset restores automatic settlement from the 10:30 clock -> late again.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/hr/attendance/days/adjust")
+                        .header(AUTH, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "userId", userId, "workDate", date.toString(),
+                                "action", "RESET", "reason", "核实后仍需按迟到处理"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0000"));
+        String afterReset = jdbc.queryForObject(
+                "SELECT status FROM hr_attendance_day WHERE user_id = ? AND work_date = ? AND deleted_at IS NULL",
+                String.class, userId, date);
+        assertThat(afterReset).isEqualTo("LATE");
+    }
+
     private void approve(String adminToken, Long instanceId) throws Exception {
         mvc.perform(post("/api/v1/approvals/" + instanceId + "/approve")
                         .header(AUTH, "Bearer " + adminToken)
@@ -229,6 +339,14 @@ class BusinessWorkflowRegressionTest {
                 INSERT INTO hr_attendance_clock
                 (id, tenant_id, user_id, work_date, clock_type, slot_no, clock_time, method, source, status, group_id, shift_id)
                 VALUES (?, 1, ?, ?, 'IN', 1, ?, 'COMPANY', 'WIFI', 'NORMAL', 1, 1)
+                """, uniqueId(), userId, workDate, Timestamp.valueOf(time));
+    }
+
+    private void insertOutClock(Long userId, LocalDate workDate, LocalDateTime time) {
+        jdbc.update("""
+                INSERT INTO hr_attendance_clock
+                (id, tenant_id, user_id, work_date, clock_type, slot_no, clock_time, method, source, status, group_id, shift_id)
+                VALUES (?, 1, ?, ?, 'OUT', 1, ?, 'COMPANY', 'WIFI', 'NORMAL', 1, 1)
                 """, uniqueId(), userId, workDate, Timestamp.valueOf(time));
     }
 

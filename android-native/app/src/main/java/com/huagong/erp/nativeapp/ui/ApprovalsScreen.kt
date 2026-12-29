@@ -311,8 +311,13 @@ fun ApprovalsScreen() {
         ) {
             FormSection {
                 InfoRow("申请人", viewed.applicantName ?: "-")
-                InfoRow("金额", money(viewed.amount))
+                if (viewed.bizType != "LEAVE_REQUEST" && viewed.bizType != "ATTENDANCE_APPLY") {
+                    InfoRow("金额", money(viewed.amount))
+                }
                 InfoRow("状态", approvalStatusText(viewed.status), accent)
+                approvalPayloadEntries(viewed.payload).forEach { (label, value) ->
+                    InfoRow(label, value)
+                }
                 val totalSteps = viewed.totalSteps ?: 0
                 if (totalSteps > 0) {
                     InfoRow("进度", "${viewed.currentStep ?: 0} / $totalSteps 步")
@@ -443,6 +448,23 @@ fun ApprovalsScreen() {
             ) { Text("取消") }
         }
     }
+}
+
+private fun approvalPayloadEntries(raw: String?): List<Pair<String, String>> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching {
+        val obj = org.json.JSONObject(raw)
+        val result = mutableListOf<Pair<String, String>>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = obj.opt(key)
+            if (value != null && value != org.json.JSONObject.NULL) {
+                result.add(key to value.toString())
+            }
+        }
+        result
+    }.getOrDefault(emptyList())
 }
 
 private fun approvalAccent(status: String?): Color = when (status) {

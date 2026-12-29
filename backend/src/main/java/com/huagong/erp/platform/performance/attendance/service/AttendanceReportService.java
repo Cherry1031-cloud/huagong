@@ -241,7 +241,8 @@ public class AttendanceReportService {
                 day.getWorkDate(), day.getDayType(), day.getStatus(), day.getInTime(), day.getOutTime(),
                 nz(day.getLateMinutes()), nz(day.getEarlyMinutes()), nz(day.getWorkMinutes()),
                 nz(day.getOvertimeMinutes()), nz(day.getMissingCount()),
-                day.getLeaveDays() == null ? ZERO : day.getLeaveDays(), day.getRemark())).toList();
+                day.getLeaveDays() == null ? ZERO : day.getLeaveDays(), day.getRemark(),
+                day.getManualOverride() == null ? 0 : day.getManualOverride())).toList();
     }
 
     private List<SysUser> listUsers(String keyword, Long userId) {

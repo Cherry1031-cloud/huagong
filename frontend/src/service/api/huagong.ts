@@ -2203,6 +2203,7 @@ export interface ApprovalInstanceView {
   completedAt: string | null;
   canApprove: boolean;
   tasks: ApprovalTaskView[];
+  payload?: string | null;
 }
 
 const approvalApiUrl = (import.meta.env.VITE_APPROVAL_API_URL || '').replace(/\/$/, '');
@@ -3200,6 +3201,7 @@ export interface AttendanceDayView {
   missingCount: number;
   leaveDays: number;
   remark: string | null;
+  manualOverride?: number;
 }
 
 export interface AttendanceApplyView {
@@ -3219,6 +3221,7 @@ export interface AttendanceApplyView {
   status: string;
   remark: string | null;
   createdAt: string;
+  canApprove?: boolean;
 }
 
 export interface AttendanceApplyPayload {
@@ -3314,6 +3317,28 @@ export function fetchMyAttendanceCalendar(month: string) {
     method: 'get',
     params: { month }
   });
+}
+
+export function approveAttendanceApply(id: string, comment?: string) {
+  return request<void>({ url: `/hr/attendance/applies/${id}/approve`, method: 'post', data: { comment } });
+}
+
+export function rejectAttendanceApply(id: string, comment?: string) {
+  return request<void>({ url: `/hr/attendance/applies/${id}/reject`, method: 'post', data: { comment } });
+}
+
+export interface AttendanceDayAdjustPayload {
+  userId: string;
+  workDate: string;
+  action: 'NORMAL' | 'ABSENT' | 'CLOCK' | 'RESET';
+  slotNo?: number;
+  inTime?: string | null;
+  outTime?: string | null;
+  reason: string;
+}
+
+export function adjustAttendanceDay(data: AttendanceDayAdjustPayload) {
+  return request<void>({ url: '/hr/attendance/days/adjust', method: 'put', data });
 }
 
 export function fetchAttendanceApplies(params: {

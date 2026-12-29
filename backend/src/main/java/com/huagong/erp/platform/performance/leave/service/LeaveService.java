@@ -46,6 +46,7 @@ public class LeaveService {
     private final AttendanceDayService attendanceDayService;
     private final ApprovalService approvalService;
     private final SysUserMapper userMapper;
+    private final tools.jackson.databind.ObjectMapper objectMapper;
 
     public List<LeaveTypeView> types(Long userId) {
         ensureDefaultTypes();
@@ -169,7 +170,7 @@ public class LeaveService {
 
         Long approvalId = approvalService.start(BIZ_TYPE, request.getId(), request.getCode(),
                 "请假申请：" + type.getName() + " " + payload.startDate() + "~" + payload.endDate(),
-                BigDecimal.ZERO, null);
+                BigDecimal.ZERO, leavePayloadOf(request));
         if (approvalId == null) {
             request.setStatus(HrLeaveRequest.APPROVED);
         } else {
@@ -215,6 +216,22 @@ public class LeaveService {
         approvalService.cancel(BIZ_TYPE, id);
         if (wasApproved) {
             recalculateAttendance(request);
+        }
+    }
+
+    private String leavePayloadOf(HrLeaveRequest request) {
+        try {
+            java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+            map.put("请假类型", request.getTypeName());
+            map.put("开始日期", request.getStartDate().toString());
+            map.put("结束日期", request.getEndDate().toString());
+            map.put("请假时长（天）", request.getDays() == null ? "0" : request.getDays().stripTrailingZeros().toPlainString());
+            map.put("请假时段", "AM".equals(request.getHalfDay()) ? "上午半天"
+                    : "PM".equals(request.getHalfDay()) ? "下午半天" : "全天");
+            map.put("请假理由", request.getReason());
+            return objectMapper.writeValueAsString(map);
+        } catch (RuntimeException ex) {
+            return null;
         }
     }
 

@@ -378,6 +378,25 @@ public class ApprovalService {
                 """, Long.class, TenantContext.getOrDefault(), roleCode);
     }
 
+    /** Returns true when the current user is allowed to decide the given PENDING approval instance right now. */
+    public boolean canActOn(Long instanceId) {
+        if (instanceId == null) {
+            return false;
+        }
+        LoginUser user = CurrentUser.get();
+        if (user == null) {
+            return false;
+        }
+        SysApprovalInstance instance = instanceMapper.selectById(instanceId);
+        if (instance == null || !PENDING.equals(instance.getStatus())) {
+            return false;
+        }
+        List<SysApprovalTask> pending = taskMapper.selectList(Wrappers.<SysApprovalTask>lambdaQuery()
+                .eq(SysApprovalTask::getInstanceId, instanceId)
+                .eq(SysApprovalTask::getStatus, PENDING));
+        return pickTask(pending, user) != null;
+    }
+
     private SysApprovalTask pickTask(List<SysApprovalTask> pending, LoginUser user) {
         for (SysApprovalTask task : pending) {
             if (task.getApproverId() != null && task.getApproverId().equals(user.id())) {
@@ -555,7 +574,7 @@ public class ApprovalService {
                             : (applicant == null ? null : displayName(applicant)),
                     instance.getEmployeeNo(), instance.getStatus(),
                     instance.getCurrentStep(), instance.getTotalSteps(), instance.getCreatedAt(),
-                    instance.getCompletedAt(), canApprove, taskViews);
+                    instance.getCompletedAt(), canApprove, taskViews, instance.getPayload());
         }).toList();
     }
 

@@ -133,7 +133,8 @@ data class Approval(
     val canApprove: Boolean = false,
     val createdAt: String? = null,
     val completedAt: String? = null,
-    val tasks: List<ApprovalTask> = emptyList()
+    val tasks: List<ApprovalTask> = emptyList(),
+    val payload: String? = null
 )
 
 @Serializable

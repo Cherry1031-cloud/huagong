@@ -65,6 +65,7 @@ public class AttendanceController {
     private final ShiftService shiftService;
     private final AttendanceReportService reportService;
     private final AttendanceApplyService applyService;
+    private final com.huagong.erp.platform.performance.attendance.service.AttendanceDayService dayService;
 
     @GetMapping
     @RequiresPermission("hr:attendance:query")
@@ -266,6 +267,33 @@ public class AttendanceController {
     @RequiresPermission("hr:attendance:query")
     public Result<PageResult<AttendanceApplyView>> applies(@Valid AttendanceApplyQuery query) {
         return Result.success(applyService.adminPage(query));
+    }
+
+    @PostMapping("/applies/{id}/approve")
+    @AuditLog(module = "attendance", action = "apply-approve")
+    @RequiresPermission("approval:act")
+    public Result<Void> approveApply(@PathVariable Long id,
+                                     @RequestBody(required = false) java.util.Map<String, Object> body) {
+        applyService.decideApply(id, true, body == null ? null : (String) body.get("comment"));
+        return Result.success();
+    }
+
+    @PostMapping("/applies/{id}/reject")
+    @AuditLog(module = "attendance", action = "apply-reject")
+    @RequiresPermission("approval:act")
+    public Result<Void> rejectApply(@PathVariable Long id,
+                                    @RequestBody(required = false) java.util.Map<String, Object> body) {
+        applyService.decideApply(id, false, body == null ? null : (String) body.get("comment"));
+        return Result.success();
+    }
+
+    /** Admin manual adjustment on a daily attendance result row. */
+    @PutMapping("/days/adjust")
+    @AuditLog(module = "attendance", action = "day-adjust")
+    @RequiresPermission("hr:attendance:update")
+    public Result<Void> adjustDay(@Valid @RequestBody com.huagong.erp.platform.performance.attendance.dto.AttendanceDayAdjustRequest request) {
+        dayService.adjustDay(request);
+        return Result.success();
     }
 
     // ---- Mobile punch ----

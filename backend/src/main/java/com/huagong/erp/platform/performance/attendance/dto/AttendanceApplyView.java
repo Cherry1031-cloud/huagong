@@ -24,6 +24,7 @@ public record AttendanceApplyView(
         String status,
         @JsonSerialize(using = ToStringSerializer.class) Long approvalInstanceId,
         String remark,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        boolean canApprove
 ) {
 }

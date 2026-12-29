@@ -65,6 +65,26 @@ function money(value: number | null | undefined) {
   return Number(value || 0).toFixed(2);
 }
 
+function isNonMoneyBiz(bizType: string | undefined) {
+  return bizType === 'LEAVE_REQUEST' || bizType === 'ATTENDANCE_APPLY';
+}
+
+function payloadEntries(item: { payload?: string | null } | null | undefined) {
+  if (!item?.payload) return [] as { label: string; value: string }[];
+  try {
+    const obj = JSON.parse(item.payload) as Record<string, unknown>;
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
+    return Object.entries(obj)
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([label, v]) => ({
+        label,
+        value: typeof v === 'object' ? JSON.stringify(v) : String(v)
+      }));
+  } catch {
+    return [];
+  }
+}
+
 function time(value: string | null | undefined) {
   return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-';
 }
@@ -79,7 +99,7 @@ const columns: DataTableColumns<ApprovalInstanceView> = [
     render: row => bizLabels[row.bizType] || row.bizType
   },
   { title: '业务单号', key: 'bizNo', width: 150, render: row => row.bizNo || '-' },
-  { title: '金额', key: 'amount', width: 120, render: row => money(row.amount) },
+  { title: '金额', key: 'amount', width: 120, render: row => (isNonMoneyBiz(row.bizType) ? '-' : money(row.amount)) },
   { title: '申请人', key: 'applicantName', width: 110, render: row => row.applicantName || '-' },
   { title: '工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
   {
@@ -348,11 +368,19 @@ onMounted(load);
               <NDescriptionsItem label="业务类型">{{ bizLabels[detail.bizType] || detail.bizType }}</NDescriptionsItem>
               <NDescriptionsItem label="业务单号">{{ detail.bizNo || '-' }}</NDescriptionsItem>
               <NDescriptionsItem label="申请人">{{ detail.applicantName || '-' }}</NDescriptionsItem>
-              <NDescriptionsItem label="金额">{{ money(detail.amount) }}</NDescriptionsItem>
+              <NDescriptionsItem v-if="!isNonMoneyBiz(detail.bizType)" label="金额">{{ money(detail.amount) }}</NDescriptionsItem>
               <NDescriptionsItem label="状态">{{ statusLabels[detail.status] || detail.status }}</NDescriptionsItem>
               <NDescriptionsItem label="进度">{{ detail.currentStep }}/{{ detail.totalSteps }}</NDescriptionsItem>
               <NDescriptionsItem label="提交时间">{{ time(detail.createdAt) }}</NDescriptionsItem>
               <NDescriptionsItem label="完成时间">{{ time(detail.completedAt) }}</NDescriptionsItem>
+              <NDescriptionsItem
+                v-for="entry in payloadEntries(detail)"
+                :key="entry.label"
+                :label="entry.label"
+                :span="2"
+              >
+                {{ entry.value }}
+              </NDescriptionsItem>
             </NDescriptions>
 
             <div class="mb-12px mt-20px text-16px font-500">审批记录</div>

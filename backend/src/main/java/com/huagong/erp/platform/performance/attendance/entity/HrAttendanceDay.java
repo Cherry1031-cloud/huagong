@@ -62,4 +62,6 @@ public class HrAttendanceDay extends BaseEntity {
     private BigDecimal leaveDays;
 
     private String remark;
+
+    private Integer manualOverride;
 }

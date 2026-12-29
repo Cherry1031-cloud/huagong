@@ -48,6 +48,8 @@ public class AttendanceApplyService {
     private final AttendanceGroupService groupService;
     private final ShiftService shiftService;
     private final AttendanceDayService dayService;
+    private final com.huagong.erp.platform.performance.attendance.mapper.HrHolidayMapper holidayMapper;
+    private final tools.jackson.databind.ObjectMapper objectMapper;
 
     @Transactional
     public AttendanceApplyView submit(Long userId, AttendanceApplyRequest request) {
@@ -69,9 +71,38 @@ public class AttendanceApplyService {
             if (slotNo < 1 || slotNo > Math.max(1, rule.segmentCount())) {
                 throw BizException.badRequest("补卡时段不存在");
             }
+            var holiday = holidayMapper.selectOne(Wrappers.<com.huagong.erp.platform.performance.attendance.entity.HrHoliday>lambdaQuery()
+                    .eq(com.huagong.erp.platform.performance.attendance.entity.HrHoliday::getHolidayDate, request.applyDate())
+                    .last("limit 1"));
+            boolean workday = holiday != null
+                    ? com.huagong.erp.platform.performance.attendance.entity.HrHoliday.WORKDAY.equals(holiday.getType())
+                    : rule.isWorkday(request.applyDate().getDayOfWeek());
+            if (!workday) {
+                throw BizException.badRequest("补卡日期不是工作日，无需补卡");
+            }
+            Long pendingMakeup = applyMapper.selectCount(Wrappers.<HrAttendanceApply>lambdaQuery()
+                    .eq(HrAttendanceApply::getUserId, userId)
+                    .eq(HrAttendanceApply::getApplyType, HrAttendanceApply.TYPE_MAKEUP)
+                    .eq(HrAttendanceApply::getStatus, HrAttendanceApply.PENDING)
+                    .eq(HrAttendanceApply::getApplyDate, request.applyDate())
+                    .eq(HrAttendanceApply::getSlotNo, slotNo)
+                    .eq(HrAttendanceApply::getClockType, clockType));
+            if (pendingMakeup != null && pendingMakeup > 0) {
+                throw BizException.conflict("该时段已有待审批的补卡申请，请勿重复提交");
+            }
+            // 跨天凌晨下班卡（如下班时间 01:00）自动归属到次日
+            if (HrAttendanceClock.OUT.equals(clockType) && startTime != null
+                    && startTime.toLocalDate().equals(request.applyDate())
+                    && startTime.toLocalTime().isBefore(rule.start(0))) {
+                startTime = startTime.plusDays(1);
+            }
         } else if (HrAttendanceApply.TYPE_OVERTIME.equals(type)) {
             if (startTime == null || endTime == null) {
                 throw BizException.badRequest("加班申请需要填写开始和结束时间");
+            }
+            // 同日填写的 18:00~02:00 视为次日 02:00 下班
+            if (endTime.isBefore(startTime) && endTime.toLocalDate().equals(startTime.toLocalDate())) {
+                endTime = endTime.plusDays(1);
             }
             if (!endTime.isAfter(startTime)) {
                 throw BizException.badRequest("加班结束时间必须晚于开始时间");
@@ -100,7 +131,7 @@ public class AttendanceApplyService {
         applyMapper.insert(apply);
 
         Long approvalId = approvalService.start(BIZ_TYPE, apply.getId(), apply.getCode(),
-                titleOf(apply), BigDecimal.ZERO, null);
+                titleOf(apply), BigDecimal.ZERO, approvalPayloadOf(apply));
         if (approvalId == null) {
             apply.setStatus(HrAttendanceApply.APPROVED);
             applyMapper.updateById(apply);
@@ -157,7 +188,32 @@ public class AttendanceApplyService {
         applyFilters(wrapper, query);
         wrapper.orderByDesc(HrAttendanceApply::getCreatedAt).orderByDesc(HrAttendanceApply::getId);
         Page<HrAttendanceApply> page = applyMapper.selectPage(query.toPage(), wrapper);
-        return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
+        List<AttendanceApplyView> views = page.getRecords().stream()
+                .map(apply -> toView(apply, userMapper.selectById(apply.getUserId())))
+                .map(view -> new AttendanceApplyView(view.id(), view.code(), view.userId(), view.username(),
+                        view.realName(), view.applyType(), view.applyDate(), view.startTime(), view.endTime(),
+                        view.slotNo(), view.clockType(), view.duration(), view.reason(), view.status(),
+                        view.approvalInstanceId(), view.remark(), view.createdAt(),
+                        approvalService.canActOn(view.approvalInstanceId())))
+                .toList();
+        return new PageResult<>(views, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /** Admin attendance-page approval action: delegates to ApprovalService so task/role permissions still apply. */
+    @Transactional
+    public void decideApply(Long id, boolean approved, String comment) {
+        HrAttendanceApply apply = applyMapper.selectById(id);
+        if (apply == null) {
+            throw BizException.notFound("申请不存在");
+        }
+        if (!HrAttendanceApply.PENDING.equals(apply.getStatus()) || apply.getApprovalInstanceId() == null) {
+            throw BizException.conflict("该申请不在待审批状态或无需审批");
+        }
+        if (approved) {
+            approvalService.approve(apply.getApprovalInstanceId(), comment);
+        } else {
+            approvalService.reject(apply.getApprovalInstanceId(), comment);
+        }
     }
 
     /** Applies the approved application to attendance data and re-evaluates the day. */
@@ -174,7 +230,16 @@ public class AttendanceApplyService {
                     .eq(HrAttendanceClock::getClockType, type)
                     .eq(HrAttendanceClock::getSlotNo, slot)
                     .last("limit 1"));
-            if (exists == null) {
+            if (exists != null) {
+                // 员工已打过该时段卡时按批准的补卡时间修正原记录，避免“批准了但没生效”。
+                if (apply.getStartTime() != null) {
+                    exists.setClockTime(apply.getStartTime());
+                }
+                exists.setMethod(HrAttendanceClock.METHOD_MAKEUP);
+                exists.setSource(HrAttendanceClock.SOURCE_MAKEUP);
+                exists.setReason(truncate("补卡修正：" + apply.getReason(), 500));
+                clockMapper.updateById(exists);
+            } else {
                 LocalDateTime clockTime = apply.getStartTime();
                 if (clockTime == null) {
                     int idx = Math.min(Math.max(slot - 1, 0), Math.max(0, rule.segmentCount() - 1));
@@ -249,7 +314,7 @@ public class AttendanceApplyService {
                 user == null ? null : user.getUsername(), user == null ? null : user.getRealName(),
                 apply.getApplyType(), apply.getApplyDate(), apply.getStartTime(), apply.getEndTime(),
                 apply.getSlotNo(), apply.getClockType(), apply.getDuration(), apply.getReason(),
-                apply.getStatus(), apply.getApprovalInstanceId(), apply.getRemark(), apply.getCreatedAt());
+                apply.getStatus(), apply.getApprovalInstanceId(), apply.getRemark(), apply.getCreatedAt(), false);
     }
 
     private static String titleOf(HrAttendanceApply apply) {
@@ -260,7 +325,48 @@ public class AttendanceApplyService {
             case HrAttendanceApply.TYPE_TRIP -> "出差申请";
             default -> "考勤申请";
         };
-        return label + "：" + apply.getApplyDate();
+        StringBuilder title = new StringBuilder(label).append("：").append(apply.getApplyDate());
+        if (HrAttendanceApply.TYPE_MAKEUP.equals(apply.getApplyType()) && StringUtils.hasText(apply.getClockType())) {
+            title.append(" ").append(HrAttendanceClock.IN.equals(apply.getClockType()) ? "上班卡" : "下班卡");
+        }
+        return title.toString();
+    }
+
+    /** Human-readable JSON payload so approvers in App/Web can review makeup time, slot and reason. */
+    private String approvalPayloadOf(HrAttendanceApply apply) {
+        try {
+            java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+            String label = switch (apply.getApplyType()) {
+                case HrAttendanceApply.TYPE_MAKEUP -> "补卡";
+                case HrAttendanceApply.TYPE_OVERTIME -> "加班";
+                case HrAttendanceApply.TYPE_OUTING -> "外出";
+                case HrAttendanceApply.TYPE_TRIP -> "出差";
+                default -> apply.getApplyType();
+            };
+            map.put("申请类型", label);
+            map.put("申请日期", apply.getApplyDate().toString());
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+            if (apply.getSlotNo() != null) {
+                map.put("打卡时段", "第" + apply.getSlotNo() + "段");
+            }
+            if (StringUtils.hasText(apply.getClockType())) {
+                map.put("补卡类型", HrAttendanceClock.IN.equals(apply.getClockType()) ? "上班卡" : "下班卡");
+            }
+            if (apply.getStartTime() != null) {
+                map.put(HrAttendanceApply.TYPE_MAKEUP.equals(apply.getApplyType()) ? "补卡时间" : "开始时间",
+                        apply.getStartTime().format(fmt));
+            }
+            if (apply.getEndTime() != null) {
+                map.put("结束时间", apply.getEndTime().format(fmt));
+            }
+            if (apply.getDuration() != null) {
+                map.put("时长（小时）", apply.getDuration().stripTrailingZeros().toPlainString());
+            }
+            map.put("申请理由", apply.getReason());
+            return objectMapper.writeValueAsString(map);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private static String nextCode() {

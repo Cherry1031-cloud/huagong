@@ -16,6 +16,7 @@ public record AttendanceDayView(
         int overtimeMinutes,
         int missingCount,
         BigDecimal leaveDays,
-        String remark
+        String remark,
+        Integer manualOverride
 ) {
 }

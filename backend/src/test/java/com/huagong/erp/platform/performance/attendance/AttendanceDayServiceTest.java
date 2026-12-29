@@ -261,6 +261,23 @@ class AttendanceDayServiceTest {
         assertThat(day.getAbsentMinutes()).isZero();
     }
 
+    @Test
+    void overnightClockOutIsOvertimeNotEarlyLeave() {
+        useSingleShift();
+        group.setOvertimeEnabled(true);
+        group.setOvertimeThresholdMinutes(30);
+        HrAttendanceClock overnightOut = clock(WORKDAY, 1, HrAttendanceClock.OUT, "01:00");
+        overnightOut.setClockTime(LocalDateTime.of(WORKDAY.plusDays(1), LocalTime.of(1, 0)));
+        when(clockMapper.selectList(any())).thenReturn(List.of(
+                clock(WORKDAY, 1, HrAttendanceClock.IN, "09:00"), overnightOut));
+
+        HrAttendanceDay day = service.calculate(USER_ID, WORKDAY, false);
+
+        assertThat(day.getEarlyMinutes()).isZero();
+        assertThat(day.getStatus()).isEqualTo(HrAttendanceDay.STATUS_NORMAL);
+        assertThat(day.getOvertimeMinutes()).isEqualTo(420);
+    }
+
     private static HrLeaveRequest halfLeave(String halfDay, String typeName) {
         HrLeaveRequest leave = new HrLeaveRequest();
         leave.setUserId(USER_ID);

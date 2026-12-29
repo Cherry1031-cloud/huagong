@@ -23,6 +23,7 @@ public record ApprovalInstanceView(
         LocalDateTime createdAt,
         LocalDateTime completedAt,
         boolean canApprove,
-        List<ApprovalTaskView> tasks
+        List<ApprovalTaskView> tasks,
+        String payload
 ) {
 }

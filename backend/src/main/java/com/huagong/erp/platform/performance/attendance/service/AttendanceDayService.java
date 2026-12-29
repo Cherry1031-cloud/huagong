@@ -54,6 +54,19 @@ public class AttendanceDayService {
     private final ShiftService shiftService;
 
     public HrAttendanceDay calculate(Long userId, LocalDate date, boolean save) {
+        return calculateInternal(userId, date, save, false);
+    }
+
+    private HrAttendanceDay calculateInternal(Long userId, LocalDate date, boolean save, boolean ignoreOverride) {
+        if (!ignoreOverride) {
+            HrAttendanceDay manual = dayMapper.selectOne(Wrappers.<HrAttendanceDay>lambdaQuery()
+                    .eq(HrAttendanceDay::getUserId, userId)
+                    .eq(HrAttendanceDay::getWorkDate, date)
+                    .last("limit 1"));
+            if (manual != null && Integer.valueOf(1).equals(manual.getManualOverride())) {
+                return manual;
+            }
+        }
         HrAttendanceGroup group = groupService.getUserGroup(userId);
         ShiftRule rule = shiftService.rule(group.getShiftId());
 
@@ -206,9 +219,9 @@ public class AttendanceDayService {
 
             if (out != null) {
                 if (!rule.free()) {
-                    LocalTime earliest = effEnd.minusMinutes(flexEnd + graceEarly);
-                    if (out.getClockTime().toLocalTime().isBefore(earliest)) {
-                        earlyMinutes += minutes(out.getClockTime().toLocalTime(), earliest);
+                    LocalDateTime earliestDt = LocalDateTime.of(date, effEnd.minusMinutes(flexEnd + graceEarly));
+                    if (out.getClockTime().isBefore(earliestDt)) {
+                        earlyMinutes += (int) Duration.between(out.getClockTime(), earliestDt).toMinutes();
                     }
                 }
             } else if (!isToday || nowTime.isAfter(effEnd)) {
@@ -249,8 +262,9 @@ public class AttendanceDayService {
         if (workday && !Boolean.FALSE.equals(group.getOvertimeEnabled()) && outTime != null) {
             int threshold = group.getOvertimeThresholdMinutes() == null ? 30 : group.getOvertimeThresholdMinutes();
             LocalTime lastEnd = rule.lastEnd();
-            if (outTime.toLocalTime().isAfter(lastEnd.plusMinutes(threshold))) {
-                overtime = minutes(lastEnd, outTime.toLocalTime());
+            LocalDateTime lastEndDt = LocalDateTime.of(date, lastEnd);
+            if (outTime.isAfter(lastEndDt.plusMinutes(threshold))) {
+                overtime = (int) Duration.between(lastEndDt, outTime).toMinutes();
             }
         } else if (!workday && workMinutes > 0) {
             overtime = workMinutes;
@@ -366,6 +380,9 @@ public class AttendanceDayService {
                 .eq(HrAttendanceDay::getUserId, day.getUserId())
                 .eq(HrAttendanceDay::getWorkDate, day.getWorkDate())
                 .last("limit 1"));
+        if (day.getManualOverride() == null) {
+            day.setManualOverride(0);
+        }
         if (existing == null) {
             dayMapper.insert(day);
             return day;
@@ -385,8 +402,143 @@ public class AttendanceDayService {
         existing.setMissingCount(day.getMissingCount());
         existing.setLeaveDays(day.getLeaveDays());
         existing.setRemark(day.getRemark());
+        existing.setManualOverride(day.getManualOverride());
         dayMapper.updateById(existing);
         return existing;
+    }
+
+    /** Admin manual adjustment on a daily settlement row (hr:attendance:update). */
+    @Transactional
+    public HrAttendanceDay adjustDay(com.huagong.erp.platform.performance.attendance.dto.AttendanceDayAdjustRequest req) {
+        Long userId = req.userId();
+        LocalDate date = req.workDate();
+        String action = req.action();
+        String reason = req.reason().trim();
+        HrAttendanceGroup group = groupService.getUserGroup(userId);
+        ShiftRule rule = shiftService.rule(group.getShiftId());
+        int slot = req.slotNo() == null || req.slotNo() < 1 ? 1 : req.slotNo();
+        if (rule.segmentCount() > 0 && slot > rule.segmentCount()) {
+            throw BizException.badRequest("打卡时段不存在");
+        }
+
+        if ("RESET".equals(action)) {
+            clearManualFlag(userId, date);
+            HrAttendanceDay fresh = calculateInternal(userId, date, true, true);
+            fresh.setRemark("管理员恢复自动结算（" + reason + "）");
+            dayMapper.updateById(fresh);
+            return fresh;
+        }
+
+        if ("CLOCK".equals(action)) {
+            LocalTime inTime = StringUtils.hasText(req.inTime()) ? parseTime(req.inTime()) : null;
+            LocalTime outTime = StringUtils.hasText(req.outTime()) ? parseTime(req.outTime()) : null;
+            if (inTime == null && outTime == null) {
+                throw BizException.badRequest("请至少填写上班或下班时间");
+            }
+            clearManualFlag(userId, date);
+            if (inTime != null) {
+                upsertAdminClock(userId, date, slot, HrAttendanceClock.IN, inTime, group, rule, reason);
+            }
+            if (outTime != null) {
+                upsertAdminClock(userId, date, slot, HrAttendanceClock.OUT, outTime, group, rule, reason);
+            }
+            HrAttendanceDay fresh = calculateInternal(userId, date, true, true);
+            fresh.setRemark("管理员修正打卡（" + reason + "）");
+            dayMapper.updateById(fresh);
+            return fresh;
+        }
+
+        HrAttendanceDay day = calculateInternal(userId, date, false, true);
+        if ("ABSENT".equals(action)) {
+            boolean workday = HrAttendanceDay.TYPE_WORKDAY.equals(day.getDayType());
+            if (!workday) {
+                throw BizException.badRequest("非工作日无需标记旷工");
+            }
+            day.setDayType(HrAttendanceDay.TYPE_WORKDAY);
+            day.setStatus(HrAttendanceDay.STATUS_ABSENT);
+            day.setInTime(null);
+            day.setOutTime(null);
+            day.setLateMinutes(0);
+            day.setLateCount(0);
+            day.setEarlyMinutes(0);
+            day.setMissingCount(Math.max(1, rule.segmentCount() * 2));
+            day.setAbsentMinutes(standardMinutes(rule));
+            day.setWorkMinutes(0);
+            day.setLeaveDays(ZERO);
+            day.setManualOverride(1);
+            day.setRemark("管理员标记旷工（" + reason + "）");
+            return persist(day, true);
+        }
+
+        // NORMAL: 视为当天正常出勤，清除迟到/早退/缺卡/旷工，保留打卡时间或按班次补齐以便月结计实出勤。
+        day.setDayType(HrAttendanceDay.TYPE_WORKDAY);
+        day.setStatus(HrAttendanceDay.STATUS_NORMAL);
+        LocalTime start = rule.segmentCount() > 0 ? rule.start(0) : LocalTime.of(9, 0);
+        LocalTime end = rule.segmentCount() > 0 ? rule.lastEnd() : LocalTime.of(18, 0);
+        LocalDateTime in = day.getInTime() != null ? day.getInTime() : LocalDateTime.of(date, start);
+        LocalDateTime out = day.getOutTime() != null ? day.getOutTime() : LocalDateTime.of(date, end);
+        if (!out.isAfter(in)) {
+            out = LocalDateTime.of(date, end);
+        }
+        day.setInTime(in);
+        day.setOutTime(out);
+        day.setWorkMinutes((int) Duration.between(in, out).toMinutes());
+        day.setLateMinutes(0);
+        day.setLateCount(0);
+        day.setEarlyMinutes(0);
+        day.setMissingCount(0);
+        day.setAbsentMinutes(0);
+        day.setLeaveDays(ZERO);
+        day.setManualOverride(1);
+        day.setRemark("管理员调整：正常出勤（" + reason + "）");
+        return persist(day, true);
+    }
+
+    private void clearManualFlag(Long userId, LocalDate date) {
+        dayMapper.update(null, Wrappers.<HrAttendanceDay>lambdaUpdate()
+                .eq(HrAttendanceDay::getUserId, userId)
+                .eq(HrAttendanceDay::getWorkDate, date)
+                .set(HrAttendanceDay::getManualOverride, 0));
+    }
+
+    private void upsertAdminClock(Long userId, LocalDate date, int slot, String type, LocalTime time,
+                                  HrAttendanceGroup group, ShiftRule rule, String reason) {
+        HrAttendanceClock existing = clockMapper.selectOne(Wrappers.<HrAttendanceClock>lambdaQuery()
+                .eq(HrAttendanceClock::getUserId, userId)
+                .eq(HrAttendanceClock::getWorkDate, date)
+                .eq(HrAttendanceClock::getClockType, type)
+                .eq(HrAttendanceClock::getSlotNo, slot)
+                .last("limit 1"));
+        LocalDateTime clockTime = LocalDateTime.of(date, time);
+        if (HrAttendanceClock.OUT.equals(type) && time.isBefore(rule.segmentCount() > 0 ? rule.start(0) : LocalTime.of(9, 0))) {
+            clockTime = clockTime.plusDays(1);
+        }
+        HrAttendanceClock clock = existing == null ? new HrAttendanceClock() : existing;
+        clock.setUserId(userId);
+        clock.setWorkDate(date);
+        clock.setClockType(type);
+        clock.setSlotNo(slot);
+        clock.setClockTime(clockTime);
+        clock.setMethod(HrAttendanceClock.METHOD_MAKEUP);
+        clock.setSource(HrAttendanceClock.SOURCE_MAKEUP);
+        clock.setGroupId(group.getId());
+        clock.setShiftId(rule.shiftId());
+        clock.setReason("管理员修正打卡：" + reason);
+        clock.setStatus(HrAttendanceClock.STATUS_NORMAL);
+        if (existing == null) {
+            clockMapper.insert(clock);
+        } else {
+            clockMapper.updateById(clock);
+        }
+    }
+
+    private static LocalTime parseTime(String raw) {
+        try {
+            String v = raw.trim();
+            return LocalTime.parse(v.length() == 5 ? v + ":00" : v);
+        } catch (RuntimeException ex) {
+            throw BizException.badRequest("时间格式应为 HH:mm");
+        }
     }
 
     private static HrAttendanceClock find(List<HrAttendanceClock> clocks, int slot, String type) {
