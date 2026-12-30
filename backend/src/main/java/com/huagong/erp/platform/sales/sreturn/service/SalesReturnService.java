@@ -199,7 +199,7 @@ public class SalesReturnService {
 
     @Transactional
     public void confirm(Long id) {
-        SalReturn doc = requireAccessible(id);
+        SalReturn doc = requireAccessibleForUpdate(id);
         if (!DRAFT.equals(doc.getStatus())) {
             throw BizException.conflict("单据已确认或审批中");
         }
@@ -290,7 +290,9 @@ public class SalesReturnService {
             refundMapper.insert(refund);
         }
         doc.setStatus(CONFIRMED);
-        returnMapper.updateById(doc);
+        if (returnMapper.updateById(doc) != 1) {
+            throw BizException.conflict("退货单已被其他操作修改，请刷新后重试");
+        }
         if (contract != null) {
             commissionService.refreshForContract(contract);
         }
@@ -340,7 +342,8 @@ public class SalesReturnService {
         List<SalPaymentPlan> plans = planMapper.selectList(Wrappers.<SalPaymentPlan>lambdaQuery()
                 .eq(SalPaymentPlan::getContractId, contract.getId())
                 .orderByDesc(SalPaymentPlan::getSeq)
-                .orderByDesc(SalPaymentPlan::getId));
+                .orderByDesc(SalPaymentPlan::getId)
+                .last("FOR UPDATE"));
         BigDecimal reducible = plans.stream()
                 .map(plan -> nz(plan.getAmount()).subtract(nz(plan.getReceivedAmount())).max(ZERO))
                 .reduce(ZERO, BigDecimal::add);
@@ -359,7 +362,9 @@ public class SalesReturnService {
             plan.setStatus(received.signum() <= 0 ? PaymentPlanService.PENDING
                     : received.compareTo(plan.getAmount()) >= 0 ? PaymentPlanService.PAID
                     : PaymentPlanService.PARTIAL);
-            planMapper.updateById(plan);
+            if (planMapper.updateById(plan) != 1) {
+                throw BizException.conflict("收款计划已被其他操作修改，请刷新后重试");
+            }
             remaining = remaining.subtract(take);
         }
         return amount.subtract(amount.min(reducible));
@@ -512,6 +517,16 @@ public class SalesReturnService {
 
     private SalReturn requireAccessible(Long id) {
         SalReturn doc = require(id);
+        dataScopeService.assertCanAccess(doc.getEmployeeDeptId(), doc.getCreatedBy());
+        return doc;
+    }
+
+    private SalReturn requireAccessibleForUpdate(Long id) {
+        SalReturn doc = returnMapper.selectOne(Wrappers.<SalReturn>lambdaQuery()
+                .eq(SalReturn::getId, id).last("FOR UPDATE"));
+        if (doc == null) {
+            throw BizException.notFound("销售退货单不存在");
+        }
         dataScopeService.assertCanAccess(doc.getEmployeeDeptId(), doc.getCreatedBy());
         return doc;
     }

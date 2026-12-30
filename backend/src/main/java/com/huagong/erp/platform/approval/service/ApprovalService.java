@@ -495,6 +495,7 @@ public class ApprovalService {
         }
         List<SysApprovalTask> pending = taskMapper.selectList(Wrappers.<SysApprovalTask>lambdaQuery()
                 .eq(SysApprovalTask::getInstanceId, instanceId)
+                .eq(SysApprovalTask::getStepNo, instance.getCurrentStep())
                 .eq(SysApprovalTask::getStatus, PENDING));
         return pickTask(pending, user) != null;
     }

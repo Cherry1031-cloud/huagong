@@ -484,7 +484,11 @@ public class NotificationService {
         if (instanceId == null) {
             return;
         }
-        cleanupPendingForInstances(Set.of(instanceId));
+        PendingCleanup cleanup = cleanupPendingForInstances(Set.of(instanceId));
+        // Even when outcome is CANCELLED (withdraw/cancel) there is no result notification row;
+        // still push SSE to users whose pending todos were removed so App/web badges clear at once.
+        publishPendingCleanupSync(cleanup,
+                "CANCELLED".equals(outcome) ? "审批已撤回或取消，待办已清理" : "审批待办已更新");
         if (!"APPROVED".equals(outcome) && !"REJECTED".equals(outcome)) {
             return;
         }
@@ -578,29 +582,97 @@ public class NotificationService {
         for (PendingGroup group : groups) {
             expected.put(group.instance().getId(), group.recipients());
         }
+        List<SysNotification> staleCandidates = notificationMapper.selectList(staleQuery.last("limit 2000"));
+        // Top-200 window guard: when cleanupAll reconciles a scan limited to the newest 200 PENDING
+        // instances, never delete notifications belonging to older instances that are STILL PENDING.
+        Set<Long> liveOutsideWindow = Set.of();
+        if (cleanupAll && !staleCandidates.isEmpty()) {
+            Set<Long> unmatchedIds = new java.util.HashSet<>();
+            for (SysNotification row : staleCandidates) {
+                if (!expected.containsKey(row.getBizId()) && row.getBizId() != null) {
+                    unmatchedIds.add(row.getBizId());
+                }
+            }
+            if (!unmatchedIds.isEmpty()) {
+                Set<Long> live = new java.util.HashSet<>();
+                List<Long> idList = new ArrayList<>(unmatchedIds);
+                for (int i = 0; i < idList.size(); i += 500) {
+                    for (SysApprovalInstance inst : approvalInstanceMapper.selectBatchIds(
+                            idList.subList(i, Math.min(i + 500, idList.size())))) {
+                        if (inst != null && "PENDING".equals(inst.getStatus())) {
+                            live.add(inst.getId());
+                        }
+                    }
+                }
+                liveOutsideWindow = live;
+            }
+        }
         List<Long> toDelete = new ArrayList<>();
-        for (SysNotification row : notificationMapper.selectList(staleQuery.last("limit 2000"))) {
+        Set<Long> removedUserIds = new LinkedHashSet<>();
+        boolean removedShared = false;
+        for (SysNotification row : staleCandidates) {
             Set<Long> users = expected.get(row.getBizId());
             boolean keep = users != null
                     ? (users.isEmpty() ? row.getUserId() == null : row.getUserId() != null && users.contains(row.getUserId()))
-                    : false;
+                    : (cleanupAll && liveOutsideWindow.contains(row.getBizId()));
             if (!keep) {
                 toDelete.add(row.getId());
+                if (row.getUserId() != null) {
+                    removedUserIds.add(row.getUserId());
+                } else {
+                    removedShared = true;
+                }
             }
         }
         hardDeleteNotifications(toDelete);
+        if (!toDelete.isEmpty()) {
+            publishPendingCleanupSync(new PendingCleanup(removedUserIds, removedShared), "待办已更新");
+        }
     }
 
-    private void cleanupPendingForInstances(Set<Long> instanceIds) {
-        if (instanceIds == null || instanceIds.isEmpty()) {
+    private record PendingCleanup(Set<Long> userIds, boolean broadcast) {
+    }
+
+    private void publishPendingCleanupSync(PendingCleanup cleanup, String title) {
+        if (cleanup == null || (cleanup.userIds().isEmpty() && !cleanup.broadcast())) {
             return;
         }
-        List<Long> ids = notificationMapper.selectList(Wrappers.<SysNotification>lambdaQuery()
-                        .select(SysNotification::getId)
-                        .eq(SysNotification::getType, TYPE_APPROVAL_PENDING)
-                        .in(SysNotification::getBizId, instanceIds))
-                .stream().map(SysNotification::getId).toList();
-        hardDeleteNotifications(ids);
+        Long tenantId = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        // Transient view (not persisted): carries readFlag=1 so it never inflates unread counts,
+        // and matches NotificationView's String id contract consumed by both SSE clients.
+        NotificationView syncView = new NotificationView(
+                com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), "APPROVAL_SYNC",
+                title, "相关审批待办状态已变化，列表与角标已同步", "APPROVAL", null,
+                "INFO", 1, LocalDateTime.now());
+        if (cleanup.broadcast()) {
+            streamHub.publish(tenantId, null, syncView);
+        }
+        for (Long userId : cleanup.userIds()) {
+            if (userId != null) {
+                streamHub.publish(tenantId, userId, syncView);
+            }
+        }
+    }
+
+    private PendingCleanup cleanupPendingForInstances(Set<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return new PendingCleanup(Set.of(), false);
+        }
+        List<SysNotification> rows = notificationMapper.selectList(Wrappers.<SysNotification>lambdaQuery()
+                .select(SysNotification::getId, SysNotification::getUserId)
+                .eq(SysNotification::getType, TYPE_APPROVAL_PENDING)
+                .in(SysNotification::getBizId, instanceIds));
+        Set<Long> userIds = new LinkedHashSet<>();
+        boolean shared = false;
+        for (SysNotification row : rows) {
+            if (row.getUserId() != null) {
+                userIds.add(row.getUserId());
+            } else {
+                shared = true;
+            }
+        }
+        hardDeleteNotifications(rows.stream().map(SysNotification::getId).toList());
+        return new PendingCleanup(userIds, shared);
     }
 
     /**

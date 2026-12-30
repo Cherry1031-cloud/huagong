@@ -62,7 +62,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         LoginUser user = CurrentUser.get();
         String scoped = (user == null ? "anon" : String.valueOf(user.id())) + ":" + key;
         if (!idempotencyService.acquire(scoped)) {
-            write(response, Result.fail(ErrorCode.CONFLICT, "重复请求，请勿重复提交"));
+            if (idempotencyService.isCompleted(scoped)) {
+                // Original request already committed but the client (or offline queue) never saw the
+                // response: answer success without re-executing so the client can dequeue safely.
+                write(response, Result.success());
+            } else {
+                write(response, Result.fail(ErrorCode.CONFLICT, "请求正在处理中，请勿重复提交"));
+            }
             return;
         }
 
@@ -70,7 +76,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(request, wrapper);
             String body = new String(wrapper.getContentAsByteArray(), StandardCharsets.UTF_8);
-            if (!body.contains("\"code\":\"0000\"")) {
+            if (body.contains("\"code\":\"0000\"")) {
+                idempotencyService.complete(scoped);
+            } else {
                 idempotencyService.release(scoped);
             }
             wrapper.copyBodyToResponse();

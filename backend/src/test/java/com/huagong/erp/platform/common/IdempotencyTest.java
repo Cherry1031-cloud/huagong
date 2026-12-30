@@ -36,6 +36,9 @@ class IdempotencyTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.huagong.erp.common.idempotency.IdempotencyService idempotencyService;
+
     private String token;
     private String productId;
     private String warehouseId;
@@ -72,10 +75,27 @@ class IdempotencyTest {
         String key = "idem-" + suffix();
 
         assertThat(postWithKey(key, payload).path("code").asText()).isEqualTo("0000");
-        assertThat(postWithKey(key, payload).path("code").asText()).isEqualTo("A0409");
+        // Completed idempotency keys answer success idempotently (client lost response can dequeue),
+        // while still never executing the business write twice.
+        assertThat(postWithKey(key, payload).path("code").asText()).isEqualTo("0000");
 
         JsonNode page = getJson("/api/v1/inventory/stock-ins", "keyword", remark);
         assertThat(page.path("data").path("total").asInt()).isEqualTo(1);
+
+        // In-flight keys (request still executing, not completed) must be rejected with conflict.
+        String inflightKey = "inflight-" + suffix();
+        assertThat(idempotencyService.acquire("1000:" + inflightKey)).isTrue();
+        try {
+            assertThat(postWithKey(inflightKey, Map.of(
+                    "warehouseId", warehouseId, "remark", remark + "-inflight",
+                    "items", List.of(Map.of("productId", productId,
+                            "quantity", new BigDecimal("2"), "unitPrice", new BigDecimal("5")))))
+                    .path("code").asText()).isEqualTo("A0409");
+            assertThat(getJson("/api/v1/inventory/stock-ins", "keyword", remark + "-inflight")
+                    .path("data").path("total").asInt()).isZero();
+        } finally {
+            idempotencyService.release("1000:" + inflightKey);
+        }
 
         String retryKey = "retry-" + suffix();
         String retryRemark = remark + "-retry";

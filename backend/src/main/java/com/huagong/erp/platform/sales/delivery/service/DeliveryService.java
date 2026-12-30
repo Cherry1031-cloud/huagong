@@ -151,7 +151,8 @@ public class DeliveryService {
 
     @Transactional
     public void ship(Long id, String logisticsCompany, String trackingNo) {
-        SalDelivery delivery = requireAccessible(id);
+        SalDelivery delivery = requireForUpdate(id);
+        dataScopeService.assertCanAccess(delivery.getEmployeeDeptId(), delivery.getCreatedBy());
         if (!CONFIRMED.equals(delivery.getStatus())) {
             throw BizException.conflict("出库单确认出库后才能发货");
         }
@@ -162,19 +163,24 @@ public class DeliveryService {
         delivery.setTrackingNo(trackingNo);
         delivery.setShippedAt(java.time.LocalDateTime.now());
         delivery.setLogisticsStatus("SHIPPED");
-        deliveryMapper.updateById(delivery);
+        if (deliveryMapper.updateById(delivery) != 1) {
+            throw BizException.conflict("出库单已被其他操作修改，请刷新后重试");
+        }
     }
 
     @Transactional
     public void receive(Long id, String receiver) {
-        SalDelivery delivery = requireAccessible(id);
+        SalDelivery delivery = requireForUpdate(id);
+        dataScopeService.assertCanAccess(delivery.getEmployeeDeptId(), delivery.getCreatedBy());
         if (!"SHIPPED".equals(delivery.getLogisticsStatus())) {
             throw BizException.conflict("只有已发货的单据可以签收");
         }
         delivery.setReceiver(receiver);
         delivery.setReceivedAt(java.time.LocalDateTime.now());
         delivery.setLogisticsStatus("RECEIVED");
-        deliveryMapper.updateById(delivery);
+        if (deliveryMapper.updateById(delivery) != 1) {
+            throw BizException.conflict("出库单已被其他操作修改，请刷新后重试");
+        }
     }
 
     @Transactional

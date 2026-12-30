@@ -20,6 +20,7 @@ import com.huagong.erp.platform.sales.payment.mapper.SalPaymentPlanMapper;
 import com.huagong.erp.platform.sales.payment.service.PaymentPlanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -46,6 +47,7 @@ public class ReceivableService {
     private final ObjectMapper objectMapper;
     private final com.huagong.erp.platform.company.service.CompanyService companyService;
     private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
+    private final JdbcTemplate jdbc;
 
     public PageResult<ReceivableView> page(ReceivableQuery query) {
         var wrapper = Wrappers.<SalPaymentPlan>lambdaQuery();
@@ -109,7 +111,14 @@ public class ReceivableService {
     }
 
     private SalPaymentPlan requirePlanVisible(Long id) {
-        SalPaymentPlan plan = planMapper.selectById(id);
+        return requirePlanVisible(id, false);
+    }
+
+    private SalPaymentPlan requirePlanVisible(Long id, boolean forUpdate) {
+        SalPaymentPlan plan = forUpdate
+                ? planMapper.selectOne(Wrappers.<SalPaymentPlan>lambdaQuery()
+                        .eq(SalPaymentPlan::getId, id).last("FOR UPDATE"))
+                : planMapper.selectById(id);
         if (plan == null) {
             throw com.huagong.erp.common.exception.BizException.notFound("收款计划不存在");
         }
@@ -133,7 +142,9 @@ public class ReceivableService {
 
     @Transactional
     public ReceiveResult receive(Long id, ReceiveRequest request) {
-        SalPaymentPlan plan = requirePlanVisible(id);
+        // Lock the plan row before checking/starting approval so concurrent submissions
+        // cannot both create a PENDING RECEIVABLE_RECEIVE approval instance.
+        SalPaymentPlan plan = requirePlanVisible(id, true);
         BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
         BigDecimal received = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
         if (received.compareTo(amount) >= 0) {
@@ -172,7 +183,21 @@ public class ReceivableService {
         } catch (JacksonException e) {
             throw com.huagong.erp.common.exception.BizException.badRequest("审批收款参数解析失败");
         }
-        paymentPlanService.receive(event.bizId(), request);
+        // Attribute the receipt to the employee who applied for the collection, not the approver
+        // who happened to click approve (PaymentPlanService defaults to CurrentUser).
+        Long applicantId = null;
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT applicant_id FROM sys_approval_instance
+                 WHERE tenant_id = ? AND biz_type = 'RECEIVABLE_RECEIVE' AND biz_id = ? AND status = 'APPROVED'
+                 ORDER BY completed_at DESC, id DESC LIMIT 1
+                """, com.huagong.erp.common.tenant.TenantContext.getOrDefault(), event.bizId());
+        if (!rows.isEmpty() && rows.get(0).get("applicant_id") != null) {
+            applicantId = ((Number) rows.get(0).get("applicant_id")).longValue();
+        }
+        if (applicantId == null && com.huagong.erp.platform.auth.security.CurrentUser.get() != null) {
+            applicantId = com.huagong.erp.platform.auth.security.CurrentUser.get().id();
+        }
+        paymentPlanService.receive(event.bizId(), request, applicantId);
     }
 
     private String reference(SalPaymentPlan plan) {

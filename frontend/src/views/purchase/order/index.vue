@@ -819,9 +819,9 @@ onMounted(async () => {
             />
 
             <div class="mt-20px flex justify-end gap-12px">
-              <NButton v-if="detail.status === 'DRAFT'" type="primary" @click="runConfirm(detail)">确认订单</NButton>
+              <NButton v-if="detail.status === 'DRAFT' && has('pur:order:confirm')" type="primary" @click="runConfirm(detail)">确认订单</NButton>
               <NButton
-                v-if="detail.status === 'CONFIRMED' || detail.status === 'PARTIALLY_RECEIVED'"
+                v-if="(detail.status === 'CONFIRMED' || detail.status === 'PARTIALLY_RECEIVED') && has('pur:order:receive')"
                 type="success"
                 @click="openReceive(detail)"
               >

@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     // 网络恢复（或冷启动时已有网络）时自动重放离线队列，不必等用户手动点“立即重试”。
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            if (!AppGraph.session.isLoggedIn) return
             lifecycleScope.launch { runCatching { AppGraph.api.flushQueue() } }
         }
     }

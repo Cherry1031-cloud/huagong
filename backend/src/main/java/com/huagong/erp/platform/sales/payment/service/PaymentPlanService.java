@@ -106,6 +106,15 @@ public class PaymentPlanService {
 
     @Transactional
     public void receive(Long id, ReceiveRequest request) {
+        receive(id, request, CurrentUser.require().id());
+    }
+
+    /**
+     * @param receivedByUserId user who initiated/collected the receipt; when executed after
+     *                         approval this is the original applicant, not the approver.
+     */
+    @Transactional
+    public void receive(Long id, ReceiveRequest request, Long receivedByUserId) {
         SalPaymentPlan plan = requirePlanForUpdate(id);
         BigDecimal amount = plan.getAmount() == null ? ZERO : plan.getAmount();
         BigDecimal already = plan.getReceivedAmount() == null ? ZERO : plan.getReceivedAmount();
@@ -128,16 +137,15 @@ public class PaymentPlanService {
         receipt.setContractId(plan.getContractId());
         receipt.setCustomerId(plan.getCustomerId());
         receipt.setAmount(request.amount());
-        Long receivedBy = CurrentUser.require().id();
+        Long receivedBy = receivedByUserId != null ? receivedByUserId : CurrentUser.require().id();
         receipt.setReceivedBy(receivedBy);
         employeeDirectory.fill(receipt, receivedBy);
         receipt.setReceivedAt(java.time.LocalDateTime.now());
         receipt.setReceiveDate(LocalDate.now());
         receipt.setRemark(request.remark());
         receiptRecordMapper.insert(receipt);
-        Long receiptCompany = receipt.getContractId() == null ? null
-                : contractMapper.selectById(receipt.getContractId()) == null ? null
-                : contractMapper.selectById(receipt.getContractId()).getCompanyId();
+        SalContract contract = receipt.getContractId() == null ? null : contractMapper.selectById(receipt.getContractId());
+        Long receiptCompany = contract == null ? null : contract.getCompanyId();
         ledgerPostingService.postSalesReceipt(receipt, receiptCompany);
     }
 

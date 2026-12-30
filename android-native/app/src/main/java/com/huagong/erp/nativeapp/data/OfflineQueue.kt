@@ -84,6 +84,9 @@ object OfflineQueue {
     fun snapshot(): List<QueuedRequest> = read()
 
     @Synchronized
+    fun visibleSnapshot(): List<QueuedRequest> = visibleItemsLocked()
+
+    @Synchronized
     fun bindScope(userName: String, companyId: String) {
         boundUserName = userName
         boundCompanyId = companyId

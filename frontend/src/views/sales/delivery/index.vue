@@ -463,7 +463,7 @@ onMounted(async () => {
         <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
-        <NButton type="primary" @click="openCreate">新增出库单</NButton>
+        <NButton v-if="has('sal:delivery:create')" type="primary" @click="openCreate">新增出库单</NButton>
       </div>
 
       <NDataTable

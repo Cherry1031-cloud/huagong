@@ -393,7 +393,9 @@ public class PayableService {
 
     @Transactional
     public PaymentResult pay(Long id, PaymentRequest request) {
-        FinPayable payable = requireVisible(id);
+        // Lock the payable row so two concurrent submissions cannot both pass the
+        // "no pending approval" check inside approvalService.start and create duplicates.
+        FinPayable payable = requireVisibleForUpdate(id);
         if (payable.getExpenseId() != null) {
             throw BizException.conflict("费用报销请在报销单页面付款");
         }
@@ -498,6 +500,16 @@ public class PayableService {
 
     private FinPayable requireVisible(Long id) {
         FinPayable payable = require(id);
+        companyService.assertAccess(payable.getCompanyId());
+        return payable;
+    }
+
+    private FinPayable requireVisibleForUpdate(Long id) {
+        FinPayable payable = payableMapper.selectOne(Wrappers.<FinPayable>lambdaQuery()
+                .eq(FinPayable::getId, id).last("FOR UPDATE"));
+        if (payable == null) {
+            throw BizException.notFound("应付账款不存在");
+        }
         companyService.assertAccess(payable.getCompanyId());
         return payable;
     }

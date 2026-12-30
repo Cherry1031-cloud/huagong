@@ -66,6 +66,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
+    var manageQueue by remember { mutableStateOf(false) }
     var unread by remember { mutableIntStateOf(0) }
     var realName by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -184,6 +185,9 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                                     com.huagong.erp.nativeapp.data.OfflineQueue.refreshCount()
                                 }
                             }) { Text("立即重试同步", fontSize = 12.sp) }
+                            TextButton(onClick = { manageQueue = true }) {
+                                Text("查看/清理", fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -327,6 +331,70 @@ fun HomeScreen(onOpen: (String) -> Unit) {
                 }
             }
         }
+    }
+
+
+    if (manageQueue) {
+        var queueItems by remember { mutableStateOf(OfflineQueue.visibleSnapshot()) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                manageQueue = false
+                OfflineQueue.refreshCount()
+            },
+            title = { Text("待同步操作管理") },
+            text = {
+                Column {
+                    Text(
+                        "以下操作尚未同步到服务器。若某条已被业务规则拒绝且不再需要提交，可单独移除（移除后不会再补发）。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(AppSpacing.md))
+                    if (queueItems.isEmpty()) {
+                        Text("队列已清空", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        queueItems.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${item.method} /${item.path}",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    val preview = item.body?.replace("\n", " ")?.take(90)
+                                    if (!preview.isNullOrBlank()) {
+                                        Text(
+                                            preview,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    OfflineQueue.remove(item.id)
+                                    OfflineQueue.refreshCount()
+                                    queueItems = OfflineQueue.visibleSnapshot()
+                                    if (queueItems.isEmpty()) {
+                                        OfflineQueue.markError(null)
+                                    }
+                                }) {
+                                    Text("移除", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    manageQueue = false
+                    OfflineQueue.refreshCount()
+                }) { Text("关闭") }
+            }
+        )
     }
 }
 
