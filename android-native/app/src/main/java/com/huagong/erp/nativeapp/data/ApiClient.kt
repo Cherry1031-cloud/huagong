@@ -22,7 +22,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-class ApiException(val code: String, override val message: String) : Exception(message)
+class ApiException(
+    val code: String,
+    override val message: String,
+    val tenantOptions: List<TenantLookupItem> = emptyList()
+) : Exception(message)
 
 class ApiClient(private val session: SessionStore) {
 
@@ -51,6 +55,50 @@ class ApiClient(private val session: SessionStore) {
         rememberMe: Boolean = true,
         tenantCode: String? = null
     ): LoginResult {
+        val cleanUser = userName.trim()
+        val explicit = tenantCode?.trim().orEmpty()
+        val remembered = if (explicit.isBlank()) session.savedTenantCodeFor(cleanUser) else ""
+
+        // Known tenant (explicitly chosen or remembered on this device): one single attempt against
+        // the right tenant so wrong passwords only count once and never lock default:username by mistake.
+        if (explicit.isNotBlank() || remembered.isNotBlank()) {
+            val code = explicit.ifBlank { remembered }
+            val result = doLogin(cleanUser, password, rememberMe, code)
+            session.saveTenantCodeFor(cleanUser, code)
+            return result
+        }
+
+        // First try plain username+password (works on new backend auto-resolution and default tenant).
+        try {
+            return doLogin(cleanUser, password, rememberMe, null)
+        } catch (e: ApiException) {
+            val retryable = e.code == "A0401" ||
+                (e.code == "A0403" && e.message?.contains("租户") == true)
+            if (!retryable) throw e
+
+            // Resolve candidate enterprises by username WITHOUT re-sending password. Gracefully
+            // degrades on older backends that do not expose /public/tenant/lookup yet.
+            val tenants = runCatching { lookupTenants(cleanUser) }.getOrDefault(emptyList())
+            if (tenants.isEmpty()) throw e
+            if (tenants.size == 1) {
+                val onlyCode = tenants[0].code
+                // Already tried default tenant in the failed first attempt; avoid 2nd lockout counter.
+                if (onlyCode == "default" && e.code == "A0401") throw e
+                val result = doLogin(cleanUser, password, rememberMe, onlyCode)
+                session.saveTenantCodeFor(cleanUser, onlyCode)
+                return result
+            }
+            // Same username exists in several enterprises: let user tap their company name once.
+            throw ApiException("TENANT_CHOICE_REQUIRED", "该账号属于多个企业，请点选你所在的公司", tenants)
+        }
+    }
+
+    private suspend fun doLogin(
+        userName: String,
+        password: String,
+        rememberMe: Boolean,
+        tenantCode: String?
+    ): LoginResult {
         val body = json.encodeToString(
             LoginBody.serializer(),
             LoginBody(
@@ -61,6 +109,15 @@ class ApiClient(private val session: SessionStore) {
             )
         )
         return decode(execute("POST", "auth/login", body, auth = false))
+    }
+
+    private suspend fun lookupTenants(userName: String): List<TenantLookupItem> {
+        val text = execute(
+            "GET", "public/tenant/lookup",
+            params = listOf("username" to userName), auth = false
+        )
+        val envelope = json.decodeFromString<Envelope<List<TenantLookupItem>>>(text)
+        return if (envelope.code == "0000") envelope.data.orEmpty() else emptyList()
     }
 
     suspend fun verifyMfa(mfaToken: String, code: String): LoginResult {

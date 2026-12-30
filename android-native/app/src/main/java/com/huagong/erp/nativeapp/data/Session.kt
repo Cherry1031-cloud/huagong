@@ -98,6 +98,16 @@ class SessionStore(context: Context) {
         prefs.edit().putString(KEY_COMPANY, companyId).apply()
     }
 
+    /** Remembers which enterprise tenant this account successfully logged into on this device. */
+    fun savedTenantCodeFor(userName: String): String =
+        prefs.getString("tenant_code_" + userName.trim(), "").orEmpty()
+
+    fun saveTenantCodeFor(userName: String, code: String) {
+        val key = "tenant_code_" + userName.trim()
+        if (code.isBlank()) prefs.edit().remove(key).apply()
+        else prefs.edit().putString(key, code.trim()).apply()
+    }
+
     fun saveLogin(result: LoginResult, fallbackUserName: String? = null) {
         val newToken = result.token ?: return
         token = newToken

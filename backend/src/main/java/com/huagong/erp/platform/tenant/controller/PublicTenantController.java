@@ -25,4 +25,14 @@ public class PublicTenantController {
             @RequestHeader(value = HttpHeaders.HOST, required = false) String host) {
         return Result.success(brandingService.resolve(tenantCode, forwardedHost, host));
     }
+
+    /**
+     * Public login helper: lets mobile/web clients discover which active enterprise(s) a username
+     * belongs to so users only type username + password instead of memorizing a tenant code.
+     */
+    @GetMapping("/lookup")
+    public Result<java.util.List<com.huagong.erp.platform.tenant.dto.TenantLookupView>> lookup(
+            @RequestParam("username") String username) {
+        return Result.success(brandingService.lookupByUsername(username));
+    }
 }

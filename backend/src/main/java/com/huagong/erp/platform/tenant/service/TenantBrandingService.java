@@ -17,6 +17,35 @@ public class TenantBrandingService {
     private static final String DEFAULT_CODE = "default";
 
     private final SysTenantMapper tenantMapper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    /**
+     * Username -> candidate active tenants for passwordless-of-tenant-code login UX.
+     * Never touches password hashes and never verifies passwords, so callers can only
+     * learn tenant codes/names (already public via /public/tenant/branding?tenantCode=...).
+     */
+    public java.util.List<com.huagong.erp.platform.tenant.dto.TenantLookupView> lookupByUsername(String username) {
+        if (!StringUtils.hasText(username)) {
+            return java.util.List.of();
+        }
+        String uname = username.trim();
+        if (uname.length() > 64) {
+            return java.util.List.of();
+        }
+        return jdbc.query(
+                """
+                SELECT DISTINCT t.code, t.name
+                  FROM sys_tenant t
+                  JOIN sys_user u ON u.tenant_id = t.id
+                 WHERE u.username = ? AND u.deleted_at IS NULL AND u.status = 1
+                   AND t.deleted_at IS NULL AND t.status = 1
+                   AND (t.expire_at IS NULL OR t.expire_at >= CURRENT_DATE)
+                 ORDER BY CASE WHEN t.code = 'default' THEN 1 ELSE 0 END, t.code
+                """,
+                (rs, rowNum) -> new com.huagong.erp.platform.tenant.dto.TenantLookupView(
+                        rs.getString(1), rs.getString(2)),
+                uname);
+    }
 
     /**
      * Resolve branding by explicit tenant code, then by request host, then fall

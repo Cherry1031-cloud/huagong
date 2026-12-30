@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.huagong.erp.nativeapp.AppGraph
 import com.huagong.erp.nativeapp.BuildConfig
 import com.huagong.erp.nativeapp.data.ApiException
+import com.huagong.erp.nativeapp.data.TenantLookupItem
 import kotlinx.coroutines.launch
 
 @Composable
@@ -154,6 +155,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
     var mfaToken by remember { mutableStateOf<String?>(null) }
     var tenantCode by remember { mutableStateOf("") }
     var needTenantCode by remember { mutableStateOf(false) }
+    var tenantChoices by remember { mutableStateOf<List<TenantLookupItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -216,7 +218,7 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                             )
                             AppTextField(
                                 value = userName,
-                                onChange = { userName = it; error = null },
+                                onChange = { userName = it; error = null; tenantChoices = emptyList() },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = "用户名",
                                 placeholder = "请输入账号",
@@ -257,6 +259,42 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                     imeAction = ImeAction.Next
                                 )
                             )
+                            if (tenantChoices.isNotEmpty()) {
+                                Text("请选择所属企业：", style = MaterialTheme.typography.bodySmall)
+                                tenantChoices.forEach { choice ->
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                loading = true
+                                                error = null
+                                                try {
+                                                    val result = api.login(
+                                                        userName.trim(),
+                                                        password,
+                                                        tenantCode = choice.code
+                                                    )
+                                                    tenantChoices = emptyList()
+                                                    when {
+                                                        result.mfaRequired == true && !result.mfaToken.isNullOrBlank() ->
+                                                            mfaToken = result.mfaToken
+                                                        !result.token.isNullOrBlank() ->
+                                                            session.saveLogin(result, userName.trim())
+                                                        else -> error = "登录失败，请重试"
+                                                    }
+                                                } catch (e: Exception) {
+                                                    error = friendlyError(e)
+                                                } finally {
+                                                    loading = false
+                                                }
+                                            }
+                                        },
+                                        enabled = !loading,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(choice.name?.takeIf { it.isNotBlank() } ?: choice.code)
+                                    }
+                                }
+                            }
                             if (needTenantCode) {
                                 AppTextField(
                                     value = tenantCode,
@@ -303,11 +341,18 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                                 else -> error = "登录失败，请重试"
                                             }
                                         } catch (e: Exception) {
-                                            val msg = friendlyError(e)
-                                            if (msg.contains("租户编码") || msg.contains("多个租户")) {
-                                                needTenantCode = true
+                                            if (e is ApiException && e.code == "TENANT_CHOICE_REQUIRED" && e.tenantOptions.isNotEmpty()) {
+                                                tenantChoices = e.tenantOptions
+                                                needTenantCode = false
+                                                error = e.message
+                                            } else {
+                                                tenantChoices = emptyList()
+                                                val msg = friendlyError(e)
+                                                if (msg.contains("租户编码") || msg.contains("多个租户")) {
+                                                    needTenantCode = true
+                                                }
+                                                error = msg
                                             }
-                                            error = msg
                                         } finally {
                                             loading = false
                                         }

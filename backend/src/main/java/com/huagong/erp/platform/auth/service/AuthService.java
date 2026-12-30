@@ -154,6 +154,11 @@ public class AuthService {
         }
         List<SysUser> matched = new ArrayList<>();
         for (SysUser candidate : candidates) {
+            // Skip accounts in expired/disabled tenants so one stale tenant cannot shadow an active one.
+            SysTenant candidateTenant = tenantMapper.selectById(candidate.getTenantId());
+            if (!isTenantActive(candidateTenant)) {
+                continue;
+            }
             if (passwordEncoder.matches(password, candidate.getPasswordHash())) {
                 matched.add(candidate);
             }

@@ -36,6 +36,12 @@ data class LoginResult(
 )
 
 @Serializable
+data class TenantLookupItem(
+    val code: String,
+    val name: String? = null
+)
+
+@Serializable
 data class MfaBody(
     val mfaToken: String,
     val code: String
