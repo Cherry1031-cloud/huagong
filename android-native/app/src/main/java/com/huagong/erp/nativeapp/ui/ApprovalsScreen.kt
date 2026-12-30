@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-fun ApprovalsScreen() {
+fun ApprovalsScreen(refreshKey: Int = 0) {
     val api = AppGraph.api
     val session = AppGraph.session
     val scope = rememberCoroutineScope()
@@ -167,7 +167,8 @@ fun ApprovalsScreen() {
         total = data.total
     }
 
-    LaunchedEffect(tab, reload) {
+    // Also refresh when an SSE push arrives while the user is already on this screen.
+    LaunchedEffect(tab, reload, refreshKey) {
         loading = true
         error = null
         try {

@@ -333,7 +333,7 @@ fun MainScreen() {
             ) { current ->
                 when (current) {
                     "home" -> HomeScreen(onOpen = { navigate(it) })
-                    "approvals" -> ApprovalsScreen()
+                    "approvals" -> ApprovalsScreen(refreshKey = notificationVersion)
                     "attendance" -> AttendanceScreen(onOpen = { navigate(it) })
                     "customers" -> CustomersScreen()
                     "followups" -> FollowUpsScreen()

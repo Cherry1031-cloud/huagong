@@ -104,7 +104,7 @@ public class BizRecordGuard {
         }
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select " + columns + " from " + mapping.table()
-                        + " where id = ? and tenant_id = ? limit 1",
+                        + " where id = ? and tenant_id = ? and deleted_at is null limit 1",
                 entityId, TenantContext.getOrDefault());
         if (rows.isEmpty()) {
             return null;

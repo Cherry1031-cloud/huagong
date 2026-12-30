@@ -96,6 +96,35 @@ class QualityAttachmentAndExportRegressionTest {
         assertPageAndExportCount(adminToken, customerName, 1);
     }
 
+    @Test
+    void softDeletedBusinessRecordIsRejectedByAttachmentAndCustomFieldGuard() throws Exception {
+        String adminToken = login("admin", "Admin@123");
+        String customerId = postOk(adminToken, "/api/v1/crm/customers", Map.of(
+                "name", "软删除守卫客户" + UUID.randomUUID().toString().substring(0, 8), "level", "NORMAL"))
+                .path("data").asText();
+
+        // Active record passes BizRecordGuard for attachments and custom-field values.
+        assertGetOk(adminToken, "/api/v1/files/attachments?bizType=CUSTOMER&bizId=" + customerId);
+        assertGetOk(adminToken, "/api/v1/system/custom-fields/values?entityType=CUSTOMER&entityId=" + customerId);
+
+        // Soft-delete directly (bypasses service cascade so customer row simply has deleted_at set).
+        jdbc.update("UPDATE crm_customer SET deleted_at = NOW(3) WHERE id = ?", Long.valueOf(customerId));
+
+        String attachRes = mvc.perform(get("/api/v1/files/attachments")
+                        .param("bizType", "CUSTOMER").param("bizId", customerId)
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(objectMapper.readTree(attachRes).path("code").asText()).isNotEqualTo("0000");
+
+        String cfRes = mvc.perform(get("/api/v1/system/custom-fields/values")
+                        .param("entityType", "CUSTOMER").param("entityId", customerId)
+                        .header(AUTH, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(objectMapper.readTree(cfRes).path("code").asText()).isNotEqualTo("0000");
+    }
+
     private void assertPageAndExportCount(String token, String keyword, int expectedRows) throws Exception {
         String pageRes = mvc.perform(get("/api/v1/finance/receivables")
                         .param("current", "1").param("size", "20").param("keyword", keyword)
