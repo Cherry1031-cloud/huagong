@@ -24,6 +24,17 @@ public class SupplierService {
     private final PurOrderMapper orderMapper;
     private final NumberRuleService numberRuleService;
 
+    /** Minimal supplier dropdown options for payable/statement/invoice selectors (login-only). */
+    public java.util.List<com.huagong.erp.common.api.OptionItem> options() {
+        return supplierMapper.selectList(Wrappers.<PurSupplier>lambdaQuery()
+                        .select(PurSupplier::getId, PurSupplier::getCode, PurSupplier::getName)
+                        .orderByAsc(PurSupplier::getName)
+                        .last("limit 1000"))
+                .stream()
+                .map(s -> new com.huagong.erp.common.api.OptionItem(s.getId(), s.getCode(), s.getName()))
+                .toList();
+    }
+
     public PageResult<PurSupplier> page(SupplierQuery query) {
         var wrapper = Wrappers.<PurSupplier>lambdaQuery();
         if (StringUtils.hasText(query.getKeyword())) {

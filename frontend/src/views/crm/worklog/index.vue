@@ -4,8 +4,8 @@ import { NButton, NCard, NDataTable, NDatePicker, NSelect, NStatistic, NTag } fr
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
-import { fetchUserPage, fetchWorkLogs, workLogExportUrl } from '@/service/api';
-import type { EmployeeActivity, LeadFollowView, UserView, WorkLogSummary, WorkLogView } from '@/service/api';
+import { fetchUserOptions, fetchWorkLogs, workLogExportUrl } from '@/service/api';
+import type { EmployeeActivity, LeadFollowView, WorkLogSummary, WorkLogView } from '@/service/api';
 import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
 
 defineOptions({
@@ -185,12 +185,14 @@ async function load() {
 }
 
 async function loadUsers() {
-  const { data, error } = await fetchUserPage({ current: 1, size: 200, status: 1 });
+  const { data, error } = await fetchUserOptions();
   if (error || !data) return;
-  userOptions.value = (data.records || []).map((user: UserView) => ({
-    label: user.realName || user.username,
-    value: user.id
-  }));
+  userOptions.value = data
+    .filter(user => user.status === 1)
+    .map(user => ({
+      label: user.realName || user.username,
+      value: user.id
+    }));
 }
 
 function search() {

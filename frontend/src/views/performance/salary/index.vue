@@ -7,10 +7,10 @@ import {
   deleteSalary,
   fetchSalaryAdjustments,
   fetchSalaryPage,
-  fetchUserPage,
+  fetchUserOptions,
   updateSalary
 } from '@/service/api';
-import type { SalaryAdjustment, SalaryPayload, SalaryView, UserView } from '@/service/api';
+import type { SalaryAdjustment, SalaryPayload, SalaryView, UserOption } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 
 defineOptions({
@@ -25,7 +25,7 @@ const rows = ref<SalaryView[]>([]);
 const total = ref(0);
 const query = reactive({ current: 1, size: 10, keyword: '', status: null as number | null });
 
-const users = ref<UserView[]>([]);
+const users = ref<UserOption[]>([]);
 const userOptions = computed<SelectOption[]>(() =>
   users.value.map(user => ({ label: `${user.realName || user.username}（${user.username}）`, value: user.id }))
 );
@@ -163,8 +163,8 @@ async function load() {
 }
 
 async function loadUsers() {
-  const { data, error } = await fetchUserPage({ current: 1, size: 200 });
-  if (!error && data) users.value = data.records;
+  const { data, error } = await fetchUserOptions();
+  if (!error && data) users.value = data;
 }
 
 function search() {

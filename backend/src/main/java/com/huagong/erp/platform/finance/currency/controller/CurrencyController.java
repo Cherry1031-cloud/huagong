@@ -34,8 +34,8 @@ public class CurrencyController {
         return Result.success(currencyService.page(query));
     }
 
+    /** Currency dropdown options; login-only reference data used by contracts and invoices. */
     @GetMapping("/options")
-    @RequiresPermission("fin:currency:query")
     public Result<List<CurrencyView>> options() {
         return Result.success(currencyService.options());
     }

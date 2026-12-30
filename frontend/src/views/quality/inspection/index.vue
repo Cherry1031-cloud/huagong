@@ -314,7 +314,7 @@ const coaColumns: DataTableColumns<CoaDocument> = [
                       type: 'primary',
                       ghost: true,
                       onClick: () => runIssueCoa(row),
-                      disabled: !has('qua:inspection:update')
+                      disabled: !has('qua:coa:manage')
                     },
                     { default: () => '签发' }
                   )
@@ -444,8 +444,8 @@ onMounted(load);
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
         <div class="flex-1"></div>
-        <NButton @click="openCoa">COA</NButton>
-        <NButton @click="openMsds">MSDS</NButton>
+        <NButton v-if="has('qua:coa:query')" @click="openCoa">COA</NButton>
+        <NButton v-if="has('qua:msds:query')" @click="openMsds">MSDS</NButton>
         <NButton v-if="has('qua:inspection:create')" type="primary" @click="openCreate">新增质检单</NButton>
       </div>
 
@@ -519,7 +519,7 @@ onMounted(load);
           filterable
           placeholder="选择质检单生成 COA"
         />
-        <NButton type="primary" @click="generateCoa">生成 COA</NButton>
+        <NButton type="primary" :disabled="!has('qua:coa:manage')" @click="generateCoa">生成 COA</NButton>
       </div>
       <NDataTable
         :columns="coaColumns"
@@ -544,7 +544,9 @@ onMounted(load);
           </NGi>
         </NGrid>
         <NFormItem label="内容"><NInput v-model:value="msdsForm.content" type="textarea" :rows="3" /></NFormItem>
-        <div class="flex justify-end"><NButton type="primary" @click="saveMsds">新增/保存</NButton></div>
+        <div class="flex justify-end">
+          <NButton type="primary" :disabled="!has('qua:msds:manage')" @click="saveMsds">新增/保存</NButton>
+        </div>
       </NForm>
       <NDataTable
         :columns="msdsColumns"

@@ -50,6 +50,12 @@ public class CustomerController {
         return Result.success(customerService.page(query));
     }
 
+    /** Minimal customer dropdown options; login required only (id/code/name within data scope). */
+    @GetMapping("/options")
+    public Result<List<com.huagong.erp.common.api.OptionItem>> options() {
+        return Result.success(customerService.options());
+    }
+
     @GetMapping("/{id}/credit")
     @RequiresPermission("crm:customer:query")
     public Result<CreditView> credit(@PathVariable Long id) {

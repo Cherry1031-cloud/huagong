@@ -50,6 +50,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun PerformanceReportScreen(onDone: () -> Unit) {
     val api = AppGraph.api
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var customers by remember { mutableStateOf<List<Customer>>(emptyList()) }
     var products by remember { mutableStateOf<List<Product>>(emptyList()) }
@@ -103,10 +104,16 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
                         )
                     )
                 )
-                if (submitNow) {
+                val canSubmitFlow = AppGraph.session.can("sal:contract:status")
+                if (submitNow && canSubmitFlow) {
                     api.submitContract(contractId)
+                    onDone()
+                } else {
+                    android.widget.Toast.makeText(
+                        context, "已保存合同草稿（提交审批需审批权限，请联系主管提交）", android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    onDone()
                 }
-                onDone()
             } catch (e: Exception) {
                 error = e.message ?: "提交失败"
             } finally {

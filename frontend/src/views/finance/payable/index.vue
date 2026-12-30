@@ -4,8 +4,8 @@ import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
 import { downloadFile } from '@/utils/download';
-import { fetchPayablePage, fetchPayablePayments, fetchSupplierPage, payableExportUrl, payPayable } from '@/service/api';
-import type { PayableView, PaymentRecordView, Supplier } from '@/service/api';
+import { fetchPayablePage, fetchPayablePayments, fetchSupplierOptions, payableExportUrl, payPayable } from '@/service/api';
+import type { OptionItem, PayableView, PaymentRecordView } from '@/service/api';
 import ExcelImport from '@/components/custom/excel-import.vue';
 
 defineOptions({
@@ -48,7 +48,7 @@ const query = reactive({
   status: null as string | null
 });
 
-const suppliers = ref<Supplier[]>([]);
+const suppliers = ref<OptionItem[]>([]);
 const supplierOptions = computed<SelectOption[]>(() =>
   suppliers.value.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }))
 );
@@ -174,8 +174,8 @@ async function load() {
 }
 
 async function loadSuppliers() {
-  const { data, error } = await fetchSupplierPage({ current: 1, size: 200 });
-  if (!error && data) suppliers.value = data.records;
+  const { data, error } = await fetchSupplierOptions();
+  if (!error && data) suppliers.value = data;
 }
 
 function search() {

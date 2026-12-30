@@ -13,10 +13,10 @@ import {
   manualMatchInvoice,
   fetchContractPage,
   fetchCurrencyOptions,
-  fetchCustomerPage,
+  fetchCustomerOptions,
   fetchInvoicePage,
   fetchOrderPage,
-  fetchSupplierPage,
+  fetchSupplierOptions,
   updateInvoice,
   voidInvoice,
   redInvoice
@@ -24,13 +24,12 @@ import {
 import type {
   ContractView,
   CurrencyView,
-  CustomerView,
+  OptionItem,
   InvoiceMatchAllocation,
   InvoiceMatchView,
   InvoicePayload,
   InvoiceView,
-  OrderView,
-  Supplier
+  OrderView
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import { usePermission } from '@/composables/use-permission';
@@ -64,8 +63,8 @@ const query = reactive({
   range: null as [number, number] | null
 });
 
-const customers = ref<CustomerView[]>([]);
-const suppliers = ref<Supplier[]>([]);
+const customers = ref<OptionItem[]>([]);
+const suppliers = ref<OptionItem[]>([]);
 const contracts = ref<ContractView[]>([]);
 const orders = ref<OrderView[]>([]);
 const currencies = ref<CurrencyView[]>([]);
@@ -295,14 +294,18 @@ async function load() {
 
 async function loadOptions() {
   const [customerRes, supplierRes, contractRes, orderRes, currencyRes] = await Promise.all([
-    fetchCustomerPage({ current: 1, size: 200, status: 1 }),
-    fetchSupplierPage({ current: 1, size: 200, status: 1 }),
-    fetchContractPage({ current: 1, size: 200 }),
-    fetchOrderPage({ current: 1, size: 200 }),
+    fetchCustomerOptions(),
+    fetchSupplierOptions(),
+    has('sal:contract:query')
+      ? fetchContractPage({ current: 1, size: 200 })
+      : Promise.resolve({ data: null, error: null }),
+    has('pur:order:query')
+      ? fetchOrderPage({ current: 1, size: 200 })
+      : Promise.resolve({ data: null, error: null }),
     fetchCurrencyOptions()
   ]);
-  if (!customerRes.error && customerRes.data) customers.value = customerRes.data.records;
-  if (!supplierRes.error && supplierRes.data) suppliers.value = supplierRes.data.records;
+  if (!customerRes.error && customerRes.data) customers.value = customerRes.data;
+  if (!supplierRes.error && supplierRes.data) suppliers.value = supplierRes.data;
   if (!contractRes.error && contractRes.data) contracts.value = contractRes.data.records;
   if (!orderRes.error && orderRes.data) orders.value = orderRes.data.records;
   if (!currencyRes.error && currencyRes.data) currencies.value = currencyRes.data;

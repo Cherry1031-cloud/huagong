@@ -47,6 +47,12 @@ public class UserController {
         return Result.success(userService.page(query));
     }
 
+    /** Lightweight user dropdown options; login required only (assignee / filter selectors). */
+    @GetMapping("/options")
+    public Result<List<com.huagong.erp.platform.user.dto.UserOption>> options() {
+        return Result.success(userService.options());
+    }
+
     @GetMapping("/{id}")
     @RequiresPermission("system:user:query")
     public Result<UserView> view(@PathVariable Long id) {

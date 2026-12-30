@@ -24,7 +24,7 @@ import {
   fetchMergePreview,
   fetchPoolLogs,
   fetchPrintTemplates,
-  fetchUserPage,
+  fetchUserOptions,
   mergeCustomer,
   recycleCustomer,
   releaseCustomerToPool,
@@ -45,8 +45,7 @@ import type {
   FollowUpView,
   MergePreview,
   PoolLogView,
-  PrintTemplate,
-  UserView
+  PrintTemplate
 } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import { useDeptOptions } from '@/composables/use-dept-options';
@@ -451,12 +450,14 @@ async function openTransfer(row: CustomerView) {
   transferRow.value = row;
   transferOwnerId.value = row.ownerId || null;
   if (!userOptions.value.length) {
-    const { data } = await fetchUserPage({ current: 1, size: 200, status: 1 });
+    const { data } = await fetchUserOptions();
     if (data) {
-      userOptions.value = data.records.map((user: UserView) => ({
-        label: user.realName || user.username,
-        value: user.id
-      }));
+      userOptions.value = data
+        .filter(user => user.status === 1)
+        .map(user => ({
+          label: user.realName || user.username,
+          value: user.id
+        }));
     }
   }
   transferVisible.value = true;
@@ -654,12 +655,14 @@ function openAssign(row: CustomerView) {
 }
 
 async function loadUsers() {
-  const { data } = await fetchUserPage({ current: 1, size: 200, status: 1 });
+  const { data } = await fetchUserOptions();
   if (data) {
-    userOptions.value = data.records.map((user: UserView) => ({
-      label: user.realName || user.username,
-      value: user.id
-    }));
+    userOptions.value = data
+      .filter(user => user.status === 1)
+      .map(user => ({
+        label: user.realName || user.username,
+        value: user.id
+      }));
   }
 }
 

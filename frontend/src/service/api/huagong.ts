@@ -155,6 +155,20 @@ export function fetchDeptOptions() {
   return request<DeptNode[]>({ url: '/system/depts/options', method: 'get' });
 }
 
+export interface OptionItem {
+  id: string;
+  code: string | null;
+  name: string;
+}
+
+export function fetchCustomerOptions() {
+  return request<OptionItem[]>({ url: '/crm/customers/options', method: 'get' });
+}
+
+export function fetchSupplierOptions() {
+  return request<OptionItem[]>({ url: '/purchase/suppliers/options', method: 'get' });
+}
+
 export function fetchPosts() {
   return request<Post[]>({ url: '/system/posts' });
 }
@@ -4697,6 +4711,18 @@ export interface EmployeeOption {
 
 export function fetchEmployeeOptions() {
   return request<EmployeeOption[]>({ url: '/hr/employees/options', method: 'get' });
+}
+
+export interface UserOption {
+  id: string;
+  username: string;
+  realName: string | null;
+  deptId: string | null;
+  status: number | null;
+}
+
+export function fetchUserOptions() {
+  return request<UserOption[]>({ url: '/system/users/options', method: 'get' });
 }
 
 export function fetchEmployeePage(params: { current: number; size: number; keyword?: string; status?: string }) {

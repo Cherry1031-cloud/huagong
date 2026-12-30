@@ -23,7 +23,7 @@ import {
   fetchAttendanceReportDetail,
   fetchHolidays,
   fetchShifts,
-  fetchUserPage,
+  fetchUserOptions,
   recalculateAttendance,
   rejectAttendanceApply,
   updateAttendance,
@@ -44,7 +44,7 @@ import type {
   ShiftPayload,
   ShiftSegment,
   ShiftView,
-  UserView
+  UserOption
 } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 
@@ -56,7 +56,7 @@ const message = useMessage();
 const { has } = usePermission();
 const activeTab = ref('report');
 
-const users = ref<UserView[]>([]);
+const users = ref<UserOption[]>([]);
 const userOptions = computed<SelectOption[]>(() =>
   users.value.map(user => ({
     label: `${user.realName || user.username}（${user.username}）`,
@@ -1185,8 +1185,8 @@ async function load() {
 }
 
 async function loadUsers() {
-  const { data, error } = await fetchUserPage({ current: 1, size: 200 });
-  if (!error && data) users.value = data.records;
+  const { data, error } = await fetchUserOptions();
+  if (!error && data) users.value = data;
 }
 
 function search() {

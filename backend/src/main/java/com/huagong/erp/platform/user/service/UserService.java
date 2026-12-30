@@ -56,6 +56,19 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbc;
 
+    /** Minimal user options for dropdowns; never selects password hashes or contact details. */
+    public List<com.huagong.erp.platform.user.dto.UserOption> options() {
+        return userMapper.selectList(Wrappers.<SysUser>lambdaQuery()
+                        .select(SysUser::getId, SysUser::getUsername, SysUser::getRealName,
+                                SysUser::getDeptId, SysUser::getStatus)
+                        .orderByAsc(SysUser::getRealName)
+                        .last("limit 1000"))
+                .stream()
+                .map(u -> new com.huagong.erp.platform.user.dto.UserOption(
+                        u.getId(), u.getUsername(), u.getRealName(), u.getDeptId(), u.getStatus()))
+                .toList();
+    }
+
     public PageResult<UserView> page(UserQuery query) {
         var wrapper = Wrappers.<SysUser>lambdaQuery();
         if (StringUtils.hasText(query.getKeyword())) {

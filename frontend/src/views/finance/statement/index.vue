@@ -3,7 +3,12 @@ import { computed, h, onActivated, onMounted, reactive, ref } from 'vue';
 import { NButton, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { fetchCustomerPage, fetchCustomerStatement, fetchSupplierPage, fetchSupplierStatement } from '@/service/api';
+import {
+  fetchCustomerOptions,
+  fetchCustomerStatement,
+  fetchSupplierOptions,
+  fetchSupplierStatement
+} from '@/service/api';
 import type { CustomerStatementView, StatementLine, SupplierStatementView } from '@/service/api';
 import { useBrandingStore } from '@/store/modules/branding';
 import printCss from '@/components/custom/document-print.css?inline';
@@ -82,11 +87,11 @@ const columns: DataTableColumns<StatementLine> = [
 
 async function loadPartners(reset = true) {
   if (type.value === 'customer') {
-    const { data, error } = await fetchCustomerPage({ current: 1, size: 200 });
-    if (!error && data) partners.value = data.records.map(item => ({ id: item.id, name: item.name }));
+    const { data, error } = await fetchCustomerOptions();
+    if (!error && data) partners.value = data.map(item => ({ id: item.id, name: item.name }));
   } else {
-    const { data, error } = await fetchSupplierPage({ current: 1, size: 200 });
-    if (!error && data) partners.value = data.records.map(item => ({ id: item.id, name: item.name }));
+    const { data, error } = await fetchSupplierOptions();
+    if (!error && data) partners.value = data.map(item => ({ id: item.id, name: item.name }));
   }
   if (reset || (partnerId.value && !partners.value.some(item => item.id === partnerId.value))) {
     partnerId.value = null;

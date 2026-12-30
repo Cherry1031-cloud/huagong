@@ -596,7 +596,7 @@ fun SalesDeliveryConfirmScreen() {
                                 )
                                 if (item.status == "DRAFT") {
                                     Button(onClick = { confirmTarget = item; dialogError = null }) { Text("确认出库") }
-                                } else {
+                                } else if (AppGraph.session.can("sal:delivery:update")) {
                                     OutlinedButton(onClick = {
                                         shipTarget = item
                                         logisticsCompany = item.logisticsCompany ?: ""

@@ -68,6 +68,13 @@ public class CustomerService {
     private final com.huagong.erp.platform.auth.security.FieldPermissionService fieldPermissionService;
     private final JdbcTemplate jdbc;
 
+    /** Minimal customer dropdown options scoped to the same data/company visibility as {@link #page}. */
+    public List<com.huagong.erp.common.api.OptionItem> options() {
+        return customerMapper.selectList(buildQuery(new CustomerQuery()).last("limit 1000")).stream()
+                .map(c -> new com.huagong.erp.common.api.OptionItem(c.getId(), c.getCode(), c.getName()))
+                .toList();
+    }
+
     public PageResult<CustomerView> page(CustomerQuery query) {
         Page<CrmCustomer> page = customerMapper.selectPage(query.toPage(), buildQuery(query));
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());

@@ -60,6 +60,7 @@ import java.io.File
 @Composable
 fun ApprovalsScreen() {
     val api = AppGraph.api
+    val session = AppGraph.session
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableStateOf("TODO") }
@@ -281,7 +282,7 @@ fun ApprovalsScreen() {
                                         color = accent
                                     )
                                 }
-                                if (item.canApprove && item.status == "PENDING") {
+                                if (item.canApprove && item.status == "PENDING" && session.can("approval:act")) {
                                     Spacer(Modifier.height(AppSpacing.md))
                                     Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                                         PrimaryButton(
@@ -459,7 +460,7 @@ fun ApprovalsScreen() {
                     }
                 }
             }
-            if (viewed.canApprove && viewed.status == "PENDING") {
+            if (viewed.canApprove && viewed.status == "PENDING" && session.can("approval:act")) {
                 Spacer(Modifier.height(AppSpacing.lg))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

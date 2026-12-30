@@ -42,6 +42,12 @@ public class SupplierController {
         return Result.success(supplierService.page(query));
     }
 
+    /** Minimal supplier dropdown options; login required only (id/code/name). */
+    @GetMapping("/options")
+    public Result<java.util.List<com.huagong.erp.common.api.OptionItem>> options() {
+        return Result.success(supplierService.options());
+    }
+
     @GetMapping("/{id}")
     @RequiresPermission("pur:supplier:query")
     public Result<PurSupplier> get(@PathVariable Long id) {
