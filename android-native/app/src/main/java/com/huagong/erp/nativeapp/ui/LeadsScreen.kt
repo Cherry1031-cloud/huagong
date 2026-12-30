@@ -210,7 +210,7 @@ fun LeadsScreen() {
                                 }
                                 val meta = listOfNotNull(
                                     lead.ownerName?.takeIf { it.isNotBlank() }?.let { "负责人 $it" },
-                                    lead.nextFollowTime?.takeIf { it.isNotBlank() }?.let { "下次跟进 ${it.take(16)}" }
+                                    lead.nextFollowTime?.takeIf { it.isNotBlank() }?.let { "下次跟进 ${it.replace("T", " ").take(16)}" }
                                 ).joinToString(" · ")
                                 if (meta.isNotBlank()) {
                                     Spacer(Modifier.height(2.dp))
@@ -299,8 +299,8 @@ fun LeadsScreen() {
                             Text(
                                 buildString {
                                     append(item.ownerName ?: "-")
-                                    item.createdAt?.let { append(" · ${it.take(16)}") }
-                                    item.nextFollowTime?.let { append(" · 下次 ${it.take(16)}") }
+                                    item.createdAt?.let { append(" · ${it.replace("T", " ").take(16)}") }
+                                    item.nextFollowTime?.let { append(" · 下次 ${it.replace("T", " ").take(16)}") }
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

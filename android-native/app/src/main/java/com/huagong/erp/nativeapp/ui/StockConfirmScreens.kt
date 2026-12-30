@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +75,9 @@ fun PurchaseReceiveScreen() {
     var orders by remember { mutableStateOf<List<PurchaseOrderRow>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var total by remember { mutableLongStateOf(0L) }
+    var page by remember { mutableIntStateOf(1) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
@@ -112,9 +116,11 @@ fun PurchaseReceiveScreen() {
         }
     }
 
-    suspend fun fetchList() {
-        val data = api.purchaseOrdersByStatus(status)
-        orders = data.records
+    suspend fun fetchList(targetPage: Int = 1, replace: Boolean = true) {
+        val data = api.purchaseOrdersByStatus(status, page = targetPage)
+        orders = if (replace) data.records else orders + data.records
+        page = targetPage
+        total = data.total
     }
 
     LaunchedEffect(status, reload) {
@@ -144,7 +150,7 @@ fun PurchaseReceiveScreen() {
             )
             Spacer(Modifier.width(AppSpacing.sm))
             Text(
-                "${orders.size} 单",
+                "共 $total 单",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -264,6 +270,28 @@ fun PurchaseReceiveScreen() {
                                 }
                             }
                         }
+                    }
+                    item {
+                        LoadMoreFooter(
+                            loading = loadingMore,
+                            hasMore = orders.size < total,
+                            onLoadMore = {
+                                if (!loadingMore) {
+                                    scope.launch {
+                                        loadingMore = true
+                                        try {
+                                            fetchList(page + 1, replace = false)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            android.widget.Toast.makeText(context, e.message ?: "加载更多失败", android.widget.Toast.LENGTH_SHORT).show()
+                                        } finally {
+                                            loadingMore = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -404,6 +432,9 @@ fun SalesDeliveryConfirmScreen() {
     var rows by remember { mutableStateOf<List<SalesDeliveryRow>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var total by remember { mutableLongStateOf(0L) }
+    var page by remember { mutableIntStateOf(1) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
@@ -414,14 +445,18 @@ fun SalesDeliveryConfirmScreen() {
     var submitting by remember { mutableStateOf(false) }
     var dialogError by remember { mutableStateOf<String?>(null) }
 
-    // For CONFIRMED tab: show orders still waiting for shipment registration (logisticsStatus == PENDING).
-    val visibleRows = remember(rows, tab) {
-        if (tab == "CONFIRMED") rows.filter { (it.logisticsStatus ?: "PENDING") == "PENDING" } else rows
-    }
+    // Server-side logisticsStatus filter so unshipped orders beyond page 1 are never missed.
+    val visibleRows = rows
 
-    suspend fun fetchList() {
-        val data = api.salesDeliveriesByStatus(if (tab == "DRAFT") "DRAFT" else "CONFIRMED")
-        rows = data.records
+    suspend fun fetchList(targetPage: Int = 1, replace: Boolean = true) {
+        val data = api.salesDeliveriesByStatus(
+            status = if (tab == "DRAFT") "DRAFT" else "CONFIRMED",
+            logisticsStatus = if (tab == "CONFIRMED") "PENDING" else null,
+            page = targetPage
+        )
+        rows = if (replace) data.records else rows + data.records
+        page = targetPage
+        total = data.total
     }
 
     LaunchedEffect(tab, reload) {
@@ -451,7 +486,7 @@ fun SalesDeliveryConfirmScreen() {
             )
             Spacer(Modifier.width(AppSpacing.sm))
             Text(
-                "${visibleRows.size} 单",
+                "共 $total 单",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -571,6 +606,28 @@ fun SalesDeliveryConfirmScreen() {
                                 }
                             }
                         }
+                    }
+                    item {
+                        LoadMoreFooter(
+                            loading = loadingMore,
+                            hasMore = rows.size < total,
+                            onLoadMore = {
+                                if (!loadingMore) {
+                                    scope.launch {
+                                        loadingMore = true
+                                        try {
+                                            fetchList(page + 1, replace = false)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            android.widget.Toast.makeText(context, e.message ?: "加载更多失败", android.widget.Toast.LENGTH_SHORT).show()
+                                        } finally {
+                                            loadingMore = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
             }

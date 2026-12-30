@@ -257,8 +257,8 @@ fun WorkLogScreen() {
                             Text(
                                 buildString {
                                     append(follow.ownerName ?: "-")
-                                    follow.createdAt?.let { append(" · ${it.take(16)}") }
-                                    follow.nextFollowTime?.let { append(" · 下次跟进 ${it.take(16)}") }
+                                    follow.createdAt?.let { append(" · ${it.replace("T", " ").take(16)}") }
+                                    follow.nextFollowTime?.let { append(" · 下次跟进 ${it.replace("T", " ").take(16)}") }
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -303,8 +303,8 @@ fun WorkLogScreen() {
                             Text(
                                 buildString {
                                     append(record.ownerName ?: "-")
-                                    record.createdAt?.let { append(" · ${it.take(16)}") }
-                                    record.nextTime?.let { append(" · 下次跟进 ${it.take(16)}") }
+                                    record.createdAt?.let { append(" · ${it.replace("T", " ").take(16)}") }
+                                    record.nextTime?.let { append(" · 下次跟进 ${it.replace("T", " ").take(16)}") }
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

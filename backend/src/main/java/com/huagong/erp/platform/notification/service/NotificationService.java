@@ -216,20 +216,37 @@ public class NotificationService {
         }
     }
 
+    private final Map<Long, java.util.concurrent.locks.ReentrantLock> refreshLocks =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
      * 扫描业务数据生成通知；同一类型 + 业务 id 只保留一条，未读时更新内容。
+     * Single-flight per tenant: SSE events trigger unread-count and page in parallel,
+     * and concurrent refresh() transactions would race on selectOne -> insert and hit
+     * uk_notification_user_biz duplicate-key errors. If a refresh is already running for
+     * this tenant, concurrent callers skip and read its committed/committed-soon rows.
      */
     public void refresh() {
-        LocalDate today = LocalDate.now();
-        refreshReceivableOverdue(today);
-        refreshBatchExpiring(today);
-        refreshLowStock();
-        refreshPurchasePending(today);
-        refreshFollowUpReminders(today);
-        refreshContractExpiring(today);
-        refreshApprovalPending();
-        refreshSalesReturnPending();
-        refreshEmployeeContractExpiring(today);
+        Long tenantId = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        java.util.concurrent.locks.ReentrantLock lock =
+                refreshLocks.computeIfAbsent(tenantId, k -> new java.util.concurrent.locks.ReentrantLock());
+        if (!lock.tryLock()) {
+            return;
+        }
+        try {
+            LocalDate today = LocalDate.now();
+            refreshReceivableOverdue(today);
+            refreshBatchExpiring(today);
+            refreshLowStock();
+            refreshPurchasePending(today);
+            refreshFollowUpReminders(today);
+            refreshContractExpiring(today);
+            refreshApprovalPending();
+            refreshSalesReturnPending();
+            refreshEmployeeContractExpiring(today);
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void refreshReceivableOverdue(LocalDate today) {
@@ -738,7 +755,8 @@ public class NotificationService {
         } else {
             query.eq(SysNotification::getUserId, userId);
         }
-        SysNotification existing = notificationMapper.selectOne(query.last("limit 1"));
+        SysNotification existing = notificationMapper.selectOne(
+                query.orderByDesc(SysNotification::getId).last("limit 1"));
         if (existing == null) {
             SysNotification notification = new SysNotification();
             notification.setType(type);
@@ -749,10 +767,29 @@ public class NotificationService {
             notification.setLevel(level);
             notification.setUserId(userId);
             notification.setReadFlag(0);
-            notificationMapper.insert(notification);
-            streamHub.publish(com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
-                    userId, toView(notification, false));
-            return;
+            try {
+                notificationMapper.insert(notification);
+            } catch (org.springframework.dao.DuplicateKeyException ex) {
+                // Cross-instance or concurrent insert beat us: update the existing row instead of failing the request.
+                SysNotification concurrent = notificationMapper.selectOne(
+                        Wrappers.<SysNotification>lambdaQuery()
+                                .eq(SysNotification::getType, type)
+                                .eq(SysNotification::getBizId, bizId)
+                                .eq(userId != null, SysNotification::getUserId, userId)
+                                .isNull(userId == null, SysNotification::getUserId)
+                                .orderByDesc(SysNotification::getId)
+                                .last("limit 1"));
+                if (concurrent != null) {
+                    existing = concurrent;
+                } else {
+                    throw ex;
+                }
+            }
+            if (existing == null || existing.getId() == null) {
+                streamHub.publish(com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                        userId, toView(notification, false));
+                return;
+            }
         }
         if (!Integer.valueOf(1).equals(existing.getReadFlag())) {
             existing.setTitle(title);

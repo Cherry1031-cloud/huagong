@@ -12,6 +12,9 @@ public class DeliveryQuery extends PageParam {
 
     private String status;
 
+    /** 物流状态：PENDING / SHIPPED / RECEIVED */
+    private String logisticsStatus;
+
     private Long employeeId;
 
     private Long deptId;

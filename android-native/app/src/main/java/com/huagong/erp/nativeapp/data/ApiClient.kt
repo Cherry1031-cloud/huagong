@@ -168,6 +168,7 @@ class ApiClient(private val session: SessionStore) {
     suspend fun approvals(
         status: String = "PENDING",
         keyword: String? = null,
+        viewType: String? = null,
         page: Int = 1,
         size: Int = 20
     ): PageData<Approval> {
@@ -175,11 +176,16 @@ class ApiClient(private val session: SessionStore) {
             add("current" to page.toString())
             add("size" to size.toString())
             if (status.isNotBlank()) add("status" to status)
+            if (!viewType.isNullOrBlank()) add("viewType" to viewType)
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
-        return withCache("approvals_${status}_${page}_${keyword.orEmpty()}") {
+        return withCache("approvals_${viewType.orEmpty()}_${status}_${page}_${keyword.orEmpty()}") {
             execute("GET", "approvals", params = params, baseUrl = approvalBase())
         }
+    }
+
+    suspend fun withdrawApprovalInstance(id: String) {
+        ensureOk(execute("POST", "approvals/$id/withdraw", null, allowQueue = false))
     }
 
     /**
@@ -292,10 +298,8 @@ class ApiClient(private val session: SessionStore) {
         return decode<PageData<IdName>>(execute("GET", "purchase/suppliers", params = params)).records
     }
 
-    suspend fun warehouses(): List<IdName> {
-        val params = listOf("current" to "1", "size" to "200")
-        return decode<PageData<IdName>>(execute("GET", "inventory/warehouses", params = params)).records
-    }
+    suspend fun warehouses(): List<IdName> =
+        decode(execute("GET", "inventory/warehouses/options"))
 
     /** Warehouse dropdown available to any logged-in user (no warehouse admin permission needed). */
     suspend fun warehouseOptions(): List<IdName> =
@@ -303,9 +307,9 @@ class ApiClient(private val session: SessionStore) {
 
     // Stock-changing confirm/receive actions use allowQueue = false: never silently queue them offline
     // and tell the boss an unconfirmed inbound/outbound already succeeded.
-    suspend fun purchaseOrdersByStatus(status: String, size: Int = 50): PageData<PurchaseOrderRow> {
+    suspend fun purchaseOrdersByStatus(status: String, page: Int = 1, size: Int = 50): PageData<PurchaseOrderRow> {
         val params = buildList {
-            add("current" to "1")
+            add("current" to page.toString())
             add("size" to size.toString())
             if (status.isNotBlank()) add("status" to status)
         }
@@ -336,11 +340,17 @@ class ApiClient(private val session: SessionStore) {
         ensureOk(text)
     }
 
-    suspend fun salesDeliveriesByStatus(status: String, size: Int = 50): PageData<SalesDeliveryRow> {
+    suspend fun salesDeliveriesByStatus(
+        status: String,
+        logisticsStatus: String? = null,
+        page: Int = 1,
+        size: Int = 50
+    ): PageData<SalesDeliveryRow> {
         val params = buildList {
-            add("current" to "1")
+            add("current" to page.toString())
             add("size" to size.toString())
             if (status.isNotBlank()) add("status" to status)
+            if (!logisticsStatus.isNullOrBlank()) add("logisticsStatus" to logisticsStatus)
         }
         return decode(execute("GET", "sales/deliveries", params = params))
     }

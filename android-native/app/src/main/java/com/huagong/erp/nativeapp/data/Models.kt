@@ -135,6 +135,7 @@ data class Approval(
     val currentStep: Int? = null,
     val totalSteps: Int? = null,
     val canApprove: Boolean = false,
+    val canWithdraw: Boolean = false,
     val createdAt: String? = null,
     val completedAt: String? = null,
     val tasks: List<ApprovalTask> = emptyList(),

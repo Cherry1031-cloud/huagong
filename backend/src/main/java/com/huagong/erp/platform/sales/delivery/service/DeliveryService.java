@@ -76,6 +76,9 @@ public class DeliveryService {
         if (StringUtils.hasText(query.getStatus())) {
             wrapper.eq(SalDelivery::getStatus, query.getStatus());
         }
+        if (StringUtils.hasText(query.getLogisticsStatus())) {
+            wrapper.eq(SalDelivery::getLogisticsStatus, query.getLogisticsStatus().trim());
+        }
         if (query.getEmployeeId() != null) {
             wrapper.eq(SalDelivery::getEmployeeId, query.getEmployeeId());
         }

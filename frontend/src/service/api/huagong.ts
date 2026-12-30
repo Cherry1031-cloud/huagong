@@ -4514,6 +4514,9 @@ export function fetchDeliveryPage(params: {
   keyword?: string;
   contractId?: string;
   status?: string;
+  logisticsStatus?: string;
+  employeeId?: string;
+  deptId?: string;
 }) {
   return request<PageResult<DeliveryView>>({ url: '/sales/deliveries', method: 'get', params });
 }

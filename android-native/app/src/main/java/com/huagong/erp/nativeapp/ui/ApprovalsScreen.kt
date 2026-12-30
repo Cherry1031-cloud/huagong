@@ -62,7 +62,7 @@ fun ApprovalsScreen() {
     val api = AppGraph.api
     val scope = rememberCoroutineScope()
 
-    var status by rememberSaveable { mutableStateOf("PENDING") }
+    var tab by rememberSaveable { mutableStateOf("TODO") }
     var items by remember { mutableStateOf<List<Approval>>(emptyList()) }
     var total by remember { mutableLongStateOf(0) }
     var page by remember { mutableIntStateOf(1) }
@@ -74,6 +74,8 @@ fun ApprovalsScreen() {
 
     var acting by remember { mutableStateOf<Approval?>(null) }
     var detail by remember { mutableStateOf<Approval?>(null) }
+    var withdrawCandidate by remember { mutableStateOf<Approval?>(null) }
+    var withdrawing by remember { mutableStateOf(false) }
     var approveAction by remember { mutableStateOf(true) }
     var comment by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
@@ -153,7 +155,7 @@ fun ApprovalsScreen() {
     }
 
     suspend fun fetch(targetPage: Int, replace: Boolean) {
-        val data = api.approvals(status, page = targetPage)
+        val data = api.approvals(viewType = tab.ifBlank { null }, status = "", page = targetPage)
         if (replace) {
             items = data.records
             page = 1
@@ -164,7 +166,7 @@ fun ApprovalsScreen() {
         total = data.total
     }
 
-    LaunchedEffect(status, reload) {
+    LaunchedEffect(tab, reload) {
         loading = true
         error = null
         try {
@@ -185,9 +187,9 @@ fun ApprovalsScreen() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             SegmentedPills(
-                options = listOf("PENDING" to "待审批", "" to "全部"),
-                selected = status,
-                onSelect = { status = it },
+                options = listOf("TODO" to "待我审批", "MINE" to "我发起的", "" to "全部"),
+                selected = tab,
+                onSelect = { tab = it },
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(AppSpacing.sm))
@@ -203,10 +205,18 @@ fun ApprovalsScreen() {
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
-                    title = if (status == "PENDING") "暂无待审批事项" else "暂无审批记录",
-                    subtitle = if (status == "PENDING") "所有审批都已处理完毕，休息一下吧" else "提交或收到的审批会出现在这里",
-                    icon = if (status == "PENDING") Icons.Outlined.CheckCircle else Icons.Outlined.Inbox,
-                    accent = if (status == "PENDING") AppAccent.Emerald else AppAccent.Blue
+                    title = when (tab) {
+                        "TODO" -> "暂无待我审批事项"
+                        "MINE" -> "暂无我发起的审批"
+                        else -> "暂无审批记录"
+                    },
+                    subtitle = when (tab) {
+                        "TODO" -> "需要我审批的单据都已处理完毕"
+                        "MINE" -> "你提交的报销、请假、合同审批会出现在这里"
+                        else -> "提交或收到的审批会出现在这里"
+                    },
+                    icon = if (tab == "TODO") Icons.Outlined.CheckCircle else Icons.Outlined.Inbox,
+                    accent = if (tab == "TODO") AppAccent.Emerald else AppAccent.Blue
                 )
             }
             else -> AppPullToRefresh(
@@ -262,7 +272,7 @@ fun ApprovalsScreen() {
                                     Spacer(Modifier.width(AppSpacing.sm))
                                     StatusChip(approvalStatusText(item.status), accent.copy(alpha = 0.16f))
                                 }
-                                if (item.amount != null) {
+                                if (item.amount != null && item.bizType != "LEAVE_REQUEST" && item.bizType != "ATTENDANCE_APPLY") {
                                     Spacer(Modifier.height(AppSpacing.sm))
                                     Text(
                                         money(item.amount),
@@ -449,6 +459,45 @@ fun ApprovalsScreen() {
                     }
                 }
             }
+            if (viewed.canApprove && viewed.status == "PENDING") {
+                Spacer(Modifier.height(AppSpacing.lg))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            acting = viewed
+                            approveAction = false
+                            comment = ""
+                            actionError = null
+                            detail = null
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = AppSizes.buttonHeight),
+                        shape = RoundedCornerShape(AppRadius.md)
+                    ) { Text("驳回", color = MaterialTheme.colorScheme.error) }
+                    PrimaryButton(
+                        text = "通过",
+                        icon = Icons.Outlined.Done,
+                        onClick = {
+                            acting = viewed
+                            approveAction = true
+                            comment = ""
+                            actionError = null
+                            detail = null
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            if (viewed.canWithdraw && viewed.status == "PENDING") {
+                Spacer(Modifier.height(AppSpacing.sm))
+                OutlinedButton(
+                    onClick = { withdrawCandidate = viewed },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(AppRadius.md)
+                ) { Text("撤回申请", color = MaterialTheme.colorScheme.error) }
+            }
             Spacer(Modifier.height(AppSpacing.md))
             TextButton(
                 onClick = { detail = null },
@@ -526,6 +575,45 @@ fun ApprovalsScreen() {
                 }
             )
         }
+    }
+
+    // ---- 撤回我发起的审批 ----
+    withdrawCandidate?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!withdrawing) withdrawCandidate = null },
+            title = { Text("撤回审批申请") },
+            text = { Text("确定撤回「${target.title ?: target.bizNo ?: "该申请"}」吗？撤回后相关单据退回草稿/待修改状态。") },
+            confirmButton = {
+                TextButton(
+                    enabled = !withdrawing,
+                    onClick = {
+                        scope.launch {
+                            withdrawing = true
+                            try {
+                                api.withdrawApprovalInstance(target.id)
+                                withdrawCandidate = null
+                                detail = null
+                                reload++
+                                android.widget.Toast.makeText(
+                                    context, "已撤回申请", android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(
+                                    context, e.message ?: "撤回失败", android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            } finally {
+                                withdrawing = false
+                            }
+                        }
+                    }
+                ) { Text(if (withdrawing) "撤回中…" else "确认撤回", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !withdrawing, onClick = { withdrawCandidate = null }) { Text("取消") }
+            }
+        )
     }
 }
 

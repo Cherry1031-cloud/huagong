@@ -31,6 +31,11 @@ const route = useRoute();
 const router = useRouter();
 const statusLabels: Record<string, string> = { DRAFT: '草稿', CONFIRMED: '已出库' };
 const statusOptions: SelectOption[] = Object.entries(statusLabels).map(([value, label]) => ({ label, value }));
+const logisticsOptions: SelectOption[] = [
+  { label: '待发货', value: 'PENDING' },
+  { label: '已发货', value: 'SHIPPED' },
+  { label: '已签收', value: 'RECEIVED' }
+];
 
 const loading = ref(false);
 const rows = ref<DeliveryView[]>([]);
@@ -40,6 +45,7 @@ const query = reactive({
   size: 10,
   keyword: '',
   status: null as string | null,
+  logisticsStatus: null as string | null,
   employeeId: null as string | null,
   deptId: null as string | null
 });
@@ -254,6 +260,7 @@ async function load() {
     size: number;
     keyword?: string;
     status?: string;
+    logisticsStatus?: string;
     employeeId?: string;
     deptId?: string;
   } = {
@@ -262,6 +269,7 @@ async function load() {
   };
   if (query.keyword) params.keyword = query.keyword;
   if (query.status) params.status = query.status;
+  if (query.logisticsStatus) params.logisticsStatus = query.logisticsStatus;
   if (query.employeeId) params.employeeId = query.employeeId;
   if (query.deptId) params.deptId = query.deptId;
   const { data, error } = await fetchDeliveryPage(params);
@@ -444,7 +452,14 @@ onMounted(async () => {
     <NCard :bordered="false" class="card-wrapper">
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput v-model:value="query.keyword" class="w-240px" placeholder="出库单号" clearable @keyup.enter="search" />
-        <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
+        <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="单据状态" clearable />
+        <NSelect
+          v-model:value="query.logisticsStatus"
+          class="w-130px"
+          :options="logisticsOptions"
+          placeholder="物流状态"
+          clearable
+        />
         <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
         <NButton type="primary" @click="search">查询</NButton>
         <div class="flex-1"></div>
