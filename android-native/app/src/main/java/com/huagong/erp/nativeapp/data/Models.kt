@@ -687,3 +687,48 @@ data class MyExpenseItem(
     val status: String? = null,
     val createdAt: String? = null
 )
+
+@kotlinx.serialization.Serializable
+data class PurchaseOrderLine(
+    val id: String,
+    val productName: String? = null,
+    val unit: String? = null,
+    val quantity: Double? = null,
+    val receivedQuantity: Double? = null
+)
+
+@kotlinx.serialization.Serializable
+data class PurchaseOrderRow(
+    val id: String,
+    val code: String? = null,
+    val supplierName: String? = null,
+    val orderDate: String? = null,
+    val expectedDate: String? = null,
+    val status: String? = null,
+    val totalQuantity: Double? = null,
+    val totalAmount: Double? = null,
+    val items: List<PurchaseOrderLine> = emptyList()
+)
+
+@kotlinx.serialization.Serializable
+data class SalesDeliveryLine(
+    val productName: String? = null,
+    val quantity: Double? = null,
+    val unit: String? = null
+)
+
+@kotlinx.serialization.Serializable
+data class SalesDeliveryRow(
+    val id: String,
+    val code: String? = null,
+    val contractCode: String? = null,
+    val warehouseName: String? = null,
+    val deliveryDate: String? = null,
+    val status: String? = null,
+    val logisticsStatus: String? = null,
+    val logisticsCompany: String? = null,
+    val trackingNo: String? = null,
+    val totalQuantity: Double? = null,
+    val totalAmount: Double? = null,
+    val items: List<SalesDeliveryLine> = emptyList()
+)

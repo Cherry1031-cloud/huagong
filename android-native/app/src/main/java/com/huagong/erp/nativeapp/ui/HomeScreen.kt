@@ -25,6 +25,8 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.MoveToInbox
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.People
@@ -124,6 +126,12 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             if (session.can("crm:worklog:query")) add(WorkbenchEntry("工作日志", Icons.Outlined.Description, "worklog"))
             if (session.can("fin:receivable:query")) add(WorkbenchEntry("应收", Icons.AutoMirrored.Outlined.ReceiptLong, "receivables"))
             if (session.can("inv:stock:query")) add(WorkbenchEntry("库存", Icons.Outlined.Inventory2, "stock"))
+            if (session.can("pur:order:query") && session.can("pur:order:receive")) {
+                add(WorkbenchEntry("采购入库", Icons.Outlined.MoveToInbox, "purchase_receive"))
+            }
+            if (session.can("sal:delivery:query") && session.can("sal:delivery:confirm")) {
+                add(WorkbenchEntry("销售出库", Icons.Outlined.LocalShipping, "delivery_confirm"))
+            }
             if (session.can("sal:contract:create")) add(WorkbenchEntry("报业绩", Icons.Outlined.Description, "performance_report"))
             add(WorkbenchEntry("工资条", Icons.Outlined.Payments, "payroll"))
             add(WorkbenchEntry("绩效", Icons.Outlined.Analytics, "kpi"))

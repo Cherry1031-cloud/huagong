@@ -116,6 +116,8 @@ private fun titleFor(route: String): String = when (route) {
     "notifications" -> "通知"
     "insights" -> "经营分析"
     "documents" -> "单据草稿"
+    "purchase_receive" -> "采购入库"
+    "delivery_confirm" -> "销售出库"
     "invoices" -> "发票"
     else -> "工作台"
 }
@@ -355,6 +357,8 @@ fun MainScreen() {
                     )
                     "insights" -> InsightsScreen()
                     "documents" -> DocumentDraftScreen()
+                    "purchase_receive" -> PurchaseReceiveScreen()
+                    "delivery_confirm" -> SalesDeliveryConfirmScreen()
                     "invoices" -> InvoicesScreen()
                 }
             }

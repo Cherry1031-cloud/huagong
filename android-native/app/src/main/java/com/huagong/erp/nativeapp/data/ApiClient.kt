@@ -297,6 +297,71 @@ class ApiClient(private val session: SessionStore) {
         return decode<PageData<IdName>>(execute("GET", "inventory/warehouses", params = params)).records
     }
 
+    /** Warehouse dropdown available to any logged-in user (no warehouse admin permission needed). */
+    suspend fun warehouseOptions(): List<IdName> =
+        decode(execute("GET", "inventory/warehouses/options"))
+
+    // Stock-changing confirm/receive actions use allowQueue = false: never silently queue them offline
+    // and tell the boss an unconfirmed inbound/outbound already succeeded.
+    suspend fun purchaseOrdersByStatus(status: String, size: Int = 50): PageData<PurchaseOrderRow> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to size.toString())
+            if (status.isNotBlank()) add("status" to status)
+        }
+        return decode(execute("GET", "purchase/orders", params = params))
+    }
+
+    suspend fun receivePurchaseOrder(
+        id: String,
+        warehouseId: String,
+        quantities: List<Pair<String, String>>
+    ) {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("warehouseId", kotlinx.serialization.json.JsonPrimitive(warehouseId))
+            put("items", kotlinx.serialization.json.buildJsonArray {
+                for ((orderItemId, qty) in quantities) {
+                    add(kotlinx.serialization.json.buildJsonObject {
+                        put("orderItemId", kotlinx.serialization.json.JsonPrimitive(orderItemId))
+                        put("quantity", kotlinx.serialization.json.JsonPrimitive(qty))
+                    })
+                }
+            })
+        }
+        val text = execute(
+            "POST", "purchase/orders/$id/receive",
+            json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body),
+            allowQueue = false
+        )
+        ensureOk(text)
+    }
+
+    suspend fun salesDeliveriesByStatus(status: String, size: Int = 50): PageData<SalesDeliveryRow> {
+        val params = buildList {
+            add("current" to "1")
+            add("size" to size.toString())
+            if (status.isNotBlank()) add("status" to status)
+        }
+        return decode(execute("GET", "sales/deliveries", params = params))
+    }
+
+    suspend fun confirmSalesDelivery(id: String) {
+        ensureOk(execute("POST", "sales/deliveries/$id/confirm", null, allowQueue = false))
+    }
+
+    suspend fun shipSalesDelivery(id: String, logisticsCompany: String, trackingNo: String) {
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("logisticsCompany", kotlinx.serialization.json.JsonPrimitive(logisticsCompany.trim()))
+            put("trackingNo", kotlinx.serialization.json.JsonPrimitive(trackingNo.trim()))
+        }
+        val text = execute(
+            "POST", "sales/deliveries/$id/ship",
+            json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body),
+            allowQueue = false
+        )
+        ensureOk(text)
+    }
+
     suspend fun createExpenseDraft(
         title: String,
         amount: String,

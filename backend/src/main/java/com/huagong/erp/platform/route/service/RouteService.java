@@ -82,24 +82,33 @@ public class RouteService {
                 ? menuMapper.selectAllEnabled()
                 : menuMapper.selectByUserId(user.id());
         boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
-        Set<Long> h5MenuIds = h5MenuIds(menus);
+        Set<Long> hiddenMenuIds = pcHiddenMenuIds(menus, user);
         return menus.stream()
                 .filter(menu -> !BUTTON.equals(menu.getType()))
-                .filter(menu -> !h5MenuIds.contains(menu.getId()))
+                .filter(menu -> !hiddenMenuIds.contains(menu.getId()))
                 .filter(menu -> platform || !Integer.valueOf(1).equals(menu.getPlatformOnly()))
                 .collect(Collectors.toList());
     }
 
     /**
-     * Mobile H5 pages (route_name mobile / mobile_*) belong to the phone web shell, not the
-     * desktop sidebar. Filter them (and any custom descendants) out of PC routes while keeping
-     * sys_role_menu grants intact so button/API permissions such as approval:query still work.
+     * Menus hidden from the PC sidebar (and PC route registration) while keeping their API/button
+     * permissions intact:
+     * 1) Mobile H5 pages (mobile / mobile_*) belong to the phone web shell, not desktop.
+     * 2) Plain sales staff (R_SALES without manager/admin roles) do not get the shipping/return
+     *    workspace menus; boss, sales manager and warehouse staff keep theirs. Sales draft
+     *    permissions from V185 are intentionally preserved.
      */
-    private Set<Long> h5MenuIds(List<SysMenu> menus) {
+    private Set<Long> pcHiddenMenuIds(List<SysMenu> menus, LoginUser user) {
+        List<String> roles = user.roles() == null ? List.of() : user.roles();
+        boolean plainSales = roles.contains("R_SALES") && roles.stream()
+                .noneMatch(r -> List.of("R_SALES_MANAGER", "R_ADMIN", "R_SUPER", "R_GROUP").contains(r));
         Set<Long> excluded = menus.stream()
                 .filter(menu -> {
                     String name = menu.getRouteName();
-                    return "mobile".equals(name) || (name != null && name.startsWith("mobile_"));
+                    if ("mobile".equals(name) || (name != null && name.startsWith("mobile_"))) {
+                        return true;
+                    }
+                    return plainSales && ("sales_delivery".equals(name) || "sales_return".equals(name));
                 })
                 .map(SysMenu::getId)
                 .collect(Collectors.toCollection(java.util.HashSet::new));
