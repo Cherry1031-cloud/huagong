@@ -44,6 +44,12 @@ class TenantLookupAndAutoLoginTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private org.springframework.data.redis.core.StringRedisTemplate redis;
+
+    @Autowired
+    private com.huagong.erp.platform.auth.security.LoginAttemptService loginAttemptService;
+
     @Test
     void nonDefaultTenantUserCanLoginWithoutTenantCodeAndLookupReturnsTheirTenant() throws Exception {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
@@ -99,6 +105,81 @@ class TenantLookupAndAutoLoginTest {
                 .andReturn().getResponse().getContentAsString();
         JsonNode node = objectMapper.readTree(body);
         assertThat(node.path("data").path("token").asText()).isNotBlank();
+    }
+
+    @Test
+    void explicitTenantWrongPasswordLocksExactlyAtFiveAndTokenCarriesTenantCode() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String tenantCode = "lock" + suffix;
+        String username = "lockuser" + suffix;
+        String password = "RightPass@" + suffix;
+
+        long tenantId = (System.nanoTime() & 0xffffffffffL) + 6500000000000L;
+        jdbc.update("""
+                INSERT INTO sys_tenant (id, code, name, status, require_mfa, max_users)
+                VALUES (?, ?, ?, 1, 0, 50)
+                """, tenantId, tenantCode, "锁定测试企业" + suffix);
+        long userId = tenantId + 5;
+        jdbc.update("""
+                INSERT INTO sys_user (id, tenant_id, username, password_hash, real_name, status, must_change_password)
+                VALUES (?, ?, ?, ?, '锁定测试员', 1, 0)
+                """, userId, tenantId, username, passwordEncoder.encode(password));
+
+        String lockKey = tenantCode + ":" + username;
+        var ipKeys = redis.keys("huagong:auth:ipfail:*");
+        if (ipKeys != null && !ipKeys.isEmpty()) redis.delete(ipKeys);
+        try {
+            // First 4 wrong passwords with explicit tenantCode: all A0401, not locked yet.
+            for (int i = 1; i <= 4; i++) {
+                mvc.perform(post("/api/v1/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of(
+                                        "userName", username, "password", "Wrong_" + i,
+                                        "tenantCode", tenantCode))))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("A0401"));
+            }
+            assertThat(loginAttemptService.isLocked(lockKey)).isFalse();
+
+            // 5th wrong password records the 5th failure and arms the lock (this attempt itself reports A0401).
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "userName", username, "password", "Wrong_5",
+                                    "tenantCode", tenantCode))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("A0401"));
+            assertThat(loginAttemptService.isLocked(lockKey)).isTrue();
+
+            // From now on (incl. 6th attempt with the right password) login is refused with lockout message.
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "userName", username, "password", password,
+                                    "tenantCode", tenantCode))))
+                    .andExpect(jsonPath("$.code").value("A0403"));
+
+            // Clear lock, then log in normally and verify cross-tenant token works on getUserInfo
+            // and exposes tenantCode (which the App saves for future logins).
+            loginAttemptService.onSuccess(lockKey);
+            String okBody = mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "userName", username, "password", password,
+                                    "tenantCode", tenantCode))))
+                    .andExpect(jsonPath("$.code").value("0000"))
+                    .andReturn().getResponse().getContentAsString();
+            String token = objectMapper.readTree(okBody).path("data").path("token").asText();
+            mvc.perform(get("/api/v1/auth/getUserInfo").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("0000"))
+                    .andExpect(jsonPath("$.data.userName").value(username))
+                    .andExpect(jsonPath("$.data.tenantCode").value(tenantCode));
+        } finally {
+            loginAttemptService.onSuccess(lockKey);
+            var keysAfter = redis.keys("huagong:auth:ipfail:*");
+            if (keysAfter != null && !keysAfter.isEmpty()) redis.delete(keysAfter);
+        }
     }
 
     @Test

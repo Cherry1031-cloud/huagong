@@ -55,6 +55,10 @@ class SessionStore(context: Context) {
         roles = info.roles.toSet()
         permissions = info.buttons.toSet()
         mustChangePassword = info.mustChangePassword
+        // Backend returns the resolved tenantCode on userInfo: learn it even for MFA or auto-resolved logins.
+        if (!info.tenantCode.isNullOrBlank()) {
+            saveTenantCodeFor(userName, info.tenantCode)
+        }
         prefs.edit()
             .putStringSet(KEY_ROLES, roles)
             .putStringSet(KEY_PERMISSIONS, permissions)
@@ -110,6 +114,9 @@ class SessionStore(context: Context) {
 
     fun saveLogin(result: LoginResult, fallbackUserName: String? = null) {
         val newToken = result.token ?: return
+        // A new login may belong to a different account or tenant; never send stale X-Company-Id
+        // from a previous session on initial concurrent requests (MainScreen will pick valid companies).
+        saveCompany("ALL")
         token = newToken
         refreshToken = result.refreshToken.orEmpty()
         if (!fallbackUserName.isNullOrBlank()) {

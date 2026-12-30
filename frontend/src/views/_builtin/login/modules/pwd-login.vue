@@ -40,6 +40,7 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 });
 
 const mfaStep = ref(false);
+const showTenantInput = ref(Boolean(model.tenantCode));
 const mfaCode = ref('');
 const passkeyLoading = ref(false);
 const rememberMe = ref(true);
@@ -181,13 +182,17 @@ function backToCredentials() {
           :placeholder="$t('page.login.common.passwordPlaceholder')"
         />
       </NFormItem>
-      <NFormItem path="tenantCode">
+      <NFormItem v-if="showTenantInput || model.tenantCode" path="tenantCode">
         <NInput
           v-model:value="model.tenantCode"
-          placeholder="租户编码（默认 default）"
+          placeholder="选填：默认自动匹配所属企业"
+          clearable
           @blur="brandingStore.load(model.tenantCode.trim() || undefined)"
         />
       </NFormItem>
+      <div v-if="!showTenantInput && !model.tenantCode" class="-mt-12px text-right">
+        <NButton text size="small" type="primary" @click="showTenantInput = true">指定企业（租户编码）</NButton>
+      </div>
       <NSpace vertical :size="24">
         <div class="flex-y-center justify-between">
           <NCheckbox v-model:checked="rememberMe">{{ $t('page.login.pwdLogin.rememberMe') }}</NCheckbox>

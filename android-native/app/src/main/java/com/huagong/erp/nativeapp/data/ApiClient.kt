@@ -78,7 +78,13 @@ class ApiClient(private val session: SessionStore) {
 
             // Resolve candidate enterprises by username WITHOUT re-sending password. Gracefully
             // degrades on older backends that do not expose /public/tenant/lookup yet.
-            val tenants = runCatching { lookupTenants(cleanUser) }.getOrDefault(emptyList())
+            val tenants = try {
+                lookupTenants(cleanUser)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (ex: Exception) {
+                emptyList()
+            }
             if (tenants.isEmpty()) throw e
             if (tenants.size == 1) {
                 val onlyCode = tenants[0].code
