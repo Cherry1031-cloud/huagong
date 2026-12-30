@@ -118,7 +118,7 @@ fun SetupScreen(initial: String, onSaved: () -> Unit) {
                             )
                         )
                         Text(
-                            "HTTPS：https://59.110.41.207（不要带 :8080）\nHTTP：http://192.168.1.10:8080\n不需要填写 /api/v1；保存前先用手机浏览器确认能打开",
+                            "推荐填写：https://59.110.41.207（不带 :8080，不带 /api/v1）\n不带协议头时默认按 https:// 处理（安卓默认禁止明文 http）\n保存前先用手机浏览器确认该地址能打开",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -152,6 +152,8 @@ fun LoginScreen(onChangeServer: () -> Unit) {
     var mfaCode by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var mfaToken by remember { mutableStateOf<String?>(null) }
+    var tenantCode by remember { mutableStateOf("") }
+    var needTenantCode by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -255,8 +257,23 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                     imeAction = ImeAction.Next
                                 )
                             )
+                            if (needTenantCode) {
+                                AppTextField(
+                                    value = tenantCode,
+                                    onChange = { tenantCode = it; error = null },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = "租户编码",
+                                    placeholder = "请输入公司分配的租户编码",
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+                                )
+                            }
                             if (error != null) {
                                 NoticeCard(error!!, Icons.Outlined.Warning, AppAccent.Rose)
+                            }
+                            if (!needTenantCode) {
+                                TextButton(onClick = { needTenantCode = true }) {
+                                    Text("多租户同名账号？填写租户编码", fontSize = 12.sp)
+                                }
                             }
                             Spacer(Modifier.height(AppSpacing.xs))
                             PrimaryButton(
@@ -274,7 +291,8 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                         try {
                                             val result = api.login(
                                                 userName.trim(),
-                                                password
+                                                password,
+                                                tenantCode = tenantCode
                                             )
                                             when {
                                                 result.mfaRequired == true && !result.mfaToken.isNullOrBlank() ->
@@ -285,7 +303,11 @@ fun LoginScreen(onChangeServer: () -> Unit) {
                                                 else -> error = "登录失败，请重试"
                                             }
                                         } catch (e: Exception) {
-                                            error = friendlyError(e)
+                                            val msg = friendlyError(e)
+                                            if (msg.contains("租户编码") || msg.contains("多个租户")) {
+                                                needTenantCode = true
+                                            }
+                                            error = msg
                                         } finally {
                                             loading = false
                                         }
@@ -379,7 +401,7 @@ private fun normalizeServer(raw: String): String? {
     val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
         trimmed
     } else {
-        "http://$trimmed"
+        "https://$trimmed"
     }
     return if (Regex("^https?://[^\\s/]+").containsMatchIn(withScheme)) {
         withScheme.trimEnd('/')
@@ -390,19 +412,20 @@ private fun normalizeServer(raw: String): String? {
 
 private fun friendlyError(e: Throwable): String = when (e) {
     is ApiException -> when (e.code) {
-        "A0400" -> e.message
-        "A0403" -> "当前账号没有权限"
-        "A0404" -> "服务器地址不正确"
-        "8888" -> "登录已过期，请重新登录"
+        "A0400", "A0409", "A0411", "A0412", "SSL_ERROR" ->
+            e.message?.takeIf { it.isNotBlank() } ?: "登录请求被拒绝"
+        "A0401" -> e.message?.takeIf { it.isNotBlank() } ?: "用户名或密码错误"
+        "A0403" -> {
+            val msg = e.message
+            if (msg.isNullOrBlank() || msg == "没有权限") "当前账号没有权限或未开放登录" else msg
+        }
+        "A0404" -> "服务器地址不正确（接口不存在）"
+        "8888", "9999" -> "登录已过期，请重新登录"
         "NETWORK_ERROR" -> networkErrorMessage()
-        else -> e.message
+        else -> e.message?.takeIf { it.isNotBlank() } ?: "登录失败，请重试"
     }
     else -> networkErrorMessage()
 }
 
 private fun networkErrorMessage(): String =
-    if (BuildConfig.DEBUG) {
-        "无法连接服务器：${AppGraph.session.serverUrl}\nHTTPS 不要带 :8080；HTTP 才用 :8080。手机浏览器能打开该地址再登录。"
-    } else {
-        "无法连接服务器，请检查手机网络后重试，或联系管理员。"
-    }
+    "无法连接服务器（当前地址：${AppGraph.session.serverUrl}）。\n请确认手机已联网、该地址在手机浏览器可打开；若提示证书问题请联系管理员。"

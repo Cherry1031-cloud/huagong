@@ -48,14 +48,16 @@ class ApiClient(private val session: SessionStore) {
     suspend fun login(
         userName: String,
         password: String,
-        rememberMe: Boolean = true
+        rememberMe: Boolean = true,
+        tenantCode: String? = null
     ): LoginResult {
         val body = json.encodeToString(
             LoginBody.serializer(),
             LoginBody(
                 userName = userName,
                 password = password,
-                rememberMe = rememberMe
+                rememberMe = rememberMe,
+                tenantCode = tenantCode?.trim()?.ifBlank { null }
             )
         )
         return decode(execute("POST", "auth/login", body, auth = false))
@@ -810,18 +812,25 @@ class ApiClient(private val session: SessionStore) {
                     throw ApiException("HTTP_${response.code}",
                         if (!backendMsg.isNullOrBlank()) backendMsg else "服务器繁忙（${response.code}），请稍后重试")
                 }
-                if (auth && allowRefresh && isExpired(text) && refreshTokens(sentToken)) {
-                    return@withContext execute(
-                        method, path, body, auth = true, allowRefresh = false,
-                        params = params, baseUrl = baseUrl, allowQueue = allowQueue,
-                        idempotencyKey = writeKey
-                    )
+                if (auth && allowRefresh && isExpired(text)) {
+                    if (refreshTokens(sentToken)) {
+                        return@withContext execute(
+                            method, path, body, auth = true, allowRefresh = false,
+                            params = params, baseUrl = baseUrl, allowQueue = allowQueue,
+                            idempotencyKey = writeKey
+                        )
+                    }
+                    // Refresh token itself expired/revoked: clear dead session so user lands on login cleanly.
+                    session.clearLogin()
                 }
                 if (auth && path != "auth/password" && isMustChangePassword(text)) {
                     session.updateMustChangePassword(true)
                 }
                 return@withContext text
             }
+        } catch (e: javax.net.ssl.SSLException) {
+            // Certificate / hostname validation failure is a TLS configuration issue, not generic offline.
+            throw ApiException("SSL_ERROR", "服务器 HTTPS 证书校验失败，请确认地址为 https:// 且证书在有效期内")
         } catch (e: java.io.IOException) {
             if (allowQueue && auth && writeKey != null && !path.startsWith("auth/")) {
                 OfflineQueue.enqueue(
@@ -923,7 +932,8 @@ class ApiClient(private val session: SessionStore) {
     }.getOrDefault(false)
 
     private fun isExpired(text: String): Boolean = runCatching {
-        json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull == "8888"
+        val code = json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull
+        code == "8888" || code == "9999"
     }.getOrDefault(false)
 
     private fun isMustChangePassword(text: String): Boolean = runCatching {

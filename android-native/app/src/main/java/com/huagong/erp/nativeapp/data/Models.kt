@@ -22,7 +22,8 @@ data class PageData<T>(
 data class LoginBody(
     val userName: String,
     val password: String,
-    val rememberMe: Boolean = true
+    val rememberMe: Boolean = true,
+    val tenantCode: String? = null
 )
 
 @Serializable
