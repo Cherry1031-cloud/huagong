@@ -97,7 +97,7 @@ fun InvoicesScreen() {
     }
 
     when {
-        loading && rows.isEmpty() -> LoadingBox()
+        loading && rows.isEmpty() -> SkeletonListBox()
         error != null && rows.isEmpty() -> ErrorBox(error!!)
         rows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             RichEmptyState(

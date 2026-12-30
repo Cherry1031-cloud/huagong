@@ -26,6 +26,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -235,6 +238,37 @@ fun LoadMoreFooter(
             )
         } else {
             TextButton(onClick = onLoadMore) { Text("加载更多") }
+        }
+    }
+}
+
+
+/** Lightweight placeholder card skeleton for first-page loads (no layout jump or endless spinner). */
+@Composable
+fun SkeletonListBox() {
+    val barColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    Column(
+        modifier = Modifier.fillMaxSize().padding(AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+    ) {
+        repeat(4) {
+            Surface(
+                shape = RoundedCornerShape(AppRadius.lg),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(AppSpacing.lg)) {
+                    Box(
+                        Modifier.fillMaxWidth(0.55f).height(16.dp)
+                            .background(barColor, RoundedCornerShape(8.dp))
+                    )
+                    Spacer(Modifier.height(AppSpacing.sm))
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth(0.85f).height(12.dp)
+                            .background(barColor, RoundedCornerShape(6.dp))
+                    )
+                }
+            }
         }
     }
 }

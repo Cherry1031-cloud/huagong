@@ -192,6 +192,9 @@ public class StockOutService {
                 if (batch == null) {
                     throw BizException.badRequest("批次不存在");
                 }
+                if (batch.getQualityStatus() != null && !"RELEASED".equals(batch.getQualityStatus())) {
+                    throw BizException.conflict("批次【" + batchNo + "】质检未通过或处于待检冻结状态，禁止出库");
+                }
                 if (batch.getQuantity().compareTo(item.getQuantity()) < 0) {
                     throw BizException.conflict("批次库存不足，无法出库");
                 }

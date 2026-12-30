@@ -63,6 +63,7 @@ public class AuthService {
     private final LoginAttemptService loginAttemptService;
     private final LoginRateLimitService loginRateLimitService;
     private final MfaService mfaService;
+    private final com.huagong.erp.platform.session.service.SessionRegistryService sessionRegistryService;
 
     public LoginResponse login(LoginRequest request, String ip, String ua) {
         String username = request.userName().trim();
@@ -109,8 +110,8 @@ public class AuthService {
             writeLoginLog(username, ip, ua, true, "登录成功");
 
             boolean setupRequired = Integer.valueOf(1).equals(tenant.getRequireMfa());
-            return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser, rememberMe), setupRequired);
+            return registerSession(LoginResponse.tokens(jwtService.createAccessToken(loginUser),
+                    jwtService.createRefreshToken(loginUser, rememberMe), setupRequired), ip, ua);
         } finally {
             TenantContext.clear();
         }
@@ -218,8 +219,8 @@ public class AuthService {
 
             LoginUser loginUser = loginUserService.build(user);
             boolean rememberMe = Boolean.TRUE.equals(claims.get("remember", Boolean.class));
-            return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser, rememberMe));
+            return registerSession(LoginResponse.tokens(jwtService.createAccessToken(loginUser),
+                    jwtService.createRefreshToken(loginUser, rememberMe)), ip, ua);
         } finally {
             TenantContext.clear();
         }
@@ -235,8 +236,8 @@ public class AuthService {
         userMapper.updateById(user);
         writeLoginLog(user.getUsername(), ip, ua, true, "Passkey 登录成功");
         LoginUser loginUser = loginUserService.build(user);
-        return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                jwtService.createRefreshToken(loginUser, rememberMe));
+        return registerSession(LoginResponse.tokens(jwtService.createAccessToken(loginUser),
+                jwtService.createRefreshToken(loginUser, rememberMe)), ip, ua);
     }
 
     public LoginResponse refresh(String refreshToken) {
@@ -265,8 +266,9 @@ public class AuthService {
             blacklistService.blacklist(claims.getId(), claims.getExpiration());
             LoginUser loginUser = loginUserService.build(user);
             boolean rememberMe = Boolean.TRUE.equals(claims.get("remember", Boolean.class));
-            return LoginResponse.tokens(jwtService.createAccessToken(loginUser),
-                    jwtService.createRefreshToken(loginUser, rememberMe));
+            sessionRegistryService.removeSessionByRefreshToken(refreshToken);
+            return registerSession(LoginResponse.tokens(jwtService.createAccessToken(loginUser),
+                    jwtService.createRefreshToken(loginUser, rememberMe)));
         } finally {
             TenantContext.clear();
         }
@@ -275,6 +277,16 @@ public class AuthService {
     public void logout(String accessToken, String refreshToken) {
         blacklist(accessToken);
         blacklist(refreshToken);
+        sessionRegistryService.removeByTokens(accessToken, refreshToken);
+    }
+
+    private LoginResponse registerSession(LoginResponse response) {
+        return registerSession(response, null, null);
+    }
+
+    private LoginResponse registerSession(LoginResponse response, String ip, String ua) {
+        sessionRegistryService.record(response.token(), response.refreshToken(), ip, ua);
+        return response;
     }
 
     public UserInfoResponse getUserInfo(Long userId) {

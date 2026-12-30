@@ -189,7 +189,7 @@ fun CustomersScreen() {
             }
         }
         when {
-            loading && items.isEmpty() -> LoadingBox()
+            loading && items.isEmpty() -> SkeletonListBox()
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
@@ -545,7 +545,7 @@ fun ContractsScreen() {
             }
         }
         when {
-            loading && items.isEmpty() -> LoadingBox()
+            loading && items.isEmpty() -> SkeletonListBox()
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
@@ -824,7 +824,7 @@ fun StockScreen() {
             )
         }
         when {
-            loading && items.isEmpty() -> LoadingBox()
+            loading && items.isEmpty() -> SkeletonListBox()
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
@@ -968,7 +968,7 @@ fun PayrollScreen() {
     }
 
     when {
-        loading && items.isEmpty() -> LoadingBox()
+        loading && items.isEmpty() -> SkeletonListBox()
         error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             RichEmptyState(

@@ -5,6 +5,7 @@ package com.huagong.erp.nativeapp.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -159,13 +160,24 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         ) {
             if (OfflineQueue.count > 0) {
                 item {
-                    NoticeCard(
-                        text = "有 ${OfflineQueue.count} 条操作待同步 · " +
-                            (OfflineQueue.lastError ?: "恢复网络后将自动重试"),
-                        icon = Icons.Outlined.Warning,
-                        accent = AppAccent.Amber,
-                        modifier = Modifier.padding(top = AppSpacing.xs)
-                    )
+                    Column {
+                        NoticeCard(
+                            text = "有 ${OfflineQueue.count} 条操作待同步 · " +
+                                (OfflineQueue.lastError ?: "恢复网络后将自动重试"),
+                            icon = Icons.Outlined.Warning,
+                            accent = AppAccent.Amber,
+                            modifier = Modifier.padding(top = AppSpacing.xs)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    OfflineQueue.markError("正在手动同步待处理操作…")
+                                    runCatchingUi { api.flushQueue() }
+                                    com.huagong.erp.nativeapp.data.OfflineQueue.refreshCount()
+                                }
+                            }) { Text("立即重试同步", fontSize = 12.sp) }
+                        }
+                    }
                 }
             }
 

@@ -34,6 +34,7 @@ public class StockBatchService {
     public static final String ADJUSTMENT_BATCH = "盘点调整";
     public static final int EXPIRING_DAYS = 30;
 
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final InvStockBatchMapper batchMapper;
     private final InvProductMapper productMapper;
     private final InvWarehouseMapper warehouseMapper;
@@ -80,9 +81,50 @@ public class StockBatchService {
         return batchMapper.selectList(Wrappers.<InvStockBatch>query()
                 .eq("product_id", productId)
                 .eq("warehouse_id", warehouseId)
+                .eq("quality_status", "RELEASED")
                 .gt("quantity", BigDecimal.ZERO)
                 .last("order by (expiry_date is null) asc, expiry_date asc, id asc"));
     }
+
+    public BigDecimal frozenQuantity(Long productId, Long warehouseId) {
+        BigDecimal val = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0) FROM inv_stock_batch
+                WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ?
+                  AND quality_status <> 'RELEASED' AND deleted_at IS NULL
+                """, BigDecimal.class, com.huagong.erp.common.tenant.TenantContext.getOrDefault(), productId, warehouseId);
+        return val == null ? BigDecimal.ZERO : val;
+    }
+
+    /** When quarantined batches exist, ensure outbound quantity stays within released+unbatched stock. */
+    public void assertOutboundAllowed(Long productId, Long warehouseId, BigDecimal quantity) {
+        if (productId == null || warehouseId == null || quantity == null) {
+            return;
+        }
+        BigDecimal frozen = frozenQuantity(productId, warehouseId);
+        if (frozen.signum() <= 0) {
+            return;
+        }
+        BigDecimal total = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0) FROM inv_inventory
+                WHERE tenant_id = ? AND product_id = ? AND warehouse_id = ?
+                """, BigDecimal.class, com.huagong.erp.common.tenant.TenantContext.getOrDefault(), productId, warehouseId);
+        BigDecimal usable = (total == null ? BigDecimal.ZERO : total).subtract(frozen).max(BigDecimal.ZERO);
+        if (quantity.compareTo(usable) > 0) {
+            throw BizException.conflict("批次库存质检冻结中，当前可用库存仅 "
+                    + usable.stripTrailingZeros().toPlainString() + "，请先通过质检或调整出库数量");
+        }
+    }
+
+    public void updateQualityStatus(Long productId, String batchNo, String qualityStatus) {
+        if (productId == null || batchNo == null || batchNo.isBlank()) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE inv_stock_batch SET quality_status = ?, updated_at = NOW(3)
+                WHERE tenant_id = ? AND product_id = ? AND batch_no = ? AND deleted_at IS NULL
+                """, qualityStatus, com.huagong.erp.common.tenant.TenantContext.getOrDefault(), productId, batchNo.trim());
+    }
+
 
     public InvStockBatch find(Long productId, Long warehouseId, String batchNo) {
         return batchMapper.selectOne(Wrappers.<InvStockBatch>query()
@@ -205,7 +247,7 @@ public class StockBatchService {
                     batch.getQuantity(), batch.getUnitCost(),
                     (batch.getUnitCost() == null ? BigDecimal.ZERO : batch.getUnitCost())
                             .multiply(batch.getQuantity() == null ? BigDecimal.ZERO : batch.getQuantity()),
-                    days, status);
+                    days, status, batch.getQualityStatus());
         }).toList();
     }
 }

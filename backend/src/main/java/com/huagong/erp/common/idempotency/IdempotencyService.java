@@ -20,7 +20,7 @@ public class IdempotencyService {
 
     private static final String PREFIX = "huagong:idem:";
 
-    @Value("${app.security.idempotency-ttl-seconds:120}")
+    @Value("${app.security.idempotency-ttl-seconds:86400}")
     private long ttlSeconds;
 
     private final StringRedisTemplate redis;

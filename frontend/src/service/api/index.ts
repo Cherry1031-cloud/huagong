@@ -1,4 +1,3 @@
-export * from './approval-callback';
 export * from './auth';
 export * from './designer';
 export * from './huagong';

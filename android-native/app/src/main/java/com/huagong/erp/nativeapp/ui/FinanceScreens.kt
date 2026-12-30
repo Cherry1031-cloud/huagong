@@ -122,7 +122,7 @@ fun ReceivablesScreen() {
         }
 
         when {
-            loading && items.isEmpty() -> LoadingBox()
+            loading && items.isEmpty() -> SkeletonListBox()
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
@@ -443,7 +443,7 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
         }
 
         when {
-            loading && items.isEmpty() -> LoadingBox()
+            loading && items.isEmpty() -> SkeletonListBox()
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(

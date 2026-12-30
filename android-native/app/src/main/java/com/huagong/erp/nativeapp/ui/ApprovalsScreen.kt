@@ -77,6 +77,7 @@ fun ApprovalsScreen() {
     var approveAction by remember { mutableStateOf(true) }
     var comment by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
+    var confirmDiscardComment by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var approvalAttachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
@@ -198,7 +199,7 @@ fun ApprovalsScreen() {
         }
 
         when {
-            loading && items.isEmpty() -> LoadingBox()
+            loading && items.isEmpty() -> SkeletonListBox()
             error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
@@ -278,6 +279,7 @@ fun ApprovalsScreen() {
                                             icon = Icons.Outlined.Done,
                                             onClick = {
                                                 acting = item
+                                                comment = ""
                                                 approveAction = true
                                                 comment = ""
                                                 actionError = null
@@ -287,6 +289,7 @@ fun ApprovalsScreen() {
                                         OutlinedButton(
                                             onClick = {
                                                 acting = item
+                                                comment = ""
                                                 approveAction = false
                                                 comment = ""
                                                 actionError = null
@@ -463,7 +466,7 @@ fun ApprovalsScreen() {
             subtitle = current.title ?: current.bizNo ?: "审批单",
             icon = if (approveAction) Icons.Outlined.CheckCircle else Icons.Outlined.Close,
             accent = accent,
-            onDismiss = { if (!submitting) acting = null }
+            onDismiss = { if (!submitting) { if (comment.isNotBlank()) confirmDiscardComment = true else acting = null } }
         ) {
             AppTextField(
                 value = comment,
@@ -499,10 +502,29 @@ fun ApprovalsScreen() {
                 }
             )
             TextButton(
-                onClick = { acting = null },
+                onClick = { if (comment.isNotBlank()) confirmDiscardComment = true else acting = null },
                 enabled = !submitting,
                 modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.xs)
             ) { Text("取消") }
+        }
+
+        if (confirmDiscardComment) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmDiscardComment = false },
+                title = { Text("放弃已输入的审批意见？") },
+                text = { Text("你已填写审批意见，关闭后内容不会保留。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDiscardComment = false
+                        comment = ""
+                        actionError = null
+                        acting = null
+                    }) { Text("放弃", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDiscardComment = false }) { Text("继续编辑") }
+                }
+            )
         }
     }
 }

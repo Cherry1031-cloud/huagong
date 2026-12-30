@@ -77,6 +77,21 @@ const columns: DataTableColumns<BatchView> = [
         { default: () => statusLabels[row.status] || row.status }
       )
   },
+  {
+    title: '质检状态',
+    key: 'qualityStatus',
+    width: 110,
+    render: row => {
+      const qs = row.qualityStatus || 'RELEASED';
+      const map: Record<string, [string, 'success' | 'warning' | 'error']> = {
+        RELEASED: ['合格可用', 'success'],
+        HOLD: ['待检冻结', 'warning'],
+        REJECTED: ['质检不合格', 'error']
+      };
+      const [label, type] = map[qs] || [qs, 'success'];
+      return h(NTag, { size: 'small', type }, { default: () => label });
+    }
+  },
   { title: '批次数量', key: 'quantity', width: 120, render: row => quantity(row.quantity) },
   { title: '批次成本价', key: 'unitCost', width: 120, render: row => money(row.unitCost) },
   { title: '批次金额', key: 'amount', width: 120, render: row => money(row.amount) }

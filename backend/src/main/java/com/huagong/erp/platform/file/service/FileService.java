@@ -186,6 +186,23 @@ public class FileService {
             throw new BizException(ErrorCode.FORBIDDEN, "无权删除该附件");
         }
         attachmentMapper.deleteById(id);
+        Long fileId = attachment.getFileId();
+        if (fileId != null) {
+            Long remaining = attachmentMapper.selectCount(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
+                            .eq(SysAttachment::getFileId, fileId));
+            if (remaining == null || remaining == 0) {
+                SysFile file = fileMapper.selectById(fileId);
+                if (file != null && (superUser || current.id().equals(file.getUploaderId()))) {
+                    fileMapper.deleteById(fileId);
+                    try {
+                        fileStorage.delete(file.getObjectKey());
+                    } catch (IOException ex) {
+                        log.warn("failed to delete orphan file {}", file.getObjectKey(), ex);
+                    }
+                }
+            }
+        }
     }
 
     private boolean canAccess(String bizType, String action) {

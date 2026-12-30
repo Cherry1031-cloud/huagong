@@ -26,4 +26,6 @@ public class InvStockBatch extends BaseEntity {
     private BigDecimal quantity;
 
     private BigDecimal unitCost;
+
+    private String qualityStatus;
 }

@@ -211,7 +211,8 @@ public class DeliveryService {
         }
         BigDecimal totalCost = ZERO;
         for (SalDeliveryItem item : items) {
-            // Keep batch and serial sub-ledgers aligned with total inventory.
+            // Keep batch and serial sub-ledgers aligned with total inventory and exclude QC-frozen batches.
+            batchService.assertOutboundAllowed(item.getProductId(), delivery.getWarehouseId(), item.getQuantity());
             batchService.consumeFefo(item.getProductId(), delivery.getWarehouseId(), item.getQuantity());
             serialNumberService.outboundAuto(item.getProductId(), delivery.getWarehouseId(),
                     delivery.getId(), contract.getCustomerId(), item.getQuantity());

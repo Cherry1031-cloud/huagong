@@ -195,7 +195,7 @@ const columns: DataTableColumns<PermissionTemplate> = [
                 type: 'primary',
                 ghost: true,
                 onClick: () => openEdit(row),
-                disabled: !has('system:role:update')
+                disabled: !has('system:permission-template:manage')
               },
               { default: () => '编辑' }
             ),
@@ -216,7 +216,7 @@ const columns: DataTableColumns<PermissionTemplate> = [
                 trigger: () =>
                   h(
                     NButton,
-                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:role:delete') },
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:permission-template:manage') },
                     { default: () => '删除' }
                   ),
                 default: () => '确认删除该权限模板？'

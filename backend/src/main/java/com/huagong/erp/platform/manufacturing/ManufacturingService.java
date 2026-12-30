@@ -243,6 +243,7 @@ public class ManufacturingService {
                 request.quantity(), request.remark());
         jdbc.update("UPDATE mfg_work_order_material SET issued_quantity = ? WHERE id = ?",
                 issued.add(request.quantity()), row.get("id"));
+        batchService.assertOutboundAllowed(request.componentId(), warehouseId, request.quantity());
         batchService.consumeFefo(request.componentId(), warehouseId, request.quantity());
         stockLedgerService.decrease(request.componentId(), warehouseId, request.quantity(),
                 BigDecimal.ZERO, "MFG_ISSUE", id, String.valueOf(order.get("code")));

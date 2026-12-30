@@ -200,6 +200,7 @@ public class PurReturnService {
         assertCumulativeReturn(doc, items);
         BigDecimal totalCost = ZERO;
         for (PurReturnItem item : items) {
+            batchService.assertOutboundAllowed(item.getProductId(), doc.getWarehouseId(), item.getQuantity());
             batchService.consumeFefo(item.getProductId(), doc.getWarehouseId(), item.getQuantity());
             serialNumberService.outboundAuto(item.getProductId(), doc.getWarehouseId(),
                     doc.getId(), null, item.getQuantity());

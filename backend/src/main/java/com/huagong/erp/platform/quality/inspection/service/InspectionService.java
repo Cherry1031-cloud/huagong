@@ -42,6 +42,7 @@ public class InspectionService {
     private final NumberRuleService numberRuleService;
     private final CompanyService companyService;
     private final SysUserMapper userMapper;
+    private final com.huagong.erp.platform.inventory.batch.service.StockBatchService batchService;
 
     public PageResult<InspectionView> page(InspectionQuery query) {
         var wrapper = Wrappers.<QcInspection>lambdaQuery();
@@ -89,6 +90,7 @@ public class InspectionService {
         entity.setInspectorId(current.id());
         entity.setCompanyId(companyService.resolveForCreate(request.companyId()));
         mapper.insert(entity);
+        syncBatchQuality(entity);
         return entity.getId();
     }
 
@@ -109,12 +111,26 @@ public class InspectionService {
             entity.setInspectedAt(null);
         }
         mapper.updateById(entity);
+        syncBatchQuality(entity);
     }
 
     @Transactional
     public void delete(Long id) {
-        require(id);
+        QcInspection entity = require(id);
         mapper.deleteById(id);
+        if (entity.getProductId() != null && StringUtils.hasText(entity.getBatchNo())) {
+            batchService.updateQualityStatus(entity.getProductId(), entity.getBatchNo(), "RELEASED");
+        }
+    }
+
+    /** Sync inspection conclusion onto existing stock batches so unqualified/hold stock cannot be shipped. */
+    private void syncBatchQuality(QcInspection entity) {
+        String qualityStatus = switch (entity.getStatus()) {
+            case PASSED -> "RELEASED";
+            case FAILED -> "REJECTED";
+            default -> "HOLD";
+        };
+        batchService.updateQualityStatus(entity.getProductId(), entity.getBatchNo(), qualityStatus);
     }
 
     private void apply(QcInspection entity, InspectionRequest request) {

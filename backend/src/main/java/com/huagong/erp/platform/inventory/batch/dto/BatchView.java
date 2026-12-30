@@ -20,6 +20,7 @@ public record BatchView(
         BigDecimal unitCost,
         BigDecimal amount,
         Long daysToExpiry,
-        String status
+        String status,
+        String qualityStatus
 ) {
 }

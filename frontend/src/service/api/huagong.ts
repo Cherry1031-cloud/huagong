@@ -1485,6 +1485,7 @@ export interface BatchView {
   amount?: number;
   daysToExpiry: number | null;
   status: string;
+  qualityStatus?: string;
 }
 
 export interface BatchQueryParams {

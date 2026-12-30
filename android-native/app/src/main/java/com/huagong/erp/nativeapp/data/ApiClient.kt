@@ -719,7 +719,11 @@ class ApiClient(private val session: SessionStore) {
             client.newCall(builder.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    throw ApiException("HTTP_${response.code}", "服务器返回 HTTP ${response.code}")
+                    val backendMsg = runCatching {
+                        json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    throw ApiException("HTTP_${response.code}",
+                        if (!backendMsg.isNullOrBlank()) backendMsg else "服务器繁忙（${response.code}），请稍后重试")
                 }
                 if (auth && allowRefresh && isExpired(text) && refreshTokens(sentToken)) {
                     return@withContext execute(

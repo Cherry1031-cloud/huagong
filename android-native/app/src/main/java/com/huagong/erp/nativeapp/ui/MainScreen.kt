@@ -126,6 +126,25 @@ fun MainScreen() {
     val session = AppGraph.session
     val api = AppGraph.api
     var route by rememberSaveable { mutableStateOf("home") }
+    var backStack by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+
+    fun navigate(to: String) {
+        if (to != route) {
+            backStack = backStack + route
+            route = to
+        }
+    }
+
+    fun switchTab(to: String) {
+        backStack = emptyList()
+        route = to
+    }
+
+    fun popOrHome() {
+        val prev = backStack.lastOrNull()
+        backStack = backStack.dropLast(1)
+        route = prev ?: "home"
+    }
     var companies by remember { mutableStateOf<List<Company>>(emptyList()) }
     var companyMenu by remember { mutableStateOf(false) }
     var notificationVersion by remember { mutableIntStateOf(0) }
@@ -192,7 +211,7 @@ fun MainScreen() {
         }
     }
 
-    BackHandler(enabled = !isTab) { route = "home" }
+    BackHandler(enabled = backStack.isNotEmpty() || !isTab) { popOrHome() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -214,14 +233,14 @@ fun MainScreen() {
                 ),
                 navigationIcon = {
                     if (!isTab) {
-                        IconButton(onClick = { route = "home" }) {
+                        IconButton(onClick = { popOrHome() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                         }
                     }
                 },
                 actions = {
                     if (route != "home" && route != "notifications") {
-                        IconButton(onClick = { route = "notifications" }) {
+                        IconButton(onClick = { navigate("notifications") }) {
                             BadgedBox(
                                 badge = {
                                     if (unreadCount > 0) {
@@ -296,7 +315,7 @@ fun MainScreen() {
                 AppBottomBar(
                     tabs = visibleTabs,
                     current = route,
-                    onSelect = { route = it }
+                    onSelect = { switchTab(it) }
                 )
             }
         }
@@ -311,18 +330,18 @@ fun MainScreen() {
                 label = "route"
             ) { current ->
                 when (current) {
-                    "home" -> HomeScreen(onOpen = { route = it })
+                    "home" -> HomeScreen(onOpen = { navigate(it) })
                     "approvals" -> ApprovalsScreen()
-                    "attendance" -> AttendanceScreen(onOpen = { route = it })
+                    "attendance" -> AttendanceScreen(onOpen = { navigate(it) })
                     "customers" -> CustomersScreen()
                     "followups" -> FollowUpsScreen()
                     "leads" -> LeadsScreen()
                     "worklog" -> WorkLogScreen()
-                    "performance_report" -> PerformanceReportScreen(onDone = { route = "home" })
+                    "performance_report" -> PerformanceReportScreen(onDone = { popOrHome() })
                     "me" -> MeScreen(
-                        onOpenPayroll = { route = "payroll" },
-                        onOpenLeave = { route = "leave" },
-                        onOpenKpi = { route = "kpi" }
+                        onOpenPayroll = { navigate("payroll") },
+                        onOpenLeave = { navigate("leave") },
+                        onOpenKpi = { navigate("kpi") }
                     )
                     "contracts" -> ContractsScreen()
                     "leave" -> LeaveScreen()
@@ -331,7 +350,7 @@ fun MainScreen() {
                     "kpi" -> MyKpiScreen()
                     "receivables" -> ReceivablesScreen()
                     "notifications" -> NotificationsScreen(
-                        onOpen = { route = it },
+                        onOpen = { navigate(it) },
                         refreshKey = notificationVersion
                     )
                     "insights" -> InsightsScreen()
