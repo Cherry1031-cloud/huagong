@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ApprovalController {
 
     private final ApprovalService approvalService;
+    private final com.huagong.erp.platform.approval.service.ApprovalWithdrawService withdrawService;
     private final com.huagong.erp.platform.file.service.FileService fileService;
 
     @GetMapping
@@ -68,5 +69,14 @@ public class ApprovalController {
     public Result<Integer> batchDecide(@Valid @RequestBody BatchApproveRequest request) {
         return Result.success(approvalService.batchDecide(
                 request.ids(), Boolean.TRUE.equals(request.approve()), request.comment()));
+    }
+
+    /** Withdraw an own pending approval; routes back through the owning business module. */
+    @PostMapping("/{id}/withdraw")
+    @AuditLog(module = "approval", action = "withdraw")
+    @RequiresPermission("approval:query")
+    public Result<Void> withdraw(@PathVariable Long id) {
+        withdrawService.withdraw(id);
+        return Result.success();
     }
 }

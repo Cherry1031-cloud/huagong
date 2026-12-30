@@ -9,7 +9,7 @@ import {
   fetchInventoryPage,
   fetchInventorySummary,
   fetchInventoryTransactions,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   inventoryExportUrl
 } from '@/service/api';
 import type { InventorySummary, InventoryTransactionView, InventoryView, Warehouse } from '@/service/api';
@@ -138,8 +138,8 @@ async function load() {
 }
 
 async function loadWarehouses() {
-  const { data, error } = await fetchWarehousePage({ current: 1, size: 200 });
-  if (!error && data) warehouses.value = data.records;
+  const { data, error } = await fetchWarehouseOptions();
+  if (!error && data) warehouses.value = data;
 }
 
 function search() {

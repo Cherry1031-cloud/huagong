@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -81,10 +82,38 @@ public class RouteService {
                 ? menuMapper.selectAllEnabled()
                 : menuMapper.selectByUserId(user.id());
         boolean platform = TenantContext.getOrDefault() == TenantContext.DEFAULT_TENANT_ID;
+        Set<Long> h5MenuIds = h5MenuIds(menus);
         return menus.stream()
                 .filter(menu -> !BUTTON.equals(menu.getType()))
+                .filter(menu -> !h5MenuIds.contains(menu.getId()))
                 .filter(menu -> platform || !Integer.valueOf(1).equals(menu.getPlatformOnly()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Mobile H5 pages (route_name mobile / mobile_*) belong to the phone web shell, not the
+     * desktop sidebar. Filter them (and any custom descendants) out of PC routes while keeping
+     * sys_role_menu grants intact so button/API permissions such as approval:query still work.
+     */
+    private Set<Long> h5MenuIds(List<SysMenu> menus) {
+        Set<Long> excluded = menus.stream()
+                .filter(menu -> {
+                    String name = menu.getRouteName();
+                    return "mobile".equals(name) || (name != null && name.startsWith("mobile_"));
+                })
+                .map(SysMenu::getId)
+                .collect(Collectors.toCollection(java.util.HashSet::new));
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (SysMenu menu : menus) {
+                if (!excluded.contains(menu.getId()) && excluded.contains(menu.getParentId())) {
+                    excluded.add(menu.getId());
+                    changed = true;
+                }
+            }
+        }
+        return excluded;
     }
 
     private List<Map<String, Object>> buildChildren(Long parentId, List<SysMenu> menus) {

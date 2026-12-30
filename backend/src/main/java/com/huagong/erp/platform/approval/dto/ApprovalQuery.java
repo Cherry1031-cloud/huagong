@@ -15,4 +15,7 @@ public class ApprovalQuery extends PageParam {
     private Long employeeId;
 
     private Long deptId;
+
+    /** TODO = 待我审批（当前用户可审批的当前节点待办）；MINE = 我发起的；空 = 原有可见范围。 */
+    private String viewType;
 }

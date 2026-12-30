@@ -13,7 +13,7 @@ import {
   fetchOrderPage,
   fetchProductPage,
   fetchSupplierPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   orderExportUrl,
   receiveOrder,
   updateOrder
@@ -368,11 +368,11 @@ async function loadOptions() {
   const [supplierRes, productRes, warehouseRes] = await Promise.all([
     fetchSupplierPage({ current: 1, size: 200, status: 1 }),
     fetchProductPage({ current: 1, size: 200, status: 1 }),
-    fetchWarehousePage({ current: 1, size: 200 })
+    fetchWarehouseOptions()
   ]);
   if (!supplierRes.error && supplierRes.data) suppliers.value = supplierRes.data.records;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
 }
 
 function search() {

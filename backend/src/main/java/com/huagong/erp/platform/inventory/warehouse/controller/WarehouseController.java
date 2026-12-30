@@ -32,6 +32,12 @@ public class WarehouseController {
         return Result.success(warehouseService.page(query));
     }
 
+    /** Warehouse dropdown options; requires login only, not warehouse admin permission. */
+    @GetMapping("/options")
+    public Result<java.util.List<InvWarehouse>> options() {
+        return Result.success(warehouseService.options());
+    }
+
     @PostMapping
     @AuditLog(module = "warehouse", action = "create")
     @RequiresPermission("inv:warehouse:create")

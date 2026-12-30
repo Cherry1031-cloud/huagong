@@ -53,7 +53,9 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -69,6 +71,7 @@ public class NotificationService {
     public static final String TYPE_LOW_STOCK = "LOW_STOCK";
     public static final String TYPE_PURCHASE_PENDING = "PURCHASE_PENDING_RECEIPT";
     public static final String TYPE_APPROVAL_PENDING = "APPROVAL_PENDING";
+    public static final String TYPE_APPROVAL_RESULT = "APPROVAL_RESULT";
     public static final String TYPE_TENANT_BILL_DUE = "TENANT_BILL_DUE";
     public static final String TYPE_FOLLOW_UP_REMINDER = "FOLLOW_UP_REMINDER";
     public static final String TYPE_CONTRACT_EXPIRING = "CONTRACT_EXPIRING";
@@ -436,32 +439,170 @@ public class NotificationService {
         }
     }
 
+    private record PendingGroup(SysApprovalInstance instance, Set<Long> recipients) {
+    }
+
     private void refreshApprovalPending() {
+        syncPendingGroups(loadPendingGroups(), true);
+    }
+
+    /** Called right after a transaction commits (submit / next step) for immediate SSE delivery. */
+    @Transactional
+    public void syncApprovalInstance(Long instanceId) {
+        if (instanceId == null) {
+            return;
+        }
+        SysApprovalInstance instance = approvalInstanceMapper.selectById(instanceId);
+        if (instance == null || !"PENDING".equals(instance.getStatus())) {
+            cleanupPendingForInstances(Set.of(instanceId));
+            return;
+        }
+        PendingGroup group = buildGroup(instance);
+        syncPendingGroups(group == null ? List.of() : List.of(group), false, instanceId);
+    }
+
+    /** Called right after final approve/reject or cancel commits: clears stale todos and notifies applicant. */
+    @Transactional
+    public void finishApprovalNotifications(Long instanceId, String outcome, String comment) {
+        if (instanceId == null) {
+            return;
+        }
+        cleanupPendingForInstances(Set.of(instanceId));
+        if (!"APPROVED".equals(outcome) && !"REJECTED".equals(outcome)) {
+            return;
+        }
+        SysApprovalInstance instance = approvalInstanceMapper.selectById(instanceId);
+        if (instance == null || instance.getApplicantId() == null) {
+            return;
+        }
+        boolean approved = "APPROVED".equals(outcome);
+        String title = (approved ? "审批已通过：" : "审批已驳回：") + instance.getTitle();
+        String content = "单号 " + (StringUtils.hasText(instance.getBizNo()) ? instance.getBizNo() : "-")
+                + (StringUtils.hasText(comment) ? "，审批意见：" + comment : "");
+        upsert(TYPE_APPROVAL_RESULT, instance.getId(), "APPROVAL", title, content,
+                approved ? "INFO" : "WARNING", instance.getApplicantId());
+    }
+
+    private List<PendingGroup> loadPendingGroups() {
         List<SysApprovalInstance> instances = approvalInstanceMapper.selectList(
                 Wrappers.<SysApprovalInstance>lambdaQuery()
                         .eq(SysApprovalInstance::getStatus, "PENDING")
                         .orderByDesc(SysApprovalInstance::getCreatedAt)
                         .last("limit 200"));
+        List<PendingGroup> groups = new ArrayList<>();
         for (SysApprovalInstance instance : instances) {
-            String content = "金额 " + money(instance.getAmount()) + " 元，第 "
-                    + instance.getCurrentStep() + "/" + instance.getTotalSteps() + " 步待审批";
-            List<SysApprovalTask> tasks = approvalTaskMapper.selectList(
-                    Wrappers.<SysApprovalTask>lambdaQuery()
-                            .eq(SysApprovalTask::getInstanceId, instance.getId())
-                            .eq(SysApprovalTask::getStatus, "PENDING")
-                            .eq(SysApprovalTask::getStepNo, instance.getCurrentStep()));
-            boolean anyUser = false;
-            for (SysApprovalTask task : tasks) {
-                for (Long userId : usersWithRole(task.getRoleCode())) {
-                    anyUser = true;
-                    upsert(TYPE_APPROVAL_PENDING, instance.getId(), "APPROVAL",
-                            "待审批：" + instance.getTitle(), content, "WARNING", userId);
+            PendingGroup group = buildGroup(instance);
+            if (group != null) {
+                groups.add(group);
+            }
+        }
+        return groups;
+    }
+
+    private PendingGroup buildGroup(SysApprovalInstance instance) {
+        List<SysApprovalTask> currentTasks = approvalTaskMapper.selectList(
+                Wrappers.<SysApprovalTask>lambdaQuery()
+                        .eq(SysApprovalTask::getInstanceId, instance.getId())
+                        .eq(SysApprovalTask::getStatus, "PENDING")
+                        .eq(SysApprovalTask::getStepNo, instance.getCurrentStep()));
+        if (currentTasks.isEmpty()) {
+            return null;
+        }
+        Set<Long> recipients = new LinkedHashSet<>();
+        Set<String> roleCodes = new java.util.HashSet<>();
+        for (SysApprovalTask task : currentTasks) {
+            if (task.getApproverId() != null) {
+                recipients.add(task.getApproverId());
+            } else if (StringUtils.hasText(task.getRoleCode())) {
+                roleCodes.add(task.getRoleCode());
+            }
+        }
+        if (!roleCodes.isEmpty()) {
+            recipients.addAll(usersWithAnyRole(roleCodes));
+        }
+        // R_ADMIN can act on any pending node (ApprovalService.pickTask) and is the boss's usual role;
+        // flow steps historically default to R_SUPER, which previously left R_ADMIN with zero alerts.
+        recipients.addAll(usersWithAnyRole(Set.of("R_ADMIN", "R_SUPER")));
+        return new PendingGroup(instance, recipients);
+    }
+
+    private String pendingContent(SysApprovalInstance instance) {
+        String progress = "第 " + instance.getCurrentStep() + "/" + instance.getTotalSteps() + " 步待审批";
+        if ("LEAVE_REQUEST".equals(instance.getBizType()) || "ATTENDANCE_APPLY".equals(instance.getBizType())) {
+            return progress;
+        }
+        return "金额 " + money(instance.getAmount()) + " 元，" + progress;
+    }
+
+    private void syncPendingGroups(List<PendingGroup> groups, boolean cleanupAll) {
+        syncPendingGroups(groups, cleanupAll, null);
+    }
+
+    private void syncPendingGroups(List<PendingGroup> groups, boolean cleanupAll, Long restrictInstanceId) {
+        for (PendingGroup group : groups) {
+            SysApprovalInstance instance = group.instance();
+            String title = "待审批：" + instance.getTitle();
+            String content = pendingContent(instance);
+            if (group.recipients().isEmpty()) {
+                upsert(TYPE_APPROVAL_PENDING, instance.getId(), "APPROVAL", title, content, "WARNING", null);
+            } else {
+                for (Long userId : group.recipients()) {
+                    upsert(TYPE_APPROVAL_PENDING, instance.getId(), "APPROVAL", title, content, "WARNING", userId);
                 }
             }
-            if (!anyUser) {
-                upsert(TYPE_APPROVAL_PENDING, instance.getId(), "APPROVAL",
-                        "待审批：" + instance.getTitle(), content, "WARNING");
+        }
+        // Reconcile stale pending rows (instance finished/cancelled, step advanced, or no longer a recipient).
+        var staleQuery = Wrappers.<SysNotification>lambdaQuery()
+                .eq(SysNotification::getType, TYPE_APPROVAL_PENDING);
+        if (!cleanupAll) {
+            staleQuery.eq(SysNotification::getBizId, restrictInstanceId);
+        }
+        Map<Long, Set<Long>> expected = new java.util.HashMap<>();
+        for (PendingGroup group : groups) {
+            expected.put(group.instance().getId(), group.recipients());
+        }
+        List<Long> toDelete = new ArrayList<>();
+        for (SysNotification row : notificationMapper.selectList(staleQuery.last("limit 2000"))) {
+            Set<Long> users = expected.get(row.getBizId());
+            boolean keep = users != null
+                    ? (users.isEmpty() ? row.getUserId() == null : row.getUserId() != null && users.contains(row.getUserId()))
+                    : false;
+            if (!keep) {
+                toDelete.add(row.getId());
             }
+        }
+        hardDeleteNotifications(toDelete);
+    }
+
+    private void cleanupPendingForInstances(Set<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return;
+        }
+        List<Long> ids = notificationMapper.selectList(Wrappers.<SysNotification>lambdaQuery()
+                        .select(SysNotification::getId)
+                        .eq(SysNotification::getType, TYPE_APPROVAL_PENDING)
+                        .in(SysNotification::getBizId, instanceIds))
+                .stream().map(SysNotification::getId).toList();
+        hardDeleteNotifications(ids);
+    }
+
+    /**
+     * Hard delete because uk_notification_user_biz (tenant_id, type, biz_id, user_id) does not
+     * include deleted_at: a logical-delete tombstone would block future re-insert of the same key.
+     */
+    private void hardDeleteNotifications(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        String placeholders = ids.stream().map(id -> "?").collect(Collectors.joining(","));
+        Long tenant = com.huagong.erp.common.tenant.TenantContext.getOrDefault();
+        for (String table : List.of("sys_notification_read", "sys_notification")) {
+            String column = table.equals("sys_notification_read") ? "notification_id" : "id";
+            List<Object> args = new ArrayList<>();
+            args.add(tenant);
+            args.addAll(ids);
+            jdbc.update("DELETE FROM " + table + " WHERE tenant_id = ? AND " + column
+                    + " IN (" + placeholders + ")", args.toArray());
         }
     }
 
@@ -479,22 +620,10 @@ public class NotificationService {
         return jdbc.queryForList("""
                 SELECT DISTINCT ur.user_id
                 FROM sys_user_role ur
-                JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id
-                JOIN sys_user u ON u.id = ur.user_id AND u.status = 1
+                JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id AND r.deleted_at IS NULL
+                JOIN sys_user u ON u.id = ur.user_id AND u.status = 1 AND u.deleted_at IS NULL
                 WHERE ur.tenant_id = ? AND r.code IN (%s)
                 """.formatted(placeholders), Long.class, args);
-    }
-
-    private List<Long> usersWithRole(String roleCode) {
-        if (!StringUtils.hasText(roleCode)) {
-            return List.of();
-        }
-        return jdbc.queryForList("""
-                SELECT DISTINCT ur.user_id
-                FROM sys_user_role ur
-                JOIN sys_role r ON r.id = ur.role_id AND r.tenant_id = ur.tenant_id
-                WHERE ur.tenant_id = ? AND r.code = ?
-                """, Long.class, com.huagong.erp.common.tenant.TenantContext.getOrDefault(), roleCode);
     }
 
     private void refreshFollowUpReminders(LocalDate today) {
@@ -631,6 +760,16 @@ public class NotificationService {
             existing.setBizType(bizType);
             existing.setLevel(level);
             notificationMapper.updateById(existing);
+        } else if (TYPE_APPROVAL_PENDING.equals(type) && !Objects.equals(existing.getContent(), content)) {
+            // Same approver on a later step of the same instance: surface it again as unread and push once.
+            existing.setTitle(title);
+            existing.setContent(content);
+            existing.setBizType(bizType);
+            existing.setLevel(level);
+            existing.setReadFlag(0);
+            notificationMapper.updateById(existing);
+            streamHub.publish(com.huagong.erp.common.tenant.TenantContext.getOrDefault(),
+                    userId, toView(existing, false));
         }
     }
 

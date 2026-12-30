@@ -113,7 +113,11 @@ async function openItem(item: NotificationView) {
   visible.value = false;
   const path = item.bizType ? routeMap[item.bizType] : undefined;
   if (path) {
-    router.push(path);
+    if (item.bizType === 'APPROVAL') {
+      router.push({ path, query: { viewType: item.type === 'APPROVAL_RESULT' ? 'MINE' : 'TODO' } });
+    } else {
+      router.push(path);
+    }
   } else if (filter.value === 'unread') {
     load();
   }

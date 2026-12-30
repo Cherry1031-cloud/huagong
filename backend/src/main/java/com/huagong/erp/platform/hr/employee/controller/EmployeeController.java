@@ -43,6 +43,12 @@ public class EmployeeController {
         return Result.success(employeeService.page(query));
     }
 
+    /** Minimal dropdown options; requires login only, not HR management permission. */
+    @GetMapping("/options")
+    public Result<List<com.huagong.erp.platform.hr.employee.dto.EmployeeOption>> options() {
+        return Result.success(employeeService.options());
+    }
+
     @PostMapping("/{id}/onboard")
     @AuditLog(module = "employee", action = "onboard")
     @RequiresPermission("hr:employee:update")

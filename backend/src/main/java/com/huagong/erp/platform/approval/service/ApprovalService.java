@@ -15,6 +15,7 @@ import com.huagong.erp.platform.approval.entity.SysApprovalInstance;
 import com.huagong.erp.platform.approval.entity.SysApprovalTask;
 import com.huagong.erp.platform.approval.client.ApprovalRemoteClient;
 import com.huagong.erp.platform.approval.event.ApprovalDecidedEvent;
+import com.huagong.erp.platform.approval.event.ApprovalFlowChangedEvent;
 import com.huagong.erp.platform.approval.mapper.SysApprovalFlowMapper;
 import com.huagong.erp.platform.approval.mapper.SysApprovalFlowStepMapper;
 import com.huagong.erp.platform.approval.mapper.SysApprovalInstanceMapper;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.stream.Collectors;
 
 @Service
@@ -55,6 +57,12 @@ public class ApprovalService {
     public static final String APPROVED = "APPROVED";
     public static final String REJECTED = "REJECTED";
     public static final String CANCELLED = "CANCELLED";
+
+    /** Business types whose pending approvals can be withdrawn safely back to their pre-submit status. */
+    public static final Set<String> WITHDRAWABLE_BIZ_TYPES = Set.of(
+            "EXPENSE_REIMBURSEMENT", "PURCHASE_ORDER", "SALES_RETURN", "LEAVE_REQUEST", "ATTENDANCE_APPLY",
+            "PERFORMANCE", "QUOTATION", "PURCHASE_RETURN", "STOCKTAKE", "CONTRACT", "CONTRACT_DISCOUNT",
+            "PAYABLE_PAYMENT", "RECEIVABLE_RECEIVE");
 
     private final SysApprovalFlowMapper flowMapper;
     private final SysApprovalFlowStepMapper stepMapper;
@@ -128,6 +136,8 @@ public class ApprovalService {
         instance.setTotalSteps(steps.size());
         instanceMapper.insert(instance);
         enterStep(instance, steps.get(0));
+        eventPublisher.publishEvent(new ApprovalFlowChangedEvent(instance.getId(),
+                TenantContext.getOrDefault(), PENDING, null));
         webhookService.notify("APPROVAL_PENDING", "待审批：" + title,
                 "单号 " + bizNo + "，金额 " + value.stripTrailingZeros().toPlainString());
         return instance.getId();
@@ -143,16 +153,25 @@ public class ApprovalService {
         if (StringUtils.hasText(query.getBizType())) {
             wrapper.eq(SysApprovalInstance::getBizType, query.getBizType());
         }
-        if (StringUtils.hasText(query.getStatus())) {
-            wrapper.eq(SysApprovalInstance::getStatus, query.getStatus());
+        String viewType = query.getViewType() == null ? "" : query.getViewType().trim().toUpperCase(java.util.Locale.ROOT);
+        if ("TODO".equals(viewType)) {
+            applyTodoFilter(wrapper, query);
+        } else {
+            if (StringUtils.hasText(query.getStatus())) {
+                wrapper.eq(SysApprovalInstance::getStatus, query.getStatus());
+            }
+            if (query.getEmployeeId() != null) {
+                wrapper.eq(SysApprovalInstance::getEmployeeId, query.getEmployeeId());
+            }
+            if (query.getDeptId() != null) {
+                wrapper.eq(SysApprovalInstance::getEmployeeDeptId, query.getDeptId());
+            }
+            if ("MINE".equals(viewType)) {
+                wrapper.eq(SysApprovalInstance::getApplicantId, CurrentUser.require().id());
+            } else {
+                applyVisibility(wrapper);
+            }
         }
-        if (query.getEmployeeId() != null) {
-            wrapper.eq(SysApprovalInstance::getEmployeeId, query.getEmployeeId());
-        }
-        if (query.getDeptId() != null) {
-            wrapper.eq(SysApprovalInstance::getEmployeeDeptId, query.getDeptId());
-        }
-        applyVisibility(wrapper);
         wrapper.orderByDesc(SysApprovalInstance::getCreatedAt).orderByDesc(SysApprovalInstance::getId);
         Page<SysApprovalInstance> page = instanceMapper.selectPage(query.toPage(), wrapper);
         return new PageResult<>(toViews(page.getRecords()), page.getTotal(), page.getCurrent(), page.getSize());
@@ -180,6 +199,50 @@ public class ApprovalService {
             throw BizException.notFound("审批单不存在");
         }
         return instance;
+    }
+
+    /**
+     * "待我审批": instances still PENDING with a PENDING task at the current step that
+     * CurrentUser can act on right now. Not restricted by data scope (an approver must see
+     * cross-department tasks assigned to their role).
+     */
+    private void applyTodoFilter(
+            com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysApprovalInstance> wrapper,
+            ApprovalQuery query) {
+        LoginUser user = CurrentUser.require();
+        List<String> roles = user.roles() == null ? List.of() : user.roles();
+        boolean adminApprover = roles.contains("R_SUPER") || roles.contains("R_ADMIN");
+        List<Object> params = new java.util.ArrayList<>();
+        params.add(TenantContext.getOrDefault());
+        String actorCondition;
+        if (adminApprover) {
+            actorCondition = "1 = 1";
+        } else {
+            String userParam = "{" + params.size() + "}";
+            params.add(user.id());
+            if (roles.isEmpty()) {
+                actorCondition = "t.approver_id = " + userParam;
+            } else {
+                StringJoiner rolePh = new StringJoiner(",");
+                for (String role : roles) {
+                    rolePh.add("{" + params.size() + "}");
+                    params.add(role);
+                }
+                actorCondition = "(t.approver_id = " + userParam
+                        + " OR (t.approver_id IS NULL AND t.role_code IN (" + rolePh + ")))";
+            }
+        }
+        if (query.getEmployeeId() != null) {
+            wrapper.eq(SysApprovalInstance::getEmployeeId, query.getEmployeeId());
+        }
+        if (query.getDeptId() != null) {
+            wrapper.eq(SysApprovalInstance::getEmployeeDeptId, query.getDeptId());
+        }
+        wrapper.eq(SysApprovalInstance::getStatus, PENDING);
+        wrapper.apply("EXISTS (SELECT 1 FROM sys_approval_task t WHERE t.tenant_id = {0}"
+                + " AND t.instance_id = sys_approval_instance.id AND t.status = 'PENDING'"
+                + " AND t.step_no = sys_approval_instance.current_step AND (" + actorCondition + "))",
+                params.toArray());
     }
 
     private void applyVisibility(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysApprovalInstance> wrapper) {
@@ -277,6 +340,21 @@ public class ApprovalService {
                 .eq(SysApprovalTask::getInstanceId, instance.getId())
                 .eq(SysApprovalTask::getStatus, PENDING)
                 .set(SysApprovalTask::getStatus, CANCELLED));
+        eventPublisher.publishEvent(new ApprovalFlowChangedEvent(instance.getId(),
+                TenantContext.getOrDefault(), CANCELLED, null));
+    }
+
+    /** Lock the instance row FOR UPDATE and verify caller is the applicant with a still-pending request. */
+    public SysApprovalInstance lockForWithdraw(Long id) {
+        SysApprovalInstance instance = requireForUpdate(id);
+        LoginUser user = CurrentUser.require();
+        if (!Objects.equals(instance.getApplicantId(), user.id())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "只能撤回自己发起的审批");
+        }
+        if (!PENDING.equals(instance.getStatus())) {
+            throw BizException.conflict("只有审批中的申请可以撤回");
+        }
+        return instance;
     }
 
     private void decide(Long id, boolean approved, String comment) {
@@ -312,6 +390,8 @@ public class ApprovalService {
             instanceMapper.updateById(instance);
             cancelPendingTasks(instance.getId());
             publish(instance, false, comment);
+            eventPublisher.publishEvent(new ApprovalFlowChangedEvent(instance.getId(),
+                    TenantContext.getOrDefault(), REJECTED, comment));
             return;
         }
         List<SysApprovalTask> remaining = pendingTasksForUpdate(
@@ -335,12 +415,16 @@ public class ApprovalService {
             instance.setTotalSteps(applicable.size());
             instanceMapper.updateById(instance);
             enterStep(instance, next);
+            eventPublisher.publishEvent(new ApprovalFlowChangedEvent(instance.getId(),
+                    TenantContext.getOrDefault(), PENDING, null));
             return;
         }
         instance.setStatus(APPROVED);
         instance.setCompletedAt(LocalDateTime.now());
         instanceMapper.updateById(instance);
         publish(instance, true, comment);
+        eventPublisher.publishEvent(new ApprovalFlowChangedEvent(instance.getId(),
+                TenantContext.getOrDefault(), APPROVED, comment));
     }
 
     /** Creates the tasks for one step: one per user for countersign, one role task for ANY. */
@@ -581,18 +665,22 @@ public class ApprovalService {
                     .toList();
             boolean canApprove = PENDING.equals(instance.getStatus())
                     && instanceTasks.stream()
-                    .filter(task -> PENDING.equals(task.getStatus()))
+                    .filter(task -> PENDING.equals(task.getStatus())
+                            && Objects.equals(task.getStepNo(), instance.getCurrentStep()))
                     .anyMatch(task -> (actorId != null && actorId.equals(task.getApproverId()))
                             || (task.getApproverId() == null
                                 && (superUser || roles.contains(task.getRoleCode())))
                             || (superUser && task.getApproverId() != null));
+            boolean canWithdraw = PENDING.equals(instance.getStatus())
+                    && Objects.equals(instance.getApplicantId(), actorId)
+                    && WITHDRAWABLE_BIZ_TYPES.contains(instance.getBizType());
             return new ApprovalInstanceView(instance.getId(), instance.getBizType(), instance.getBizId(),
                     instance.getBizNo(), instance.getTitle(), instance.getAmount(), instance.getApplicantId(),
                     instance.getEmployeeName() != null ? instance.getEmployeeName()
                             : (applicant == null ? null : displayName(applicant)),
                     instance.getEmployeeNo(), instance.getStatus(),
                     instance.getCurrentStep(), instance.getTotalSteps(), instance.getCreatedAt(),
-                    instance.getCompletedAt(), canApprove, taskViews, instance.getPayload());
+                    instance.getCompletedAt(), canApprove, taskViews, canWithdraw, instance.getPayload());
         }).toList();
     }
 

@@ -10,7 +10,7 @@ import {
   fetchContractPage,
   fetchCustomerPage,
   fetchProductPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   updateAfterSale
 } from '@/service/api';
 import type { AfterSale, AfterSaleItemPayload, AfterSalePayload, ContractView, CustomerView } from '@/service/api';
@@ -375,7 +375,7 @@ async function loadOptions() {
     fetchCustomerPage({ current: 1, size: 200 }),
     fetchContractPage({ current: 1, size: 200 }),
     fetchProductPage({ current: 1, size: 200, status: 1 }),
-    fetchWarehousePage({ current: 1, size: 200 })
+    fetchWarehouseOptions()
   ]);
   if (!customerRes.error && customerRes.data) {
     customers.value = customerRes.data.records;
@@ -395,7 +395,7 @@ async function loadOptions() {
     }));
   }
   if (!warehouseRes.error && warehouseRes.data) {
-    warehouseOptions.value = warehouseRes.data.records.map(item => ({
+    warehouseOptions.value = warehouseRes.data.map(item => ({
       label: `${item.name}（${item.code}）`,
       value: item.id
     }));

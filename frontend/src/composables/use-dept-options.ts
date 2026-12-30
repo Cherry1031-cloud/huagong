@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import type { SelectOption } from 'naive-ui';
-import { fetchDeptTree } from '@/service/api';
+import { fetchDeptOptions } from '@/service/api';
 import type { DeptNode } from '@/service/api';
 
 function flatten(nodes: DeptNode[], level = 0, output: SelectOption[] = []): SelectOption[] {
@@ -16,7 +16,7 @@ export function useDeptOptions() {
   const deptOptions = ref<SelectOption[]>([]);
 
   async function loadDeptOptions() {
-    const { data, error } = await fetchDeptTree();
+    const { data, error } = await fetchDeptOptions();
     if (!error && data) deptOptions.value = flatten(data);
   }
 

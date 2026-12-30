@@ -6,7 +6,7 @@ import {
   fetchLocationPage,
   fetchLocationStock,
   fetchProductPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   moveLocationStock,
   pickLocationStock,
   upbinLocationStock
@@ -107,11 +107,11 @@ const columns = computed<DataTableColumns<LocationStockRow>>(() => [
 
 async function loadOptions() {
   const [warehouseRes, locationRes, productRes] = await Promise.all([
-    fetchWarehousePage({ current: 1, size: 200 }),
+    fetchWarehouseOptions(),
     fetchLocationPage({ current: 1, size: 200 }),
     fetchProductPage({ current: 1, size: 200, status: 1 })
   ]);
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
   if (!locationRes.error && locationRes.data) locations.value = locationRes.data.records;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
 }

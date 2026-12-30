@@ -12,7 +12,7 @@ import {
   fetchContractPage,
   fetchDelivery,
   fetchDeliveryPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   receiveDelivery,
   shipDelivery,
   updateDelivery
@@ -275,10 +275,10 @@ async function load() {
 async function loadOptions() {
   const [contractRes, warehouseRes] = await Promise.all([
     fetchContractPage({ current: 1, size: 200, status: 'ACTIVE' }),
-    fetchWarehousePage({ current: 1, size: 200 })
+    fetchWarehouseOptions()
   ]);
   if (!contractRes.error && contractRes.data) contracts.value = contractRes.data.records;
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
 }
 
 function search() {

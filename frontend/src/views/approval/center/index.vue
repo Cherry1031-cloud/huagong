@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import ApprovalAttachmentPanel from '@/components/custom/approval-attachment-panel.vue';
 import { NButton, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
-import { approveApproval, batchDecideApprovals, fetchApproval, fetchApprovalPage, rejectApproval } from '@/service/api';
+import {
+  approveApproval,
+  batchDecideApprovals,
+  fetchApproval,
+  fetchApprovalPage,
+  rejectApproval,
+  withdrawApprovalInstance
+} from '@/service/api';
 import type { ApprovalInstanceView, ApprovalTaskView } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 import EmployeeDeptFilter from '@/components/custom/employee-dept-filter.vue';
@@ -13,8 +21,17 @@ defineOptions({
   name: 'ApprovalCenter'
 });
 
+type ViewTab = 'TODO' | 'MINE' | 'ALL';
+
+const route = useRoute();
 const message = useMessage();
 const { has } = usePermission();
+
+function normalizeTab(value: unknown): ViewTab {
+  return value === 'MINE' || value === 'ALL' || value === 'TODO' ? value : 'TODO';
+}
+
+const activeTab = ref<ViewTab>(normalizeTab(route.query.viewType));
 
 const bizLabels: Record<string, string> = {
   PURCHASE_ORDER: '采购订单',
@@ -90,84 +107,97 @@ function time(value: string | null | undefined) {
   return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-';
 }
 
-const columns: DataTableColumns<ApprovalInstanceView> = [
-  { type: 'selection', width: 44, disabled: row => !row.canApprove },
-  { title: '审批标题', key: 'title', minWidth: 220 },
-  {
-    title: '业务类型',
-    key: 'bizType',
-    width: 110,
-    render: row => bizLabels[row.bizType] || row.bizType
-  },
-  { title: '业务单号', key: 'bizNo', width: 150, render: row => row.bizNo || '-' },
-  { title: '金额', key: 'amount', width: 120, render: row => (isNonMoneyBiz(row.bizType) ? '-' : money(row.amount)) },
-  { title: '申请人', key: 'applicantName', width: 110, render: row => row.applicantName || '-' },
-  { title: '工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
-  {
-    title: '进度',
-    key: 'step',
-    width: 100,
-    render: row => `${row.currentStep}/${row.totalSteps}`
-  },
-  {
-    title: '状态',
-    key: 'status',
-    width: 100,
-    render: row =>
-      h(
-        NTag,
-        { size: 'small', type: statusTypes[row.status] || 'default' },
-        { default: () => statusLabels[row.status] || row.status }
-      )
-  },
-  { title: '提交时间', key: 'createdAt', width: 160, render: row => time(row.createdAt) },
-  {
-    title: '操作',
-    key: 'actions',
-    width: 220,
-    render: row =>
-      h(
-        NSpace,
-        { size: 4 },
-        {
-          default: () =>
-            [
-              h(
-                NButton,
-                { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
-                { default: () => '详情' }
-              ),
-              row.canApprove
-                ? h(
-                    NButton,
-                    {
-                      size: 'small',
-                      type: 'success',
-                      ghost: true,
-                      onClick: () => openDecide(row, true),
-                      disabled: !has('approval:act')
-                    },
-                    { default: () => '通过' }
-                  )
-                : null,
-              row.canApprove
-                ? h(
-                    NButton,
-                    {
-                      size: 'small',
-                      type: 'error',
-                      ghost: true,
-                      onClick: () => openDecide(row, false),
-                      disabled: !has('approval:act')
-                    },
-                    { default: () => '驳回' }
-                  )
-                : null
-            ].filter(Boolean)
-        }
-      )
+const columns = computed<DataTableColumns<ApprovalInstanceView>>(() => {
+  const list: DataTableColumns<ApprovalInstanceView> = [];
+  if (activeTab.value !== 'MINE') {
+    list.push({ type: 'selection', width: 44, disabled: row => !row.canApprove || !has('approval:act') });
   }
-];
+  list.push(
+    { title: '审批标题', key: 'title', minWidth: 220 },
+    {
+      title: '业务类型',
+      key: 'bizType',
+      width: 110,
+      render: row => bizLabels[row.bizType] || row.bizType
+    },
+    { title: '业务单号', key: 'bizNo', width: 150, render: row => row.bizNo || '-' },
+    { title: '金额', key: 'amount', width: 120, render: row => (isNonMoneyBiz(row.bizType) ? '-' : money(row.amount)) },
+    { title: '申请人', key: 'applicantName', width: 110, render: row => row.applicantName || '-' },
+    { title: '工号', key: 'employeeNo', width: 100, render: row => row.employeeNo || '-' },
+    {
+      title: '进度',
+      key: 'step',
+      width: 100,
+      render: row => `${row.currentStep}/${row.totalSteps}`
+    },
+    {
+      title: '状态',
+      key: 'status',
+      width: 100,
+      render: row =>
+        h(
+          NTag,
+          { size: 'small', type: statusTypes[row.status] || 'default' },
+          { default: () => statusLabels[row.status] || row.status }
+        )
+    },
+    { title: '提交时间', key: 'createdAt', width: 160, render: row => time(row.createdAt) },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 260,
+      render: row =>
+        h(
+          NSpace,
+          { size: 4 },
+          {
+            default: () =>
+              [
+                h(
+                  NButton,
+                  { size: 'small', type: 'info', ghost: true, onClick: () => openDetail(row) },
+                  { default: () => '详情' }
+                ),
+                row.canApprove
+                  ? h(
+                      NButton,
+                      {
+                        size: 'small',
+                        type: 'success',
+                        ghost: true,
+                        onClick: () => openDecide(row, true),
+                        disabled: !has('approval:act')
+                      },
+                      { default: () => '通过' }
+                    )
+                  : null,
+                row.canApprove
+                  ? h(
+                      NButton,
+                      {
+                        size: 'small',
+                        type: 'error',
+                        ghost: true,
+                        onClick: () => openDecide(row, false),
+                        disabled: !has('approval:act')
+                      },
+                      { default: () => '驳回' }
+                    )
+                  : null,
+                row.canWithdraw
+                  ? h(
+                      NButton,
+                      { size: 'small', type: 'warning', ghost: true, onClick: () => openWithdraw(row) },
+                      { default: () => '撤回' }
+                    )
+                  : null
+              ].filter(Boolean)
+          }
+        )
+    }
+  );
+  return list;
+});
 
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -184,9 +214,25 @@ const taskColumns: DataTableColumns<ApprovalTaskView> = [
         NTag,
         {
           size: 'small',
-          type: row.status === 'APPROVED' ? 'success' : row.status === 'REJECTED' ? 'error' : 'warning'
+          type:
+            row.status === 'APPROVED'
+              ? 'success'
+              : row.status === 'REJECTED'
+                ? 'error'
+                : row.status === 'CANCELLED'
+                  ? 'default'
+                  : 'warning'
         },
-        { default: () => (row.status === 'APPROVED' ? '通过' : row.status === 'REJECTED' ? '驳回' : '待审批') }
+        {
+          default: () =>
+            row.status === 'APPROVED'
+              ? '通过'
+              : row.status === 'REJECTED'
+                ? '驳回'
+                : row.status === 'CANCELLED'
+                  ? '已取消'
+                  : '待审批'
+        }
       )
   },
   { title: '审批人', key: 'approverName', width: 110, render: row => row.approverName || '-' },
@@ -202,6 +248,10 @@ const decideComment = ref('');
 const batchMode = ref(false);
 const checkedRowKeys = ref<string[]>([]);
 
+const withdrawVisible = ref(false);
+const withdrawing = ref(false);
+const withdrawTarget = ref<ApprovalInstanceView | null>(null);
+
 const batchCount = computed(() => checkedRowKeys.value.length);
 
 async function load() {
@@ -214,12 +264,15 @@ async function load() {
     status?: string;
     employeeId?: string;
     deptId?: string;
-  } = { current: query.current, size: query.size };
+    viewType?: string;
+  } = { current: query.current, size: query.size, viewType: activeTab.value };
   if (query.keyword) params.keyword = query.keyword;
   if (query.bizType) params.bizType = query.bizType;
-  if (query.status) params.status = query.status;
-  if (query.employeeId) params.employeeId = query.employeeId;
-  if (query.deptId) params.deptId = query.deptId;
+  if (activeTab.value !== 'TODO' && query.status) params.status = query.status;
+  if (activeTab.value !== 'MINE') {
+    if (query.employeeId) params.employeeId = query.employeeId;
+    if (query.deptId) params.deptId = query.deptId;
+  }
   const { data, error } = await fetchApprovalPage(params);
   if (!error && data) {
     rows.value = data.records;
@@ -227,6 +280,28 @@ async function load() {
   }
   loading.value = false;
 }
+
+function handleTabChange(value: string) {
+  const next = normalizeTab(value);
+  if (next === activeTab.value) return;
+  activeTab.value = next;
+  query.current = 1;
+  query.status = null;
+  checkedRowKeys.value = [];
+  if (next === 'MINE') {
+    query.employeeId = null;
+    query.deptId = null;
+  }
+  load();
+}
+
+watch(
+  () => route.query.viewType,
+  value => {
+    const next = normalizeTab(value);
+    if (next !== activeTab.value) handleTabChange(next);
+  }
+);
 
 function search() {
   query.current = 1;
@@ -283,6 +358,24 @@ function openBatch(approved: boolean) {
   decideVisible.value = true;
 }
 
+function openWithdraw(row: ApprovalInstanceView) {
+  withdrawTarget.value = row;
+  withdrawVisible.value = true;
+}
+
+async function submitWithdraw() {
+  const target = withdrawTarget.value;
+  if (!target) return;
+  withdrawing.value = true;
+  const { error } = await withdrawApprovalInstance(target.id);
+  withdrawing.value = false;
+  if (error) return;
+  message.success('已撤回，单据已退回可修改状态');
+  withdrawVisible.value = false;
+  if (detail.value?.id === target.id) detailVisible.value = false;
+  await load();
+}
+
 const decideTitle = computed(() => {
   const action = decideApproved.value ? '审批通过' : '审批驳回';
   return batchMode.value ? `批量${action}（${checkedRowKeys.value.length}）` : action;
@@ -318,6 +411,12 @@ onMounted(load);
 <template>
   <div class="p-16px">
     <NCard :bordered="false" class="card-wrapper">
+      <NTabs :value="activeTab" type="line" class="mb-12px" @update:value="handleTabChange">
+        <NTabPane name="TODO" tab="待我审批" />
+        <NTabPane name="MINE" tab="我发起的" />
+        <NTabPane name="ALL" tab="全部可见" />
+      </NTabs>
+
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput
           v-model:value="query.keyword"
@@ -327,11 +426,20 @@ onMounted(load);
           @keyup.enter="search"
         />
         <NSelect v-model:value="query.bizType" class="w-150px" :options="bizOptions" placeholder="业务类型" clearable />
-        <NSelect v-model:value="query.status" class="w-130px" :options="statusOptions" placeholder="状态" clearable />
-        <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
+        <NSelect
+          v-if="activeTab !== 'TODO'"
+          v-model:value="query.status"
+          class="w-130px"
+          :options="statusOptions"
+          placeholder="状态"
+          clearable
+        />
+        <template v-if="activeTab !== 'MINE'">
+          <EmployeeDeptFilter v-model:employee-id="query.employeeId" v-model:dept-id="query.deptId" />
+        </template>
         <NButton type="primary" @click="search">查询</NButton>
         <NButton @click="resetQuery">重置</NButton>
-        <div class="ml-auto flex items-center gap-8px">
+        <div v-if="activeTab !== 'MINE'" class="ml-auto flex items-center gap-8px">
           <span class="text-12px text-#999">已选 {{ batchCount }} 条</span>
           <NButton type="success" ghost :disabled="!batchCount" @click="openBatch(true)">批量通过</NButton>
           <NButton type="error" ghost :disabled="!batchCount" @click="openBatch(false)">批量驳回</NButton>
@@ -389,9 +497,12 @@ onMounted(load);
             <div class="mb-12px mt-20px text-16px font-500">审批记录</div>
             <NDataTable :columns="taskColumns" :data="detail.tasks" :row-key="row => row.id" :pagination="false" />
 
-            <div v-if="detail.canApprove" class="mt-20px flex justify-end gap-12px">
-              <NButton type="error" ghost @click="openDecide(detail, false)">驳回</NButton>
-              <NButton type="success" @click="openDecide(detail, true)">通过</NButton>
+            <div v-if="detail.canApprove || detail.canWithdraw" class="mt-20px flex justify-end gap-12px">
+              <template v-if="detail.canApprove">
+                <NButton type="error" ghost :disabled="!has('approval:act')" @click="openDecide(detail, false)">驳回</NButton>
+                <NButton type="success" :disabled="!has('approval:act')" @click="openDecide(detail, true)">通过</NButton>
+              </template>
+              <NButton v-if="detail.canWithdraw" type="warning" ghost @click="openWithdraw(detail)">撤回申请</NButton>
             </div>
           </template>
         </NSpin>
@@ -410,6 +521,24 @@ onMounted(load);
           <NButton :type="decideApproved ? 'success' : 'error'" :loading="deciding" @click="submitDecide">
             确认{{ decideApproved ? '通过' : '驳回' }}
           </NButton>
+        </div>
+      </template>
+    </NModal>
+
+    <NModal v-model:show="withdrawVisible" preset="card" title="撤回审批申请" style="width: 460px">
+      <div class="text-14px leading-24px">
+        <p>
+          确定撤回「<span class="font-500">{{ withdrawTarget?.title }}</span
+          >」吗？
+        </p>
+        <p class="mt-8px text-#666">
+          撤回后该审批将关闭，原业务单据退回草稿/待修改状态（请假、考勤申请为已撤销），可修改后重新提交。
+        </p>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-12px">
+          <NButton @click="withdrawVisible = false">取消</NButton>
+          <NButton type="warning" :loading="withdrawing" @click="submitWithdraw">确认撤回</NButton>
         </div>
       </template>
     </NModal>

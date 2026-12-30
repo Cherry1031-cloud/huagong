@@ -2,7 +2,7 @@
 import { computed, h, onMounted, reactive, ref, onActivated } from 'vue';
 import { NTag } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { fetchBatchPage, fetchWarehousePage } from '@/service/api';
+import { fetchBatchPage, fetchWarehouseOptions } from '@/service/api';
 import type { BatchView, Warehouse } from '@/service/api';
 
 defineOptions({
@@ -118,8 +118,8 @@ async function load() {
 }
 
 async function loadWarehouses() {
-  const { data, error } = await fetchWarehousePage({ current: 1, size: 200 });
-  if (!error && data) warehouses.value = data.records;
+  const { data, error } = await fetchWarehouseOptions();
+  if (!error && data) warehouses.value = data;
 }
 
 function search() {

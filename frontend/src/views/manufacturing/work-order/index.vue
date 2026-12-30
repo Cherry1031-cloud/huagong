@@ -8,7 +8,7 @@ import {
   createManufacturingBom,
   createWorkOrder,
   fetchManufacturingBoms,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   fetchWorkOrders,
   scheduleWorkOrder,
   workOrderAction,
@@ -148,12 +148,12 @@ async function load() {
   const [orderRes, bomRes, warehouseRes] = await Promise.all([
     fetchWorkOrders({}),
     fetchManufacturingBoms(),
-    fetchWarehousePage({ current: 1, size: 200, status: 1 })
+    fetchWarehouseOptions()
   ]);
   loading.value = false;
   if (!orderRes.error) orders.value = orderRes.data || [];
   if (!bomRes.error) boms.value = bomRes.data || [];
-  if (!warehouseRes.error) warehouses.value = warehouseRes.data?.records || [];
+  if (!warehouseRes.error) warehouses.value = warehouseRes.data || [];
 }
 
 async function runAction(row: ManufacturingRecord, action: 'release' | 'start' | 'cancel') {

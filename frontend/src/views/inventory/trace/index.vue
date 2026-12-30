@@ -21,7 +21,7 @@ import {
   fetchBatchTrace,
   fetchProductPage,
   fetchSerialTrace,
-  fetchWarehousePage
+  fetchWarehouseOptions
 } from '@/service/api';
 import type {
   BatchTraceBatch,
@@ -178,10 +178,10 @@ const serialEventColumns: DataTableColumns<SerialEventRow> = [
 async function loadOptions() {
   const [productRes, warehouseRes] = await Promise.all([
     fetchProductPage({ current: 1, size: 200, status: 1 }),
-    fetchWarehousePage({ current: 1, size: 200 })
+    fetchWarehouseOptions()
   ]);
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
 }
 
 async function search() {

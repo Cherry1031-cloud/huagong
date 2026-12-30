@@ -62,6 +62,23 @@ public class WarehouseService {
         return new PageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize());
     }
 
+    /** Warehouse dropdown list scoped to the same accessible companies as {@link #page}. */
+    public java.util.List<InvWarehouse> options() {
+        var wrapper = Wrappers.<InvWarehouse>lambdaQuery();
+        if (CompanyContext.get() != null) {
+            wrapper.eq(InvWarehouse::getCompanyId, CompanyContext.get());
+        } else if (!companyService.seesAllCompanies()) {
+            java.util.Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(InvWarehouse::getCompanyId, allowed);
+            }
+        }
+        wrapper.orderByDesc(InvWarehouse::getStatus).orderByAsc(InvWarehouse::getCode).last("limit 500");
+        return warehouseMapper.selectList(wrapper);
+    }
+
     @Transactional
     public Long create(WarehouseRequest request) {
         ensureCodeUnique(request.code(), null);

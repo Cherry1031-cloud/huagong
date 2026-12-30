@@ -2,7 +2,7 @@
 import { h, onActivated, onMounted, reactive, ref } from 'vue';
 import { NButton, NPopconfirm, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
-import { createLocation, deleteLocation, fetchLocationPage, fetchWarehousePage, updateLocation } from '@/service/api';
+import { createLocation, deleteLocation, fetchLocationPage, fetchWarehouseOptions, updateLocation } from '@/service/api';
 import type { InventoryLocation, Warehouse } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 
@@ -188,10 +188,10 @@ async function remove(row: InventoryLocation) {
 }
 
 async function loadWarehouses() {
-  const { data } = await fetchWarehousePage({ current: 1, size: 200 });
+  const { data } = await fetchWarehouseOptions();
   if (data) {
-    warehouses.value = data.records;
-    warehouseOptions.value = data.records.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }));
+    warehouses.value = data;
+    warehouseOptions.value = data.map(item => ({ label: `${item.name}（${item.code}）`, value: item.id }));
   }
 }
 

@@ -86,6 +86,30 @@ public class EmployeeService {
         return toViews(List.of(require(id))).get(0);
     }
 
+    /**
+     * Lightweight dropdown options available to any logged-in user so non-HR roles
+     * (e.g. sales filtering customers or approvals) do not hit 403 on the HR page API.
+     */
+    public List<com.huagong.erp.platform.hr.employee.dto.EmployeeOption> options() {
+        var wrapper = Wrappers.<HrEmployee>lambdaQuery();
+        Long companyId = CompanyContext.get();
+        if (companyId != null) {
+            wrapper.eq(HrEmployee::getCompanyId, companyId);
+        } else if (!companyService.seesAllCompanies()) {
+            Set<Long> allowed = companyService.accessibleCompanyIds();
+            if (allowed.isEmpty()) {
+                wrapper.apply("1 = 0");
+            } else {
+                wrapper.in(HrEmployee::getCompanyId, allowed);
+            }
+        }
+        wrapper.orderByAsc(HrEmployee::getEmployeeNo).last("limit 1000");
+        return employeeMapper.selectList(wrapper).stream()
+                .map(e -> new com.huagong.erp.platform.hr.employee.dto.EmployeeOption(
+                        e.getId(), e.getName(), e.getEmployeeNo(), e.getDeptId()))
+                .toList();
+    }
+
     @Transactional
     public Long create(EmployeeRequest request) {
         ensureNoUnique(request.employeeNo(), null);

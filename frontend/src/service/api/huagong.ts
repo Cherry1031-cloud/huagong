@@ -151,6 +151,10 @@ export function fetchDeptTree() {
   return request<DeptNode[]>({ url: '/system/depts/tree' });
 }
 
+export function fetchDeptOptions() {
+  return request<DeptNode[]>({ url: '/system/depts/options', method: 'get' });
+}
+
 export function fetchPosts() {
   return request<Post[]>({ url: '/system/posts' });
 }
@@ -1133,6 +1137,10 @@ export interface WarehousePayload {
 
 export function fetchWarehousePage(params: { current: number; size: number; keyword?: string; status?: number }) {
   return request<PageResult<Warehouse>>({ url: '/inventory/warehouses', method: 'get', params });
+}
+
+export function fetchWarehouseOptions() {
+  return request<Warehouse[]>({ url: '/inventory/warehouses/options', method: 'get' });
 }
 
 export function createWarehouse(data: WarehousePayload) {
@@ -2204,6 +2212,7 @@ export interface ApprovalInstanceView {
   completedAt: string | null;
   canApprove: boolean;
   tasks: ApprovalTaskView[];
+  canWithdraw?: boolean;
   payload?: string | null;
 }
 
@@ -2219,8 +2228,15 @@ export function fetchApprovalPage(params: {
   keyword?: string;
   bizType?: string;
   status?: string;
+  employeeId?: string;
+  deptId?: string;
+  viewType?: string;
 }) {
   return request<PageResult<ApprovalInstanceView>>({ url: approvalUrl('/approvals'), method: 'get', params });
+}
+
+export function withdrawApprovalInstance(id: string) {
+  return request<void>({ url: `/approvals/${id}/withdraw`, method: 'post' });
 }
 
 export function fetchApproval(id: string) {
@@ -4667,6 +4683,17 @@ export interface EmployeeChange {
   reason: string | null;
   status: string;
   createdAt: string;
+}
+
+export interface EmployeeOption {
+  id: string;
+  name: string;
+  employeeNo: string;
+  deptId: string | null;
+}
+
+export function fetchEmployeeOptions() {
+  return request<EmployeeOption[]>({ url: '/hr/employees/options', method: 'get' });
 }
 
 export function fetchEmployeePage(params: { current: number; size: number; keyword?: string; status?: string }) {

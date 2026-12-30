@@ -14,7 +14,7 @@ import {
   fetchSalesRefunds,
   fetchSalesReturn,
   fetchSalesReturnPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   paySalesRefund,
   updateSalesReturn
 ,
@@ -292,12 +292,12 @@ async function loadOptions() {
   const [customerRes, productRes, warehouseRes, contractRes] = await Promise.all([
     fetchCustomerPage({ current: 1, size: 200, status: 1 }),
     fetchProductPage({ current: 1, size: 200, status: 1 }),
-    fetchWarehousePage({ current: 1, size: 200 }),
+    fetchWarehouseOptions(),
     fetchContractPage({ current: 1, size: 200 })
   ]);
   if (!customerRes.error && customerRes.data) customers.value = customerRes.data.records;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
   if (!contractRes.error && contractRes.data) contracts.value = contractRes.data.records;
 }
 

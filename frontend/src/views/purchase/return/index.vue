@@ -12,7 +12,7 @@ import {
   fetchReturn,
   fetchReturnPage,
   fetchSupplierPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   updateReturn
 } from '@/service/api';
 import type { OrderView, Product, ReturnItemView, ReturnPayload, ReturnView, Supplier, Warehouse } from '@/service/api';
@@ -265,12 +265,12 @@ async function loadOptions() {
   const [supplierRes, productRes, warehouseRes, orderRes] = await Promise.all([
     fetchSupplierPage({ current: 1, size: 200, status: 1 }),
     fetchProductPage({ current: 1, size: 200, status: 1 }),
-    fetchWarehousePage({ current: 1, size: 200 }),
+    fetchWarehouseOptions(),
     fetchOrderPage({ current: 1, size: 200 })
   ]);
   if (!supplierRes.error && supplierRes.data) suppliers.value = supplierRes.data.records;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
   if (!orderRes.error && orderRes.data) orders.value = orderRes.data.records;
 }
 

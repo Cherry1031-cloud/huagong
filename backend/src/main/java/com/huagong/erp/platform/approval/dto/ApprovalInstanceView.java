@@ -24,6 +24,7 @@ public record ApprovalInstanceView(
         LocalDateTime completedAt,
         boolean canApprove,
         List<ApprovalTaskView> tasks,
+        boolean canWithdraw,
         String payload
 ) {
 }

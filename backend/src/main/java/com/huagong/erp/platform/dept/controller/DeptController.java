@@ -32,6 +32,12 @@ public class DeptController {
         return Result.success(deptService.tree());
     }
 
+    /** Department dropdown options; requires login only, not dept admin permission. */
+    @GetMapping("/options")
+    public Result<List<DeptNode>> options() {
+        return Result.success(deptService.tree());
+    }
+
     @PostMapping
     @AuditLog(module = "dept", action = "create")
     @RequiresPermission("system:dept:create")

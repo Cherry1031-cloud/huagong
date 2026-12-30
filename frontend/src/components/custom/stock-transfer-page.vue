@@ -13,7 +13,7 @@ import {
   fetchTransfer,
   fetchTransferPage,
   fetchLocationPage,
-  fetchWarehousePage,
+  fetchWarehouseOptions,
   transferExportUrl,
   updateTransfer
 } from '@/service/api';
@@ -312,11 +312,11 @@ async function load() {
 
 async function loadOptions() {
   const [warehouseRes, productRes, locationRes] = await Promise.all([
-    fetchWarehousePage({ current: 1, size: 200 }),
+    fetchWarehouseOptions(),
     fetchProductPage({ current: 1, size: 200, status: 1 }),
     fetchLocationPage({ current: 1, size: 200 })
   ]);
-  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data.records;
+  if (!warehouseRes.error && warehouseRes.data) warehouses.value = warehouseRes.data;
   if (!productRes.error && productRes.data) products.value = productRes.data.records;
   if (!locationRes.error && locationRes.data) locations.value = locationRes.data.records;
 }
