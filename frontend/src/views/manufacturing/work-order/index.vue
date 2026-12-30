@@ -363,7 +363,7 @@ onMounted(load);
         </NTabPane>
         <NTabPane name="boms" tab="BOM">
           <div class="mb-12px flex justify-end">
-            <NButton v-if="has('mfg:bom:query')" type="primary" @click="openCreateBom">新增 BOM</NButton>
+            <NButton v-if="has('mfg:bom:manage')" type="primary" @click="openCreateBom">新增 BOM</NButton>
           </div>
           <NDataTable
             :columns="bomColumns"

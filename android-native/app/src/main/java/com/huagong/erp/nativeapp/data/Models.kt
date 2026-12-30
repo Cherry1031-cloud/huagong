@@ -676,3 +676,14 @@ data class WorkLogView(
     val nextTime: String? = null,
     val createdAt: String? = null
 )
+
+@kotlinx.serialization.Serializable
+data class MyExpenseItem(
+    val id: String? = null,
+    val code: String? = null,
+    val title: String? = null,
+    val expenseDate: String? = null,
+    val totalAmount: Double? = null,
+    val status: String? = null,
+    val createdAt: String? = null
+)

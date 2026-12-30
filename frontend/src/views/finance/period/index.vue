@@ -66,7 +66,7 @@ const columns: DataTableColumns<PeriodView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:period:update') },
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:period:close') },
                           { default: () => '反月结' }
                         ),
                       default: () => '反月结后该期间单据可再次修改，是否继续？'
@@ -81,7 +81,7 @@ const columns: DataTableColumns<PeriodView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'primary', ghost: true, disabled: !has('fin:period:update') },
+                          { size: 'small', type: 'primary', ghost: true, disabled: !has('fin:period:close') },
                           { default: () => '月结' }
                         ),
                       default: () => '月结后该期间库存单据将被锁定，是否继续？'

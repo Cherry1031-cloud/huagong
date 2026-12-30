@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue';
+import ApprovalAttachmentPanel from '@/components/custom/approval-attachment-panel.vue';
 import { NButton, NSpace, NTag, useMessage } from 'naive-ui';
 import type { DataTableColumns, SelectOption } from 'naive-ui';
 import dayjs from 'dayjs';
@@ -382,6 +383,8 @@ onMounted(load);
                 {{ entry.value }}
               </NDescriptionsItem>
             </NDescriptions>
+
+            <ApprovalAttachmentPanel :instance-id="detail.id" />
 
             <div class="mb-12px mt-20px text-16px font-500">审批记录</div>
             <NDataTable :columns="taskColumns" :data="detail.tasks" :row-key="row => row.id" :pagination="false" />

@@ -84,7 +84,7 @@ fun FollowUpsScreen() {
 
     LaunchedEffect(showCreate) {
         if (showCreate && customers.isEmpty()) {
-            customers = runCatching { api.customers().records }.getOrDefault(emptyList())
+            customers = runCatchingUi { api.customers().records }.getOrDefault(emptyList())
         }
     }
 
@@ -125,8 +125,8 @@ fun FollowUpsScreen() {
         }
 
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = if (tab == "TODAY") "今天没有待跟进" else "没有逾期跟进",

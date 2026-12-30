@@ -69,6 +69,14 @@ public class ExpenseController {
         return Result.success();
     }
 
+    @PostMapping("/{id}/withdraw")
+    @AuditLog(module = "expense", action = "withdraw")
+    @RequiresPermission("fin:expense:submit")
+    public Result<Void> withdraw(@PathVariable Long id) {
+        expenseService.withdraw(id);
+        return Result.success();
+    }
+
     @PostMapping("/{id}/pay")
     @AuditLog(module = "expense", action = "pay")
     @RequiresPermission("fin:expense:pay")

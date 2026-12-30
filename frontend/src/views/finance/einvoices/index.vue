@@ -76,7 +76,7 @@ const columns: DataTableColumns<EinvoiceView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:einvoice:update') },
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:einvoice:void') },
                           { default: () => '作废' }
                         ),
                       default: () => '确认作废该电子发票？'

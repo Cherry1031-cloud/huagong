@@ -50,6 +50,7 @@ public class PayrollService {
 
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
+    private final com.huagong.erp.platform.finance.ledger.service.LedgerPostingService ledgerPostingService;
     private final com.huagong.erp.platform.auth.security.DataScopeService dataScopeService;
     private final HrPayrollMapper payrollMapper;
     private final EmployeeDirectory employeeDirectory;
@@ -192,7 +193,9 @@ public class PayrollService {
             throw BizException.conflict("工资单已发放");
         }
         payroll.setStatus(PAID);
+        payroll.setPaidAt(java.time.LocalDateTime.now());
         payrollMapper.updateById(payroll);
+        ledgerPostingService.postPayrollPayment(payroll);
     }
 
     private Long companyForUser(Long userId) {
@@ -281,6 +284,7 @@ public class PayrollService {
                     .eq(HrPayroll::getUserId, payroll.getUserId())
                     .likeRight(HrPayroll::getPeriod, year)
                     .lt(HrPayroll::getPeriod, payroll.getPeriod())
+                    .eq(HrPayroll::getStatus, PAID)
                     .ne(payroll.getId() != null, HrPayroll::getId, payroll.getId()));
             for (HrPayroll row : prior) {
                 BigDecimal rowTaxable = money(row.getGrossAmount())

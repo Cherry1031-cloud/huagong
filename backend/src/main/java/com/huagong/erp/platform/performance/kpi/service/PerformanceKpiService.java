@@ -328,6 +328,21 @@ public class PerformanceKpiService {
     }
 
     @Transactional
+    public void withdrawApproval(Long employeeId, String period) {
+        long tenantId = TenantContext.getOrDefault();
+        List<Object[]> rows = jdbc.query(
+                "SELECT id FROM hr_performance_summary WHERE tenant_id = ? AND employee_id = ? AND period = ? "
+                        + "AND status = 'PENDING_APPROVAL' AND deleted_at IS NULL",
+                (rs, rowNum) -> new Object[]{rs.getLong("id")}, tenantId, employeeId, period);
+        if (rows.isEmpty()) {
+            throw BizException.conflict("只有审批中的绩效可以撤回");
+        }
+        Long summaryId = (Long) rows.get(0)[0];
+        approvalService.cancel("PERFORMANCE", summaryId);
+        jdbc.update("UPDATE hr_performance_summary SET status = 'CALCULATED', updated_at = NOW(3) "
+                + "WHERE tenant_id = ? AND id = ?", tenantId, summaryId);
+    }
+
     public void submitApproval(Long employeeId, String period) {
         long tenantId = TenantContext.getOrDefault();
         java.util.List<Object[]> rows = jdbc.query("""

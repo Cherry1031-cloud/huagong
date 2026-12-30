@@ -75,6 +75,7 @@ public class FileService {
     private final FileProperties properties;
     private final FileScanService fileScanService;
     private final com.huagong.erp.platform.auth.security.BizRecordGuard bizRecordGuard;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional
     public FileView upload(MultipartFile file) {
@@ -241,8 +242,9 @@ public class FileService {
             // A linked file is only downloadable through an accessible owning
             // record; the generic file permission must not bypass data scope.
             boolean allowed = links.stream().anyMatch(link ->
-                    canAccess(link.getBizType(), "query")
-                            && bizRecordGuard.canAccess(link.getBizType(), link.getBizId()));
+                    (canAccess(link.getBizType(), "query")
+                            && bizRecordGuard.canAccess(link.getBizType(), link.getBizId()))
+                            || canViewThroughApproval(link, current));
             if (!allowed) {
                 throw new BizException(ErrorCode.FORBIDDEN, "无权下载该业务附件");
             }
@@ -264,12 +266,102 @@ public class FileService {
         if (!current.id().equals(entity.getUploaderId()) && !current.roles().contains("R_SUPER")) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权删除该文件");
         }
+        Long linked = attachmentMapper.selectCount(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
+                        .eq(SysAttachment::getFileId, id));
+        if (linked != null && linked > 0) {
+            throw BizException.conflict("文件已被业务单据引用，请先在附件列表中移除关联后再删除");
+        }
         fileMapper.deleteById(id);
         try {
             fileStorage.delete(entity.getObjectKey());
         } catch (IOException ex) {
             log.warn("failed to delete physical file {}", entity.getObjectKey(), ex);
         }
+    }
+
+
+    /** Attachments visible inside an approval instance: linked business document attachments + direct APPROVAL files. */
+    public List<AttachmentView> attachmentsForApproval(Long approvalInstanceId, String approvalBizType, Long bizId) {
+        List<String[]> targets = new java.util.ArrayList<>();
+        targets.add(new String[]{"APPROVAL", String.valueOf(approvalInstanceId)});
+        String mappedType = approvalAttachmentBizType(approvalBizType);
+        if (mappedType != null && bizId != null) {
+            targets.add(new String[]{mappedType, String.valueOf(bizId)});
+        }
+        List<SysAttachment> links = attachmentMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysAttachment>lambdaQuery()
+                        .and(w -> {
+                            for (String[] t : targets) {
+                                w.or(x -> x.eq(SysAttachment::getBizType, t[0]).eq(SysAttachment::getBizId, Long.valueOf(t[1])));
+                            }
+                        })
+                        .orderByDesc(SysAttachment::getId));
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> fileIds = links.stream().map(SysAttachment::getFileId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        var files = fileIds.isEmpty() ? List.<SysFile>of() : fileMapper.selectBatchIds(fileIds);
+        var byId = files.stream().collect(java.util.stream.Collectors.toMap(SysFile::getId, f -> f));
+        return links.stream().map(link -> toAttachmentView(link, byId.get(link.getFileId())))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
+    private static String approvalAttachmentBizType(String approvalBizType) {
+        if (approvalBizType == null) {
+            return null;
+        }
+        return switch (approvalBizType) {
+            case "EXPENSE_REIMBURSEMENT" -> "EXPENSE";
+            case "CONTRACT_DISCOUNT" -> "CONTRACT";
+            default -> BIZ_TYPES.contains(approvalBizType) && !"APPROVAL".equals(approvalBizType)
+                    ? approvalBizType : null;
+        };
+    }
+
+    private boolean canViewThroughApproval(SysAttachment link, LoginUser current) {
+        String bizType = link.getBizType();
+        Long bizId = link.getBizId();
+        if (bizType == null || bizId == null) {
+            return false;
+        }
+        List<String> params = new java.util.ArrayList<>();
+        String sql;
+        if ("APPROVAL".equals(bizType)) {
+            sql = "SELECT id FROM sys_approval_instance WHERE tenant_id = ? AND id = ? AND deleted_at IS NULL";
+            params.add(String.valueOf(com.huagong.erp.common.tenant.TenantContext.getOrDefault()));
+            params.add(String.valueOf(bizId));
+        } else {
+            String approvalBiz = switch (bizType) {
+                case "EXPENSE" -> "EXPENSE_REIMBURSEMENT";
+                case "CONTRACT" -> "CONTRACT";
+                default -> bizType;
+            };
+            sql = "SELECT id FROM sys_approval_instance WHERE tenant_id = ? AND biz_type = ? AND biz_id = ? AND deleted_at IS NULL";
+            params.add(String.valueOf(com.huagong.erp.common.tenant.TenantContext.getOrDefault()));
+            params.add(approvalBiz);
+            params.add(String.valueOf(bizId));
+        }
+        List<Long> instanceIds = jdbc.queryForList(sql, Long.class, params.toArray());
+        if (instanceIds.isEmpty()) {
+            return false;
+        }
+        String inClause = instanceIds.stream().map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
+        List<String> roleParams = new java.util.ArrayList<>();
+        StringBuilder taskSql = new StringBuilder(
+                "SELECT COUNT(*) FROM sys_approval_task WHERE instance_id IN (" + inClause + ") AND (approver_id = ?");
+        roleParams.add(String.valueOf(current.id()));
+        if (current.roles() != null && !current.roles().isEmpty()) {
+            taskSql.append(" OR role_code IN (");
+            taskSql.append(String.join(",", current.roles().stream().map(r -> "?").toList()));
+            taskSql.append(")");
+            roleParams.addAll(current.roles());
+        }
+        taskSql.append(")");
+        Long count = jdbc.queryForObject(taskSql.toString(), Long.class, roleParams.toArray());
+        return count != null && count > 0;
     }
 
     private SysFile requireFile(Long id) {

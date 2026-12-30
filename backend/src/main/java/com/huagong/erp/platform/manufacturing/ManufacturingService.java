@@ -29,6 +29,7 @@ public class ManufacturingService {
     private final CompanyService companyService;
     private final com.huagong.erp.platform.inventory.stock.service.StockLedgerService stockLedgerService;
     private final com.huagong.erp.platform.inventory.batch.service.StockBatchService batchService;
+    private final com.huagong.erp.platform.inventory.location.service.LocationStockService locationStockService;
     private final com.huagong.erp.platform.inventory.product.mapper.InvProductMapper productMapper;
     private final com.huagong.erp.platform.inventory.warehouse.mapper.InvWarehouseMapper warehouseMapper;
 
@@ -205,7 +206,19 @@ public class ManufacturingService {
 
     @Transactional
     public void issue(long id, ManufacturingDtos.IssueRequest request) {
-        requireWorkOrder(id);
+        Map<String, Object> order = requireWorkOrder(id);
+        String woStatus = String.valueOf(order.get("status"));
+        if (!"RELEASED".equals(woStatus) && !"IN_PROGRESS".equals(woStatus)) {
+            throw BizException.conflict("只有已下达或生产中的工单可以领料");
+        }
+        Long warehouseId = order.get("warehouse_id") == null ? null
+                : ((Number) order.get("warehouse_id")).longValue();
+        if (warehouseId == null) {
+            throw BizException.conflict("工单未指定仓库，无法领料出库");
+        }
+        if (request.componentId() == null) {
+            throw BizException.badRequest("请选择领料物料");
+        }
         if (request.quantity().signum() <= 0) {
             throw BizException.badRequest("领料数量必须大于 0");
         }
@@ -230,15 +243,10 @@ public class ManufacturingService {
                 request.quantity(), request.remark());
         jdbc.update("UPDATE mfg_work_order_material SET issued_quantity = ? WHERE id = ?",
                 issued.add(request.quantity()), row.get("id"));
-        Map<String, Object> order = requireWorkOrder(id);
-        Long warehouseId = order.get("warehouse_id") == null ? null
-                : ((Number) order.get("warehouse_id")).longValue();
-        if (warehouseId == null) {
-            throw BizException.conflict("工单未指定仓库，无法领料出库");
-        }
         batchService.consumeFefo(request.componentId(), warehouseId, request.quantity());
         stockLedgerService.decrease(request.componentId(), warehouseId, request.quantity(),
                 BigDecimal.ZERO, "MFG_ISSUE", id, String.valueOf(order.get("code")));
+        locationStockService.decreaseAcrossLocations(request.componentId(), warehouseId, request.quantity());
     }
 
     @Transactional
@@ -248,20 +256,23 @@ public class ManufacturingService {
             throw BizException.conflict("只有生产中的工单可以完工");
         }
         BigDecimal planned = (BigDecimal) order.get("planned_quantity");
-        if (request.completedQuantity().signum() <= 0
-                || request.completedQuantity().compareTo(planned) > 0) {
-            throw BizException.badRequest("完工数量必须在 0 与计划数量之间");
+        BigDecimal alreadyDone = order.get("completed_quantity") == null
+                ? BigDecimal.ZERO : (BigDecimal) order.get("completed_quantity");
+        BigDecimal newDone = alreadyDone.add(request.completedQuantity());
+        if (request.completedQuantity().signum() <= 0 || newDone.compareTo(planned) > 0) {
+            throw BizException.badRequest("完工数量必须大于 0 且累计完工不能超过计划数量");
         }
+        String nextStatus = newDone.compareTo(planned) >= 0 ? "COMPLETED" : "IN_PROGRESS";
         String source = StringUtils.hasText(request.sourceBatchNo())
                 ? request.sourceBatchNo() : (String) order.get("source_batch_no");
         String finished = StringUtils.hasText(request.finishedBatchNo())
                 ? request.finishedBatchNo() : (String) order.get("finished_batch_no");
         jdbc.update("""
-                UPDATE mfg_work_order SET status = 'COMPLETED', completed_quantity = ?,
+                UPDATE mfg_work_order SET status = ?, completed_quantity = ?,
                     source_batch_no = COALESCE(?, source_batch_no),
                     finished_batch_no = COALESCE(?, finished_batch_no), updated_at = NOW(3)
                 WHERE id = ? AND tenant_id = ? AND status = 'IN_PROGRESS'
-                """, request.completedQuantity(), source, finished, id, tenant());
+                """, nextStatus, newDone, source, finished, id, tenant());
         Long warehouseId = order.get("warehouse_id") == null ? null
                 : ((Number) order.get("warehouse_id")).longValue();
         Long productId = order.get("product_id") == null ? null
@@ -270,7 +281,7 @@ public class ManufacturingService {
             BigDecimal totalCost = order.get("total_cost") == null ? BigDecimal.ZERO
                     : (BigDecimal) order.get("total_cost");
             BigDecimal unitCost = totalCost.signum() > 0
-                    ? totalCost.divide(request.completedQuantity(), 4, RoundingMode.HALF_UP)
+                    ? totalCost.divide(planned, 4, RoundingMode.HALF_UP)
                     : productCost(productId);
             if (StringUtils.hasText(finished)) {
                 batchService.increase(productId, warehouseId, finished, null, null,
@@ -279,6 +290,7 @@ public class ManufacturingService {
             stockLedgerService.increase(productId, warehouseId, request.completedQuantity(),
                     BigDecimal.ZERO, unitCost, "MFG_COMPLETE", id,
                     String.valueOf(order.get("code")), finished, null);
+            locationStockService.increaseAcrossLocations(productId, warehouseId, request.completedQuantity());
         }
         if (StringUtils.hasText(source) && StringUtils.hasText(finished)) {
             jdbc.update("""

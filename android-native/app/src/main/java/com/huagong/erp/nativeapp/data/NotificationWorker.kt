@@ -36,7 +36,7 @@ class NotificationWorker(context: Context, params: WorkerParameters) :
         if (count > 0) {
             val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val last = prefs.getLong(KEY_LAST, 0)
-            if (count != last) {
+            if (count > last) {
                 notify(count.toInt())
             }
             prefs.edit().putLong(KEY_LAST, count).apply()

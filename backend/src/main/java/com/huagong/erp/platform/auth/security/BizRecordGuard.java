@@ -62,6 +62,12 @@ public class BizRecordGuard {
         if (row.companyId() != null) {
             companyService.assertAccess(row.companyId());
         }
+        Mapping mapping = MAPPINGS.get(entityType);
+        // Records without owner/dept columns (contacts, suppliers, products, payments)
+        // are shared master/business data; module permission already guards them.
+        if (mapping != null && mapping.ownerColumn() == null && mapping.deptColumn() == null) {
+            return;
+        }
         dataScopeService.assertCanAccess(row.deptId(), row.ownerId());
     }
 

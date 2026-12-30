@@ -38,13 +38,13 @@ public class ManufacturingController {
     }
 
     @PostMapping("/boms")
-    @RequiresPermission("mfg:bom:query")
+    @RequiresPermission("mfg:bom:manage")
     public Result<String> createBom(@Valid @RequestBody ManufacturingDtos.BomRequest request) {
         return Result.success(String.valueOf(service.createBom(request)));
     }
 
     @PutMapping("/boms/{id}")
-    @RequiresPermission("mfg:bom:query")
+    @RequiresPermission("mfg:bom:manage")
     public Result<Void> updateBom(@PathVariable long id,
                                   @Valid @RequestBody ManufacturingDtos.BomRequest request) {
         service.updateBom(id, request);
@@ -52,7 +52,7 @@ public class ManufacturingController {
     }
 
     @PostMapping("/boms/{id}/activate")
-    @RequiresPermission("mfg:bom:query")
+    @RequiresPermission("mfg:bom:manage")
     public Result<Void> activateBom(@PathVariable long id) {
         service.activateBom(id);
         return Result.success();
@@ -160,7 +160,7 @@ public class ManufacturingController {
     }
 
     @PostMapping("/routings")
-    @RequiresPermission("mfg:bom:query")
+    @RequiresPermission("mfg:bom:manage")
     public Result<String> createRouting(@Valid @RequestBody ManufacturingDtos.RoutingRequest request) {
         return Result.success(String.valueOf(service.createRouting(request)));
     }

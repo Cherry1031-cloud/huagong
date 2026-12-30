@@ -138,6 +138,7 @@ public class DashboardService {
 
             var contractWrapper = Wrappers.<SalContract>lambdaQuery()
                     .eq(SalContract::getCompanyId, company.id());
+            contractWrapper.in(SalContract::getStatus, List.of("ACTIVE", "COMPLETED"));
             dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
             List<SalContract> contracts = contractMapper.selectList(contractWrapper);
             BigDecimal contractAmount = contracts.stream().map(SalContract::getTotalAmount)
@@ -183,6 +184,7 @@ public class DashboardService {
 
         var contractWrapper = Wrappers.<SalContract>lambdaQuery()
                 .select(SalContract::getId, SalContract::getBaseTotalAmount, SalContract::getTotalAmount);
+        contractWrapper.in(SalContract::getStatus, List.of("ACTIVE", "COMPLETED"));
         applyCompanyFilter(contractWrapper, SalContract::getCompanyId);
         dataScopeService.apply(contractWrapper, SalContract::getDeptId, SalContract::getOwnerId);
         List<SalContract> contracts = contractMapper.selectList(contractWrapper);
@@ -248,6 +250,7 @@ public class DashboardService {
                 .select(SalContract::getId, SalContract::getSignDate, SalContract::getCreatedAt,
                         SalContract::getBaseTotalAmount, SalContract::getTotalAmount,
                         SalContract::getBaseGrossProfit, SalContract::getGrossProfit)
+                .in(SalContract::getStatus, List.of("ACTIVE", "COMPLETED"))
                 .and(w -> w.ge(SalContract::getSignDate, windowStart)
                         .or(x -> x.isNull(SalContract::getSignDate)
                                 .ge(SalContract::getCreatedAt, windowStart.atStartOfDay())));

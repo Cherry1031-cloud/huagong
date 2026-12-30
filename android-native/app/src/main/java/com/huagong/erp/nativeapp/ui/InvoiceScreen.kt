@@ -61,7 +61,7 @@ fun InvoicesScreen() {
     LaunchedEffect(Unit) {
         loading = true
         error = null
-        runCatching { rows = api.invoices().records }
+        runCatchingUi { rows = api.invoices().records }
             .onFailure { error = it.message ?: "加载发票失败" }
         loading = false
     }
@@ -71,7 +71,7 @@ fun InvoicesScreen() {
         attachments = emptyList()
         attachmentError = null
         scope.launch {
-            runCatching { attachments = api.attachments("INVOICE", invoice.id) }
+            runCatchingUi { attachments = api.attachments("INVOICE", invoice.id) }
                 .onFailure { attachmentError = it.message ?: "加载附件失败" }
         }
     }
@@ -79,7 +79,7 @@ fun InvoicesScreen() {
     fun download(attachment: Attachment) {
         val fileId = attachment.fileId ?: return
         scope.launch {
-            runCatching {
+            runCatchingUi {
                 val bytes = api.downloadAttachment(fileId)
                 val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
                 val file = File(dir, attachment.name ?: "attachment")
@@ -97,8 +97,8 @@ fun InvoicesScreen() {
     }
 
     when {
-        loading -> LoadingBox()
-        error != null -> ErrorBox(error!!)
+        loading && rows.isEmpty() -> LoadingBox()
+        error != null && rows.isEmpty() -> ErrorBox(error!!)
         rows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             RichEmptyState(
                 title = "暂无发票",

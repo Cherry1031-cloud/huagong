@@ -2466,6 +2466,30 @@ export function deleteSalesReturn(id: string) {
   return request<void>({ url: `/sales/returns/${id}`, method: 'delete' });
 }
 
+export function withdrawExpense(id: string) {
+  return request<void>({ url: `/finance/expenses/${id}/withdraw`, method: 'post' });
+}
+
+export function withdrawPurchaseOrder(id: string) {
+  return request<void>({ url: `/purchase/orders/${id}/withdraw`, method: 'post' });
+}
+
+export function withdrawSalesReturn(id: string) {
+  return request<void>({ url: `/sales/returns/${id}/withdraw`, method: 'post' });
+}
+
+export function withdrawKpiApproval(employeeId: string, period: string) {
+  return request<void>({
+    url: `/performance/kpi/summary/${employeeId}/withdraw-approval`,
+    method: 'post',
+    params: { period }
+  });
+}
+
+export function fetchApprovalAttachments(id: string) {
+  return request<AttachmentView[]>({ url: `/approvals/${id}/attachments`, method: 'get' });
+}
+
 export function confirmSalesReturn(id: string) {
   return request<void>({ url: `/sales/returns/${id}/confirm`, method: 'post' });
 }

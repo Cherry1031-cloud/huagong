@@ -17,7 +17,8 @@ import {
   fetchWarehousePage,
   paySalesRefund,
   updateSalesReturn
-} from '@/service/api';
+,
+  withdrawSalesReturn} from '@/service/api';
 import type {
   ContractView,
   CustomerView,
@@ -158,6 +159,13 @@ const columns: DataTableColumns<SalesReturnView> = [
                       disabled: !has('sal:return:update')
                     },
                     { default: () => '编辑' }
+                  )
+                : null,
+              row.status === 'PENDING_APPROVAL'
+                ? h(
+                    NButton,
+                    { size: 'small', type: 'warning', ghost: true, disabled: !has('sal:return:update'), onClick: () => runWithdraw(row) },
+                    { default: () => '撤回' }
                   )
                 : null,
               row.status === 'DRAFT'
@@ -416,6 +424,13 @@ async function submit() {
   if (res.error) return;
   message.success('保存成功');
   showModal.value = false;
+  await load();
+}
+
+async function runWithdraw(row: SalesReturnView) {
+  const res = await withdrawSalesReturn(row.id);
+  if (res.error) return;
+  message.success('退货单已撤回');
   await load();
 }
 

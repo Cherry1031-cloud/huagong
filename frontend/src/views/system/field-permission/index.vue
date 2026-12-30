@@ -98,7 +98,7 @@ const columns: DataTableColumns<FieldPermissionRule> = [
           trigger: () =>
             h(
               NButton,
-              { size: 'small', type: 'error', ghost: true, disabled: !has('system:field:permission:delete') },
+              { size: 'small', type: 'error', ghost: true, disabled: !has('system:field:permission') },
               { default: () => '删除' }
             ),
           default: () => '确认删除该字段权限规则？'

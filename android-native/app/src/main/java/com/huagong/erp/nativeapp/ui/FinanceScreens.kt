@@ -122,8 +122,8 @@ fun ReceivablesScreen() {
         }
 
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = "暂无应收记录",
@@ -138,7 +138,7 @@ fun ReceivablesScreen() {
                     scope.launch {
                         refreshing = true
                         error = null
-                        runCatching { fetch(1, replace = true) }
+                        runCatchingUi { fetch(1, replace = true) }
                             .onFailure { error = it.message ?: "刷新失败" }
                         refreshing = false
                     }
@@ -282,7 +282,7 @@ fun ReceivablesScreen() {
                                 if (loadingMore) return@LoadMoreFooter
                                 scope.launch {
                                     loadingMore = true
-                                    runCatching { fetch(page + 1, replace = false) }
+                                    runCatchingUi { fetch(page + 1, replace = false) }
                                         .onFailure { error = it.message ?: "加载更多失败" }
                                     loadingMore = false
                                 }
@@ -396,20 +396,26 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
         total = data.total
     }
 
+    var unreadCount by remember { mutableStateOf(0L) }
+
     LaunchedEffect(refreshKey, reload) {
         loading = true
         error = null
         try {
             fetch(1, replace = true)
+            unreadCount = runCatchingUi { api.unreadNotificationCount() }
+                .getOrDefault(items.count { it.readFlag == 0 }.toLong())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            error = e.message ?: "加载通知失败"
+            if (items.isEmpty()) error = e.message ?: "加载通知失败"
         } finally {
             loading = false
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        val unread = items.count { it.readFlag == 0 }
+        val unread = maxOf(unreadCount, items.count { it.readFlag == 0 }.toLong())
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -426,16 +432,19 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
                 enabled = unread > 0,
                 onClick = {
                     scope.launch {
-                        runCatching { api.markAllNotificationsRead() }
-                        reload++
+                        val res = runCatchingUi { api.markAllNotificationsRead() }
+                        if (res.isSuccess) {
+                            items = items.map { it.copy(readFlag = 1) }
+                            unreadCount = 0L
+                        }
                     }
                 }
             ) { Text("全部已读") }
         }
 
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = "暂无通知",
@@ -450,7 +459,7 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
                     scope.launch {
                         refreshing = true
                         error = null
-                        runCatching { fetch(1, replace = true) }
+                        runCatchingUi { fetch(1, replace = true) }
                             .onFailure { error = it.message ?: "刷新失败" }
                         refreshing = false
                     }
@@ -474,9 +483,10 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
                             PressableCard(
                                 onClick = {
                                     if (item.readFlag == 0) {
+                                        items = items.map { if (it.id == item.id) it.copy(readFlag = 1) else it }
+                                        unreadCount = (unread - 1).coerceAtLeast(0L)
                                         scope.launch {
-                                            runCatching { api.markNotificationRead(item.id) }
-                                            reload++
+                                            runCatchingUi { api.markNotificationRead(item.id) }
                                         }
                                     }
                                     notificationRoute(item)?.let(onOpen)
@@ -540,7 +550,7 @@ fun NotificationsScreen(onOpen: (String) -> Unit, refreshKey: Int = 0) {
                                 if (loadingMore) return@LoadMoreFooter
                                 scope.launch {
                                     loadingMore = true
-                                    runCatching { fetch(page + 1, replace = false) }
+                                    runCatchingUi { fetch(page + 1, replace = false) }
                                         .onFailure { error = it.message ?: "加载更多失败" }
                                     loadingMore = false
                                 }

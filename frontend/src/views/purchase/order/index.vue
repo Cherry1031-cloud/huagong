@@ -17,7 +17,8 @@ import {
   orderExportUrl,
   receiveOrder,
   updateOrder
-} from '@/service/api';
+,
+  withdrawPurchaseOrder} from '@/service/api';
 import type { OrderItemView, OrderPayload, OrderView, Product, Supplier, Warehouse } from '@/service/api';
 import { useCompanyOptions } from '@/composables/use-company-options';
 import { customFieldOptions, useCustomFields } from '@/composables/use-custom-fields';
@@ -202,7 +203,7 @@ const columns: DataTableColumns<OrderView> = [
                     trigger: () =>
                       h(
                         NButton,
-                        { size: 'small', type: 'warning', ghost: true, disabled: !has('pur:order:update') },
+                        { size: 'small', type: 'warning', ghost: true, disabled: !has('pur:order:confirm') },
                         { default: () => '确认' }
                       ),
                     default: () => '确认采购订单？'
@@ -222,6 +223,21 @@ const columns: DataTableColumns<OrderView> = [
                   { default: () => '入库' }
                 )
               : null,
+            row.status === 'PENDING_APPROVAL'
+              ? h(
+                  NPopconfirm,
+                  { onPositiveClick: () => runWithdraw(row) },
+                  {
+                    trigger: () =>
+                      h(
+                        NButton,
+                        { size: 'small', type: 'warning', ghost: true, disabled: !has('pur:order:confirm') },
+                        { default: () => '撤回审批' }
+                      ),
+                    default: () => '撤回后退回草稿状态，确认撤回审批？'
+                  }
+                )
+              : null,
             row.status === 'DRAFT' || row.status === 'CONFIRMED'
               ? h(
                   NPopconfirm,
@@ -230,7 +246,7 @@ const columns: DataTableColumns<OrderView> = [
                     trigger: () =>
                       h(
                         NButton,
-                        { size: 'small', type: 'default', ghost: true, disabled: !has('pur:order:update') },
+                        { size: 'small', type: 'default', ghost: true, disabled: !has('pur:order:cancel') },
                         { default: () => '取消' }
                       ),
                     default: () => '确认取消该采购订单？'
@@ -532,6 +548,13 @@ async function submitReceive() {
   message.success(`已生成入库单 ${res.data}`);
   receiveVisible.value = false;
   detailVisible.value = false;
+  await load();
+}
+
+async function runWithdraw(row: OrderView) {
+  const res = await withdrawPurchaseOrder(row.id);
+  if (res.error) return;
+  message.success('已撤回审批并退回草稿');
   await load();
 }
 

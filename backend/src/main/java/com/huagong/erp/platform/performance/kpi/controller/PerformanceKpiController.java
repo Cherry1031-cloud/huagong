@@ -75,6 +75,13 @@ public class PerformanceKpiController {
         return Result.success();
     }
 
+    @PostMapping("/summary/{employeeId}/withdraw-approval")
+    @RequiresPermission("hr:performance:update")
+    public Result<Void> withdrawApproval(@PathVariable Long employeeId, @RequestParam String period) {
+        service.withdrawApproval(employeeId, period);
+        return Result.success();
+    }
+
     @PostMapping("/summary/{employeeId}/confirm")
     @RequiresPermission("hr:performance:update")
     public Result<Void> confirm(@PathVariable Long employeeId, @RequestParam String period) {

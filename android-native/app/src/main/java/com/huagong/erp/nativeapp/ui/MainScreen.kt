@@ -133,7 +133,7 @@ fun MainScreen() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val notificationStream = remember(session) { NotificationStreamClient(session) }
+    val notificationStream = remember(session) { NotificationStreamClient(session) { api.ensureFreshToken() } }
     val visibleTabs = remember(session.roles, session.permissions) { tabs.filter { session.can(it.permission) } }
     val isTab = visibleTabs.any { it.route == route }
     val currentCompanyName = if (session.companyId == "ALL") {
@@ -142,16 +142,20 @@ fun MainScreen() {
         companies.firstOrNull { it.id == session.companyId }?.name ?: "全部公司"
     }
 
+    LaunchedEffect(session.userName, session.companyId) {
+        com.huagong.erp.nativeapp.data.OfflineQueue.bindScope(session.userName, session.companyId)
+    }
+
     LaunchedEffect(Unit) {
-        runCatching { session.saveUserInfo(api.userInfo()) }
-        runCatching { api.companies() }.onSuccess { list ->
+        runCatchingUi { session.saveUserInfo(api.userInfo()) }
+        runCatchingUi { api.companies() }.onSuccess { list ->
             companies = list
             if (session.companyId != "ALL" && list.none { it.id == session.companyId }) {
                 session.saveCompany("ALL")
             }
         }
         // 打开 App 自动检查新版本，有更新时弹出安装提示
-        runCatching { AppGraph.updater.checkAuto() }
+        runCatchingUi { AppGraph.updater.checkAuto() }
     }
 
     // App 在前台时接后台 SSE，新通知立即用 Snackbar 提示；
@@ -184,7 +188,7 @@ fun MainScreen() {
         if (route == "notifications") {
             unreadCount = 0L
         } else {
-            runCatching { api.unreadNotificationCount() }.onSuccess { unreadCount = it }
+            runCatchingUi { api.unreadNotificationCount() }.onSuccess { unreadCount = it }
         }
     }
 

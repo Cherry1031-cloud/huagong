@@ -114,10 +114,10 @@ fun ChangePasswordScreen(forced: Boolean, onDone: () -> Unit) {
                 api.changePassword(oldPassword.trim(), newPassword)
                 session.updateMustChangePassword(false)
                 // 服务端改密会拉黑旧 Token，用新密码静默重登换取新会话
-                val result = runCatching { api.login(loginUser, newPassword) }.getOrNull()
+                val result = runCatchingUi { api.login(loginUser, newPassword) }.getOrNull()
                 if (result?.token != null && result.mfaRequired != true) {
                     session.saveLogin(result, loginUser)
-                    runCatching { session.saveUserInfo(api.userInfo()) }
+                    runCatchingUi { session.saveUserInfo(api.userInfo()) }
                     onDone()
                 } else {
                     // 开启了二次验证（MFA）时回登录页完成完整验证

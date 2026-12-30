@@ -8,6 +8,7 @@ import {
   deleteExpense,
   fetchExpense,
   fetchExpensePage,
+  withdrawExpense,
   payExpense,
   submitExpense,
   updateExpense
@@ -134,7 +135,22 @@ const columns: DataTableColumns<ExpenseView> = [
                     { default: () => '提交' }
                   )
                 : null,
-              row.status === 'APPROVED'
+                            row.status === 'SUBMITTED'
+                ? h(
+                    NPopconfirm,
+                    { onPositiveClick: () => runWithdraw(row) },
+                    {
+                      trigger: () =>
+                        h(
+                          NButton,
+                          { size: 'small', type: 'warning', ghost: true, disabled: !has('fin:expense:submit') },
+                          { default: () => '撤回' }
+                        ),
+                      default: () => '撤回后单据退回草稿，确认撤回？'
+                    }
+                  )
+                : null,
+row.status === 'APPROVED'
                 ? h(
                     NPopconfirm,
                     { onPositiveClick: () => runPay(row) },
@@ -342,6 +358,13 @@ async function submit() {
   if (res.error) return;
   message.success('保存成功');
   showModal.value = false;
+  await load();
+}
+
+async function runWithdraw(row: ExpenseView) {
+  const res = await withdrawExpense(row.id);
+  if (res.error) return;
+  message.success('已撤回到草稿');
   await load();
 }
 

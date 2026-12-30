@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ApprovalController {
 
     private final ApprovalService approvalService;
+    private final com.huagong.erp.platform.file.service.FileService fileService;
 
     @GetMapping
     @RequiresPermission("approval:query")
@@ -35,6 +36,14 @@ public class ApprovalController {
     @RequiresPermission("approval:query")
     public Result<ApprovalInstanceView> view(@PathVariable Long id) {
         return Result.success(approvalService.view(id));
+    }
+
+    @GetMapping("/{id}/attachments")
+    @RequiresPermission("approval:query")
+    public Result<java.util.List<com.huagong.erp.platform.file.dto.AttachmentView>> attachments(@PathVariable Long id) {
+        var instance = approvalService.requireVisibleEntity(id);
+        return Result.success(fileService.attachmentsForApproval(
+                instance.getId(), instance.getBizType(), instance.getBizId()));
     }
 
     @PostMapping("/{id}/approve")

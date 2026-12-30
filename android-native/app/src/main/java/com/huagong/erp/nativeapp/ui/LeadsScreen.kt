@@ -240,7 +240,7 @@ fun LeadsScreen() {
                                     followRows = emptyList()
                                     followLoading = true
                                     scope.launch {
-                                        runCatching { api.leadFollowUps(lead.id) }
+                                        runCatchingUi { api.leadFollowUps(lead.id) }
                                             .onSuccess { followRows = it }
                                         followLoading = false
                                     }

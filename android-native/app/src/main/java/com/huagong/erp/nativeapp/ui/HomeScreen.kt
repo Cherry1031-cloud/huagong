@@ -64,6 +64,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var unread by remember { mutableIntStateOf(0) }
+    var realName by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
@@ -77,8 +78,12 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         } finally {
             refreshing = false
         }
-        unread = runCatching { api.unreadNotificationCount() }.getOrDefault(0L)
+        unread = runCatchingUi { api.unreadNotificationCount() }.getOrDefault(0L)
             .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
+    LaunchedEffect(Unit) {
+        realName = runCatchingUi { api.profile().realName }.getOrNull()
     }
 
     LaunchedEffect(reload) {
@@ -91,7 +96,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         } finally {
             loading = false
         }
-        unread = runCatching { api.unreadNotificationCount() }.getOrDefault(0L)
+        unread = runCatchingUi { api.unreadNotificationCount() }.getOrDefault(0L)
             .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
@@ -134,7 +139,7 @@ fun HomeScreen(onOpen: (String) -> Unit) {
         }
     }
 
-    val displayName = session.userName.ifBlank { "同事" }
+    val displayName = realName?.takeIf { it.isNotBlank() } ?: session.userName.ifBlank { "同事" }
     val dateText = LocalDate.now().format(DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA))
 
     AppPullToRefresh(

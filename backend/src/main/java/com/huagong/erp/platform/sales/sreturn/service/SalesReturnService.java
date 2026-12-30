@@ -223,6 +223,17 @@ public class SalesReturnService {
         returnMapper.updateById(doc);
     }
 
+    @Transactional
+    public void withdraw(Long id) {
+        SalReturn doc = requireAccessible(id);
+        if (!PENDING_APPROVAL.equals(doc.getStatus())) {
+            throw BizException.conflict("只有审批中的退货单可以撤回");
+        }
+        approvalService.cancel("SALES_RETURN", doc.getId());
+        doc.setStatus(DRAFT);
+        returnMapper.updateById(doc);
+    }
+
     @EventListener
     @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {

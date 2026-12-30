@@ -13,6 +13,7 @@ import { useAuthStore } from '@/store/modules/auth';
 import { useBrandingStore } from '@/store/modules/branding';
 import { useEcharts } from '@/hooks/common/echarts';
 import type { ECOption } from '@/hooks/common/echarts';
+import { usePermission } from '@/composables/use-permission';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -122,14 +123,16 @@ const { domRef: agingRef, setOptions: setAgingOptions } = useEcharts(() => empty
   }
 });
 
+const { has } = usePermission();
 const shortcuts = [
-  { label: '客户列表', desc: '客户档案与联系人', path: '/crm/customer' },
-  { label: '合同列表', desc: '合同/明细/收款计划', path: '/sales/contract' },
-  { label: '库存查询', desc: '库存余额与流水', path: '/inventory/stock' },
-  { label: '采购订单', desc: '采购下单与入库', path: '/purchase/order' },
-  { label: '应收管理', desc: '合同应收与收款', path: '/finance/receivable' },
-  { label: '工资单', desc: '提成与月度工资', path: '/performance/payroll' }
+  { label: '客户列表', desc: '客户档案与联系人', path: '/crm/customer', perm: 'crm:customer:query' },
+  { label: '合同列表', desc: '合同/明细/收款计划', path: '/sales/contract', perm: 'sal:contract:query' },
+  { label: '库存查询', desc: '库存余额与流水', path: '/inventory/stock', perm: 'inv:stock:query' },
+  { label: '采购订单', desc: '采购下单与入库', path: '/purchase/order', perm: 'pur:order:query' },
+  { label: '应收管理', desc: '合同应收与收款', path: '/finance/receivable', perm: 'fin:receivable:query' },
+  { label: '工资单', desc: '提成与月度工资', path: '/performance/payroll', perm: 'hr:payroll:query' }
 ];
+const visibleShortcuts = computed(() => shortcuts.filter(item => has(item.perm)));
 
 function go(path: string) {
   router.push(path);
@@ -141,7 +144,9 @@ onMounted(async () => {
     fetchDashboardInsights(),
     fetchShippedUnreceived(),
     fetchCompanySummary(),
-    fetchWorkLogs({ current: 1, size: 1, date: new Date().toISOString().slice(0, 10) })
+    has('crm:worklog:query')
+      ? fetchWorkLogs({ current: 1, size: 1, date: new Date().toISOString().slice(0, 10) })
+      : Promise.resolve({ data: null, error: null })
   ]);
   if (!summaryRes.error && summaryRes.data) summary.value = summaryRes.data;
   if (!shippedRes.error && shippedRes.data) shipped.value = shippedRes.data;
@@ -294,12 +299,12 @@ onMounted(async () => {
       <NGi span="24 m:12">
         <NCard title="快捷入口" :bordered="false" class="card-wrapper">
           <div class="flex flex-wrap gap-12px">
-            <NButton v-for="item in shortcuts" :key="item.path" secondary @click="go(item.path)">
+            <NButton v-for="item in visibleShortcuts" :key="item.path" secondary @click="go(item.path)">
               {{ item.label }}
             </NButton>
           </div>
           <div class="mt-16px flex flex-col gap-8px">
-            <div v-for="item in shortcuts" :key="item.path" class="flex items-center justify-between text-14px">
+            <div v-for="item in visibleShortcuts" :key="item.path" class="flex items-center justify-between text-14px">
               <span>{{ item.label }}</span>
               <span class="text-#888">{{ item.desc }}</span>
             </div>

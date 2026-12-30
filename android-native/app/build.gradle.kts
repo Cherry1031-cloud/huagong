@@ -17,8 +17,8 @@ val keystoreStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
 val keystoreAlias = System.getenv("ANDROID_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
 val keystoreKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
     ?: keystoreProps.getProperty("keyPassword")
-val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "8").toInt()
-val appVersionName = System.getenv("APP_VERSION_NAME") ?: "1.0.7"
+val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "9").toInt()
+val appVersionName = System.getenv("APP_VERSION_NAME") ?: "1.0.8"
 // 公司自用 App：生产服务器内置，首次打开直接登录。
 // 需要临时切测试服务器时，用 APP_SERVER_URL 环境变量重新打包，不要做在用户界面里。
 val appServerUrl = System.getenv("APP_SERVER_URL") ?: "https://59.110.41.207"

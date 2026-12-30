@@ -177,6 +177,17 @@ public class ExpenseService {
         }
     }
 
+    @Transactional
+    public void withdraw(Long id) {
+        FinExpense expense = requireVisible(id);
+        if (!SUBMITTED.equals(expense.getStatus())) {
+            throw BizException.conflict("只有审批中的报销单可以撤回");
+        }
+        approvalService.cancel(BIZ_TYPE, expense.getId());
+        expense.setStatus(DRAFT);
+        expenseMapper.updateById(expense);
+    }
+
     @EventListener
     @Transactional
     public void onApprovalDecided(ApprovalDecidedEvent event) {

@@ -100,6 +100,19 @@ public class LedgerPostingService {
                         new SystemVoucherLine(BANK, expense.getTitle(), ZERO, amount)), expense.getCompanyId());
     }
 
+    /** Payroll payout: Dr Management Expense, Cr Bank Deposit (net salary paid). Idempotent per payroll id. */
+    public void postPayrollPayment(com.huagong.erp.platform.performance.payroll.entity.HrPayroll payroll) {
+        BigDecimal amount = nz(payroll.getNetAmount());
+        if (amount.signum() <= 0) {
+            return;
+        }
+        voucherService.postSystemVoucher(LocalDate.now(), "PAYROLL_PAYMENT", payroll.getId(),
+                "PAY-" + payroll.getPeriod() + "-" + payroll.getId(),
+                "工资发放-" + (payroll.getEmployeeName() == null ? payroll.getId() : payroll.getEmployeeName()),
+                List.of(new SystemVoucherLine(MANAGEMENT_EXPENSE, "工资薪酬费用", amount, ZERO),
+                        new SystemVoucherLine(BANK, "工资银行发放", ZERO, amount)), payroll.getCompanyId());
+    }
+
     public void postSalesDelivery(SalDelivery delivery, Long companyId) {
         BigDecimal cost = nz(delivery.getTotalCost());
         if (cost.signum() <= 0) {

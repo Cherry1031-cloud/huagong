@@ -16,7 +16,10 @@ data class QueuedRequest(
     val body: String? = null,
     val params: List<List<String>> = emptyList(),
     /** 重放时复用同一个幂等键，避免“请求其实已到达服务端”时重复入账。 */
-    val idempotencyKey: String? = null
+    val idempotencyKey: String? = null,
+    /** 归属账号与公司：换账号或换公司登录时绝不把上个身份的单据重放到新身份下。 */
+    val userName: String = "",
+    val companyId: String = ""
 )
 
 /**
@@ -29,6 +32,9 @@ object OfflineQueue {
     private val json = Json { ignoreUnknownKeys = true }
 
     private lateinit var prefs: android.content.SharedPreferences
+    private var boundUserName: String = ""
+    private var boundCompanyId: String = ""
+    private var scopeBound: Boolean = false
 
     var count by mutableStateOf(0)
         private set
@@ -39,7 +45,7 @@ object OfflineQueue {
     fun init(context: Context) {
         prefs = context.applicationContext
             .getSharedPreferences("huagong_offline_queue", Context.MODE_PRIVATE)
-        synchronized(this) { count = read().size }
+        synchronized(this) { count = visibleItemsLocked().size }
     }
 
     @Synchronized
@@ -48,7 +54,9 @@ object OfflineQueue {
         path: String,
         body: String?,
         params: List<Pair<String, String>>,
-        idempotencyKey: String? = null
+        idempotencyKey: String? = null,
+        userName: String = "",
+        companyId: String = ""
     ) {
         val items = read().toMutableList()
         if (items.size >= MAX_ITEMS) {
@@ -63,7 +71,9 @@ object OfflineQueue {
                 path = path,
                 body = body,
                 params = params.map { listOf(it.first, it.second) },
-                idempotencyKey = idempotencyKey
+                idempotencyKey = idempotencyKey,
+                userName = userName,
+                companyId = companyId
             )
         )
         write(items)
@@ -74,8 +84,31 @@ object OfflineQueue {
     fun snapshot(): List<QueuedRequest> = read()
 
     @Synchronized
+    fun bindScope(userName: String, companyId: String) {
+        boundUserName = userName
+        boundCompanyId = companyId
+        scopeBound = true
+        count = visibleItemsLocked().size
+    }
+
+    private fun matchesScope(item: QueuedRequest): Boolean {
+        if (!scopeBound) return true
+        if (item.userName.isNotBlank() && item.userName != boundUserName) return false
+        if (item.companyId.isNotBlank() && item.companyId != "ALL" && boundCompanyId != "ALL"
+            && item.companyId != boundCompanyId) return false
+        return true
+    }
+
+    private fun visibleItemsLocked(): List<QueuedRequest> = read().filter { matchesScope(it) }
+
+    @Synchronized
     fun remove(id: Long) {
         write(read().filterNot { it.id == id })
+    }
+
+    @Synchronized
+    fun refreshCount() {
+        count = visibleItemsLocked().size
     }
 
     fun markError(message: String?) {
@@ -88,7 +121,7 @@ object OfflineQueue {
 
     private fun write(items: List<QueuedRequest>) {
         prefs.edit().putString(KEY, json.encodeToString(items)).apply()
-        count = items.size
+        count = visibleItemsLocked().size
     }
 
     private const val KEY = "requests"

@@ -190,7 +190,8 @@ public class QuotationService {
 
     @Transactional
     public void send(Long id) {
-        transition(id, DRAFT, SENT);
+        // 统一走 submit：配置了 QUOTATION 审批流时进入审批，避免绕过审批直接生效。
+        submit(id);
     }
 
     @Transactional

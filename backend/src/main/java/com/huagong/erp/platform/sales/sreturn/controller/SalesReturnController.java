@@ -71,6 +71,14 @@ public class SalesReturnController {
         return Result.success();
     }
 
+    @PostMapping("/{id}/withdraw")
+    @AuditLog(module = "sales_return", action = "withdraw")
+    @RequiresPermission("sal:return:update")
+    public Result<Void> withdraw(@PathVariable Long id) {
+        returnService.withdraw(id);
+        return Result.success();
+    }
+
     @PostMapping("/{id}/confirm")
     @AuditLog(module = "sales_return", action = "confirm")
     @RequiresPermission("sal:return:confirm")

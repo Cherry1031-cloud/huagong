@@ -105,7 +105,7 @@ public class ApprovalService {
                 .filter(step -> matches(step, conditions))
                 .toList();
         if (steps.isEmpty()) {
-            throw BizException.conflict("没有满足金额条件的审批步骤");
+            throw BizException.conflict("没有满足条件的审批步骤，请检查流程条件配置或添加无条件兜底步骤");
         }
         for (SysApprovalFlowStep step : steps) {
             if (isAll(step) && eligibleUserIds(step.getRoleCode()).isEmpty()) {
@@ -162,6 +162,24 @@ public class ApprovalService {
         SysApprovalInstance instance = require(id);
         assertVisible(instance);
         return toView(instance);
+    }
+
+    /** Returns the instance after enforcing approval visibility; used for approval-scoped attachments. */
+    public SysApprovalInstance requireVisibleEntity(Long id) {
+        SysApprovalInstance instance = require(id);
+        assertVisible(instance);
+        return instance;
+    }
+
+    private SysApprovalInstance requireForUpdate(Long id) {
+        SysApprovalInstance instance = instanceMapper.selectOne(
+                Wrappers.<SysApprovalInstance>lambdaQuery()
+                        .eq(SysApprovalInstance::getId, id)
+                        .last("limit 1 for update"));
+        if (instance == null) {
+            throw BizException.notFound("审批单不存在");
+        }
+        return instance;
     }
 
     private void applyVisibility(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysApprovalInstance> wrapper) {
@@ -248,7 +266,7 @@ public class ApprovalService {
                         .eq(SysApprovalInstance::getBizType, bizType)
                         .eq(SysApprovalInstance::getBizId, bizId)
                         .eq(SysApprovalInstance::getStatus, PENDING)
-                        .last("limit 1"));
+                        .last("limit 1 for update"));
         if (instance == null) {
             return;
         }
@@ -262,7 +280,7 @@ public class ApprovalService {
     }
 
     private void decide(Long id, boolean approved, String comment) {
-        SysApprovalInstance instance = require(id);
+        SysApprovalInstance instance = requireForUpdate(id);
         if (!PENDING.equals(instance.getStatus())) {
             throw BizException.conflict("审批已结束");
         }

@@ -1,5 +1,7 @@
 package com.huagong.erp.platform.crm.customer.service;
 
+import com.huagong.erp.common.tenant.TenantContext;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.huagong.erp.common.api.PageResult;
@@ -257,6 +259,15 @@ public class CustomerService {
                 targetId, sourceId);
         jdbc.update("UPDATE sys_attachment SET biz_id = ? WHERE biz_type = 'CUSTOMER' AND biz_id = ?",
                 targetId, sourceId);
+        jdbc.update("""
+                UPDATE sys_custom_field_value s
+                LEFT JOIN sys_custom_field_value t
+                  ON t.tenant_id = s.tenant_id AND t.entity_type = s.entity_type
+                 AND t.entity_id = ? AND t.field_key = s.field_key
+                SET s.entity_id = ?
+                WHERE s.tenant_id = ? AND s.entity_type = 'CUSTOMER' AND s.entity_id = ? AND t.id IS NULL
+                """, String.valueOf(targetId), String.valueOf(targetId), TenantContext.getOrDefault(),
+                String.valueOf(sourceId));
         customerMapper.deleteById(sourceId);
     }
 

@@ -13,6 +13,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AppProvider: typeof import('./../components/common/app-provider.vue')['default']
+    ApprovalAttachmentPanel: typeof import('./../components/custom/approval-attachment-panel.vue')['default']
     AttachmentPanel: typeof import('./../components/custom/attachment-panel.vue')['default']
     BetterScroll: typeof import('./../components/custom/better-scroll.vue')['default']
     ButtonIcon: typeof import('./../components/custom/button-icon.vue')['default']
@@ -149,6 +150,7 @@ declare module 'vue' {
 // For TSX support
 declare global {
   const AppProvider: typeof import('./../components/common/app-provider.vue')['default']
+  const ApprovalAttachmentPanel: typeof import('./../components/custom/approval-attachment-panel.vue')['default']
   const AttachmentPanel: typeof import('./../components/custom/attachment-panel.vue')['default']
   const BetterScroll: typeof import('./../components/custom/better-scroll.vue')['default']
   const ButtonIcon: typeof import('./../components/custom/button-icon.vue')['default']

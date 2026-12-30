@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -296,14 +297,21 @@ class ApiClient(private val session: SessionStore) {
         return decode<PageData<IdName>>(execute("GET", "inventory/warehouses", params = params)).records
     }
 
-    suspend fun createExpenseDraft(title: String, amount: String, remark: String?): String {
+    suspend fun createExpenseDraft(
+        title: String,
+        amount: String,
+        remark: String?,
+        category: String = "其他",
+        expenseDate: String = java.time.LocalDate.now().toString()
+    ): String {
         val body = kotlinx.serialization.json.buildJsonObject {
             put("title", kotlinx.serialization.json.JsonPrimitive(title))
-            put("expenseDate", kotlinx.serialization.json.JsonPrimitive(java.time.LocalDate.now().toString()))
+            put("expenseDate", kotlinx.serialization.json.JsonPrimitive(expenseDate))
             if (!remark.isNullOrBlank()) put("remark", kotlinx.serialization.json.JsonPrimitive(remark))
             put("items", kotlinx.serialization.json.buildJsonArray {
                 add(kotlinx.serialization.json.buildJsonObject {
                     put("amount", kotlinx.serialization.json.JsonPrimitive(amount))
+                    put("category", kotlinx.serialization.json.JsonPrimitive(category))
                 })
             })
         }
@@ -441,6 +449,32 @@ class ApiClient(private val session: SessionStore) {
             if (!keyword.isNullOrBlank()) add("keyword" to keyword)
         }
         return decode(execute("GET", "finance/invoices", params = params))
+    }
+
+    suspend fun myExpenses(page: Int = 1, size: Int = 20): PageData<MyExpenseItem> {
+        val params = listOf("current" to page.toString(), "size" to size.toString())
+        return decode(execute("GET", "finance/expenses", params = params))
+    }
+
+    suspend fun submitExpense(id: String) {
+        execute("POST", "finance/expenses/$id/submit", null).let { ensureBusinessOk(it) }
+    }
+
+    suspend fun withdrawExpense(id: String) {
+        execute("POST", "finance/expenses/$id/withdraw", null).let { ensureBusinessOk(it) }
+    }
+
+    private fun ensureBusinessOk(text: String) {
+        val obj = json.parseToJsonElement(text).jsonObject
+        val code = obj["code"]?.jsonPrimitive?.contentOrNull
+        if (code != "0000") {
+            val msg = obj["msg"]?.jsonPrimitive?.contentOrNull ?: "操作失败"
+            throw ApiException(code ?: "BIZ_ERROR", msg)
+        }
+    }
+
+    suspend fun approvalAttachments(id: String): List<Attachment> {
+        return decode(execute("GET", "approvals/$id/attachments"))
     }
 
     suspend fun attachments(bizType: String, bizId: String): List<Attachment> {
@@ -701,36 +735,103 @@ class ApiClient(private val session: SessionStore) {
             }
         } catch (e: java.io.IOException) {
             if (allowQueue && auth && writeKey != null && !path.startsWith("auth/")) {
-                OfflineQueue.enqueue(method, path, body, params, idempotencyKey = writeKey)
+                OfflineQueue.enqueue(
+                    method, path, body, params,
+                    idempotencyKey = writeKey,
+                    userName = session.userName,
+                    companyId = session.companyId
+                )
                 throw ApiException("OFFLINE_QUEUED", "网络不可用，操作已排队，恢复网络后自动重试")
             }
-            throw ApiException("NETWORK_ERROR", "网络不可用：${e.message ?: "连接失败"}")
+            throw ApiException("NETWORK_ERROR", "网络连接失败，请检查网络或稍后重试")
         }
     }
 
-    /** Replays queued writes in order; stops on the first network failure. */
+    /**
+     * Replays queued writes belonging to the current user/company.
+     * Only business code 0000 removes an item from the queue; business conflicts and
+     * expired tokens keep the item and surface a visible error instead of losing data.
+     */
     suspend fun flushQueue() = flushMutex.withLock {
-        for (item in OfflineQueue.snapshot()) {
-            try {
-                execute(
-                    item.method, item.path, item.body, auth = true,
-                    allowRefresh = false,
-                    params = item.params.map { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } },
-                    allowQueue = false,
-                    idempotencyKey = item.idempotencyKey
-                )
-                OfflineQueue.remove(item.id)
-            } catch (e: ApiException) {
-                if (e.code == "NETWORK_ERROR" || e.code == "OFFLINE_QUEUED") {
-                    OfflineQueue.markError("仍有待重试操作：${e.message}")
-                    return@withLock
+        val curUser = session.userName
+        val curCompany = session.companyId
+        OfflineQueue.bindScope(curUser, curCompany)
+        val candidates = OfflineQueue.snapshot().filter { item ->
+            (item.userName.isBlank() || item.userName == curUser) &&
+                (item.companyId.isBlank() || item.companyId == "ALL" || curCompany == "ALL" || item.companyId == curCompany)
+        }
+        val failures = mutableListOf<String>()
+        for (item in candidates) {
+            var handled = false
+            var attempt = 0
+            while (!handled && attempt < 2) {
+                attempt++
+                try {
+                    val text = execute(
+                        item.method, item.path, item.body, auth = true,
+                        allowRefresh = false,
+                        params = item.params.map { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } },
+                        allowQueue = false,
+                        idempotencyKey = item.idempotencyKey
+                    )
+                    val code = runCatching {
+                        json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    when {
+                        code == "0000" -> {
+                            OfflineQueue.remove(item.id)
+                            handled = true
+                        }
+                        code == "8888" -> {
+                            if (attempt == 1 && refreshTokens(session.token)) {
+                                continue // token refreshed; retry same queued write once
+                            }
+                            failures.add("登录状态已过期，重新登录后请重试同步")
+                            handled = true
+                        }
+                        else -> {
+                            val msg = runCatching {
+                                json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.contentOrNull
+                            }.getOrNull()
+                            failures.add(msg ?: "业务被拒绝（${code ?: "HTTP 非预期响应"}）")
+                            handled = true
+                        }
+                    }
+                } catch (e: ApiException) {
+                    if (e.code == "NETWORK_ERROR" || e.code == "OFFLINE_QUEUED") {
+                        OfflineQueue.markError("网络仍不稳定，剩余 ${OfflineQueue.snapshot().size} 条操作待网络恢复后同步")
+                        return@withLock
+                    }
+                    failures.add("HTTP 异常（${e.message ?: e.code}），已保留在待同步队列")
+                    handled = true
+                } catch (e: Exception) {
+                    failures.add(e.message ?: "未知异常，已保留在待同步队列")
+                    handled = true
                 }
-                OfflineQueue.remove(item.id)
-                OfflineQueue.markError("排队操作失败（${item.method} ${item.path}）：${e.message}")
             }
         }
-        OfflineQueue.markError(null)
+        if (failures.isNotEmpty()) {
+            val unique = failures.distinct()
+            OfflineQueue.markError("有 ${failures.size} 项离线操作未成功（已保留）：${unique.take(2).joinToString("；")}")
+        } else {
+            OfflineQueue.markError(null)
+        }
+        OfflineQueue.refreshCount()
     }
+
+    suspend fun ensureFreshToken() {
+        if (session.token.isNotBlank() && isTokenExpired(session.token) && session.refreshToken.isNotBlank()) {
+            refreshTokens(session.token)
+        }
+    }
+
+    private fun isTokenExpired(token: String): Boolean = runCatching {
+        val parts = token.split('.')
+        if (parts.size < 2) return false
+        val payload = String(android.util.Base64.decode(parts[1], android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP), Charsets.UTF_8)
+        val exp = json.parseToJsonElement(payload).jsonObject["exp"]?.jsonPrimitive?.longOrNull ?: return false
+        (exp * 1000L) - 30_000L <= System.currentTimeMillis()
+    }.getOrDefault(false)
 
     private fun isExpired(text: String): Boolean = runCatching {
         json.parseToJsonElement(text).jsonObject["code"]?.jsonPrimitive?.contentOrNull == "8888"

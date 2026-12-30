@@ -189,8 +189,8 @@ fun CustomersScreen() {
             }
         }
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = "暂无客户",
@@ -207,7 +207,7 @@ fun CustomersScreen() {
                     scope.launch {
                         refreshing = true
                         error = null
-                        runCatching { fetch(1, replace = true) }
+                        runCatchingUi { fetch(1, replace = true) }
                             .onFailure { error = it.message ?: "刷新失败" }
                         refreshing = false
                     }
@@ -313,7 +313,7 @@ fun CustomersScreen() {
                                 if (!loadingMore) {
                                     scope.launch {
                                         loadingMore = true
-                                        runCatching { fetch(page + 1, replace = false) }
+                                        runCatchingUi { fetch(page + 1, replace = false) }
                                             .onFailure { error = it.message ?: "加载更多失败" }
                                         loadingMore = false
                                     }
@@ -545,8 +545,8 @@ fun ContractsScreen() {
             }
         }
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = "暂无合同",
@@ -563,7 +563,7 @@ fun ContractsScreen() {
                     scope.launch {
                         refreshing = true
                         error = null
-                        runCatching { fetch(1, replace = true) }
+                        runCatchingUi { fetch(1, replace = true) }
                             .onFailure { error = it.message ?: "刷新失败" }
                         refreshing = false
                     }
@@ -647,7 +647,7 @@ fun ContractsScreen() {
                                 if (!loadingMore) {
                                     scope.launch {
                                         loadingMore = true
-                                        runCatching { fetch(page + 1, replace = false) }
+                                        runCatchingUi { fetch(page + 1, replace = false) }
                                             .onFailure { error = it.message ?: "加载更多失败" }
                                         loadingMore = false
                                     }
@@ -824,8 +824,8 @@ fun StockScreen() {
             )
         }
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = "暂无库存数据",
@@ -840,7 +840,7 @@ fun StockScreen() {
                     scope.launch {
                         refreshing = true
                         error = null
-                        runCatching { fetch(1, replace = true) }
+                        runCatchingUi { fetch(1, replace = true) }
                             .onFailure { error = it.message ?: "刷新失败" }
                         refreshing = false
                     }
@@ -916,7 +916,7 @@ fun StockScreen() {
                                 if (!loadingMore) {
                                     scope.launch {
                                         loadingMore = true
-                                        runCatching { fetch(page + 1, replace = false) }
+                                        runCatchingUi { fetch(page + 1, replace = false) }
                                             .onFailure { error = it.message ?: "加载更多失败" }
                                         loadingMore = false
                                     }
@@ -968,8 +968,8 @@ fun PayrollScreen() {
     }
 
     when {
-        loading -> LoadingBox()
-        error != null -> ErrorBox(error!!) { reload++ }
+        loading && items.isEmpty() -> LoadingBox()
+        error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             RichEmptyState(
                 title = "暂无工资条",
@@ -984,7 +984,7 @@ fun PayrollScreen() {
                 scope.launch {
                     refreshing = true
                     error = null
-                    runCatching { fetch(1, replace = true) }
+                    runCatchingUi { fetch(1, replace = true) }
                         .onFailure { error = it.message ?: "刷新失败" }
                     refreshing = false
                 }
@@ -1071,7 +1071,7 @@ fun PayrollScreen() {
                             if (!loadingMore) {
                                 scope.launch {
                                     loadingMore = true
-                                    runCatching { fetch(page + 1, replace = false) }
+                                    runCatchingUi { fetch(page + 1, replace = false) }
                                         .onFailure { error = it.message ?: "加载更多失败" }
                                     loadingMore = false
                                 }

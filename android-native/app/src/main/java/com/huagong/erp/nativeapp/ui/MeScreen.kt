@@ -238,8 +238,10 @@ fun MeScreen(onOpenPayroll: () -> Unit, onOpenLeave: () -> Unit, onOpenKpi: () -
                     InfoRow("登录账号", session.userName.ifBlank { "-" })
                     InfoRow("当前版本", BuildConfig.VERSION_NAME)
                 }
-            }
-            AppCard {
+                HorizontalDivider(
+                    thickness = AppSizes.hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
                 SettingsRow(
                     icon = Icons.Outlined.Lock,
                     title = "修改登录密码",

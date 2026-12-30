@@ -197,7 +197,7 @@ const listColumns: DataTableColumns<CustomReportDefinition> = [
             h(NButton, { size: 'small', type: 'primary', onClick: () => openRun(row) }, { default: () => '运行' }),
             h(
               NButton,
-              { size: 'small', onClick: () => openEdit(row), disabled: !has('report:custom:update') },
+              { size: 'small', onClick: () => openEdit(row), disabled: !has('report:design:manage') },
               { default: () => '编辑' }
             ),
             h(

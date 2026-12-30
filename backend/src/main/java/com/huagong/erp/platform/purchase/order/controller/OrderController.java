@@ -87,6 +87,14 @@ public class OrderController {
         return Result.success(orderService.receive(id, request));
     }
 
+    @PostMapping("/{id}/withdraw")
+    @AuditLog(module = "purchase_order", action = "withdraw")
+    @RequiresPermission("pur:order:confirm")
+    public Result<Void> withdraw(@PathVariable Long id) {
+        orderService.withdraw(id);
+        return Result.success();
+    }
+
     @PostMapping("/{id}/cancel")
     @AuditLog(module = "purchase_order", action = "cancel")
     @RequiresPermission("pur:order:cancel")

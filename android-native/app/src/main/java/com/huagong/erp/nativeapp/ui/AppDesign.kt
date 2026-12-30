@@ -78,7 +78,7 @@ fun AppCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(AppRadius.lg),
         color = containerColor,
         tonalElevation = 0.dp,
         border = BorderStroke(AppSizes.hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))

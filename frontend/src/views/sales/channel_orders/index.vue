@@ -95,7 +95,7 @@ const columns: DataTableColumns<ChannelOrderView> = [
                       trigger: () =>
                         h(
                           NButton,
-                          { size: 'small', type: 'primary', ghost: true, disabled: !has('sal:channel:update') },
+                          { size: 'small', type: 'primary', ghost: true, disabled: !has('sal:channel:convert') },
                           { default: () => '转合同' }
                         ),
                       default: () => '将生成一张草稿销售合同，是否继续？'

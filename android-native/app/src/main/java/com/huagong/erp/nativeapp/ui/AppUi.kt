@@ -160,7 +160,7 @@ fun GlassTag(
 fun PressableCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(AppRadius.lg),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
     contentPadding: PaddingValues = PaddingValues(AppSpacing.lg),
@@ -252,7 +252,9 @@ fun PrimaryButton(
     )
     val shape = RoundedCornerShape(AppRadius.md)
     val brush = if (active) {
-        Brush.horizontalGradient(AppGradients.primary)
+        Brush.horizontalGradient(
+            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)
+        )
     } else {
         Brush.horizontalGradient(
             listOf(
@@ -342,7 +344,7 @@ fun StatTile(
         Spacer(Modifier.height(AppSpacing.sm))
         Text(
             value,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,

@@ -165,9 +165,9 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
             loading = false
         }
         val month = YearMonth.now().toString()
-        runCatching { api.attendanceSummary(month) }.onSuccess { summary = it }
-        runCatching { api.attendanceCalendar(month) }.onSuccess { calendar = it }
-        runCatching { api.myAttendanceApplies() }.onSuccess { applies = it.records }
+        runCatchingUi { api.attendanceSummary(month) }.onSuccess { summary = it }
+        runCatchingUi { api.attendanceCalendar(month) }.onSuccess { calendar = it }
+        runCatchingUi { api.myAttendanceApplies() }.onSuccess { applies = it.records }
     }
 
     fun submitClock(type: String, slotNo: Int?, reason: String?) {
@@ -458,7 +458,9 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                                         ringText,
                                         color = textColor,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 19.sp
+                                        fontSize = if (ringText.length >= 5) 16.sp else 18.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                                 if (next != null && next.start != null && next.end != null) {
@@ -548,7 +550,13 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                             modifier = Modifier.weight(1f)
                         )
                         if (current.todayStatus != null) {
-                            StatusChip(todayStatusText(current.todayStatus))
+                            val chipTint = when (current.todayStatus) {
+                                "NORMAL" -> AppAccent.Emerald
+                                "LATE", "EARLY", "LATE_EARLY" -> AppAccent.Amber
+                                "MISSING", "ABSENT" -> AppAccent.Rose
+                                else -> AppAccent.Slate
+                            }
+                            StatusChip(todayStatusText(current.todayStatus), color = chipTint.copy(alpha = 0.14f))
                         }
                     }
                     Spacer(Modifier.height(AppSpacing.sm))
@@ -668,7 +676,7 @@ fun AttendanceScreen(onOpen: (String) -> Unit = {}) {
                                 if ("PENDING" == item.status) {
                                     TextButton(onClick = {
                                         scope.launch {
-                                            runCatching { api.cancelAttendanceApply(item.id) }
+                                            runCatchingUi { api.cancelAttendanceApply(item.id) }
                                             reload++
                                         }
                                     }) { Text("撤销", fontSize = 12.sp) }

@@ -117,7 +117,7 @@ public class DataImportService {
             actions.add(new ImportAction<>(existing == null ? null : existing.getId(), code, request));
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors, 0);
+            return new ImportResult(total, 0, errors, skipped);
         }
         int success = 0;
         for (ImportAction<CustomerRequest> action : actions) {
@@ -188,7 +188,7 @@ public class DataImportService {
             actions.add(new ImportAction<>(existing == null ? null : existing.getId(), code, request));
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors, 0);
+            return new ImportResult(total, 0, errors, skipped);
         }
         int success = 0;
         for (ImportAction<SupplierRequest> action : actions) {
@@ -253,7 +253,7 @@ public class DataImportService {
             actions.add(new ImportAction<>(existing == null ? null : existing.getId(), code, request));
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors, 0);
+            return new ImportResult(total, 0, errors, skipped);
         }
         int success = 0;
         for (ImportAction<ProductRequest> action : actions) {
@@ -341,7 +341,7 @@ public class DataImportService {
             }
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors, 0);
+            return new ImportResult(total, 0, errors, skipped);
         }
         for (Map.Entry<Long, List<StockItemRequest>> entry : grouped.entrySet()) {
             Long stockInId = stockInService.create(new StockDocumentRequest(
@@ -514,7 +514,7 @@ public class DataImportService {
             }
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors, 0);
+            return new ImportResult(total, 0, errors, skipped);
         }
         plans.forEach(paymentPlanMapper::insert);
         updates.forEach(paymentPlanMapper::updateById);
@@ -606,7 +606,7 @@ public class DataImportService {
             }
         }
         if (!errors.isEmpty()) {
-            return new ImportResult(total, 0, errors, 0);
+            return new ImportResult(total, 0, errors, skipped);
         }
         payables.forEach(payableMapper::insert);
         updates.forEach(payableMapper::updateById);

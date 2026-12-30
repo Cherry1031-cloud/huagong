@@ -107,7 +107,7 @@ const columns: DataTableColumns<BankStatementView> = [
                       type: 'warning',
                       ghost: true,
                       onClick: () => runUnmatch(row),
-                      disabled: !has('fin:recon:update')
+                      disabled: !has('fin:recon:match')
                     },
                     { default: () => '取消匹配' }
                   ),
@@ -528,7 +528,7 @@ onMounted(async () => {
               render: (row: BankMatchCandidate) =>
                 h(
                   NButton,
-                  { size: 'small', type: 'primary', onClick: () => runMatch(row), disabled: !has('fin:recon:update') },
+                  { size: 'small', type: 'primary', onClick: () => runMatch(row), disabled: !has('fin:recon:match') },
                   { default: () => '匹配' }
                 )
             }

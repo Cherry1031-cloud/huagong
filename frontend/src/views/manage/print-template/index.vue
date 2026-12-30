@@ -142,7 +142,7 @@ const columns: DataTableColumns<PrintTemplate> = [
                 type: 'primary',
                 ghost: true,
                 onClick: () => openEdit(row),
-                disabled: !has('system:print-template:update')
+                disabled: !has('system:print-template:manage')
               },
               { default: () => '编辑' }
             ),
@@ -158,7 +158,7 @@ const columns: DataTableColumns<PrintTemplate> = [
                 trigger: () =>
                   h(
                     NButton,
-                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:print-template:delete') },
+                    { size: 'small', type: 'error', ghost: true, disabled: !has('system:print-template:manage') },
                     { default: () => '删除' }
                   ),
                 default: () => '确认删除该打印模板？'

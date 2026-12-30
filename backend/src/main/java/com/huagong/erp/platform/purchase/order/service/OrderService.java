@@ -190,6 +190,17 @@ public class OrderService {
     }
 
     @Transactional
+    public void withdraw(Long id) {
+        PurOrder order = requireVisible(id);
+        if (!PENDING_APPROVAL.equals(order.getStatus())) {
+            throw BizException.conflict("只有审批中的采购订单可以撤回");
+        }
+        approvalService.cancel("PURCHASE_ORDER", order.getId());
+        order.setStatus(DRAFT);
+        orderMapper.updateById(order);
+    }
+
+    @Transactional
     public void cancel(Long id) {
         PurOrder order = requireVisible(id);
         if (PENDING_APPROVAL.equals(order.getStatus())) {

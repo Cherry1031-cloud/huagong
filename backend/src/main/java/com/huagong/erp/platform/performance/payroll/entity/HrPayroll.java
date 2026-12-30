@@ -70,5 +70,7 @@ public class HrPayroll extends BaseEntity implements EmployeeSnapshot {
 
     private String status;
 
+    private java.time.LocalDateTime paidAt;
+
     private String remark;
 }

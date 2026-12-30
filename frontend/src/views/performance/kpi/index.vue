@@ -30,7 +30,8 @@ import {
   saveKpiTarget,
   submitKpiApproval,
   updateKpiMetric
-} from '@/service/api';
+,
+  withdrawKpiApproval} from '@/service/api';
 import type { PerformanceMetric, PerformanceScore, PerformanceSummary } from '@/service/api';
 import { usePermission } from '@/composables/use-permission';
 
@@ -203,6 +204,11 @@ const summaryColumns: DataTableColumns<PerformanceSummary> = [
                 h(NButton, { size: 'small', type: 'info', ghost: true, onClick: () => submitRow(row) }, { default: () => '提交审批' })
               );
             }
+            if (has('hr:performance:update') && row.status === 'PENDING_APPROVAL') {
+              buttons.push(
+                h(NButton, { size: 'small', type: 'warning', ghost: true, onClick: () => withdrawRow(row) }, { default: () => '撤回审批' })
+              );
+            }
             if (has('hr:performance:update') && row.status === 'CALCULATED') {
               buttons.push(
                 h(NButton, { size: 'small', type: 'primary', ghost: true, onClick: () => confirmRow(row) }, { default: () => '确认' })
@@ -304,6 +310,13 @@ async function submitRow(row: PerformanceSummary) {
   const res = await submitKpiApproval(row.employeeId, period.value);
   if (res.error) return;
   message.success('绩效已提交审批');
+  await loadSummaries();
+}
+
+async function withdrawRow(row: PerformanceSummary) {
+  const res = await withdrawKpiApproval(row.employeeId, period.value);
+  if (res.error) return;
+  message.success('绩效已撤回，可修改后重新提交');
   await loadSummaries();
 }
 

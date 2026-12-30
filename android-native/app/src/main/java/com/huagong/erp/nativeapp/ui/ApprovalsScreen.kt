@@ -80,35 +80,74 @@ fun ApprovalsScreen() {
     var actionError by remember { mutableStateOf<String?>(null) }
     var approvalAttachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
+    var attachmentsLoading by remember { mutableStateOf(false) }
+    var downloadingFileId by remember { mutableStateOf<String?>(null) }
+    var attachmentReload by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     fun openDetail(item: Approval) {
         detail = item
         approvalAttachments = emptyList()
         attachmentError = null
-        scope.launch {
-            runCatching { approvalAttachments = api.attachments("APPROVAL", item.id) }
-                .onFailure { attachmentError = it.message ?: "加载附件失败" }
+        attachmentReload++
+    }
+
+    LaunchedEffect(detail?.id, attachmentReload) {
+        val current = detail ?: return@LaunchedEffect
+        attachmentsLoading = true
+        attachmentError = null
+        try {
+            approvalAttachments = api.approvalAttachments(current.id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            attachmentError = e.message ?: "加载附件失败"
+        } finally {
+            attachmentsLoading = false
         }
     }
 
     fun downloadAttachment(attachment: Attachment) {
         val fileId = attachment.fileId ?: return
+        if (downloadingFileId != null) return
         scope.launch {
-            runCatching {
+            downloadingFileId = fileId
+            attachmentError = null
+            try {
                 val bytes = api.downloadAttachment(fileId)
                 val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
-                val file = File(dir, attachment.name ?: "attachment")
+                val safeName = (attachment.name ?: "attachment").replace(Regex("[^A-Za-z0-9._-\\u4e00-\\u9fa5]"), "_")
+                val file = File(dir, safeName)
                 file.writeBytes(bytes)
                 val uri = FileProvider.getUriForFile(
                     context, "${context.packageName}.files", file
                 )
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, attachment.contentType ?: "*/*")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val mime = attachment.contentType ?: "*/*"
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, mime)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    )
+                } catch (viewErr: android.content.ActivityNotFoundException) {
+                    // 未安装对应阅读器时提供系统分享兜底
+                    context.startActivity(
+                        Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = mime
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            },
+                            "分享附件"
+                        )
+                    )
                 }
-                context.startActivity(intent)
-            }.onFailure { attachmentError = it.message ?: "下载失败" }
+            } catch (e: Exception) {
+                attachmentError = e.message ?: "附件下载失败，请重试"
+            } finally {
+                downloadingFileId = null
+            }
         }
     }
 
@@ -159,8 +198,8 @@ fun ApprovalsScreen() {
         }
 
         when {
-            loading -> LoadingBox()
-            error != null -> ErrorBox(error!!) { reload++ }
+            loading && items.isEmpty() -> LoadingBox()
+            error != null && items.isEmpty() -> ErrorBox(error!!) { reload++ }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 RichEmptyState(
                     title = if (status == "PENDING") "暂无待审批事项" else "暂无审批记录",
@@ -175,7 +214,7 @@ fun ApprovalsScreen() {
                     scope.launch {
                         refreshing = true
                         error = null
-                        runCatching { fetch(1, replace = true) }
+                        runCatchingUi { fetch(1, replace = true) }
                             .onFailure { error = it.message ?: "刷新失败" }
                         refreshing = false
                     }
@@ -285,7 +324,7 @@ fun ApprovalsScreen() {
                                 if (!loadingMore) {
                                     scope.launch {
                                         loadingMore = true
-                                        runCatching { fetch(page + 1, replace = false) }
+                                        runCatchingUi { fetch(page + 1, replace = false) }
                                             .onFailure { error = it.message ?: "加载更多失败" }
                                         loadingMore = false
                                     }
@@ -324,14 +363,22 @@ fun ApprovalsScreen() {
                 }
             }
             Spacer(Modifier.height(AppSpacing.md))
-            Text("附件", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("业务单据附件", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (attachmentsLoading) {
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                }
+            }
             Spacer(Modifier.height(AppSpacing.xs))
             attachmentError?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(it, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { attachmentReload++ }) { Text("重试") }
+                }
             }
-            if (approvalAttachments.isEmpty()) {
+            if (!attachmentsLoading && approvalAttachments.isEmpty() && attachmentError == null) {
                 Text(
-                    "暂无附件",
+                    "暂无关联附件",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -341,8 +388,18 @@ fun ApprovalsScreen() {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(attachment.name ?: "附件", modifier = Modifier.weight(1f))
-                    TextButton(onClick = { downloadAttachment(attachment) }) { Text("下载") }
+                    Text(
+                        attachment.name ?: "附件",
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    TextButton(
+                        enabled = downloadingFileId == null,
+                        onClick = { downloadAttachment(attachment) }
+                    ) {
+                        Text(if (downloadingFileId == attachment.fileId) "下载中…" else "打开")
+                    }
                 }
             }
             if (viewed.tasks.isNotEmpty()) {

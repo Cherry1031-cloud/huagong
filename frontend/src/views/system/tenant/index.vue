@@ -674,7 +674,7 @@ const billColumns: DataTableColumns<TenantBill> = [
                     trigger: () =>
                       h(
                         NButton,
-                        { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:delete') },
+                        { size: 'small', type: 'error', ghost: true, disabled: !has('system:tenant:update') },
                         { default: () => '作废' }
                       ),
                     default: () => '确认作废该账单？'

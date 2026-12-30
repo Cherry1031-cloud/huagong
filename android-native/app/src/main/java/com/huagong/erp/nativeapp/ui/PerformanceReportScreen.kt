@@ -64,9 +64,9 @@ fun PerformanceReportScreen(onDone: () -> Unit) {
     var picker by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        customers = runCatching { api.customers().records }.getOrDefault(emptyList())
-        products = runCatching { api.products().records }.getOrDefault(emptyList())
-        companies = runCatching { api.companies() }.getOrDefault(emptyList())
+        customers = runCatchingUi { api.customers().records }.getOrDefault(emptyList())
+        products = runCatchingUi { api.products().records }.getOrDefault(emptyList())
+        companies = runCatchingUi { api.companies() }.getOrDefault(emptyList())
         company = companies.firstOrNull { it.isDefault } ?: companies.firstOrNull()
     }
 

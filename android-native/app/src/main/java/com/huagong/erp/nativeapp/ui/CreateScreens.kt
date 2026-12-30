@@ -81,7 +81,7 @@ fun CustomerCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        companies = runCatching { api.companies() }.getOrDefault(emptyList())
+        companies = runCatchingUi { api.companies() }.getOrDefault(emptyList())
         company = companies.firstOrNull { it.id == session.companyId }
             ?: companies.firstOrNull { it.isDefault }
             ?: companies.firstOrNull()
@@ -198,9 +198,9 @@ fun ContractCreateDialog(onDismiss: () -> Unit, onCreated: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        customers = runCatching { api.customers().records }.getOrDefault(emptyList())
-        products = runCatching { api.products().records }.getOrDefault(emptyList())
-        companies = runCatching { api.companies() }.getOrDefault(emptyList())
+        customers = runCatchingUi { api.customers().records }.getOrDefault(emptyList())
+        products = runCatchingUi { api.products().records }.getOrDefault(emptyList())
+        companies = runCatchingUi { api.companies() }.getOrDefault(emptyList())
         company = companies.firstOrNull { it.id == session.companyId }
             ?: companies.firstOrNull { it.isDefault }
             ?: companies.firstOrNull()
