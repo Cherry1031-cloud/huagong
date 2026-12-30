@@ -40,7 +40,7 @@ public class CustomFieldService {
             Map.entry("EXPENSE", "fin:expense"),
             Map.entry("AFTER_SALE", "sal:aftersale"),
             Map.entry("EMPLOYEE", "hr:employee"),
-            Map.entry("QUALITY", "qc:inspection"),
+            Map.entry("QUALITY", "qua:inspection"),
             Map.entry("PAYMENT", "fin:payable"),
             Map.entry("PRODUCT", "inv:product"),
             Map.entry("SUPPLIER", "pur:supplier"),

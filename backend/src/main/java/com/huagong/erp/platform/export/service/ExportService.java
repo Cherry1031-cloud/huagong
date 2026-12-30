@@ -330,25 +330,31 @@ public class ExportService {
     public void exportReceivables(String keyword, String status, HttpServletResponse response) throws IOException {
         var wrapper = Wrappers.<SalPaymentPlan>lambdaQuery();
         if (StringUtils.hasText(keyword)) {
+            // Keep keyword semantics identical to ReceivableService.page: source_no, linked contract
+            // (code/title/customer), and OPENING plans matched by customer name must all export too.
+            String kw = keyword.trim();
             Set<Long> customerIds = customerMapper.selectList(Wrappers.<CrmCustomer>lambdaQuery()
-                            .like(CrmCustomer::getName, keyword.trim()))
+                            .like(CrmCustomer::getName, kw))
                     .stream().map(CrmCustomer::getId).collect(Collectors.toSet());
             List<Long> contractIds = contractMapper.selectList(Wrappers.<SalContract>lambdaQuery()
                             .and(w -> {
-                                w.like(SalContract::getCode, keyword.trim())
-                                        .or().like(SalContract::getTitle, keyword.trim());
+                                w.like(SalContract::getCode, kw)
+                                        .or().like(SalContract::getTitle, kw);
                                 if (!customerIds.isEmpty()) {
                                     w.or().in(SalContract::getCustomerId, customerIds);
                                 }
                             }))
                     .stream().map(SalContract::getId).toList();
-            if (contractIds.isEmpty()) {
-                ExcelExportUtil.write(response, "应收明细.xlsx",
-                        List.of("合同编号", "合同主题", "客户", "期次", "计划收款日", "计划金额", "已收", "未收", "状态"),
-                        List.of());
-                return;
-            }
-            wrapper.in(SalPaymentPlan::getContractId, contractIds);
+            wrapper.and(w -> {
+                w.like(SalPaymentPlan::getSourceNo, kw);
+                if (!contractIds.isEmpty()) {
+                    w.or().in(SalPaymentPlan::getContractId, contractIds);
+                }
+                if (!customerIds.isEmpty()) {
+                    w.or(x -> x.eq(SalPaymentPlan::getSourceType, "OPENING")
+                            .in(SalPaymentPlan::getCustomerId, customerIds));
+                }
+            });
         }
         applyPlanScope(wrapper);
         List<SalPaymentPlan> plans = planMapper.selectList(wrapper.orderByAsc(SalPaymentPlan::getPlanDate));

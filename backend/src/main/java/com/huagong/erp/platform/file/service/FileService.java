@@ -59,7 +59,7 @@ public class FileService {
             java.util.Map.entry("EXPENSE", "fin:expense"),
             java.util.Map.entry("AFTER_SALE", "sal:aftersale"),
             java.util.Map.entry("EMPLOYEE", "hr:employee"),
-            java.util.Map.entry("QUALITY", "qc:inspection"),
+            java.util.Map.entry("QUALITY", "qua:inspection"),
             java.util.Map.entry("PAYMENT", "fin:payable"),
             java.util.Map.entry("APPROVAL", "approval"));
 

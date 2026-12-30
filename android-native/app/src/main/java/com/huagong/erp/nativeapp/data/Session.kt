@@ -148,7 +148,7 @@ class SessionStore(context: Context) {
     }
 
     private fun cacheKey(key: String): String =
-        "cache_" + userName.ifBlank { "anonymous" } + "_" + key
+        "cache_" + userName.ifBlank { "anonymous" } + "_" + companyId.ifBlank { "ALL" } + "_" + key
 
     private companion object {
         const val KEY_SERVER = "server_url"

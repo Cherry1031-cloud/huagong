@@ -37,7 +37,10 @@ public class BizRecordGuard {
             Map.entry("EXPENSE", new Mapping("fin_expense", "applicant_id", "dept_id", "company_id")),
             Map.entry("AFTER_SALE", new Mapping("sal_after_sale", "owner_id", "dept_id", "company_id")),
             Map.entry("EMPLOYEE", new Mapping("hr_employee", "user_id", "dept_id", "company_id")),
-            Map.entry("QUALITY", new Mapping("qc_inspection", "inspector_id", null, "company_id")),
+            // Quality inspections are company-scoped shared operational records (InspectionService.page/view
+            // apply company filter only, no dept/owner data scope); qc_inspection has no dept_id column, so
+            // mapping inspector_id with null dept broke DEPT-scoped roles like R_STOCK on attachments/fields.
+            Map.entry("QUALITY", new Mapping("qc_inspection", null, null, "company_id")),
             Map.entry("PAYMENT", new Mapping("fin_payment_record", null, null, null)),
             Map.entry("APPROVAL", new Mapping("sys_approval_instance", "applicant_id", "employee_dept_id", null))
     );

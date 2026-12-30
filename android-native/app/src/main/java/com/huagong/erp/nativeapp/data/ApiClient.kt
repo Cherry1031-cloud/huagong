@@ -199,14 +199,24 @@ class ApiClient(private val session: SessionStore) {
     ): T {
         return try {
             val text = request()
-            if (offlineFlag) session.markCacheHit(false)
+            session.markCacheHit(false)
             session.saveCache(key, text)
             decode<T>(text)
         } catch (e: ApiException) {
+            // execute() converts IOExceptions (offline / timeout) into ApiException(NETWORK_ERROR).
+            // Only fall back to cache for pure network failures; business/permission errors must
+            // surface immediately so stale cache never masks them.
+            if (e.code == "NETWORK_ERROR") {
+                val cached = session.readCache(key)
+                if (cached != null) {
+                    session.markCacheHit(true)
+                    return decode<T>(cached)
+                }
+            }
             throw e
         } catch (e: Exception) {
             val cached = session.readCache(key) ?: throw e
-            if (offlineFlag) session.markCacheHit(true)
+            session.markCacheHit(true)
             decode<T>(cached)
         }
     }
@@ -214,7 +224,7 @@ class ApiClient(private val session: SessionStore) {
     suspend fun decideApproval(id: String, approve: Boolean, comment: String) {
         val action = if (approve) "approve" else "reject"
         val body = json.encodeToString(ApprovalAction.serializer(), ApprovalAction(comment.ifBlank { null }))
-        ensureOk(execute("POST", "approvals/$id/$action", body, baseUrl = approvalBase()))
+        ensureOk(execute("POST", "approvals/$id/$action", body, baseUrl = approvalBase(), allowQueue = false))
     }
 
     /**
@@ -259,7 +269,7 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun cancelLeave(id: String) {
-        ensureOk(execute("POST", "hr/leave/requests/$id/cancel"))
+        ensureOk(execute("POST", "hr/leave/requests/$id/cancel", null, allowQueue = false))
     }
 
     suspend fun followUpReminders(scope: String = "TODAY"): PageData<FollowUp> {
@@ -442,7 +452,7 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun submitContract(id: String) {
-        ensureOk(execute("POST", "sales/contracts/$id/submit"))
+        ensureOk(execute("POST", "sales/contracts/$id/submit", null, allowQueue = false))
     }
 
     suspend fun contracts(
@@ -532,11 +542,11 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun submitExpense(id: String) {
-        execute("POST", "finance/expenses/$id/submit", null).let { ensureBusinessOk(it) }
+        execute("POST", "finance/expenses/$id/submit", null, allowQueue = false).let { ensureBusinessOk(it) }
     }
 
     suspend fun withdrawExpense(id: String) {
-        execute("POST", "finance/expenses/$id/withdraw", null).let { ensureBusinessOk(it) }
+        execute("POST", "finance/expenses/$id/withdraw", null, allowQueue = false).let { ensureBusinessOk(it) }
     }
 
     private fun ensureBusinessOk(text: String) {
@@ -647,7 +657,7 @@ class ApiClient(private val session: SessionStore) {
                 device = device
             )
         )
-        return decode(execute("POST", "hr/attendance/clock", body))
+        return decode(execute("POST", "hr/attendance/clock", body, allowQueue = false))
     }
 
     suspend fun myClocks(month: String? = null): List<ClockRecord> {
@@ -674,7 +684,7 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun cancelAttendanceApply(id: String) {
-        ensureOk(execute("POST", "hr/attendance/applies/$id/cancel"))
+        ensureOk(execute("POST", "hr/attendance/applies/$id/cancel", null, allowQueue = false))
     }
 
     suspend fun logout() {
@@ -728,7 +738,7 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun convertLead(id: String): String =
-        decode(execute("POST", "crm/leads/$id/convert"))
+        decode(execute("POST", "crm/leads/$id/convert", null, allowQueue = false))
 
     suspend fun leadFollowUps(leadId: String): List<LeadFollow> =
         decode(execute("GET", "crm/leads/$leadId/follow-ups"))
